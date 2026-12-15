@@ -219,6 +219,7 @@ final class Identity {
                 change(c,"UPDATE tickets SET student=? WHERE student=?",alias,u.uid);
                 change(c,"UPDATE notices SET student=? WHERE student=?",alias,u.uid);
                 change(c,"UPDATE change_receipts SET student=? WHERE student=?",alias,u.uid);
+                change(c,"UPDATE round_member SET uid=? WHERE uid=?",alias,u.uid);
                 change(c,"UPDATE audit_log SET actor=? WHERE actor=?",alias,u.uid);
                 change(c,"INSERT INTO graph_forget(uid) SELECT ? WHERE NOT EXISTS(SELECT 1 FROM graph_forget WHERE uid=?)",u.uid,u.uid);
                 change(c,"DELETE FROM account_picture WHERE uid=?",u.uid);

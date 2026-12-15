@@ -13,6 +13,7 @@
 |练习后要重新搜索校内活动|[学习](FIX185-learning.md)|ui/src/Learning185.vue|lab/entry183.py|
 |通知不完整仍自动填人数和时段|[通知导入](FIX186-notice.md)|ui/src/NoticeDraft.vue|lab/notice_ui186.py|
 |工位减少时无法判断应征求哪些组的同意|[工位预演](FIX187-rehearsal.md)|ui/src/Rehearsal.vue|lab/rehearsal187.py|
+|候补进出后旧征询可能恢复，队伍也可能被再次邀请|[逐人征询](FIX188-consent.md)|src/main/java/campus/RoundService.java|lab/rounds188.py|
 
 ## 合并前
 

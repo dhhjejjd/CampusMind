@@ -32,29 +32,47 @@ final class RehearsalSnapshot {
                 && actor.scope().isEmpty() && !actor.session().isBlank());
         var events = rows(c,"SELECT owner,phase,revision,starts,ends,capacity FROM events WHERE id=?",id);
         allow(events.size()==1 && actor.uid().equals(events.get(0).get("owner")));
-        var event = events.get(0);
+        return current(c,events.get(0),id,revision,now);
+    }
+
+    static Roster current(Connection c, Map<String,Object> event, int id, long revision, long now) throws Exception {
         if (number(event,"revision") != revision || !"live".equals(event.get("phase")) || now >= number(event,"ends"))
             throw conflict("场次已经变化，请返回活动详情刷新。");
 
         // Include team revisions and individual ticket states. The event revision alone does not change on join.
         var roster = rows(c, """
-            SELECT t.id AS ticket_id,t.state,t.expires,m.team,g.stage,g.revision AS team_rev
+            SELECT t.id AS ticket_id,t.student,t.state,t.expires,m.team,g.stage,g.revision AS team_rev,
+                   CASE WHEN d.uid IS NULL THEN 0 ELSE 1 END AS protected_flag
             FROM tickets t
             LEFT JOIN project_member m ON m.event_id=t.event_id AND m.student=t.student
             LEFT JOIN project_team g ON g.event_id=t.event_id AND g.id=m.team
+            LEFT JOIN (
+                SELECT DISTINCT a.uid FROM round_member a JOIN round_plan p ON p.plan_id=a.plan_id
+                JOIN round_member b ON b.plan_id=a.plan_id AND b.group_no=a.group_no AND b.reply='decline'
+                WHERE p.event_id=?
+            ) d ON d.uid=t.student
             WHERE t.event_id=? ORDER BY t.id
-            """,id);
+            """,id,id);
         var members = new LinkedHashMap<String,List<Long>>();
         var pinned = new HashSet<String>();
         var readyTeams = new HashSet<String>();
         var enrolled = new HashSet<String>();
         int booked=0, arrived=0, offered=0, waiting=0;
         long validUntil=Math.min(now+45,number(event,"ends"));
-        var fingerprint = new StringBuilder("rehearsal-v1/").append(id).append('/').append(revision);
+        // A waiting ticket can appear and disappear between two votes. Bind the last destructive
+        // mutation as well as the current rows. Read-only activity, resends and duplicate joins do not count.
+        var lastRemoval=rows(c,"""
+            SELECT COALESCE(MAX(id),0) AS marker FROM outbox
+            WHERE event_id=? AND action IN ('/cancel','account_closed','offer_expired','attendance.correct','team-disband')
+            """,id).get(0).get("marker");
+        var fingerprint = new StringBuilder("rehearsal-v2/").append(id).append('/').append(revision)
+                .append('/').append(lastRemoval);
         for (var row : roster) {
             long ticket=number(row,"ticket_id"), expires=number(row,"expires");
             String state=(String)row.get("state"), team=(String)row.get("team");
             if ("offered".equals(state) && expires<=now) continue;
+            if (number(row,"protected_flag")==1) pinned.add(team==null?"solo:"+ticket:"team:"+team);
+            fingerprint.append('/').append(row.get("protected_flag")).append('/').append(row.get("student"));
             fingerprint.append('|').append(ticket).append(':').append(state).append(':').append(expires)
                     .append(':').append(team).append(':').append(row.get("team_rev")).append(':').append(row.get("stage"));
             switch(state) {

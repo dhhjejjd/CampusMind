@@ -13,7 +13,9 @@ class RehearsalSnapshotTest {
     @BeforeEach void setup() throws Exception {
         db = DriverManager.getConnection("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE");
         try(var s=db.createStatement()){
-            s.execute("CREATE TABLE events(id INT,owner VARCHAR,phase VARCHAR,revision INT,starts BIGINT,ends BIGINT,capacity INT)");
+            s.execute("CREATE TABLE events(id INT PRIMARY KEY,owner VARCHAR,phase VARCHAR,revision INT,starts BIGINT,ends BIGINT,capacity INT)");
+            RoundService.schema(db);
+            s.execute("CREATE TABLE outbox(id BIGINT PRIMARY KEY,event_id INT,action VARCHAR)");
             s.execute("INSERT INTO events VALUES(1,'host','live',3,90,200,9)");
             s.execute("CREATE TABLE tickets(id BIGINT,event_id INT,student VARCHAR,state VARCHAR,expires BIGINT)");
             s.execute("INSERT INTO tickets VALUES(1,1,'aa','booked',0),(2,1,'bb','in',0),(3,1,'cc','offered',103),"

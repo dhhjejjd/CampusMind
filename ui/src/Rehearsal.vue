@@ -164,11 +164,12 @@ onDeactivated(close);onUnmounted(close)
       <p>先尽量少动组，再尽量少影响人。人数相同时保留先报名的组。编号仅用于当前预演。</p>
      </section>
      <details><summary>哪些安排受到保护？</summary><p>整组不拆开。有成员签到的组、尚未成队的组和有效预留固定在首轮。候补不占工位。按各组最早的报名记录排号。时间、设备和成员意愿仍需另行确认。</p></details>
+     <slot v-if="result.feasible && result.movedGroups>0" name="invite" :preview="result" :finish="close"/>
     </template>
     <div class="sync"><span>名单核对于 {{checked}}</span><button type="button" :disabled="busy" @click="retry"><RefreshCw :size="14"/>刷新名单</button></div>
    </template>
   </article>
-  <template #footer><div class="guard187"><LockKeyhole :size="15"/>原票不变，不发通知<el-button @click="close">结束预演</el-button></div></template>
+  <template #footer><div class="guard187"><LockKeyhole :size="15"/>预演不改原票，不自动征询<el-button @click="close">结束预演</el-button></div></template>
  </el-dialog>
 </template>
 <style scoped>

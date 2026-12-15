@@ -31,6 +31,7 @@ PY
    address=$(dc port gateway 80)
    python3 lab/deploy_check.py ready "$address"
    lab/compose-mysql.sh campus < lab/spring-phase2.sql
+   lab/compose-mysql.sh campus < src/main/resources/rounds.sql
    lab/compose-mysql.sh campus < lab/student-chat.sql
    lab/compose-mysql.sh campus < lab/attendance.sql
    python3 lab/seed_campus.py --mysql "$PWD/lab/compose-mysql.sh" --port 3306 --dataset viva --profile demo --private .private/accounts.json --report .private/seed.json

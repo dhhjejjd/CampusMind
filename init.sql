@@ -149,3 +149,20 @@ CREATE TABLE IF NOT EXISTS campus_challenges(id CHAR(64) PRIMARY KEY,owner_id VA
 
 CREATE TABLE IF NOT EXISTS assistant_alert(owner_uid VARCHAR(64) PRIMARY KEY,lead_min INT NOT NULL,topic VARCHAR(16) NOT NULL,week_day INT NOT NULL,at_hour INT NOT NULL,quiet INT NOT NULL,paused INT NOT NULL,revision INT NOT NULL);
 CREATE TABLE IF NOT EXISTS assistant_delivery(owner_uid VARCHAR(64) NOT NULL,delivery_key VARCHAR(100) NOT NULL,event_id INT NOT NULL,sent_at BIGINT NOT NULL,PRIMARY KEY(owner_uid,delivery_key));
+
+CREATE TABLE IF NOT EXISTS round_plan (
+ seq_no BIGINT PRIMARY KEY AUTO_INCREMENT, plan_id CHAR(36) NOT NULL UNIQUE,
+ event_id INT NOT NULL, host_uid VARCHAR(64) NOT NULL, request_id CHAR(36) NOT NULL,
+ request_hash CHAR(64) NOT NULL, version_no BIGINT NOT NULL, event_rev BIGINT NOT NULL,
+ snapshot_hash CHAR(64) NOT NULL, binding_hash CHAR(64) NOT NULL, stage VARCHAR(16) NOT NULL,
+ starts BIGINT NOT NULL, split_at BIGINT NOT NULL, ends BIGINT NOT NULL, reply_until BIGINT NOT NULL,
+ created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, device_keys VARCHAR(4096) NOT NULL,
+ desks INT NOT NULL, extra INT NOT NULL, UNIQUE(event_id, request_id),
+ FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS round_member (
+ plan_id CHAR(36) NOT NULL, ticket_id BIGINT NOT NULL, uid VARCHAR(64) NOT NULL,
+ group_no INT NOT NULL, round_no INT NOT NULL, reply VARCHAR(16) NOT NULL, replied_at BIGINT,
+ PRIMARY KEY(plan_id,uid), UNIQUE(plan_id,ticket_id),
+ FOREIGN KEY(plan_id) REFERENCES round_plan(plan_id) ON DELETE CASCADE
+);
