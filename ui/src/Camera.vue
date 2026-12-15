@@ -21,7 +21,7 @@ async function start() {
     stream = media
     video.value!.srcObject = media
   } catch {
-    error.value = '摄像头不可用。请在 HTTPS 或本机页面允许摄像头权限。'
+    error.value = '无法打开摄像头。请检查浏览器权限并关闭其他正在用相机的应用。'
   }
 }
 function take() {

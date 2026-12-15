@@ -108,7 +108,9 @@ async function run() {
     }
   }
   assert.equal(walk(map,'南门','图书馆东馆',false),null)
-  assert.deepEqual([routed,disconnected],[128,16])
+  assert.equal(map.pois.length,13)
+  const directed=map.pois.length*(map.pois.length-1)
+  assert.deepEqual([routed,disconnected],[2*directed-2*(map.pois.length-1),2*(map.pois.length-1)])
   console.log(JSON.stringify({routed,disconnected,rawChecked:!!process.argv[2],southToLibrary:walk(map,'南门',lib.name,false).meters,northwestToTrack:walk(map,'西北门',track.name,false).meters}))
 }
 run().catch(e=>{ console.error(e); process.exitCode=1 })

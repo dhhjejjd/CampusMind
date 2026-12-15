@@ -3,6 +3,7 @@ export interface Geo{
  boundary:XY[];roads:[number,number,string][];points:Record<number,XY>
  buildings:[number,XY[],number][];green:XY[][]
  pois:{name:string,id:number,pos:XY,anchor:number|null,gap:number,note?:string}[]
+ pitches?:{id:number;rings:XY[][]}[]
  track?:{outer:XY[];inner:XY[]}
 }
 export function walk(g:Geo,from:string,to:string,noStairs:boolean){

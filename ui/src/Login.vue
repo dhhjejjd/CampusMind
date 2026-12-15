@@ -13,6 +13,8 @@ import { ElMessage } from 'element-plus'
 import { form, http } from './http'
 import { useCampus } from './store'
 import DeviceKey from './DeviceKey.vue'
+import FaceLogin from './FaceLogin.vue'
+import { ScanFace } from 'lucide-vue-next'
 
 const s = useCampus(),
   router = useRouter(),
@@ -62,7 +64,7 @@ async function enter(t: string) {
   )
 }
 async function submit() {
-  if (busy.value) return
+  if (busy.value || mode.value === 'face' || deviceOnly.value) return
   busy.value = true
   try {
     if (mode.value === 'recover') {
@@ -126,19 +128,21 @@ async function submit() {
       <div class="authform">
         <h1>
           {{
-            mode === 'login'
+            mode==='face' ? '刷脸登录' : deviceOnly ? '设备登录' : mode === 'login'
               ? '登录校园工作台'
               : mode === 'recover'
                 ? '找回密码'
                 : '注册学生账号'
           }}
         </h1>
-        <div v-if="mode !== 'recover'" class="switcher">
+        <div v-if="mode !== 'recover' && !deviceOnly" class="switcher">
           <button
             :class="{ active: mode === 'login' }"
             @click="switchTo('login')"
           >
             账号登录</button
+          ><button class="face-entry" type="button" :class="{active:mode==='face'}" :aria-pressed="mode==='face'" @click="switchTo('face')">
+            <ScanFace :size="17"/>刷脸登录</button
           ><button
             :class="{ active: mode === 'register' }"
             @click="switchTo('register')"
@@ -146,10 +150,12 @@ async function submit() {
             学生注册
           </button>
         </div>
-        <form v-if="mode === 'login'" @submit.prevent="submit">
+        <FaceLogin v-if="mode==='face'" @login="enter" @password="switchTo('login')"/>
+        <div v-else-if="deviceOnly" class="device-login">
           <DeviceKey @login="enter"/>
-          <button class="key-mode" type="button" @click="deviceOnly=!deviceOnly;pass=''">{{deviceOnly?'使用账号密码':'只显示设备免密登录'}}</button>
-          <template v-if="!deviceOnly">
+          <button class="key-mode" type="button" @click="switchTo('login')">返回账号登录</button>
+        </div>
+        <form v-else-if="mode === 'login'" @submit.prevent="submit">
           <label
             >账号<el-input
               v-model="loginId"
@@ -178,7 +184,8 @@ async function submit() {
           >
           <el-button link type="primary" @click="switchTo('recover')"
             >忘记密码？</el-button
-          ></template>
+          >
+          <button class="key-mode" type="button" @click="deviceOnly=true;pass=''">使用设备解锁登录</button>
         </form>
         <form v-else-if="mode === 'register'" @submit.prevent="submit">
           <label
@@ -289,4 +296,10 @@ async function submit() {
     </section>
   </div>
 </template>
-<style scoped>.key-mode{background:transparent;color:var(--muted);border:0;cursor:pointer;padding:6px}</style>
+<style scoped>
+.authform .switcher button{font-size:14px;min-height:40px;white-space:nowrap;padding:5px 2px;display:flex;align-items:center;justify-content:center;gap:4px}
+.authform .switcher .face-entry{flex:1.14;color:var(--el-color-primary)}
+.authform .switcher button:focus-visible,.key-mode:focus-visible{outline:2px solid currentColor}
+.key-mode{background:transparent;color:var(--muted);border:0;cursor:pointer;padding:8px 0;float:right;font-size:14px}.device-login{display:grid;gap:12px}
+@media(max-width:365px){.authform .switcher button{font-size:13px}.face-entry svg{display:none}}
+</style>

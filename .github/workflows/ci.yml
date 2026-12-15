@@ -13,7 +13,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +27,10 @@ jobs:
         run: |
           export CAMPUS_BROWSER="$(command -v google-chrome)"
           test -x "$CAMPUS_BROWSER"
+          python -B lab/check_fixes.py
+          node lab/venues183.cjs
+          node lab/voice183.cjs
+          node lab/venue_map183.mjs
           node lab/next177.cjs
           node lab/intent178.cjs
           node lab/calendar178.cjs
@@ -61,6 +65,10 @@ jobs:
           test -x "$CAMPUS_BROWSER"
           export CM_TOMCAT="$RUNNER_TEMP/apache-tomcat-10.1.34"
           export CM_H2="$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
+          java -Dfile.encoding=UTF-8 -cp "$CM_H2" lab/Demo183.java 0 --self-test
+          python -B lab/entry183.py
+          python -B lab/profile183.py
+          python -B lab/voice_live183.py
           CM_VENUE_LIVE=1 python -B lab/venue_http181.py --isolated
           python lab/run_spring_checks.py --tomcat "$RUNNER_TEMP/apache-tomcat-10.1.34" --h2 "$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
       - uses: actions/upload-artifact@v4

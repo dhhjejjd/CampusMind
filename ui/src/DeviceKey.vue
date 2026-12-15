@@ -49,7 +49,7 @@ async function run(remove=false,kid="",logout=false){
 <template>
  <section v-if="supported && user" class="panel">
   <h2>设备免密登录</h2>
-  <p>{{enabled?'已绑定，可使用设备解锁登录。':'首次绑定需验证密码。以后用设备面容、指纹或 PIN 登录，无需输入校园账号和密码。改密后需重新绑定。'}}</p>
+  <p>{{enabled?'已绑定，可使用设备解锁登录。':'首次绑定需验证密码。以后用设备解锁登录，无需输入校园账号和密码。改密后需重新绑定。'}}</p>
   <div class="device-row" v-for="d in devices" :key="d.kid">
     <div><strong>{{d.label}}</strong><small v-if="d.created_at">绑定于 {{new Date(d.created_at*1000).toLocaleDateString()}} · {{d.last_used?'最近使用 '+new Date(d.last_used*1000).toLocaleString():'尚未使用'}}</small></div>
     <el-button link type="danger" :disabled="busy" @click="run(true,d.kid)">解除绑定</el-button>
@@ -60,12 +60,13 @@ async function run(remove=false,kid="",logout=false){
  </section>
  <section v-else-if="user" class="panel">
  <h2>设备免密登录</h2>
- <template v-if="loopback"><p>请在 localhost 登录一次并绑定通行密钥。以后从该地址使用设备面容、指纹或 PIN 登录。两个地址的本机偏好分开保存。</p>
+ <template v-if="loopback"><p>请在下方页面登录并绑定设备。今后请从同一网址使用设备登录。</p>
  <a :href="deviceUrl">前往免密设置 →</a></template>
- <p v-else>当前浏览器或站点不支持通行密钥，请使用支持此功能的浏览器及 HTTPS 站点。</p>
+ <p v-else>当前页面无法使用设备解锁，请换用常用浏览器打开安全网址。</p>
  </section>
- <a v-else-if="loopback" :href="deviceUrl" class="key-link"><KeyRound :size="17"/> 面容、指纹或 PIN 免密登录 ↗</a>
- <div v-else-if="supported" class="unlock"><el-button class="wide" size="large" :loading="busy" native-type="button" @click="run()"><KeyRound :size="16"/>　通行密钥登录</el-button><small>设备面容、指纹或 PIN · 首次请在个人中心绑定</small></div>
+ <a v-else-if="loopback" :href="deviceUrl" class="key-link"><KeyRound :size="17"/> 前往本机设备登录 ↗</a>
+ <div v-else-if="supported" class="unlock"><el-button class="wide" size="large" :loading="busy" native-type="button" @click="run()"><KeyRound :size="16"/>　用设备解锁登录</el-button><small>首次使用请在个人中心绑定常用设备</small></div>
+ <p v-else>当前浏览器不支持设备解锁，请返回使用账号登录。</p>
 </template>
 
 <style scoped>

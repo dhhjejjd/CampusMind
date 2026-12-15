@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS account_picture(uid VARCHAR(32) PRIMARY KEY, photo TEXT NOT NULL, revision INT NOT NULL);

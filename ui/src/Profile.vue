@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonalCard from './PersonalCard.vue'
 import SeatInvite from "./SeatInvite.vue"
 import { computed,ref, onActivated, onDeactivated } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -9,6 +10,7 @@ import {CalendarDays,BookOpen,MessagesSquare,MapPin,ShieldCheck} from 'lucide-vu
 import {shanghai,themes} from './places'
 import DeviceKey from './DeviceKey.vue'
 import Camera from './Camera.vue'
+import {enrollDevice,removeDevice} from './faceDevice'
 const s = useCampus(),
   online = ref(false),
   state = ref('读取中'),
@@ -21,9 +23,13 @@ async function load() {
   state.value = '读取中'
   try {
     const { data } = await http.get('/api/face/manage',{timeout:6000})
-    if(data.available===false){state.value="当前环境未启用独立人脸服务";return}
-    online.value = true
+    if(data.available===false){state.value="暂时不能刷脸，仍可用账号登录。";return}
     enrolled.value = !!data.enrolled
+    if(!enrolled.value){
+      const check=await fetch('/api/face/prepare',{method:'POST',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)})
+      if(!check.ok||(await check.json()).state!=='setup'){state.value="暂时不能刷脸，仍可用账号登录。";return}
+    }
+    online.value = true
     state.value = enrolled.value ? '已登记' : '未登记'
   } catch {
     state.value = '暂时无法获取。仍可使用账号密码登录。'
@@ -31,28 +37,42 @@ async function load() {
 }
 async function save(blob: Blob) {
   if (!consent.value) return
+  if(busy.value)return
   busy.value = true
+  let prepared:Awaited<ReturnType<typeof enrollDevice>>|undefined
   try {
-    await http.post('/api/face/register', blob, {
+    const verified=await ElMessageBox.prompt('仅在首次设置或重新登记时需要。下次刷脸直接登录。','确认本人操作',{inputType:'password',inputPlaceholder:'当前账号密码',confirmButtonText:'确认登记',cancelButtonText:'取消'}).catch(()=>null)
+    if(!verified?.value||!consent.value||!show.value)return
+    prepared=await enrollDevice()
+    const {data}=await http.post('/api/face/register', blob, {
       headers: {
         'Content-Type': 'image/jpeg',
         'X-Consent': 'face-enrollment-v1',
+        'X-Face-Device':prepared.next.publicId,
+        'X-Setup-Proof':btoa(String.fromCharCode(...new TextEncoder().encode(verified.value))),
       },
     })
+    if(!data?.enrolled)throw Error()
+    prepared=undefined
     show.value = false
     await load()
-    ElMessage.success('人脸登记已更新')
+    ElMessage.success('已开启刷脸登录')
+  } catch {
+    await prepared?.undo().catch(()=>{})
+    ElMessage.warning('未能完成登记，请检查当前状态后再试。')
+    await load()
   } finally {
     busy.value = false
   }
 }
 async function remove() {
   const confirmed = await ElMessageBox.confirm(
-    '确认删除独立摄像头登记？',
+    '移除后将不能刷脸登录，确认移除吗？',
     '注销人脸登记',
   ).catch(() => false)
   if (!confirmed) return
   await http.delete('/api/face/manage')
+  await removeDevice().catch(()=>{})
   await load()
   ElMessage.success('已注销')
 }
@@ -113,10 +133,7 @@ onDeactivated(() => {
 <template>
   <main class="account-page">
     <h1>个人中心</h1>
-    <header class="identity">
-      <div class="monogram">{{(s.name||s.user).slice(0,1).toUpperCase()}}</div>
-      <div><h2>{{s.name||s.user}}</h2><span>{{roleNames[s.role]}}<template v-if="s.name&&s.name!==s.user"> · {{s.user}}</template></span></div>
-    </header>
+    <PersonalCard :key="s.user"/>
     <SeatInvite v-if="student" :now="now"/>
     <section v-if="student" class="activity-summary">
       <button @click="router.push('/events?wallet=1&pocket=booked')"><strong>{{trips.length}}</strong> 即将参加</button>
@@ -170,41 +187,41 @@ onDeactivated(() => {
     ></label>
     </section>
   <div class="security">
-  <DeviceKey :key="s.user" :user="s.user"/>
   <section class="panel">
-    <h2><ShieldCheck :size="19"/> 摄像头人脸核验</h2>
-    <p>系统面容免密登录请使用设备通行密钥。删除摄像头登记不会移除通行密钥。</p>
+    <h2><ShieldCheck :size="19"/> 刷脸登录</h2>
+    <p>在本人常用的浏览器登记后，下次可在登录页直接刷脸，无需输入账号和密码。</p>
     <p>登记状态　{{ state }}</p>
     <el-button v-if="!online && state !== '读取中'" @click="load"
       >重新连接</el-button
     >
-    <el-button v-if="online" type="primary" @click="beginCapture">{{
-      enrolled ? '更新面孔' : '采集面孔'
+    <el-button v-if="online&&!enrolled" type="primary" @click="beginCapture">{{
+      '开启刷脸登录'
     }}</el-button
-    ><el-button v-if="online && enrolled" @click="remove">注销登记</el-button>
+    ><el-button v-if="online && enrolled" @click="remove">移除登记</el-button><p v-if="online&&enrolled">更换浏览器或重新登记时，请先移除原登记。</p>
   </section>
+  <DeviceKey :key="s.user" :user="s.user"/>
   </div></div></main>
   <el-dialog
     v-model="show"
-    title="本人面孔采集"
+    title="开启刷脸登录"
     destroy-on-close
     width="min(440px,94vw)"
-    ><el-checkbox v-model="consent"
-      >我同意采集本人面孔，用于本账号身份核验</el-checkbox
+    ><el-checkbox class="photo-consent" v-model="consent"
+      >我同意保存本人的加密照片和面部特征，仅用于本人身份核验，可在个人中心删除。请只在自己的设备上登记。</el-checkbox
     ><Camera v-if="consent && show" :busy="busy" @capture="save"
   /></el-dialog>
 </template>
 
 <style scoped>
+.photo-consent{height:auto;align-items:flex-start;white-space:normal;margin:10px 0 18px}
+.photo-consent :deep(.el-checkbox__label){line-height:1.65;white-space:normal}
+.photo-consent :deep(.el-checkbox__input){margin-top:4px}
 .activity-summary{display:flex;align-items:stretch;flex-wrap:wrap;margin-top:18px;gap:12px}
 .activity-summary button,.activity-summary div{flex:1 1 110px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:left;color:inherit}
 .activity-summary button{cursor:pointer}.activity-summary button:hover{border-color:var(--el-color-primary)}
 .activity-summary strong{font-size:26px;display:block;color:var(--el-color-primary);margin-bottom:6px}.activity-summary p{margin:3px 0;font-size:13px}
 
 .account-page{max-width:1080px;margin:auto}
-.identity{margin-top:16px;display:flex;align-items:center;gap:18px;padding:26px;background:linear-gradient(90deg,#162947ed,#1a315fc9 37%,#17284012),url('./bay.webp') center 56%/cover;border-radius:20px;min-height:155px;color:white}
-.identity h2{color:white;margin:0 0 8px;font-size:25px}
-.monogram{display:grid;place-items:center;border-radius:50%;width:68px;height:68px;background:#fff;color:#223455;font-size:28px;font-weight:700}
 .profile-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:18px;align-items:start}
 .profile-grid :deep(.panel){margin:0;min-width:0}
 .security{display:grid;gap:16px;min-width:0}
@@ -221,10 +238,13 @@ onDeactivated(() => {
 .daily nav button{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px;padding:0}
 .daily nav svg{width:18px;color:var(--el-color-primary)}
 .pref{display:grid;gap:9px;font-size:14px}
-@media(max-width:850px){.profile-grid{grid-template-columns:1fr}.identity{padding:18px;min-height:118px}.monogram{width:54px;height:54px}.security :deep(.el-button){margin:4px 5px 4px 0}}
+@media(max-width:850px){.profile-grid{grid-template-columns:1fr}.security :deep(.el-button){margin:4px 5px 4px 0}}
 </style>
 
 <style scoped>
+.photo-consent{height:auto;align-items:flex-start;white-space:normal;margin:10px 0 18px}
+.photo-consent :deep(.el-checkbox__label){line-height:1.65;white-space:normal}
+.photo-consent :deep(.el-checkbox__input){margin-top:4px}
 .identity+.seat-invite{margin-top:14px}
 .pref-fold{border-top:1px solid var(--line);margin-top:12px;padding:14px 0}
 .pref-fold summary{cursor:pointer;font-size:15px;font-weight:600}

@@ -85,6 +85,11 @@ final class Identity {
         }
         if(get){
             allow(!u.uid.isEmpty());
+            if(op.equals("card")){
+                allow(u.scope.isEmpty()&&u.uid.equals(u.effective)&&r.getHeader("X-Campus-Grant")==null);
+                allow(u.uid.equals(r.getParameter("account")));
+                return PersonalCard.read(c,u.uid);
+            }
             if(op.equals("me"))return Map.of("user",u.uid,"effective",u.effective,"role",u.role,"profile",rows(c,"SELECT display_name,personalized FROM identities WHERE uid=?",u.uid).get(0),"grants",rows(c,"SELECT gid,role_name,scope_id,expires FROM role_grants WHERE uid=? AND expires>?",u.uid,now()));
             if(op.equals("users")){allow(u.role.equals("system"));return rows(c,"SELECT uid,base_role,status FROM identities WHERE uid>? ORDER BY uid LIMIT 100",Objects.toString(r.getParameter("after"),""));}
             if(op.equals("grants")){allow(u.role.equals("system"));return rows(c,"SELECT gid,uid,role_name,scope_id,expires FROM role_grants WHERE uid=?",field(r,"user",32));}
@@ -216,10 +221,11 @@ final class Identity {
                 change(c,"UPDATE change_receipts SET student=? WHERE student=?",alias,u.uid);
                 change(c,"UPDATE audit_log SET actor=? WHERE actor=?",alias,u.uid);
                 change(c,"INSERT INTO graph_forget(uid) SELECT ? WHERE NOT EXISTS(SELECT 1 FROM graph_forget WHERE uid=?)",u.uid,u.uid);
+                change(c,"DELETE FROM account_picture WHERE uid=?",u.uid);
                 change(c,"UPDATE identities SET status='closed',display_name='已注销',personalized=0,recovery='',pw='' WHERE uid=?",u.uid);change(c,"DELETE FROM role_grants WHERE uid=?",u.uid);
             }
             change(c,"DELETE FROM login_sessions WHERE uid=?",u.uid);
-        }else if(op.equals("profile"))change(c,"UPDATE identities SET display_name=?,personalized=? WHERE uid=?",field(r,"display",80),"1".equals(r.getParameter("personalized"))?1:0,u.uid);
+        }else if(op.equals("profile"))return PersonalCard.save(c,r,u);
         else throw new IllegalArgumentException("未知操作");
         audit(c,r,u,op,target,"ok",summary);return Map.of("ok",true);
     }

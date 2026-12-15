@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { http, setToken, token } from './http'
 export type EventRow = {
+  sample_intro?:string
   public_catalog?:number
   id: number
   owner?: string
@@ -27,7 +28,7 @@ export type EventRow = {
   waiting: number
   capacity: number
 }
-export type Venue = { id: string; name: string }
+export type Venue = { id: string; name: string; seats?:number; availability?:string }
 export const roleNames: Record<string, string> = {
   student: '学生',
   club: '社团负责人',
@@ -39,6 +40,7 @@ export const roleNames: Record<string, string> = {
 export const useCampus = defineStore('campus', () => {
   const user = ref(''),
     name = ref(''),
+    avatar=ref(''),cardVersion=ref(-1),
     role = ref(''),
     events = ref<EventRow[]>([]),
     venues = ref<Venue[]>([]),
@@ -53,7 +55,8 @@ export const useCampus = defineStore('campus', () => {
   function clear() {
     if(user.value)sessionStorage.removeItem('zx:review:'+user.value+':'+role.value)
     epoch++
-    user.value = name.value = role.value = ''
+    user.value = name.value = role.value = avatar.value = ''
+    cardVersion.value=-1
     events.value = []
     venues.value = []
     reviews.value={}
@@ -77,6 +80,24 @@ export const useCampus = defineStore('campus', () => {
     name.value = data.profile?.display_name || data.user
     role.value = data.role
     grants.value = data.grants || []
+    if (!sessionStorage.getItem('zx-grant')) void refreshCard().catch(()=>{})
+  }
+  function updateCard(data:any,generation:number){
+    if(generation!==epoch||data.account!==user.value||data.revision<cardVersion.value)return
+    name.value=data.name
+    avatar.value=data.avatar?'data:image/jpeg;base64,'+data.avatar:''
+    cardVersion.value=data.revision
+  }
+  async function refreshCard(){
+    const generation=epoch
+    if(!user.value||sessionStorage.getItem('zx-grant'))return
+    const {data}=await http.get('/api/auth/card',{params:{account:user.value}})
+    updateCard(data,generation)
+  }
+  async function saveCard(display:string,revision:number,picture:string,avatar:string){
+    const generation=epoch
+    const {data}=await http.post('/api/auth/profile',new URLSearchParams({account:user.value,display,revision:String(revision),picture,avatar}))
+    updateCard(data,generation)
   }
   async function init() {
     if (!initial)
@@ -113,7 +134,7 @@ export const useCampus = defineStore('campus', () => {
         moves.value=s.data.moveTasks||[];changes.value=s.data.changes||[];updated.value=Number(s.data.updated)
         notices.value = s.data.notices || []
         tickets.value = s.data.mine || []
-        venues.value = b.data.venues || []
+        venues.value = s.data.venues || b.data.venues || []
       }
     } finally {
       if (gen === epoch) busy.value = false
@@ -141,7 +162,7 @@ export const useCampus = defineStore('campus', () => {
     catalog: computed(()=>events.value.filter(e=>Number(e.public_catalog)!==0)),
     reviews, synced,changes,updated,moves,
     user,
-    name,
+    name,avatar,cardVersion,refreshCard,saveCard,
     role,
     events,
     venues,

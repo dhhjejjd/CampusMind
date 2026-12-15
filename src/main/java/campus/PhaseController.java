@@ -94,7 +94,7 @@ class PhaseService {
         Api.allow(host(u,e));
         check(e.get("place").equals(input.venue()) && ((Number)e.get("revision")).intValue()==input.revision());
         check(!Set.of("ended","cancelled").contains(e.get("phase")));
-        check(count("SELECT COUNT(*) FROM campus_venues WHERE name=? AND id IN ('tdw-library','tdw-east','tdw-halls','tdw-south')",input.venue())==1);
+        check(count("SELECT COUNT(*) FROM campus_venues WHERE name=? AND id IN ('tdw-library','tdw-east','tdw-halls','tdw-south','tdw-artsci','tdw-yifu')",input.venue())==1);
         db.update("DELETE FROM event_room WHERE event_id=?",id);
         if(input.floor()>0)db.update("INSERT INTO event_room(event_id,venue,floor_no,room_name) VALUES(?,?,?,?)",id,input.venue(),input.floor(),input.room().strip());
         db.update("UPDATE events SET revision=revision+1 WHERE id=?",id);

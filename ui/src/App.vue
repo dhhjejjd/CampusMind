@@ -269,10 +269,12 @@ onUnmounted(() => window.removeEventListener('keydown', key))
               @click="inbox" /></el-badge
           ><button
             class="avatar"
-            :title="roleNames[s.role]"
+            :style="s.avatar?{padding:'0',overflow:'hidden',display:'flex',alignItems:'stretch'}:{}"
+            :title="s.name+' · '+roleNames[s.role]" aria-label="进入个人中心"
             @click="go('/profile')"
           >
-            {{ (s.name || s.user || '知').slice(0, 1) }}
+            <img v-if="s.avatar" :src="s.avatar" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">
+            <template v-else>{{ Array.from(s.name || s.user || '知')[0] }}</template>
           </button>
         </header>
         <div class="tabs">

@@ -17,7 +17,9 @@ const weekdays=['sun','mon','tue','wed','thu','fri','sat']
 const offset=28800, daySec=86400
 const midnight=(time:number)=>Math.floor((time+offset)/daySec)*daySec-offset
 const clock=/(凌晨|清晨|早上|上午|中午|下午|傍晚|晚上)?([0-9]{1,2}|[零〇一二两三四五六七八九十]{1,3})(?::(\d{1,2})(?::(\d{1,2}))?|[点时](?:钟|(半|一刻|三刻|[零〇一二两三四五六七八九十]{1,3}|\d{1,2})分?)?)/g
-const venue=/图书馆总馆|图书馆东馆|总馆|东馆|南教楼|体育馆|田径场|讲堂群|西北门|东门|北门|南门/g
+import {calendarPlaces} from './calendarImport'
+const venue=new RegExp([...calendarPlaces,'总馆','东馆','西北门','东门','北门','南门','逸夫楼']
+ .sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g')
 const themes=['羽毛球','讲座','阅读','摄影','音乐','志愿','运动','能源','检索','科技','社团']
 const uncertain='请核对准确时间，可写“明天 14:10 下课，17:30 前到体育馆”。'
 function numeric(raw:string){
@@ -147,7 +149,7 @@ export function parsePreciseIntent(text:string,now:number,previous?:PreciseInten
     return clarify('请只指定一段可安排的起止时间，额外的忙碌时段请另加手动日程。')
   if(/图书馆东馆|(?<!图书馆)东馆/.test(q))return clarify('图书馆东馆的步行入口尚未核实，无法可靠估时。请改用已核实的附近参考点。')
   const places:string[]=[]
-  q=q.replace(venue,name=>{places.push(name==='总馆'?'图书馆总馆':name);return '%'+(places.length-1)})
+  q=q.replace(venue,name=>{places.push(name==='总馆'?'图书馆总馆':name==='逸夫楼'?'逸夫实验楼':name);return '%'+(places.length-1)})
   if(/(?:从|由|离开|出发地(?:改为|改成|是)?)(?!%|@|出发地)(?:[一-龥]{1,8})(?:出发|下课|动身|启程)/.test(q))
     return clarify('未识别出发地点。请使用路网里的完整场馆名，例如南教楼。')
   if(/(?:赶到|回到|到达|到)(?!%|@|达)[一-龥]{1,10}(?:值班|上课|集合|开会)/.test(q))

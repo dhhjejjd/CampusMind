@@ -70,6 +70,28 @@ for name,i in [('体育馆',924350769),('南教楼',856247224),('讲堂群',9243
  poi=dict(name=name,id=i,pos=center,anchor=j if d<55 else None,gap=round(d))
  if note:poi['note']=note
  pois.append(poi)
-data=dict(source='https://api.openstreetmap.org/api/0.6/map.json?bbox=120.163,35.936,120.179,35.950',license='OpenStreetMap contributors ODbL 1.0',timestamp=raw['osm3s']['timestamp_osm_base'] if 'osm3s' in raw else raw.get('timestamp'),boundary=boundary,roads=roads,buildings=buildings,green=green,track=track,pois=pois,points={j:xy(j) for j in sorted(network)})
+# Additional reviewed buildings and pitches. Retain source geometry, never use legacy pins.
+extensions=json.loads((pathlib.Path(__file__).resolve().parents[1]/'ui/src/venueExtensions.json').read_text('utf8'))
+pitches=[]
+for item in extensions:
+ name=item['name']; identifiers=item['ways']; shapes=[]
+ for i in identifiers:
+  w=ways[i]; tags=w.get('tags',{}); pts=[xy(j) for j in w['nodes']]
+  require(allowed(tags) and len(pts)>=4 and pts[0]==pts[-1] and all(inside(p) for p in pts),
+          'Review closed outline or access for '+name)
+  if item['kind']=='pitch':
+   require(tags.get('sport')=='soccer' and tags.get('leisure')=='pitch' and tags.get('name')=='足球场',
+           'Review football pitch '+str(i))
+  else:
+   require(tags.get('name')==name and 'building' in tags,'Review building '+name)
+  shapes.append(pts)
+ vertices=[p for shape in shapes for p in shape[:-1]]
+ center=[round((min(v)+max(v))/2,2) for v in zip(*vertices)]
+ d,j=min((min(math.dist(xy(j),p) for p in vertices),j) for j in network)
+ require(j==item['anchor'] and d<40,'Review road reference for '+name)
+ pois.append(dict(name=name,id=identifiers[0],pos=center,anchor=j,gap=round(d),note=item['note']))
+ if item['kind']=='pitch':pitches.append(dict(id=identifiers[0],rings=shapes))
+ print(name,identifiers[0],round(d,1),j)
+data=dict(pitches=pitches,source='https://api.openstreetmap.org/api/0.6/map.json?bbox=120.163,35.936,120.179,35.950',license='OpenStreetMap contributors ODbL 1.0',timestamp=raw['osm3s']['timestamp_osm_base'] if 'osm3s' in raw else raw.get('timestamp'),boundary=boundary,roads=roads,buildings=buildings,green=green,track=track,pois=pois,points={j:xy(j) for j in sorted(network)})
 pathlib.Path('src/main/webapp/assets/upc-geo.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf8')
 print(len(roads),len(buildings))

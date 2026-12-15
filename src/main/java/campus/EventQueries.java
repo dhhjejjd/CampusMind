@@ -67,7 +67,17 @@ class EventQueries {
     public void state(int id,Identity.User principal,HttpServletRequest req,HttpServletResponse res)throws Exception{
         String who=principal.effective();
         try(var c=db.getConnection()){
-            allow(!who.isEmpty());var data=new LinkedHashMap<String,Object>();data.put("venues",rows(c,"SELECT id,name FROM campus_venues ORDER BY name"));data.put("events",rows(c,"SELECT e.*,(SELECT r.floor_no FROM event_room r WHERE r.event_id=e.id AND r.venue=e.place) floor_no,(SELECT r.room_name FROM event_room r WHERE r.event_id=e.id AND r.venue=e.place) room_name, CASE WHEN "+PublicCatalog.VISIBLE+" THEN 1 ELSE 0 END public_catalog, COALESCE((SELECT register_at FROM attendance_rule WHERE event_id=e.id),0) register_at, (SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state IN ('booked','in')) booked,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='offered') offered,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='in') arrived,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='waiting') waiting FROM events e WHERE phase='live' OR ?='admin' OR owner=? OR EXISTS(SELECT 1 FROM tickets t WHERE t.event_id=e.id AND t.student=?) ORDER BY id",Accounts.role(who),who,who));if(principal.role().equals("gate")){
+            allow(!who.isEmpty());var data=new LinkedHashMap<String,Object>();data.put("venues",rows(c,"SELECT id,name,seats,availability FROM campus_venues ORDER BY name"));data.put("events",rows(c,"SELECT e.*,(SELECT r.floor_no FROM event_room r WHERE r.event_id=e.id AND r.venue=e.place) floor_no,(SELECT r.room_name FROM event_room r WHERE r.event_id=e.id AND r.venue=e.place) room_name, CASE WHEN "+PublicCatalog.VISIBLE+" THEN 1 ELSE 0 END public_catalog, COALESCE((SELECT register_at FROM attendance_rule WHERE event_id=e.id),0) register_at, (SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state IN ('booked','in')) booked,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='offered') offered,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='in') arrived,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='waiting') waiting FROM events e WHERE phase='live' OR ?='admin' OR owner=? OR EXISTS(SELECT 1 FROM tickets t WHERE t.event_id=e.id AND t.student=?) ORDER BY id",Accounts.role(who),who,who));
+            if(Api.LOCAL&&!rows(c,"SELECT 1 FROM information_schema.tables WHERE table_name='sample183'").isEmpty()){
+                var guide=new HashMap<Integer,Map<String,Object>>();
+                for(var row:rows(c,"SELECT event_id,title,intro FROM sample183"))
+                    guide.put(((Number)row.get("event_id")).intValue(),row);
+                for(var event:(List<Map<String,Object>>)data.get("events")){
+                    var sample=guide.get(((Number)event.get("id")).intValue());
+                    if(sample!=null&&sample.get("title").equals(event.get("title")))event.put("sample_intro",sample.get("intro"));
+                }
+            }
+            if(principal.role().equals("gate")){
               var accessible=new ArrayList<Map<String,Object>>();
               for(var e:(List<Map<String,Object>>)data.get("events"))if(Attendance.worker(principal,e)){
                 var rule=Attendance.rule(c,e);

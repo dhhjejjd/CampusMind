@@ -26,6 +26,20 @@ const bounds=computed(()=>{
  const xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1])
  return [Math.min(...xs)-150,Math.min(...ys)-150,Math.max(...xs)-Math.min(...xs)+300,Math.max(...ys)-Math.min(...ys)+300].join(' ')
 })
+// Displace only the caption, never the mapped feature or route anchor.
+const captions=computed(()=>{
+ const taken:{x:number,y:number,w:number}[]=[]
+ const offsets:XY[]=[[0,0],[0,-60],[0,60],[-72,0],[72,0],[0,-120],[0,120]]
+ const scale=route.value ? .48 : pin.value ? .7 : 1
+ return (geo.value?.pois??[]).map(v=>{
+  const w=(v.name.length>3?106:70)*scale
+  const [dx,dy]=offsets.find(([a,b])=>!taken.some(r=>
+    Math.abs(r.x-v.pos[0]-a)<r.w+w+4&&Math.abs(r.y-v.pos[1]-b)<56*scale+3
+  ))??offsets[0]
+  taken.push({x:v.pos[0]+dx,y:v.pos[1]+dy,w})
+  return {v,dx,dy,scale}
+ })
+})
 const line=(pts:XY[])=>'M'+pts.join('L')
 const roads=computed(()=>geo.value?.roads.map(([a,b])=>line([geo.value!.points[a],geo.value!.points[b]])).join(''))
 const controller=new AbortController()
@@ -65,12 +79,16 @@ onBeforeUnmount(()=>controller.abort())
    <path :d="line(geo.boundary)" fill="#cbdcc7" stroke="#94b896" stroke-width="4"/>
    <path v-for="(a,i) in geo.green" :key="'g'+i" :d="line(a)" fill="#93c6a8"/>
    <path v-if="geo.track" class="track" :d="line(geo.track.outer)+'Z'+line(geo.track.inner)+'Z'" fill-rule="evenodd" :fill="focus==='田径场'?'#de7138':'#b95745'"/>
+   <g v-for="group in geo.pitches" :key="group.id" :fill="pin?.id===group.id?'#e68743':'#54966c'" stroke="#f4faf7" stroke-width="1">
+    <path v-for="(ring,i) in group.rings" :key="i" :d="line(ring)"/>
+   </g>
    <path :d="roads" stroke="#fffdf3" stroke-width="6" fill="none"/>
    <path class="footprint" v-for="[id,pts] in geo.buildings" :key="id" :d="line(pts)" :fill="id===pin?.id?'#e68743':'#f7f2e8'" stroke="#adb3ac" stroke-width="3"/>
    <polyline v-if="route" :points="route.path.join(' ')" stroke="#404ac7" stroke-width="10" stroke-linecap="round" fill="none"/>
    <template v-if="route"><circle v-for="(pt,i) in [route.path[0],route.path.at(-1)!]" :key="'pin'+i" :cx="pt[0]" :cy="pt[1]" r="9" :fill="i?'#b34a25':'#203348'" stroke="white" stroke-width="3"/></template>
-   <g v-for="v in geo.pois" :key="v.name" :transform="'translate('+v.pos.join(' ')+')'" tabindex="0" role="button" :aria-label="v.name" @click="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
-    <g :transform="route?'translate(0,-26) scale(.48)':pin?'scale(.7)':'scale(1)'"><rect :x="v.name.length>3?-106:-70" y="-28" :width="v.name.length>3?212:140" height="56" rx="12" :fill="v.name===focus?'#4448ad':'#203348'"/>
+   <g v-for="{v,dx,dy,scale} in captions" :key="v.name" :transform="'translate('+v.pos.join(' ')+')'" tabindex="0" role="button" :aria-label="v.name" @click="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
+    <line v-if="dx||dy" x1="0" y1="0" :x2="dx" :y2="dy" stroke="#203348" stroke-width="3"/>
+    <g :transform="'translate('+dx+','+(dy-(route?26:0))+') scale('+scale+')'"><rect :x="v.name.length>3?-106:-70" y="-28" :width="v.name.length>3?212:140" height="56" rx="12" :fill="v.name===focus?'#4448ad':'#203348'"/>
     <text text-anchor="middle" y="12" fill="white" font-size="33">{{v.name}}</text></g>
    </g>
   </svg>
@@ -78,7 +96,7 @@ onBeforeUnmount(()=>controller.abort())
   <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转':'上北下南'}}</small>
   <p v-if="pin?.note" class="place-note">{{pin.note}}</p>
   <p v-if="focus&&!pin">「{{focus}}」尚未确认对应建筑，暂不提供定位。</p>
-  <label v-if="focus&&focus!=='田径场'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in 3" :key="i" :value="i">{{i}} 楼</option></select></label>
+  <label v-if="focus&&focus!=='田径场'&&focus!=='游泳馆'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in 3" :key="i" :value="i">{{i}} 楼</option></select></label>
   <p v-if="focus&&!rows.length">暂无符合条件的活动</p>
   <div v-if="focus" class="matches"><button v-for="e in rows" :key="e.id" @click="emit('open',e.id)">{{e.title}} {{e.room_name}} · 已签到 {{e.arrived}} 人 ›</button></div>
   <details ref="navigation">

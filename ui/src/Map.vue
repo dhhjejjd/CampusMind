@@ -13,6 +13,7 @@ onDeactivated(()=>{active.value=false;clearInterval(timer)})
 const places=computed(()=>[...new Set(s.venues.map(v=>v.name).concat(s.catalog.map(e=>e.place)))].filter(Boolean))
 const events=computed(()=>s.catalog.filter(e=>e.phase==='live'&&e.ends>now.value).sort((a,b)=>a.starts-b.starts))
 const choices=computed(()=>places.value.filter(name=>name.includes(query.value.trim())||events.value.some(e=>e.place===name&&e.title.includes(query.value.trim()))))
+const selected=computed(()=>s.venues.find(v=>v.name===focus.value))
 function select(place:string){
  focus.value=place
  router.replace({path:'/map',query:place?{venue:place}:{}})
@@ -41,11 +42,15 @@ async function plan(){
  </aside>
  <section>
   <div class="line"><h2>{{focus||'唐岛湾校区'}}</h2><button v-if="view?.canRoute" @click="plan">规划步行路线</button></div>
+  <button v-if="s.role==='club'&&selected?.availability==='open'" class="host-here" @click="router.push({path:'/events',query:{create:'1',venue:focus}})">在{{focus}}发起活动 <span>上限 {{selected.seats}} 人 ›</span></button>
+  <p v-else-if="selected?.availability==='maintenance'">此处暂不接受新活动。</p>
   <CampusMap v-if="active" ref="view" :initial-three="r.query.view==='3d'" :initial-avoid="r.query.avoid==='1'" :focus="focus" :events="events" @select="select" @open="router.push('/events?id='+$event)"/>
  </section>
 </div>
 </template>
 <style scoped>
+section .host-here{background:var(--el-fill-color-light);color:var(--el-color-primary);font-size:14px;flex-wrap:wrap}
+section .host-here span{color:var(--muted)}
 .map-title.pagetitle{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .map-title h1{white-space:nowrap;margin:0}
 .map-title :deep(.el-button){width:auto;flex:none}

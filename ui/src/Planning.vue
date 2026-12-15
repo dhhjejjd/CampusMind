@@ -244,7 +244,7 @@ const dragging = ref<any>(),
     })
 const roomDialog=ref(false),roomFloor=ref(0),roomName=ref(''),roomSaving=ref(false)
 const roomEvent=ref<{id:number,venue:string,revision:number}>()
-const indoor=computed(()=>s.venues.some(v=>v.name===event.value?.place&&['tdw-library','tdw-east','tdw-halls','tdw-south'].includes(v.id)))
+const indoor=computed(()=>s.venues.some(v=>v.name===event.value?.place&&['tdw-library','tdw-east','tdw-halls','tdw-south','tdw-artsci','tdw-yifu'].includes(v.id)))
 function editRoom(){const e=event.value;if(!e)return;roomEvent.value={id:e.id,venue:e.place,revision:e.revision};roomFloor.value=e.floor_no||0;roomName.value=e.room_name||'';roomDialog.value=true}
 async function saveRoom(){if(!roomEvent.value||roomSaving.value)return;roomSaving.value=true
 try{const {id,venue,revision}=roomEvent.value;await http.put('/api/v2/events/'+id+'/room',{venue,revision,floor:roomFloor.value,room:roomFloor.value?roomName.value.trim():''});roomDialog.value=false;await s.load();ElMessage.success('活动楼层已更新')}finally{roomSaving.value=false}}

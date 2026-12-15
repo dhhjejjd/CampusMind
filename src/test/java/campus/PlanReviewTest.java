@@ -95,8 +95,15 @@ class PlanReviewTest {
                 if(paths.meters(from,to,false)>=0)ordinary++;
                 if(paths.meters(from,to,true)>=0)stepFree++;
             }
-        assertEquals(72,ordinary);
-        assertEquals(56,stepFree);
+        int n=graph.path("pois").size();
+        assertTrue(n>=13,"keep all previously verified locations");
+        assertEquals(n*(n-1),ordinary);
+        // Only the sports hall remains disconnected when stairs are excluded.
+        assertEquals((n-1)*(n-2),stepFree);
+        for(var point:graph.path("pois")){
+            var name=point.path("name").asText();
+            if(!name.equals("体育馆"))assertEquals(-1,paths.meters(name,"体育馆",true));
+        }
         var a=new PlanReview.Stop(1,"A","体育馆",55000,57590); // 23:59:50 in Shanghai
         var b=new PlanReview.Stop(2,"B","图书馆东馆",71989,75000);
         assertTrue(PlanReview.transfer(a,b,0,false,paths).contains("待核实"));

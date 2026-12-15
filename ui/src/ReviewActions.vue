@@ -24,13 +24,15 @@ const local = (t: number) =>
   new Date(t * 1000 + 28800000).toISOString().slice(0, 19)
 const epoch = (v: string) => Date.parse(v + '+08:00') / 1000
 const attempted = ref(false)
+const site=computed(()=>s.venues.find(v=>v.name===draft.value.place))
+const capacityWarning=computed(()=>site.value?.seats&&draft.value.capacity>site.value.seats?'这里最多可报 '+site.value.seats+' 人，请调整名额或换个地点。':'')
 const errors = computed(() => {
   const d = draft.value
   return {
     title: d.title.trim() ? '' : '请填写活动名称',
-    place: d.place ? '' : '请选择场馆',
+    place: !site.value?'请选择场馆':site.value.availability==='maintenance'?'该场馆暂不可用，请换个地点':'',
     capacity:
-      Number.isInteger(d.capacity) && d.capacity > 0 ? '' : '请填写正整数名额',
+      Number.isInteger(d.capacity) && d.capacity > 0 ? capacityWarning.value : '请填写正整数名额',
     time:
       !d.starts || !d.ends || !d.deadline
         ? '请补全时间'
@@ -90,7 +92,14 @@ function begin() {
     ends: local(e?.ends ?? t + 3600),
     deadline: local(e?.deadline ?? t),
   }
-  if(!e&&checkpoint.value)draft.value={...checkpoint.value}
+  const requested=!e&&route.path==='/events'&&route.query.create==='1'?s.venues.find(v=>v.name===route.query.venue&&v.availability==='open'):undefined
+  if(!e&&checkpoint.value){
+   draft.value={...checkpoint.value}
+   if(requested&&requested.name!==draft.value.place)ElMessage.info('已保留上次草稿。若要换场，请在场馆栏重新选择。')
+  }else if(requested){
+   draft.value.place=requested.name
+   draft.value.capacity=Math.min(30,requested.seats??30)
+  }
   editing.value = true
 }
 const extracted=ref(false)
@@ -262,11 +271,12 @@ watch(()=>route.fullPath,()=>{
           placeholder="请输入活动名称"
       /></el-form-item>
       <div class="venue-line"><el-form-item label="场馆" :error="attempted ? errors.place : ''"
-        ><el-select v-model="draft.place" placeholder="选择场馆"
+        ><el-select v-model="draft.place" filterable placeholder="选择场馆"
           ><el-option
             v-for="v in s.venues"
             :key="v.id"
             :label="v.name"
+            :disabled="v.availability==='maintenance'"
             :value="v.name" /></el-select
       ></el-form-item>
       <el-form-item label="人数上限" :error="attempted ? errors.capacity : ''"
@@ -276,6 +286,10 @@ watch(()=>route.fullPath,()=>{
           :max="10000"
           :precision="0"
       /></el-form-item>
+      </div>
+      <div v-if="site" class="site-tip" role="status">
+        <span>{{site.availability==='maintenance'?'暂不可用':capacityWarning|| (site.seats?'此处报名上限 '+site.seats+' 人，实际使用请向场馆确认。':'实际使用请向场馆确认。')}}</span>
+        <el-button v-if="capacityWarning" plain size="small" @click="draft.capacity=site.seats!">改为 {{site.seats}} 人</el-button>
       </div>
       </div>
       <div v-show="step===1">
@@ -381,6 +395,7 @@ input {
 </style>
 
 <style scoped>
+.site-tip{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--muted);line-height:1.6}
 .apply-steps{display:flex;list-style:none;padding:0;gap:6px;margin:0 0 20px}
 .apply-steps li{flex:1;display:flex;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:14px;border-bottom:2px solid var(--line);padding:10px 0}
 .apply-steps b{display:grid;place-items:center;border-radius:50%;width:22px;height:22px;background:var(--el-fill-color)}

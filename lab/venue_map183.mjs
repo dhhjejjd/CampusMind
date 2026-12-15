@@ -1,0 +1,73 @@
+// Only synthetic data, only mocked browser requests. No listening server.
+import {build} from 'vite'
+import vue from '@vitejs/plugin-vue'
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+const entry=path.resolve('ui/src/fixture183.js')
+const bundle=await build({configFile:false,logLevel:'warn',define:{'process.env.NODE_ENV':'"production"'},
+ plugins:[vue(),{name:'offline-fixture',enforce:'pre',resolveId(id){if([entry,'./store','./http'].includes(id))return id},load(id){
+ if(id==='./store')return 'export const useCampus=()=>window.mock'
+ if(id==='./http')return 'export const http={},form=()=>{throw Error("No writes")}'
+ if(id===entry)return `
+ import {createApp,h,KeepAlive} from 'vue'
+ import {createRouter,createMemoryHistory,RouterView} from 'vue-router'
+ import MapPage from './Map.vue'
+ import Edit from './ReviewActions.vue'
+ import places from './venueExtensions.json'
+ import ElementPlus from 'element-plus'
+ import 'element-plus/dist/index.css'
+ const router=createRouter({history:createMemoryHistory(),routes:[{path:'/map',component:MapPage},{path:'/events',component:Edit}]})
+ window.mock={role:'club',user:'club',catalog:[],venues:places.map(v=>({...v,availability:'open'})),synced:Date.now()-performance.now()}
+
+ createApp({render(){return h(RouterView,null,{default:({Component})=>Component?h(KeepAlive,null,()=>Component):null})}}).use(ElementPlus).use(router).mount('#app')
+ router.push('/map')
+ `}}],
+ build:{write:false,cssCodeSplit:false,lib:{entry,name:'Offline',formats:['iife']}}})
+const assets=[bundle].flat()[0].output
+const html='<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+assets.find(e=>e.fileName.endsWith('.css')).source+'*{box-sizing:border-box}body{font:16px system-ui;margin:12px;color:#1f2638;--muted:#48546a;--line:#d8d9e4;--el-color-primary:#5146e5;--el-color-primary-light-9:#eeedff;--surface:white;--soft:#f2f3f8;--el-color-danger:#aa3300}</style><div class="business" id="app"></div><script src="/fixture.js"></script></html>'
+const out=process.env.OUT183||'work/next183'
+fs.mkdirSync(out,{recursive:true})
+const b=await chromium.launch({args:['--enable-unsafe-swiftshader'],...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})})
+try{
+for(const width of [1366,390]){
+ const p=await b.newPage({viewport:{width,height:900},serviceWorkers:'block'})
+ p.on('pageerror',e=>console.error(e.message))
+ p.setDefaultTimeout(7500)
+ await p.route('**/*',r=>{
+  const file=new URL(r.request().url()).pathname
+  if(file==='/')return r.fulfill({contentType:'text/html',body:html})
+  if(file==='/fixture.js')return r.fulfill({contentType:'text/javascript',body:assets.find(x=>x.type==='chunk').code})
+  if(file==='/assets/upc-geo.json')return r.fulfill({contentType:'application/json',body:fs.readFileSync('src/main/webapp/assets/upc-geo.json')})
+  return r.abort()
+ })
+ await p.goto('http://fixture.invalid/')
+
+ await p.locator('.space').waitFor()
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+ const boxes=await p.locator('.space g[role=button] rect').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON()))
+ assert.equal(boxes.length,13)
+ for(const [i,a] of boxes.entries())for(const b of boxes.slice(i+1))assert.ok(a.left>=b.right||a.right<=b.left||a.bottom<=b.top||a.top>=b.bottom)
+ await p.screenshot({path:out+'/overview-'+width+'.png'})
+ const name=width===1366?'文理楼':'五人制足球场',seats=width===1366?24:10
+ await p.getByRole('navigation').getByText(name,{exact:true}).click()
+ await p.locator('.place-note').first().waitFor()
+ await p.getByText('3D 校园').click()
+ await p.locator('.space canvas').waitFor()
+ await p.waitForTimeout(550)
+ await p.screenshot({path:out+'/mapped-'+width+'.png'})
+ await p.locator('.host-here').click()
+ const dialog=p.getByRole('dialog')
+ await dialog.getByText('此处报名上限',{exact:false}).waitFor()
+ assert.ok((await dialog.innerText()).includes(name))
+ assert.equal(Number(await dialog.getByRole('spinbutton').inputValue()),seats)
+ await dialog.getByRole('spinbutton').fill('38')
+ await dialog.getByRole('spinbutton').blur()
+ await dialog.getByText('改为 '+seats+' 人').click()
+ assert.equal(Number(await dialog.getByRole('spinbutton').inputValue()),seats)
+ await p.screenshot({path:out+'/prefill-'+width+'.png'})
+ console.log('PASS synthetic club map, 3D scene, prefilled place, capacity correction',width)
+ await p.close()
+}
+}finally{await b.close()}

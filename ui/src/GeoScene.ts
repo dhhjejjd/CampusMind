@@ -19,22 +19,35 @@ export function draw(el:HTMLElement,g:Geo,path:XY[],focus:string,select:(name:st
  scene.add(new T.HemisphereLight(0xffffff,0xb3b9b9,2))
  const sun=new T.DirectionalLight(0xfff2d5,2);sun.position.set(-500,800,600);scene.add(sun)
  const shape=(pts:XY[])=>new T.Shape(pts.map(([x,y])=>new T.Vector2(x,-y)))
- function meshes(parts:T.BufferGeometry[],color:number){
+ const models:T.Mesh[]=[]
+ const sites=new Map(g.pois.map(p=>[p.id,p.name]))
+ function meshes(parts:T.BufferGeometry[],color:number,owners?:number[]){
   if(!parts.length)return
   const merged=mergeGeometries(parts)
+  const mesh=new T.Mesh(merged,new T.MeshStandardMaterial({color,side:T.DoubleSide}))
+  if(owners){
+   // mergeGeometries retains triangle order. Preserve picking without one draw per building.
+   let end=0
+   mesh.userData.ranges=parts.map((part,i)=>({end:end+=(part.index?.count??part.attributes.position.count)/3,id:owners[i]}))
+   models.push(mesh)
+  }
   parts.forEach(p=>p.dispose())
-  scene.add(new T.Mesh(merged,new T.MeshStandardMaterial({color,side:T.DoubleSide})))
+  scene.add(mesh)
  }
  meshes([new T.ShapeGeometry(shape(g.boundary)).rotateX(-Math.PI/2)],0xbcd5b7)
  meshes(g.green.map(p=>new T.ShapeGeometry(shape(p)).rotateX(-Math.PI/2).translate(0,.35,0)),0x79b793)
  if(g.track){
   const ring=shape(g.track.outer)
   ring.holes.push(new T.Path(g.track.inner.map(([x,y])=>new T.Vector2(x,-y))))
-  meshes([new T.ShapeGeometry(ring).rotateX(-Math.PI/2).translate(0,.52,0)],focus==='田径场'?0xe67d3b:0xb95745)
+  meshes([new T.ShapeGeometry(ring).rotateX(-Math.PI/2).translate(0,.52,0)],focus==='田径场'?0xe67d3b:0xb95745,[g.pois.find(p=>p.name==='田径场')?.id??0])
  }
  const id=g.pois.find(p=>p.name===focus)?.id
+ for(const group of g.pitches??[]){
+  meshes(group.rings.map(pts=>new T.ShapeGeometry(shape(pts)).rotateX(-Math.PI/2).translate(0,.5,0)),id===group.id?0xe68743:0x54966c,group.rings.map(()=>group.id))
+ }
  for(const selected of [false,true]){
-  meshes(g.buildings.filter(([i])=>(i===id)===selected).map(([,pts,n])=>new T.ExtrudeGeometry(shape(pts),{depth:n?n*3.5:11,bevelEnabled:false}).rotateX(-Math.PI/2)),selected?0xe87b34:0xe7e3d7)
+  const parts=g.buildings.filter(([i])=>(i===id)===selected)
+  meshes(parts.map(([,pts,n])=>new T.ExtrudeGeometry(shape(pts),{depth:n?n*3.5:11,bevelEnabled:false}).rotateX(-Math.PI/2)),selected?0xe87b34:0xe7e3d7,parts.map(([i])=>i))
  }
  const strip=([a,b]:[XY,XY],width:number,h:number)=>{
   const dx=b[0]-a[0],dy=b[1]-a[1]
@@ -69,17 +82,29 @@ export function draw(el:HTMLElement,g:Geo,path:XY[],focus:string,select:(name:st
   const rect=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster()
   ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
   const hit=ray.intersectObjects(labels.filter(label=>label.visible))[0]
-  if(hit)select(hit.object.name)
+  if(hit)return select(hit.object.name)
+  const surface=ray.intersectObjects(models,false)[0]
+  if(surface?.faceIndex==null)return
+  const face=surface.faceIndex
+  const range=surface.object.userData.ranges.find((part:{end:number})=>face<part.end)
+  const name=range&&sites.get(range.id)
+  if(name)select(name)
  }
+ // Prefer the selected place, hide collisions while zoomed out. Geometry remains clickable.
+ labels.sort((a,b)=>Number(b.name===focus)-Number(a.name===focus))
  const projected=new T.Vector3()
  const render=()=>{
   camera.updateMatrixWorld()
+  const reserved:{x:number,y:number,w:number,h:number}[]=[]
   for(const label of labels){
    const width=label.position.distanceTo(camera.position)*.105
    label.scale.set(width,width*.3,1)
    projected.copy(label.position).project(camera)
    const halfHeight=width/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.max(.01,-label.position.clone().applyMatrix4(camera.matrixWorldInverse).z))
-   label.visible=projected.z<1&&Math.abs(projected.x)+halfHeight/camera.aspect<1&&Math.abs(projected.y)+halfHeight*.3<1
+   const w=halfHeight/camera.aspect,h=halfHeight*.3
+   label.visible=projected.z>=-1&&projected.z<1&&Math.abs(projected.x)+w<1&&Math.abs(projected.y)+h<1&&
+     !reserved.some(r=>Math.abs(r.x-projected.x)<r.w+w+.006&&Math.abs(r.y-projected.y)<r.h+h+.006)
+   if(label.visible)reserved.push({x:projected.x,y:projected.y,w,h})
   }
   renderer.render(scene,camera)
  }

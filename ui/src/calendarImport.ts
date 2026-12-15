@@ -1,8 +1,9 @@
 /** Local-only reader. Never return titles, text, participants, UIDs, URLs or arbitrary locations. */
+import venueExtensions from './venueExtensions.json'
 export type CalendarSlot = {starts:number; ends:number; place?:string; source:'ics'|'manual'}
 export const MAX_SLOTS=500
 export const MAX_ICS_BYTES=1024*1024
-export const calendarPlaces:readonly string[] = Object.freeze(['体育馆','田径场','图书馆总馆','图书馆东馆','讲堂群','南教楼'])
+export const calendarPlaces:readonly string[] = Object.freeze(['体育馆','田径场','图书馆总馆','图书馆东馆','讲堂群','南教楼',...venueExtensions.map(v=>v.name)])
 const day=86400,zone=8*3600
 const minTime=Date.UTC(1992,0,1)/1000-zone,maxTime=Date.UTC(2100,0,1)/1000-zone
 function requireValid(ok:unknown,reason:string):asserts ok {
@@ -131,7 +132,7 @@ function expand(fields:Entry,notes:Set<string>){
  if(start.kind==='local')notes.add('无时区的时间按北京时间解释。')
  const rawPlace=one('LOCATION')?.value.trim()
  const place=rawPlace&&calendarPlaces.includes(rawPlace)?rawPlace:undefined
- if(!place)notes.add('地点缺失或不在六处校内场馆内，仅保留时段，通勤路线待核实。')
+ if(!place)notes.add('未找到对应的校内场馆，仅保留时段，通勤路线待核实。')
  const times=recurrence(start,one('RRULE'))
  const excluded=new Set<number>()
  for(const f of fields.get('EXDATE')||[])for(const value of f.value.split(',')){

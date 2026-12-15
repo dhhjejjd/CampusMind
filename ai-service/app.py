@@ -180,6 +180,13 @@ def graph(q:str="",mode:Literal["local","global","hybrid"]="hybrid",uid=Depends(
         links.append({"source":pair[0],"target":pair[1],"label":edge["relation"],"chunk":edge["chunk"]})
     return {**result,"nodes":list(nodes.values()),"links":links}
 
+@app.get("/internal/face-ready")
+def face_ready():
+    if PORTABLE:
+        return {"ready":False}
+    import face
+    return {"ready":face.configured()}
+
 @app.get("/users/{uid}/face")
 def face_status(uid=Depends(owner)):
     if PORTABLE:return {"enabled":False,"enrolled":False,"available":False}

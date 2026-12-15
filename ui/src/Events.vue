@@ -566,7 +566,7 @@ function calendar() {
           </span>
         </template><template v-else>
         <span class="session-heading"><b>{{e.title}}</b><small :class="{offered:ticket(e)?.state==='offered',closed:terminal(e)}">{{state(e)}}</small></span>
-        <span>{{e.place}}<template v-if="!wallet"> · {{date(e.starts)}}</template></span>
+        <span><template v-if="e.sample_intro">体验活动 · </template>{{e.place}}<template v-if="!wallet"> · {{date(e.starts)}}</template></span>
         <EventCover v-if="!wallet && !gate && !queue && !listMode" :id="e.id" :version="versions[e.id]" wide />
         <span v-if="s.role==='student'&&!wallet && available(e)&&!ticket(e)&&!full(e)" class="places">余 {{Math.max(0,e.capacity-Number(e.booked)-Number(e.offered||0))}} 席</span>
         <span v-if="gate">累计签到 {{e.arrived}} 人 · {{e.entrance}} · 核验 {{date(e.gate_start!)}} 至 {{date(e.gate_stop!)}}</span>
@@ -626,6 +626,11 @@ function calendar() {
         <span class="tag">{{state(current)}}</span>
         <h1>{{current.title}}</h1>
       </header>
+      <section v-if="current.sample_intro" class="sample-intro">
+        <strong>活动安排</strong>
+        <p>{{current.sample_intro}}</p>
+        <small>体验活动 · 可在这里练习报名，不代表学校实际安排。</small>
+      </section>
       <el-alert v-if="s.role==='student'&&clashes.length" type="warning" :closable="false" :title="'与已有日程重叠 · '+clashes.map(e=>e.title).join('、')"/>
       <div v-if="s.role==='student'" class="cover-slot"><el-skeleton v-if="!art.ready.value" animated :rows="3"/><EventCover v-else :id="current.id" :version="versions[current.id]" wide/></div>
 
@@ -849,4 +854,8 @@ function calendar() {
 .gate-brief h3,.gate-brief p:last-child{margin:0}
 .gate-brief strong{font-size:19px;color:var(--el-color-primary)}
 .gate-brief p:last-child{margin-top:10px}
+</style>
+
+<style scoped>
+.sample-intro{margin:10px 0 20px;line-height:1.75}.sample-intro p{margin:4px 0;font-size:15px}.sample-intro small{color:var(--muted)}
 </style>

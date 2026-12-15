@@ -77,24 +77,82 @@ class AiController {
     private final ObjectProvider<RedissonClient> redis;
     AiController(AiGateway ai,ObjectProvider<RedissonClient> redis){this.ai=ai;this.redis=redis;}
     static final String SCOPE="[A-Za-z0-9_-]{1,48}";
+    private boolean available()throws Exception{
+        if(Api.LOCAL||redis.getIfAvailable()==null)return false;
+        var r=ai.send("GET","/internal/face-ready",null,null,null);
+        return r.getStatusCode().is2xxSuccessful()&&Api.json.readTree(r.getBody()).path("ready").asBoolean(false);
+    }
+    private void requireFace()throws Exception{
+        if(!available())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"刷脸登录暂时不可用");
+    }
+    private static void personal(Identity.User u){Api.allow(u!=null&&u.scope().isEmpty()&&u.uid().equals(u.effective()));}
+    private static String activeHash(java.sql.Connection c,String uid)throws Exception{
+        var a=Api.rows(c,"SELECT pw FROM identities WHERE uid=? AND status='active' FOR UPDATE",uid);
+        Api.allow(a.size()==1);
+        return (String)a.get(0).get("pw");
+    }
     @PostMapping("/api/face/register")
     ResponseEntity<byte[]> register(@AuthenticationPrincipal Identity.User user,HttpServletRequest r)throws Exception{
-        return ai.send("POST",AiGateway.prefix(user)+"/face/enroll",AiGateway.bytes(r,3*1024*1024),r.getHeader("Authorization"),r.getHeader("X-Consent"));
+        personal(user);
+        String device=r.getHeader("X-Face-Device");
+        FaceDevice.parse(device);
+        Api.allow("face-enrollment-v1".equals(r.getHeader("X-Consent")));
+        requireFace();
+        String hash;
+        try(var c=Api.db("primary")){
+            c.setAutoCommit(false);
+            Identity.limit(c,"face-setup:"+user.uid());c.commit();
+            hash=activeHash(c,user.uid());c.commit();
+        }
+        String verify=r.getHeader("X-Setup-Proof");
+        Api.allow(verify!=null&&verify.length()<=1024&&Identity.matches(
+            new String(Base64.getDecoder().decode(verify),java.nio.charset.StandardCharsets.UTF_8),hash));
+        var response=ai.send("POST",AiGateway.prefix(user)+"/face/enroll",AiGateway.bytes(r,3*1024*1024),r.getHeader("Authorization"),r.getHeader("X-Consent"));
+        if(response.getStatusCode().is2xxSuccessful()&&Api.json.readTree(response.getBody()).path("enrolled").asBoolean(false)){
+            try(var c=Api.db("primary")){
+                c.setAutoCommit(false);
+                Api.allow(hash.equals(activeHash(c,user.uid())));
+                FaceDevice.bind(c,user.uid(),device,hash,Workflow.now());
+                Identity.audit(c,r,user,"face-enroll",user.uid(),"ok","本人登记刷脸登录");c.commit();
+            }
+        }
+        return response;
     }
     @RequestMapping(path="/api/face/manage",method={RequestMethod.GET,RequestMethod.DELETE})
     ResponseEntity<byte[]> manage(@AuthenticationPrincipal Identity.User user,HttpServletRequest r)throws Exception{
+        personal(user);
+        if(r.getMethod().equals("DELETE")){
+            try(var c=Api.db("primary")){
+                c.setAutoCommit(false);
+                activeHash(c,user.uid());FaceDevice.clear(c,user.uid());
+                Identity.audit(c,r,user,"face-revoke",user.uid(),"ok","停止刷脸登录");c.commit();
+            }
+        }
         return ai.send(r.getMethod(),AiGateway.prefix(user)+"/face",null,r.getHeader("Authorization"),null);
     }
-    @PostMapping("/api/face/login")
-    Result<?> login(@RequestHeader("X-Campus-User") @Pattern(regexp="[A-Za-z0-9_-]{2,32}") String uid,
-        @RequestHeader("X-Campus-Password") @Size(min=1,max=128) String password,HttpServletRequest r)throws Exception{
-        byte[] photo=AiGateway.bytes(r,3*1024*1024);
-        String hash;
+    @PostMapping("/api/face/prepare")
+    Map<String,Object> prepare(HttpServletRequest r)throws Exception{
+        if(!available())return Map.of("state","unavailable");
+        String device=r.getHeader("X-Face-Device");
+        if(device==null)return Map.of("state","setup");
         try(var c=Api.db("primary")){
-            c.setAutoCommit(false);Identity.limit(c,"facelogin:"+r.getRemoteAddr());Identity.limit(c,"facelogin:"+uid);c.commit();
-            var rows=Api.rows(c,"SELECT pw FROM identities WHERE uid=? AND status='active'",uid);
-            if(rows.isEmpty() || !Identity.matches(password,rows.get(0).get("pw").toString()))throw new SecurityException();
-            hash=rows.get(0).get("pw").toString();
+            c.setAutoCommit(false);Identity.limit(c,"face-start:"+r.getRemoteAddr());c.commit();
+            String challenge=FaceDevice.start(c,device,Workflow.now());
+            c.commit();return Map.of("state","ready","challenge",challenge);
+        }catch(SecurityException bad){return Map.of("state","setup");}
+    }
+    @PostMapping("/api/face/login")
+    Result<?> login(HttpServletRequest r)throws Exception{
+        requireFace();
+        String device=r.getHeader("X-Face-Device"),challenge=r.getHeader("X-Face-Challenge");
+        byte[] photo=AiGateway.bytes(r,3*1024*1024);
+        String uid,hash;
+        try(var c=Api.db("primary")){
+            c.setAutoCommit(false);
+            Identity.limit(c,"facelogin:"+r.getRemoteAddr());c.commit();
+            uid=FaceDevice.consume(c,device,challenge,photo,r.getHeader("X-Face-Proof"));
+            hash=activeHash(c,uid);c.commit();
+            Identity.limit(c,"facelogin:"+uid);c.commit();
         }
         String nonce=Identity.secret();
         redis.getObject().getBucket("campus:face-login:"+Identity.sha(nonce),StringCodec.INSTANCE).set(uid,Duration.ofSeconds(30));
@@ -105,6 +163,7 @@ class AiController {
             c.setAutoCommit(false);
             var rows=Api.rows(c,"SELECT pw,base_role,status FROM identities WHERE uid=? FOR UPDATE",uid);
             if(rows.isEmpty()||!hash.equals(rows.get(0).get("pw"))||!"active".equals(rows.get(0).get("status")))throw new SecurityException();
+            Api.allow(uid.equals(FaceDevice.owner(c,device,Workflow.now())));
             String token=CampusTokens.issue(uid),role=rows.get(0).get("base_role").toString();
             SessionRegistry.issue(Identity.sha(token),uid);
             Api.change(c,"INSERT INTO login_sessions VALUES(?,?,?)",Identity.sha(token),uid,Workflow.now()+28800);

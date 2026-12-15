@@ -12,8 +12,7 @@ import {parsePreciseIntent,type PreciseIntent} from './preciseIntent'
 import {restoreCalendar,writeCalendar} from './calendarMemory'
 import ImageReader from './ImageReader.vue'
 import Dictation from './Dictation.vue'
-import {useSpeech} from './speech'
-const {current:reading,speak,stop:stopReading}=useSpeech()
+import {useSpeech,voiceName} from './speech'
 import { ref, shallowRef, computed, onActivated, onDeactivated, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage,ElMessageBox } from 'element-plus'
@@ -52,7 +51,15 @@ const s = useCampus(),
   threads = ref<any[]>([]),
   tid = ref(''),
   revision = ref(0)
-watch([mode,scope,tid,graph],stopReading)
+const voicePanel=ref(false)
+const voiceOwner=computed(()=>s.user&&s.role?JSON.stringify([s.user,s.role,sessionStorage.getItem('zx-grant')||'']):'')
+const voice=useSpeech(voiceOwner)
+const {current:reading,speak,stop:stopReading,auto,paused,available,voices,selected:readerVoice,rate}=voice
+watch([mode,scope,tid,graph,()=>route.fullPath],()=>{voicePanel.value=false;stopReading()},{flush:'sync'})
+function sampleVoice(){
+ voice.configure(readerVoice.value?.voiceURI||'',rate.value)
+ speak('你好，我是小知。今天下午三点，我们在图书馆见。',-2)
+}
 const showGuide=ref(localStorage.getItem('zx-guide')!=='off')
 function toggleGuide(){
  showGuide.value=!showGuide.value
@@ -153,6 +160,12 @@ function resumeEvent(id:string){
  history()
 }
 function newEventChat(){separate.value=true;tid.value=eventThread();messages.value=[];revision.value=0;quick.value='';status.value='';try{sessionStorage.setItem(threadKey(),'new')}catch{}}
+async function answerEvent(kind:string){
+ const announce=voice.begin()
+ quick.value=kind
+ try{await s.load(true);if(quick.value===kind&&factAnswer.value)announce(factAnswer.value)}
+ catch{ElMessage.warning('暂时无法核对最新场次信息')}
+}
 function localQuestion(input:string){
  const plain=input.replace(/[？?。！!， ]/g,'').replace(/^(请问|那|这场活动|这场|这个活动|活动|它)/,'')
  for(const [kind,pattern] of [
@@ -230,7 +243,7 @@ async function refreshCloud(){
    unavailable.value=false
    retryText.value=''
    status.value=''
- }catch{ElMessage.warning('无法更新模型状态，请稍后重试')}
+ }catch{ElMessage.warning('暂时无法检查服务，请稍后再试')}
  finally{checkingCloud.value=false}
 }
 watch([tid,mode,()=>cloud.value?.model,()=>cloud.value?.provider],()=>cloudConsent.value=false)
@@ -589,6 +602,7 @@ async function arrange(text:string,manual=false,revisit=false,precise?:PreciseIn
  if(!precise&&!slot&&/有课|课程表|课表|没空|有事/.test(text)){
   status.value='未接入教务课表。请一次添加一个忙碌时段，例如“周五下午有课”。';return
  }
+ const announce=voice.begin()
  const serial=++sequence,session=tid.value,uid=s.user,config=cloud.value
  const online=!precise&&!restart&&!slot&&!manual&&cloudConsent.value&&config?.configured
  const task=ctrl=new AbortController()
@@ -643,9 +657,10 @@ async function arrange(text:string,manual=false,revisit=false,precise?:PreciseIn
   }
   duties.value=assignments.data
   if(slot&&!busySlots.value.some(b=>b.day===slot.day&&b.period===slot.period))busySlots.value.push(slot)
-  via.value=precise?'本机核对精确时段':online?config!.model+' 解析条件':revisit?'根据已保存计划重排':slot?'手动避开忙碌时段':'规则筛选'
+  via.value=precise?'本机核对精确时段':online?'已理解你的行程要求':revisit?'根据已保存计划重排':slot?'手动避开忙碌时段':'规则筛选'
   choice.value=0
   requestPlan.value=next
+  announce(picks.value.length?'建议参加'+picks.value.length+'场活动。'+picks.value.map(e=>e.title+'，'+e.place).join('。')+'。还没有报名。':'当前没有可新增的活动，请核对时间和地点。')
   if(!manual&&q.value.trim()===text)q.value=''
   requestAnimationFrame(()=>{
    if(!current())return
@@ -660,7 +675,7 @@ async function arrange(text:string,manual=false,revisit=false,precise?:PreciseIn
    '行程暂未更新，输入已保留。请检查连接或稍后重试。'
  }finally{revoke();if(serial===sequence){if(task.signal.aborted)status.value='已停止，本轮条件未应用。';busy.value=false;question.value='';stages.value=[]}}
 }
-import {Paperclip,ChevronDown,RotateCcw} from 'lucide-vue-next'
+import {Paperclip,ChevronDown,RotateCcw,AudioLines,Square,Pause,Play} from 'lucide-vue-next'
 const toolsOpen=ref(false)
 const retryText=ref('')
 const unavailable=ref(false)
@@ -707,6 +722,7 @@ watch(()=>[s.user,prefs.value.gap,prefs.value.paused,prefs.value.interest],()=>{
 watch(rescue,()=>{tripPlan.value=undefined},{flush:'sync'})
 async function arrangeList(gap:number){
  if(busy.value||acting.value||loading.value)return
+ const announce=voice.begin()
  const serial=++sequence
  busy.value=true
  tripPlan.value=undefined
@@ -735,6 +751,7 @@ async function arrangeList(gap:number){
    notes.set(e.id,selected.includes(e)?'建议参加 · 余 '+free+' 席':ticket?(['booked','in'].includes(ticket.state)?'已在行程中':'已有记录，请查看票夹'):e.phase!=='live'||e.ends<=now?'已结束或不可用':e.starts<=now?'已开始':now>=e.deadline?'报名已截止':Number(e.register_at)>now?'报名尚未开放':free<=0?'暂无余位':clash?(clash.starts<e.ends&&clash.ends>e.starts?'时间冲突 · ':'转场时间不足 · ')+clash.title:routes.reasons.get(e.id)||'本次未优先推荐')
   }
   tripPlan.value={count:selected.length,notes}
+  announce(selected.length?'建议参加'+selected.map(x=>x.title).join('、')+'，尚未报名。':'暂时没有合适的组合。')
   q.value=''
   status.value=''
   requestAnimationFrame(()=>rescuePanel.value?.querySelector('.trip')?.scrollIntoView({block:'nearest'}))
@@ -750,6 +767,7 @@ async function checkListed(index:number){
  const serial=++sequence
  busy.value=true
  inspected.value=undefined
+ const announce=voice.begin()
  status.value='正在核对场次'
  try{
   await s.load(true)
@@ -763,6 +781,7 @@ async function checkListed(index:number){
   const windowState=now>=e.deadline?'报名已截止':Number(e.register_at)>now?'报名尚未开放':'资格以报名预览为准'
   const summary=[new Date(e.starts*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 开始',free+' 个余位',ticket?'已有报名记录':windowState,overlap?'与已确认行程冲突':'未发现已确认行程冲突'].join(' · ')
   inspected.value={id:e.id,title:e.title,place:e.place,summary}
+  announce(e.title+'，'+e.place+'。'+summary)
   status.value=''
   requestAnimationFrame(()=>rescuePanel.value?.querySelector('.selected-session')?.scrollIntoView({block:'nearest'}))
  }catch{if(sequence===serial)status.value='暂时无法核对，请稍后再试。'}
@@ -798,7 +817,7 @@ function resumeSearch(){
  filter.value=v
  askQuick(v.day==='行程'?'已确认行程':v.space?'只看有余位':v.day+'活动')
 }
-async function fallback(input:string,id:number){
+async function fallback(input:string,id:number,announce?:(text:string)=>void){
  const text=input.replace(/[？?！!。\s]/g,'')
  const links:{id:number,title:string}[]=[]
  let answer=''
@@ -826,6 +845,7 @@ async function fallback(input:string,id:number){
  }
  if(id!==sequence)return false
  rescue.value={question:input,answer,links}
+ announce?.(answer+links.slice(0,3).map(x=>x.title).join('。'))
  status.value=''
  return true
 }
@@ -866,7 +886,7 @@ async function send() {
   retryText.value=''
   toolsOpen.value=false
   window.dispatchEvent(new Event('zx-stop-mic'))
-  stopReading()
+  const announce=voice.begin()
   const input=q.value.trim()
   if(mode.value==='regular'&&reviewTask.value?.accept(input)){q.value='';return}
   if(s.role==='student'&&mode.value==='regular'&&!focusId.value&&!combined&&!/记住|^忘掉|待办|订阅/.test(input)){
@@ -874,7 +894,7 @@ async function send() {
      await arrange(input,false,true);return
     }
     const parsed=parsePreciseIntent(input,at.value,exact.value?{...exact.value,avoidSteps:avoidSteps.value}:undefined)
-    if(parsed.kind==='clarify'){status.value=parsed.question;ElMessage.info(parsed.question);return}
+    if(parsed.kind==='clarify'){status.value=parsed.question;announce(parsed.question);ElMessage.info(parsed.question);return}
     if(parsed.kind==='plan'){
      if(!/台阶|楼梯/.test(input))parsed.intent.avoidSteps=avoidSteps.value
      await arrange(input,true,false,parsed.intent)
@@ -894,7 +914,7 @@ async function send() {
     busy.value=true
     status.value='正在核对校园数据'
     try{
-      if(await fallback(input,serial)){
+      if(await fallback(input,serial,announce)){
         if(q.value.trim()===input)q.value=''
         requestPlan.value=undefined
       }else if(sequence===serial)status.value='校园数据暂时无法同步，输入已保留。'
@@ -937,16 +957,16 @@ async function send() {
   if(input&&!busy.value&&!acting.value&&!loading.value)requestPlan.value=undefined
   if(mode.value==='regular'&&target.value&&!busy.value&&!loading.value&&!acting.value){
     const kind=localQuestion(input)
-    if(kind){quick.value=kind;q.value='';void s.load(true);return}
+    if(kind){q.value='';void answerEvent(kind);return}
   }
   quick.value=''
   const attach=mode.value==='regular' && target.value && !messages.value.length && !input.includes('#') && !/^(推荐|帮我|替我|我要|给我)/.test(input)
   const ask=attach&&input?'关于《'+target.value!.title+'》的活动，'+input:input
   if(ask.length>600&&mode.value==='regular')return ElMessage.warning('加上活动名称后超过 600 字，请缩短问题')
   if (!ask || busy.value || acting.value || loading.value) return
-  if(staffMode.value&&mode.value==='regular'&&!cloudConsent.value)return ElMessage.warning(cloud.value?.configured?'请先勾选本次对话的云端授权':'云端服务尚未配置')
+  if(staffMode.value&&mode.value==='regular'&&!cloudConsent.value)return ElMessage.warning(cloud.value?.configured?'请先勾选本次对话的云端授权':'云端问答暂不可用')
   if (!/^[\w-]{1,48}$/.test(scope.value))
-    return ElMessage.warning('请填写有效的知识域')
+    return ElMessage.warning('请先填写资料范围')
   const id = ++sequence
   ctrl = new AbortController()
   busy.value = true
@@ -979,7 +999,7 @@ async function send() {
           }),
       ctrl.signal,
       (f) => {
-        if (id !== sequence) return
+        if (id !== sequence || ok || ctrl?.signal.aborted) return
         if (f.type === 'delta') draft.value += f.data
         if (f.type === 'status') {
           status.value = f.data
@@ -994,6 +1014,7 @@ async function send() {
             reply: f.data.reply ?? f.data.answer,
             sources: f.data.sources || [],
           })
+          if(regular&&typeof (f.data.reply??f.data.answer)==='string')announce(f.data.reply??f.data.answer,messages.value.length-1)
           hits.value = (f.data.sources || []).map((x: any) => x.chunk)
           if (regular) {
             revision.value++
@@ -1008,12 +1029,12 @@ async function send() {
   } catch (e) {
     if (id === sequence) {
       if(regular && (e as any)?.status===503)unavailable.value=true
-      if(regular && !staffMode.value && [502,503,504].includes((e as any)?.status) && await fallback(input,id)){
+      if(regular && !staffMode.value && [502,503,504].includes((e as any)?.status) && await fallback(input,id,announce)){
         draft.value=''
         return
       }
       if(id!==sequence)return
-      status.value = (regular && !cloud.value?.configured?'云端服务未配置。':regular && !cloudConsent.value?'请先授权本次会话使用云端模型。':ctrl.signal.aborted?'已停止。':e instanceof TypeError?'连接中断，请检查网络。':e instanceof Error ? e.message : '请求失败。') + (!q.value?' 输入已保留。':'')
+      status.value = (regular && !cloud.value?.configured?'云端问答暂不可用。':regular && !cloudConsent.value?'请先同意本次对话使用云端问答。':ctrl.signal.aborted?'已停止。':e instanceof TypeError?'连接中断，请检查网络。':e instanceof Error ? e.message : '请求失败。') + (!q.value?' 输入已保留。':'')
       draft.value = ''
       if (!q.value) {
         q.value = input
@@ -1135,7 +1156,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             <p>{{shanghai(target.starts)}} · {{target.place}}</p>
             <p>{{mySeat?'已有参与记录':at<Number(target.register_at||0)?'报名尚未开放':at>=target.deadline?'报名已截止':seats?'剩余 '+seats+' 席':'名额已满'}} · 报名截止 {{shanghai(target.deadline)}}</p>
             <div class="fact-picker" aria-label="查本场活动">
-              <button v-for="key in ['时间','地点','截止','余位','冲突']" :key="key" :aria-pressed="quick===key" @click="quick=key; s.load(true)">{{key}}</button>
+              <button v-for="key in ['时间','地点','截止','余位','冲突']" :key="key" :aria-pressed="quick===key" @click="answerEvent(key)">{{key}}</button>
             </div>
             <p v-if="factAnswer" class="fact-answer" aria-live="polite">场次 #{{target.id}} · {{factAnswer}}</p>
             <p v-else-if="overlaps.length"  class="conflict-note">行程重叠 · {{overlaps.map(o=>o.title).join('、')}}</p>
@@ -1175,7 +1196,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         </div>
         <article v-for="(m, i) in messages" :key="i">
           <p class="bubble">{{ m.question }}</p>
-          <small v-if="staffMode&&mode==='regular'">{{roleGuide[0]}} · {{m.model_name}} · {{m.facts?.[0]?.reviewPlan?'意图识别 · 办理指引':'只读建议'}}</small>
+          <small v-if="staffMode&&mode==='regular'">{{roleGuide[0]}} · {{m.facts?.[0]?.reviewPlan?'办理指引':'只读建议'}}</small>
           <span v-if="showGuide && m.booking" class="shore-guide miniature" :class="m.booking.status==='booked'?'celebrate':'notice'"></span><div v-if="joint(m)" class="reply joint">
             <section v-for="part in blocks(m.reply)" :key="part.title">
               <strong>{{part.title}}</strong>
@@ -1401,7 +1422,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         <p v-if="busy" class="bubble">{{ question }}</p>
         <p class="reply" aria-live="polite">{{ draft }}</p>
         <section ref="rescuePanel" v-if="rescue" class="rescue" role="status">
-          <small>基础服务 · 本次未使用模型</small>
+          <small>本次仅查询校园信息</small>
           <h3>{{rescue.question}}</h3>
           <p>{{rescue.answer}}</p>
           <div class="trip" v-if="rescue.links.length">
@@ -1438,12 +1459,12 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         <button @click="forgetFilter">清除</button>
       </div>
       <details v-if="mode==='regular'&&cloud" class="cloud-status" :open="cloud.configured&&!cloudConsent">
-        <summary>{{cloud.configured?(cloudConsent?'已授权本会话':'等待授权'):'尚未配置云端密钥或模型'}} · {{cloud.model||cloud.provider}}</summary>
+        <summary>{{cloud.configured?(cloudConsent?'已授权本会话':'等待授权'):'云端问答暂不可用'}}</summary>
         <div class="cloud-check">
-          <span>{{cloud.lastSuccess?'本节点最近生成成功 · '+new Date(cloud.lastSuccess).toLocaleString('zh-CN'):cloud.configured?'已配置，尚未验证推理':'基础查询可用'}}</span>
+          <span>{{cloud.lastSuccess?'上次成功回答 · '+new Date(cloud.lastSuccess).toLocaleString('zh-CN'):cloud.configured?'尚无回答记录':'基础查询可用'}}</span>
           <el-button link type="primary" :loading="checkingCloud" :disabled="busy" @click="refreshCloud">刷新配置</el-button>
         </div>
-        <p v-if="!cloud.configured">请管理员配置云端服务。{{staffMode?'可先前往业务页面查询。':'仍可输入“今天有哪些活动”或“我的行程”。'}}</p>
+        <p v-if="!cloud.configured">{{staffMode?'可先前往业务页面查询。':'仍可输入“今天有哪些活动”或“我的行程”。'}}</p>
         <label v-else><input type="checkbox" v-model="cloudConsent" /> 同意将本次问题、最近五轮对话和{{staffMode?'当前角色的工作汇总':'相关校园查询结果'}}发送至 {{cloud.provider}}。请勿输入敏感资料。取消勾选后不再发送新问题。{{staffMode?'':'行程解析仅发送当轮要求。'}}</label>
       </details>
       <div class="ask-box"  @keydown.esc.stop="toolsOpen=false">
@@ -1461,6 +1482,30 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           <ImageReader v-model="q" :limit="mode==='regular'?600:1200"/>
           <el-button link @click="router.push('/knowledge')">打开资料库</el-button>
         </div>
+        <section class="read-aloud" aria-label="小知的声音">
+          <button v-if="mode==='regular'" type="button" role="switch" aria-label="自动语音回答" :aria-checked="auto" @click="voice.toggle">
+            <i aria-hidden="true"></i>自动语音回答
+          </button>
+          <button type="button" :aria-expanded="voicePanel" @click="voice.refresh();voicePanel=!voicePanel"><AudioLines :size="16"/>音色</button>
+          <template v-if="reading!==-1">
+            <button type="button" @click="voice.pause"><component :is="paused?Play:Pause" :size="14"/>{{paused?'继续':'暂停'}}</button>
+            <button type="button" @click="stopReading"><Square :size="13"/>停止播放</button>
+          </template>
+          <small v-if="auto&&mode==='regular'&&!voicePanel&&reading===-1">仅播新回答</small>
+          <div v-if="voicePanel" class="voice-options">
+            <template v-if="available">
+              <select aria-label="中文音色" :value="readerVoice?.voiceURI" @change="voice.configure(($event.target as HTMLSelectElement).value,rate)">
+                <option v-for="v in voices" :key="v.voiceURI" :value="v.voiceURI">{{voiceName(v)}}</option>
+              </select>
+              <select aria-label="朗读速度" :value="rate" @change="voice.configure(readerVoice.voiceURI,Number(($event.target as HTMLSelectElement).value))">
+                <option v-for="(name,speed) in {'0.85':'舒缓','1':'常速','1.15':'轻快','1.3':'快速'}" :key="speed" :value="speed">{{name}}</option>
+              </select>
+              <button type="button" @click="sampleVoice"><Play :size="14"/>试听</button>
+              <small>使用本机中文声音。自动播放仅在本次使用小知时生效，资料问答需手动播放。公共场合建议戴耳机。</small>
+            </template>
+            <small v-else>{{voice.unavailable}} <button type="button" @click="voice.refresh">重新检查</button></small>
+          </div>
+        </section>
       <form class="composer" style="scroll-margin-bottom:96px" @submit.prevent="send">
         <el-input
           v-model="q"
@@ -1484,7 +1529,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
   <el-dialog v-if="calendarOwner" v-model="calendarOpen" append-to-body title="日历与空闲时间" width="min(640px,94vw)" destroy-on-close>
     <CalendarImport :key="calendarOwner" :slots="slots" @change="setCalendar"/>
     <label><input type="checkbox" v-model="rememberSlots" @change="rememberCalendar">刷新后在本标签页保留忙碌时段，退出账号时清除</label>
-    <p>只用于小知当前行程建议，不会上传到云模型或同步到手机。</p>
+    <p>只用于小知当前行程建议，不会发给云端助手或同步到手机。</p>
     <template #footer><el-button type="primary" @click="calendarOpen=false">完成核对</el-button></template>
   </el-dialog>
   <el-dialog :model-value="!!sources" @close="sources = null" title="引用依据"
@@ -1594,6 +1639,19 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 </style>
 
 <style scoped>
+.read-aloud,.voice-options{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;min-width:0;font-size:13px}
+.read-aloud{margin:3px 0 6px}
+.read-aloud button,.voice-options select{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:32px;padding:3px}
+.read-aloud button:hover,.read-aloud button[aria-expanded=true]{background:var(--el-fill-color-light)}
+.read-aloud button[role=switch] i{display:block;border-radius:16px;width:30px;height:18px;background:var(--el-text-color-secondary);padding:3px;box-sizing:border-box}
+.read-aloud button[role=switch] i:after{content:'';display:block;background:#fff;border-radius:50%;width:12px;height:12px}
+.read-aloud button[aria-checked=true] i{background:var(--el-color-primary)}
+.read-aloud button[aria-checked=true] i:after{transform:translateX(12px)}
+.read-aloud small{font-size:12px;line-height:1.6;color:var(--muted)}
+.voice-options{flex-basis:100%;padding:9px;background:var(--el-fill-color-lighter);border-radius:10px}
+.voice-options select{min-width:0;max-width:100%;background:var(--surface);border:1px solid var(--line)}
+.voice-options select:first-child{flex:1 1 94px;width:94px;max-width:235px}
+.voice-options small{flex-basis:100%}
 .ask-box{margin-top:12px;padding:10px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 16px #25294609;min-width:0}
 .ask-box:focus-within{border-color:#8b89c3}
 .ask-tools,.recovery,.extra-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:13px}

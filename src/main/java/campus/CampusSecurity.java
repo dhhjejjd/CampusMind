@@ -33,7 +33,7 @@ class CampusSecurity {
         var filter=new ApiFilter(redis);
         return http.csrf(c->c.disable()).formLogin(c->c.disable()).httpBasic(c->c.disable())
             .sessionManagement(c->c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(c->c.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/face/login").permitAll().requestMatchers("/api/join","/api/confirm","/api/cancel","/api/face/**","/api/knowledge/**","/api/ai/**","/api/v2/**").authenticated()
+            .authorizeHttpRequests(c->c.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/face/login","/api/face/prepare").permitAll().requestMatchers("/api/join","/api/confirm","/api/cancel","/api/face/**","/api/knowledge/**","/api/ai/**","/api/v2/**").authenticated()
                 .anyRequest().permitAll())
             .exceptionHandling(c->c.authenticationEntryPoint((r,s,e)->ApiFilter.error(s,401,"请先登录")))
             .addFilterBefore(filter,AnonymousAuthenticationFilter.class).build();

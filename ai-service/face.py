@@ -46,6 +46,15 @@ def models():
     face.prepare(ctx_id=-1,det_size=(640,640))
     return face,ort.InferenceSession(str(pad),providers=["CPUExecutionProvider"])
 
+def configured():
+    try:
+        if len(base64.b64decode(os.environ["FACE_AES_KEY"],validate=True))!=32:
+            return False
+        models()
+        return True
+    except Exception:
+        return False
+
 def feature(raw):
     with Image.open(io.BytesIO(raw)) as im:
         if im.format not in ("JPEG","PNG") or im.width*im.height>8_000_000 or min(im.size)<96:

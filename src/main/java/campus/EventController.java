@@ -33,6 +33,7 @@ class EventController {
     @RequestMapping(value="/api/auth/{action}",method={RequestMethod.GET,RequestMethod.POST})
     void auth(@PathVariable("action") String action,HttpServletRequest req,HttpServletResponse res)throws Exception{
         try(var c=db("primary")){
+            if(Set.of("card","profile","close").contains(action))PersonalCard.localUpgrade(c);
             c.setAutoCommit(false);
             var result=Identity.handle(c,req,action,Identity.active.get());
             c.commit();
@@ -114,7 +115,10 @@ class EventController {
     void error(Exception ex,HttpServletRequest req,HttpServletResponse res)throws IOException{
         if(res.isCommitted())throw new IOException(ex);
         res.resetBuffer();
-        if(ex instanceof VenueImpact.Changed){
+        if(ex instanceof PersonalCard.Stale){
+            res.setStatus(409);
+            output(res,Map.of("error","资料已在其他页面修改，请重新读取后再保存"));
+        }else if(ex instanceof VenueImpact.Changed){
             res.setStatus(409);
             output(res,Map.of("error","活动或场馆版本已更新，请重新模拟"));
         }else if(ex instanceof SecurityException){
