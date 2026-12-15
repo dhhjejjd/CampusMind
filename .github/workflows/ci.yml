@@ -133,6 +133,7 @@ jobs:
       CAMPUS_URL: http://127.0.0.1:18880
     steps:
       - uses: actions/checkout@v4
+      - run: python3 lab/install207.py --docker
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: grafana/setup-k6-action@v1

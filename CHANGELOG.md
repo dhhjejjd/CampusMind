@@ -184,3 +184,7 @@ git diff --stat batch-173..batch-174
 - 用 git switch --detach batch-173 在独立副本检查旧版。开发机已有数据和应用签名不随 Git 回退。
 - 首次归档仅执行本机核验，提交记录标有 [skip ci]。后续正常推送仍按 .github/workflows/ci.yml 运行。以 v 开头的标签关联镜像发布，请只在明确安排发布时使用。
 - 上传前审查 git diff --cached，排除密钥、隐私文档和账户文件。GatewayPolicyTest 中的 JWT 是用重复字符模拟签名的脱敏测试样本，扫描时需按具体位置复核，保留其他规则。
+
+## batch-207 · 同步首次安装与升级迁移
+
+补齐账号偏好和学习求助等建表路径。MySQL 8.4.11 三种初始状态各跑两次，89 表一致。实际历史生产备份未使用。

@@ -33,6 +33,12 @@ PY
    lab/compose-mysql.sh campus < lab/spring-phase2.sql
    lab/compose-mysql.sh campus < src/main/resources/rounds.sql
    lab/compose-mysql.sh campus < lab/student-chat.sql
+   lab/compose-mysql.sh campus < lab/devices.sql
+   lab/compose-mysql.sh campus < lab/assistant-preference.sql
+   lab/compose-mysql.sh campus < lab/assistant-todo.sql
+   lab/compose-mysql.sh campus < lab/assistant-alerts.sql
+   lab/compose-mysql.sh campus < lab/account-picture183.sql
+   lab/compose-mysql.sh campus < lab/study-help.sql
    lab/compose-mysql.sh campus < lab/attendance.sql
    python3 lab/seed_campus.py --mysql "$PWD/lab/compose-mysql.sh" --port 3306 --dataset viva --profile demo --private .private/accounts.json --report .private/seed.json
    lab/compose-mysql.sh campus < lab/preparation.sql
