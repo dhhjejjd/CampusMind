@@ -858,6 +858,8 @@ async function send() {
   const combined=mode.value==='regular'&&!focusId.value&&/候补|行程|日程|余位|余票|冲突/.test(q.value)&&/再查|再看|然后|顺便|同时|另外|以及|并查|还有哪些|分别|最后/.test(q.value)
   if(!combined&&rescue.value&&mode.value==='regular'&&!focusId.value){
    const text=q.value.trim().replace(/[？?。！!]/g,'')
+   // A new recommendation can mention seats without referring to an item in the previous list.
+   const newRecommendation=/^(?:请)?(?:帮我|给我|为我)?推荐/.test(text)
    const ref=text.match(/^(?:第([一二三四五1-5])(?:个|场|项)?|它|这场|这个)?(?:还有余票吗|还有名额吗|有空位吗|有余位吗|什么时候开始|在哪里|在哪|和我的日程冲突吗|怎么样|呢)?$/)
    const join=text.match(/^(?:请)?(?:帮我|我要|给我)?报名(?:第([一二三四五1-5])(?:个|场|项)?|这场|这个|它)?$/)
    if(join||(ref&&text)){
@@ -867,7 +869,7 @@ async function send() {
     if(!links[index])return ElMessage.info('请指定当前列表中的场次，例如“第二个”。')
     if(!join){q.value='';await checkListed(index);return}
     q.value='帮我报名 #'+links[index].id
-   }else if(rescue.value.links.length && !parseSearch(text) && /名额|还有位|余位|余票|空位|几点|哪个馆|在哪|地点|冲突|能参加|能赶上|什么时候开始/.test(text)&& !/签到|取消|退票|帮我报名/.test(text)){
+   }else if(rescue.value.links.length && !newRecommendation && !parseSearch(text) && /名额|还有位|余位|余票|空位|几点|哪个馆|在哪|地点|冲突|能参加|能赶上|什么时候开始/.test(text)&& !/签到|取消|退票|帮我报名/.test(text)){
     if(!cloudConsent.value||!cloud.value?.configured){status.value='请点选「查余位」，或在授权云端问答后描述场次。';return}
     await identifyListed(q.value.trim())
     return

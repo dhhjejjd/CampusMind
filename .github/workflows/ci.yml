@@ -33,12 +33,14 @@ jobs:
             if mvn -U -B package 2>&1 | tee "$RUNNER_TEMP/campus-build.log"; then exit 0; fi
             grep -Eq 'HTTP Status: (429|5[0-9][0-9])|status code: (429|5[0-9][0-9])' "$RUNNER_TEMP/campus-build.log" || exit 1
           done
-          exit 1
+          mvn -U -B -C -s lab/central205.xml package
       - name: CampusMind synthetic planning and isolated demo checks
         run: |
           export CAMPUS_BROWSER="$(command -v google-chrome)"
           test -x "$CAMPUS_BROWSER"
           python -B lab/check_fixes.py
+          python -B lab/test_economics205.py
+          python -B lab/economics205.py
           python -B lab/pilot204.py
           python -B lab/test_pilot204.py
           python -B -m unittest discover -s lab -p diagnosis201_test.py
@@ -90,7 +92,7 @@ jobs:
           python -B lab/rounds189.py
           mkdir -p "$RUNNER_TEMP/round-client"
           export CAMPUS_ANDROID_TOOLS="$RUNNER_TEMP/round-client"
-          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$CAMPUS_ANDROID_TOOLS/json.jar"
+          cp "$HOME/.m2/repository/org/json/json/20240303/json-20240303.jar" "$CAMPUS_ANDROID_TOOLS/json.jar" || curl -fsSL --retry 3 https://maven-central.storage-download.googleapis.com/maven2/org/json/json/20240303/json-20240303.jar -o "$CAMPUS_ANDROID_TOOLS/json.jar"
           python -B lab/rounds190.py
           python -B lab/wishes191.py
           python -B lab/help192.py

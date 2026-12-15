@@ -93,6 +93,14 @@ class CampusRelay {
     for(Object item:history)if(item instanceof Map<?,?> record && queue.equals(String.valueOf(record.get("queue"))) && record.get("count") instanceof Number count)return count.longValue();
     return 0;
   }
+  static void publishPending(java.sql.Connection c,Channel publish)throws Exception{
+    if(c.getAutoCommit())throw new IllegalStateException("Outbox transaction required");
+        for(var row:rows(c,"SELECT id,event_id,action FROM outbox WHERE sent=0 ORDER BY id LIMIT 25 FOR UPDATE SKIP LOCKED")){
+          publish.basicPublish("campus.events","",new com.rabbitmq.client.AMQP.BasicProperties.Builder().deliveryMode(2).messageId(row.get("id").toString()).build(),json.writeValueAsBytes(row));
+          publish.waitForConfirmsOrDie(3000);
+          change(c,"UPDATE outbox SET sent=1 WHERE id=?",row.get("id"));
+        }
+  }
   void relay(){
     try{
       if(broker==null || !broker.isOpen() || publish==null || !publish.isOpen() || subscription==null || !subscription.isOpen() || !subscribed){
@@ -144,11 +152,8 @@ class CampusRelay {
       }
       try(var c=db("primary")){
         c.setAutoCommit(false);
-        for(var row:rows(c,"SELECT id,event_id,action FROM outbox WHERE sent=0 ORDER BY id LIMIT 25 FOR UPDATE SKIP LOCKED")){
-          publish.basicPublish("campus.events","",new com.rabbitmq.client.AMQP.BasicProperties.Builder().deliveryMode(2).messageId(row.get("id").toString()).build(),json.writeValueAsBytes(row));
-          publish.waitForConfirmsOrDie(3000);
-          change(c,"UPDATE outbox SET sent=1 WHERE id=?",row.get("id"));
-        }
+        try{publishPending(c,publish);}
+        catch(Exception failure){c.rollback();throw failure;}
         c.commit();
       }
     }catch(Exception e){subscribed=false;log.warn("Event relay retry: {}",e.toString());}

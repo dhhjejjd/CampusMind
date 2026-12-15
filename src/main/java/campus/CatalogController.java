@@ -31,13 +31,34 @@ class CatalogService {
     CatalogService(CatalogMapper mapper){this.mapper=mapper;}
     @DS("slave") @Transactional(readOnly=true)
     public List<Map<String,Object>> history(){return mapper.published();}
+    // Invoke on the Spring proxy after the failed replica transaction has unwound.
+    @DS("primary") @Transactional(readOnly=true)
+    public List<Map<String,Object>> primaryHistory(){return mapper.published();}
 }
 @RestController
 class CatalogController {
+    private final java.util.concurrent.Semaphore emergencyReads = new java.util.concurrent.Semaphore(2);
     private final CatalogService service;
+    static boolean unavailable(Throwable error){
+        for(int depth=0;error!=null&&depth<16;depth++,error=error.getCause()){
+            if(error instanceof java.sql.SQLTransientConnectionException
+                ||error instanceof org.springframework.jdbc.CannotGetJdbcConnectionException
+                ||error instanceof java.sql.SQLException sql && sql.getSQLState()!=null
+                    && sql.getSQLState().startsWith("08"))return true;
+        }
+        return false;
+    }
     CatalogController(CatalogService service){this.service=service;}
     @GetMapping("/api/history")
     ResponseEntity<List<Map<String,Object>>> history(){
-        return ResponseEntity.ok().header("X-Read-Source",Api.LOCAL?"local-h2":"replica").body(service.history());
+        try {
+            return ResponseEntity.ok().header("X-Read-Source",Api.LOCAL?"local-h2":"replica").body(service.history());
+        } catch(RuntimeException problem) {
+            if(!unavailable(problem)||!emergencyReads.tryAcquire())throw problem;
+            try{
+                return ResponseEntity.ok().header("X-Read-Source","primary")
+                        .header("Cache-Control","no-store").body(service.primaryHistory());
+            }finally{emergencyReads.release();}
+        }
     }
 }

@@ -9,7 +9,7 @@ async function run(){
  const browser=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
  try{
   const context=await browser.newContext({viewport:{width:1280,height:860},serviceWorkers:'block'})
-  let posts=0,history=0,cloud=0,external=0
+  let posts=0,history=0,cloud=0,external=0,thread=''
   await context.route('**/*',route=>{
    const r=route.request(),url=new URL(r.url())
    if(url.origin!==origin){external++;return route.abort()}
@@ -18,6 +18,7 @@ async function run(){
      posts++
      const form=new URLSearchParams(r.postData())
      if(form.get('cloudConsent')||form.get('q')!=='推荐有余位的活动'){cloud++;return route.abort()}
+     thread=form.get('thread')
     }else if(url.searchParams.has('thread'))history++
    }
    return route.continue()
@@ -69,6 +70,13 @@ async function run(){
   assert.ok((await counts()).clears>0)
   await ask('明天有哪些活动')
   await p.locator('.rescue h3').filter({hasText:'明天有哪些活动'}).waitFor()
+  // The seed's relative times may all fall outside "tomorrow" on some JVM time zones.
+  // Always leave an actual list open, and check its local follow-up still works.
+  await ask('未来七天有哪些活动')
+  await p.locator('.rescue h3').filter({hasText:'未来七天有哪些活动'}).waitFor()
+  await p.locator('.rescue .result-row').first().waitFor()
+  await ask('第一场有余位吗')
+  await p.locator('.rescue .selected-session').waitFor()
   await p.waitForTimeout(200)
   assert.equal((await counts()).utterances,1)
   assert.equal(posts,0)
@@ -76,7 +84,10 @@ async function run(){
   await click('展开为完整对话')
   await p.waitForURL('**/#/chat')
   await toggle.click()
-  const read=()=>p.waitForResponse(r=>r.ok()&&r.request().method()==='GET'&&r.url().includes('/student-chat.jsp?thread='))
+  const read=()=>p.waitForResponse(r=>{
+   const url=new URL(r.url())
+   return !!thread&&r.ok()&&r.request().method()==='GET'&&url.pathname==='/student-chat.jsp'&&url.searchParams.get('thread')===thread
+  })
   await Promise.all([read(),ask('推荐有余位的活动')])
   await p.locator('.conversation article .bubble').first().waitFor()
   await p.waitForTimeout(300)
