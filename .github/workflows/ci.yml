@@ -133,6 +133,7 @@ jobs:
       CAMPUS_URL: http://127.0.0.1:18880
     steps:
       - uses: actions/checkout@v4
+      - run: python3 lab/gateway207.py --docker
       - run: python3 lab/install207.py --docker
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17', cache: maven}
@@ -158,6 +159,9 @@ jobs:
           path: |
             target/failsafe-reports/failsafe-summary.xml
             bench-results/*.json
+      - name: Diagnose service health without raw logs
+        if: failure()
+        run: python3 lab/gateway207.py --diagnose
       - name: Remove ephemeral stack
         if: always()
         run: |

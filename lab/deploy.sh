@@ -29,7 +29,6 @@ PY
    dc up -d --build
    sh lab/wait-replica.sh
    address=$(dc port gateway 80)
-   python3 lab/deploy_check.py ready "$address"
    lab/compose-mysql.sh campus < lab/spring-phase2.sql
    lab/compose-mysql.sh campus < src/main/resources/rounds.sql
    lab/compose-mysql.sh campus < lab/student-chat.sql
@@ -57,6 +56,8 @@ PY
    dc exec -T graph sh -c 'export NEO4J_USERNAME=neo4j NEO4J_PASSWORD="${NEO4J_AUTH#*/}"; exec cypher-shell --fail-fast' < lab/graph-indexes.cypher
    lab/compose-mysql.sh campus < lab/align-venue-titles.sql
    lab/compose-mysql.sh campus < lab/venue-showcase.sql
+   sh lab/wait-replica.sh
+   python3 lab/deploy_check.py ready "$address"
    python3 lab/seed_posters.py "$PWD/lab/compose-mysql.sh"
    CAMPUS_TEST_CREDENTIALS="$PWD/.private/accounts.json" python3 verify.py --base "http://$address" --report acceptance.json ;;
  stop) dc stop ;;
