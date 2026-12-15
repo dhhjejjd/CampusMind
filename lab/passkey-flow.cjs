@@ -21,8 +21,9 @@ try{
  async function login(){
   await p.evaluate(()=>sessionStorage.clear())
   await p.goto(url+'/#/login');await p.reload()
+  await click('使用设备解锁登录')
   const result=p.waitForResponse(r=>r.url().endsWith('/passkeys/assertion'))
-  await click('通行密钥登录')
+  await click('用设备解锁登录')
   return result
  }
  const ok=await login();assert(ok.ok());await p.waitForURL('**/#/home')

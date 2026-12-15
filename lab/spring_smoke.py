@@ -114,7 +114,16 @@ def main():
         check("concurrent refund commits",refund.result().ok and finalize.result().status_code in (200,409))
     result=requests.get(node+event,headers=host).json()["data"]["teams"][0]
     check("cross-node refund wins against finalization",result["members"]==1 and result["stage"]=="forming")
-    check("six directory entries match the 3D map",len(buildings)==6 and {(b["id"],b["name"]) for b in buildings}=={(v["id"],v["name"]) for v in catalog})
+    additions=json.loads((pathlib.Path(__file__).resolve().parents[1]/"ui/src/venueExtensions.json").read_text("utf8"))
+    points=requests.get(assets+"upc-geo.json").json()["pois"]
+    def keys(items):
+        return {(v["id"],v["name"]) for v in items}
+    check("six core venues and four distinct mapped extensions match the directory",
+          len(buildings)==6 and len(additions)==4 and len(catalog)==10
+          and len({v["id"] for v in catalog})==len({v["name"] for v in catalog})==10
+          and keys(buildings+additions)==keys(catalog))
+    check("every extension has a real map anchor",all(any(p["name"]==v["name"] and
+          p["anchor"]==v["anchor"] for p in points) for v in additions))
     check("all flat map pins match projected model coordinates",set(pins)=={b["id"] for b in buildings} and all(pins[b["id"]]["name"]==b["name"] and abs(pins[b["id"]]["x"]-b["guidePixel"][0]*100/2336)<0.01 and abs(pins[b["id"]]["y"]-b["guidePixel"][1]*100/1652)<0.01 for b in buildings))
     extra="QA-"+uuid.uuid4().hex+"-venue"
     admin=login("admin")
@@ -138,8 +147,11 @@ def main():
     payload.update(floor=0,room="",revision=room_row()["revision"])
     check("clearing classroom removes floor from public snapshot",requests.put(room_url,headers=owner,json=payload).ok and room_row()["floor_no"] is None)
     ids=[]
+    small=next(v for v in additions if v["id"]=="tdw-futsal")
+    over=requests.post(node+"/api/create",headers=owner,data={"place":small["name"],"capacity":small["seats"]+1,"title":"QA-"+uuid.uuid4().hex,"starts":now,"ends":now+240})
+    check("extension capacity is enforced",over.status_code==400)
     for place in places:
-        r=requests.post(node+"/api/create",headers=owner,data={"place":place,"title":"QA-"+uuid.uuid4().hex+"-spring","starts":now,"ends":now+240})
+        r=requests.post(node+"/api/create",headers=owner,data={"place":place,"capacity":2,"title":"QA-"+uuid.uuid4().hex+"-spring","starts":now,"ends":now+240})
         r.raise_for_status();ids.append(r.json()["id"])
     res=[{"kind":"device","key":"qa-projector"},{"kind":"duty","key":"s001"}]
     def schedule(idx,starts,ends,rev):

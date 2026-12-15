@@ -24,6 +24,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
     })
     page.on('pageerror', (e) => errors.push(e.message))
     const checks = []
+    const composer = page.locator('.assistant-shell .composer').getByRole('textbox', {name:'给小知发消息',exact:true})
     async function check(name, fn) {
       try {await fn()} catch(error){console.error(name, page.url(), await page.locator('h1,h2').allTextContents(), errors);throw error}
       checks.push(name)
@@ -298,7 +299,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       const initial=await read()
       await page.goto(url+'/#/chat')
       await page.getByRole('button',{name:'新对话'}).click()
-      await page.getByPlaceholder('输入问题，Enter 发送，Shift + Enter 换行').fill('推荐讲堂群的活动')
+      await composer.fill('推荐讲堂群的活动')
       await page.getByRole('button',{name:'发送',exact:true}).click()
       const btn=name=>page.getByRole('button',{name,exact:true})
       const saved=page.waitForResponse(async r=>{
@@ -313,7 +314,13 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       assert.equal(turn.model_name,'校园推荐服务')
       const suggestion=page.locator('.conversation article').last().locator('.assistant-event').filter({hasText:initial.title})
       await page.locator('.conversation article').nth(1).waitFor()
-      await suggestion.getByText(/与本人已确认或预留的行程无重叠/).waitFor()
+      const candidate=turn.facts.find(f=>f.id===initial.id)
+      assert(candidate && candidate.open && candidate.free>0)
+      assert.equal(candidate.conflict,false)
+      assert.equal(candidate.registered,false)
+      // The default now requires a 15-minute transfer buffer in addition to non-overlap.
+      assert.equal(candidate.schedule,'与已确认及预留行程间隔至少 15 分钟')
+      await suggestion.getByText(candidate.schedule).waitFor()
       await suggestion.getByRole('button',{name:'核对报名'}).click()
       await btn('暂不报名').click({timeout:10000})
       await page.getByText(/已放弃申请/).waitFor()
@@ -388,7 +395,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       await page.setViewportSize({width:1440,height:900})
       await page.goto(url+'/#/chat')
       await page.getByText('查文档',{exact:true}).click()
-      await page.getByPlaceholder('输入问题，Enter 发送，Shift + Enter 换行').fill('验证引用展示')
+      await composer.fill('验证引用展示')
       await page.getByRole('button',{name:'发送',exact:true}).click()
       await page.getByText('浏览器契约验证 [S1]',{exact:true}).waitFor()
       await page.getByRole('button',{name:/验收依据/}).click()

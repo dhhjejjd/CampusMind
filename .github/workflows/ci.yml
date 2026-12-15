@@ -89,6 +89,7 @@ jobs:
           export CM_H2="$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
           java -Dfile.encoding=UTF-8 -cp "$CM_H2" lab/Demo183.java 0 --self-test
           fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk
+          python lab/run_spring_checks.py --tomcat "$RUNNER_TEMP/apache-tomcat-10.1.34" --h2 "$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
           python -B lab/rehearsal187.py
           python -B lab/rounds188.py
           python -B lab/rounds189.py
@@ -117,7 +118,6 @@ jobs:
           python -B lab/profile183.py
           python -B lab/voice_live183.py
           CM_VENUE_LIVE=1 python -B lab/venue_http181.py --isolated
-          python lab/run_spring_checks.py --tomcat "$RUNNER_TEMP/apache-tomcat-10.1.34" --h2 "$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
       - uses: actions/upload-artifact@v4
         with: {name: campus-war, path: target/ROOT.war}
   integration:
