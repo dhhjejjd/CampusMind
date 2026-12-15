@@ -91,7 +91,7 @@ http.interceptors.response.use(
       // Profile renders a persistent retry state while face verification is offline.
       if(e.config?.url==='/api/face/manage' && e.config.method==='get' && e.response?.status!==401)
         return Promise.reject(e)
-      if(e.config?.url==='/api/face/register')return Promise.reject(e)
+      if(e.config?.url==='/api/face/register'||e.config?.url==='/api/notice-draft')return Promise.reject(e)
       const hint = e.response?.status===401 && e.config?.url==='/api/auth/recover'
         ? '账号或找回凭证无效，请检查凭证类型及有效期'
         : e.response?.status===401 && e.config?.url==='/api/auth/login'

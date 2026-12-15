@@ -18,7 +18,7 @@ async function read(){
  picker.value!.value=''
  if(f.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){note.value='请选择 5 MB 以内的 PNG、JPEG 或 WebP';return}
  const n=++seq
- busy.value=true;note.value='载入本机中文识别模型…';result.value=''
+ busy.value=true;note.value='正在准备识别图片…';result.value=''
  try{
   const img=await createImageBitmap(f)
   const size=img.width*img.height

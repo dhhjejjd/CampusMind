@@ -43,6 +43,7 @@ class EventCommands {
         }
         var receipt=new LinkedHashMap<String,Object>();
         try(var c=db.getConnection()){
+            NoticePlan checklist = path.equals("/create") ? NoticePlan.parse(req, principal) : null;
             String summary="";
             if(Set.of("/edit","/move","/approve","/reject","/venueApprove").contains(path)){
               Workflow.scheduleLock(c);var old=Workflow.event(c,id);summary=old.get("phase")+" v"+old.get("revision")+" "+old.get("place");
@@ -50,6 +51,7 @@ class EventCommands {
             if(path.equals("/venueSubmit"))VenueDirectory.submit(c,req,who,id);
             else if(Set.of("/venueRequest","/venueApprove","/venueRemind").contains(path))VenueAgent.apply(c,req,path,who,id);
             else id=Workflow.apply(c,req,path,who,id);
+            if (checklist != null) checklist.attach(c,req,principal,id);
             if(!Set.of("/seen","/read","/ack").contains(path))change(c,"INSERT INTO audit_log(event_id,actor,action,at_time) VALUES(?,?,?,?)",id,who,path,Workflow.now());
             if(!summary.isEmpty()){var after=Workflow.event(c,id);summary+=" → "+after.get("phase")+" v"+after.get("revision")+" "+after.get("place");}
             Identity.audit(c,req,principal,path,String.valueOf(id),"ok",summary.substring(0,Math.min(240,summary.length())));

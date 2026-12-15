@@ -11,6 +11,7 @@
 |可体验的活动太少，部分主题配图不符|[活动](FIX183-samples.md)|lab/Demo183.java|lab/entry183.py|
 |换场后要自己算提前量|[出发时间](FIX184-departure.md)|ui/src/today180.ts|lab/today180.cjs|
 |练习后要重新搜索校内活动|[学习](FIX185-learning.md)|ui/src/Learning185.vue|lab/entry183.py|
+|通知不完整仍自动填人数和时段|[通知导入](FIX186-notice.md)|ui/src/NoticeDraft.vue|lab/notice_ui186.py|
 
 ## 合并前
 

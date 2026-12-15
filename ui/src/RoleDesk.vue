@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {computed,ref,onActivated,onDeactivated,watch} from 'vue'
 import {useRouter} from 'vue-router'
-import {CalendarDays,ArrowUpRight,RefreshCw,MapPin,Clock3,Search,ScanLine,ClipboardList,FilePenLine,MessagesSquare,Presentation,LayoutGrid,ChevronRight} from 'lucide-vue-next'
+import {ScanText,CalendarDays,ArrowUpRight,RefreshCw,MapPin,Clock3,Search,ScanLine,ClipboardList,FilePenLine,MessagesSquare,Presentation,LayoutGrid,ChevronRight} from 'lucide-vue-next'
 import {useCampus,type EventRow} from './store'
 import {shanghai} from './places'
 import {selected} from './applications'
 const s=useCampus(),router=useRouter()
 const props=defineProps<{rows:EventRow[],now:number,date:string}>()
+const personal=()=>!sessionStorage.getItem('zx-grant')
 const club=s.role==='club',gate=s.role==='gate'
 const query=ref(''),filter=ref('all'),limit=ref(8),loading=ref(false),failed=ref(false)
 const title=club?'社团工作台':gate?'现场值班':'活动审核'
@@ -58,9 +59,12 @@ function status(e:EventRow){return gate?flag(e):e.phase==='draft'?'草稿':e.pha
  <div class="workbench">
   <header>
    <div><small>{{date}} · 唐岛湾校区</small><h1>{{title}}</h1></div>
+   <div class="new-event-actions">
+   <el-button v-if="club&&personal()" plain class="start" @click="router.push('/events?create=1&notice=1')"><ScanText :size="17"/>从通知填写</el-button>
    <el-button type="primary" class="start" @click="router.push(club?'/events?create=1':queue)">
     <component :is="club?FilePenLine:gate?ScanLine:ClipboardList" :size="17"/>{{club?'新建活动':gate?'核验任务':'审批队列'}}
    </el-button>
+   </div>
   </header>
   <nav aria-label="工作筛选" :class="{four:club}">
    <button v-for="[key,label] in config" :key="key" :aria-pressed="filter===key" @click="filter=key">
@@ -97,6 +101,9 @@ function status(e:EventRow){return gate?flag(e):e.phase==='draft'?'草稿':e.pha
  </div>
 </template>
 <style scoped>
+.new-event-actions{display:flex;flex-wrap:wrap;gap:8px}
+.new-event-actions .el-button{margin:0}
+@media(max-width:550px){.workbench header:has(.new-event-actions button:nth-child(2)){flex-direction:column;align-items:flex-start}.new-event-actions .start{padding-inline:10px}}
 .workbench{display:grid;gap:18px;--accent:#3355bb;--wash:#edf2ff;--rule:var(--line);color:var(--ink)}
 :global(.dark) .workbench{--accent:#abc5ff;--wash:#213352}
 .workbench header,.row,.task-head{display:flex;align-items:center;justify-content:space-between;gap:10px}

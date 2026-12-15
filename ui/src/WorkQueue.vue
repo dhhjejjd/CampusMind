@@ -15,6 +15,7 @@ import {watch} from "vue"
 import {useRoute, useRouter } from 'vue-router'
 import ImageReader from './ImageReader.vue'
 import ReviewActions from './ReviewActions.vue'
+const ownClub=()=>s.role==='club'&&!sessionStorage.getItem('zx-grant')
 const poster=ref(''),editor=ref<InstanceType<typeof ReviewActions>>()
 import { useCampus } from './store'
 import { form, http } from './http'
@@ -104,6 +105,7 @@ function clear() {
   reset()
 }
 function reset() {
+  poster.value=''
   controller?.abort()
   controller = undefined
   busy.value = false
@@ -176,8 +178,8 @@ async function ask(text: string, rows?: any[], restoring = false) {
       遇到扫码异常，可在核验时间内进入「开启现场核验 →
       查询记录与人工补签」，先核对原记录。
     </p>
-    <div v-if="s.role==='club'">
-      <ImageReader v-model="poster" :limit="3000"/>
+    <div v-if="ownClub()">
+      <ImageReader v-model="poster" :limit="800"/>
       <el-button v-if="poster" @click="editor?.importPoster(poster)">生成活动草稿</el-button>
       <el-button v-if="poster" link @click="poster=''">清除海报</el-button>
       <ReviewActions ref="editor" poster/>

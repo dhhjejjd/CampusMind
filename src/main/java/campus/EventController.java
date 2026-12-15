@@ -97,6 +97,10 @@ class EventController {
 
     @PostMapping("/api/{action:venueSave|venuePreview|cleanup|chatJoin|chatDismiss|venueSubmit|venueRequest|venueApprove|venueRemind|create|submit|approve|reject|withdraw|end|edit|move|checkin|seen|read|ack}")
     void write(@PathVariable("action") String action,HttpServletRequest req,HttpServletResponse res)throws Exception{
+        // H2 bootstrap may commit DDL. Complete it before entering the draft transaction.
+        if (LOCAL && action.equals("create") && NoticePlan.parse(req, Identity.active.get()) != null) {
+            try (var c = db("primary")) { PrepCanvas.schema(c, req); }
+        }
         var result=commands.execute("/"+action,id(req),Identity.active.get(),req);
         // The Spring transaction has committed before any success response or notification.
         if(req.getAttribute("pendingAudit")!=null)req.setAttribute("audited",true);

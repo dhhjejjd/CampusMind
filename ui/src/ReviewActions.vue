@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import NoticeDraft from './NoticeDraft.vue'
+import {planPayload,requirements,type Needs,type NoticeForm} from './noticePlan186'
+import { ref, computed, nextTick } from 'vue'
 import {useRoute} from 'vue-router'
 import {watch} from 'vue'
 import { useRouter } from 'vue-router'
@@ -24,6 +26,12 @@ const local = (t: number) =>
   new Date(t * 1000 + 28800000).toISOString().slice(0, 19)
 const epoch = (v: string) => Date.parse(v + '+08:00') / 1000
 const attempted = ref(false)
+const notice=ref<InstanceType<typeof NoticeDraft>>()
+const selectedNeeds=ref<Needs>()
+const adjustNeeds=ref(false)
+const personal=()=>s.role==='club'&&!sessionStorage.getItem('zx-grant')
+const prep=computed(()=>selectedNeeds.value?requirements(selectedNeeds.value,draft.value.capacity):undefined)
+const replaceDraft=computed(()=>!!checkpoint.value||!!selectedNeeds.value||editing.value&&!!(draft.value.title.trim()||draft.value.place||draft.value.capacity!==30||manualEnd.value||manualDeadline.value))
 const site=computed(()=>s.venues.find(v=>v.name===draft.value.place))
 const capacityWarning=computed(()=>site.value?.seats&&draft.value.capacity>site.value.seats?'这里最多可报 '+site.value.seats+' 人，请调整名额或换个地点。':'')
 const errors = computed(() => {
@@ -79,7 +87,10 @@ function forward(){
 }
 function begin() {
   step.value=0
-  if(props.event||!checkpoint.value)manualEnd.value=manualDeadline.value=false
+  if(props.event||!checkpoint.value){
+    manualEnd.value=manualDeadline.value=false
+    selectedNeeds.value=undefined
+  }
   attempted.value = false
   const e = props.event,
     t = e?.starts ?? Math.ceil((s.synced+performance.now()) / 3600000 + 24) * 3600
@@ -102,26 +113,22 @@ function begin() {
   }
   editing.value = true
 }
-const extracted=ref(false)
-async function importPoster(raw:string){
- if(props.event||s.role!=='club'||!raw.trim())return
- if(checkpoint.value&&!await ElMessageBox.confirm('本次识别将替换未保存的表单，是否继续？','核对草稿').catch(()=>false))return
+function importPoster(raw=''){
+ if(!props.event&&personal())notice.value?.open(raw)
+}
+function applyNotice(n:NoticeForm){
+ const {team,devices,assistants,perGroup,...fields}=n
+ adjustNeeds.value=false
+ selectedNeeds.value={team,devices,assistants,perGroup}
+ draft.value={...fields,revision:0}
  checkpoint.value=undefined
- begin()
- extracted.value=true
- const d=draft.value
- d.title=raw.trim().split(/\r?\n/)[0].replace(/^(活动名称|主题)[：: ]*/,'').slice(0,160)
- const venues=s.venues.filter(v=>raw.includes(v.name))
- d.place=venues.length===1?venues[0].name:''
- d.starts=d.ends=d.deadline=''
- const clean=raw.replace(/\s/g,'')
- const time=clean.match(/(20\d\d)[年./-](\d{1,2})[月./-](\d{1,2})日?(\d{1,2})[:：](\d{2})/)
- if(time){
-  const date=time[1]+'-'+time[2].padStart(2,'0')+'-'+time[3].padStart(2,'0')+'T'+time[4].padStart(2,'0')+':'+time[5]
-  if(Number.isFinite(epoch(date))&&local(epoch(date)).startsWith(date))moveStart(date)
- }
- const capacity=clean.match(/(?:限额|限招|人数|名额)[：:]?(\d{1,4})人/)
- if(capacity&&Number(capacity[1]))d.capacity=Number(capacity[1])
+ manualEnd.value=manualDeadline.value=true
+ attempted.value=false
+ step.value=2
+ editing.value=true
+}
+function exited(){
+ if(!editing.value&&!props.poster&&route.path==='/events'&&route.query.notice==='1')router.replace('/events')
 }
 defineExpose({importPoster})
 async function act(action: string) {
@@ -149,6 +156,12 @@ async function act(action: string) {
   if (edit) {
     attempted.value = true
     if (Object.values(errors.value).some(Boolean)){step.value=basicInvalid.value?0:1;return}
+  }
+  if(action==='create'&&selectedNeeds.value){
+    if(prep.value?.issue||!personal()||epoch(d.deadline)<=(s.synced+performance.now())/1000){
+     ElMessage.warning(prep.value?.issue||'请核对报名时间和当前社团身份。');return
+    }
+    Object.assign(payload,planPayload(selectedNeeds.value))
   }
   busy.value = true
   try {
@@ -185,6 +198,7 @@ async function act(action: string) {
     }
     const { data } = await http.post('/api/' + action, form(payload))
     checkpoint.value=undefined
+    selectedNeeds.value=undefined
     editing.value = false
     ElMessage.success(labels[action] + '成功')
     await s.load(true)
@@ -200,8 +214,12 @@ watch(editing,open=>{
  if(!open&&!props.event&&!props.poster&&route.path==='/events'&&route.query.create==='1')router.replace('/events')
 })
 watch(()=>route.fullPath,()=>{
+ if(!props.event)notice.value?.close()
  if(route.path!=='/events'&&editing.value){remember();editing.value=false;return}
- if(!props.event&&!props.poster&&s.role==='club'&&route.path==='/events'&&route.query.create==='1')begin()
+ if(!props.event&&!props.poster&&s.role==='club'&&route.path==='/events'&&route.query.create==='1'){
+  if(route.query.notice==='1'&&personal())void nextTick(()=>importPoster())
+  else begin()
+ }
 },{immediate:true})
 </script>
 <template>
@@ -247,6 +265,7 @@ watch(()=>route.fullPath,()=>{
       </div>
     </details>
   </section>
+  <NoticeDraft v-if="!event&&s.role==='club'" ref="notice" :replace-draft="replaceDraft" @apply="applyNotice" @exit="exited"/>
   <el-dialog
     v-model="editing" @close="!busy&&remember()"
     append-to-body
@@ -254,12 +273,12 @@ watch(()=>route.fullPath,()=>{
     width="min(610px,94vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy"
     top="6vh"
   >
-    <el-form label-position="top" class="event-application" @submit.prevent>
+    <el-form label-position="top" class="event-application" :disabled="busy" @submit.prevent>
       <ol class="apply-steps" aria-label="申请步骤">
         <li v-for="(name,i) in ['基本信息','活动时间','核对信息']" :key="name" :aria-current="step===i?'step':undefined" :class="{done:i<step}"><b>{{i<step?'✓':i+1}}</b>{{name}}</li>
       </ol>
       <div v-show="step===0">
-      <p v-if="extracted" class="notice">海报识别草稿，请核对所有字段。未识别人数时默认 30 人，结束默认晚一小时，报名截止默认与开始相同。未确定的场馆或开始时间请手动选择。</p>
+      <el-button v-if="!event&&personal()" type="primary" plain @click="importPoster()">从通知填写</el-button>
       <p v-if="!event" class="help">
         先存草稿，再提交审核。保存后活动名称不可修改。
       </p>
@@ -311,6 +330,18 @@ watch(()=>route.fullPath,()=>{
         <dt>报名截止</dt><dd>{{draft.deadline.replace('T',' ')}}</dd>
         <dt>活动开始</dt><dd>{{draft.starts.replace('T',' ')}}</dd>
         <dt>活动结束</dt><dd>{{draft.ends.replace('T',' ')}}</dd></dl>
+        <div v-if="selectedNeeds&&prep" class="site-tip">
+          <span v-if="prep.tasks.length">另存为筹备待办 · {{prep.tasks.join('，')}}。设备与人员尚未落实。</span>
+          <span v-else>已带入核对后的通知内容。</span>
+          <el-button size="small" @click="adjustNeeds=true">调整筹备</el-button>
+        </div>
+        <div v-if="selectedNeeds&&adjustNeeds" class="needs">
+         <label>每组最多几人<input :disabled="busy" v-model="selectedNeeds.team" inputmode="numeric"/></label>
+         <label>电脑（台）<input :disabled="busy" v-model="selectedNeeds.devices" inputmode="numeric"/></label>
+         <label>助教（人）<input :disabled="busy" v-model="selectedNeeds.assistants" inputmode="numeric"/></label>
+         <label><input type="checkbox" :disabled="busy" v-model="selectedNeeds.perGroup"/>每组一台电脑</label>
+        </div>
+        <p v-if="prep?.issue" class="invalid" role="alert">{{prep.issue}}</p>
         <p v-if="nearby.length" class="notice">同场馆时段重叠：{{nearby.map(e=>e.title).join('、')}}</p>
         <p v-if="pastStart()" class="notice">开始时间已过，请返回调整。</p>
         <p>以上时间均为北京时间。保存后仍需在活动详情中提交审核。</p>
@@ -319,7 +350,7 @@ watch(()=>route.fullPath,()=>{
     <template #footer>
       <el-button :disabled="busy" @click="step?step--:editing=false">{{step?'上一步':'取消'}}</el-button>
       <el-button v-if="step<2" type="primary" @click="forward">{{step===0?'下一步':'核对信息'}}</el-button>
-      <el-button v-else type="primary" :loading="busy" @click="act(event ? 'edit' : 'create')">{{ event ? '保存修改' : '保存草稿' }}</el-button>
+      <el-button v-else type="primary" :disabled="!!prep?.issue" :loading="busy" @click="act(event ? 'edit' : 'create')">{{ event ? '保存修改' : '保存草稿' }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -395,6 +426,9 @@ input {
 </style>
 
 <style scoped>
+.needs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.needs label{display:flex;align-items:center;gap:5px}
+.needs input:not([type=checkbox]){width:50px;color:inherit;background:var(--surface);border:1px solid var(--line);padding:6px;border-radius:5px}
 .site-tip{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--muted);line-height:1.6}
 .apply-steps{display:flex;list-style:none;padding:0;gap:6px;margin:0 0 20px}
 .apply-steps li{flex:1;display:flex;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:14px;border-bottom:2px solid var(--line);padding:10px 0}

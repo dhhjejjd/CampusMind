@@ -12,6 +12,7 @@ class FaceDeviceTest {
     private Connection db;
     private KeyPair device;
     private String key;
+    private long boundAt;
     private final byte[] image={1,3,5,7}; // synthetic bytes; no images or biometric data
     @BeforeEach void setup()throws Exception{
         db=DriverManager.getConnection("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE");
@@ -20,7 +21,8 @@ class FaceDeviceTest {
         Api.change(db,"INSERT INTO identities VALUES('subject','v1','active')");
         var gen=KeyPairGenerator.getInstance("EC");gen.initialize(new ECGenParameterSpec("secp256r1"));
         device=gen.generateKeyPair();key=Identity.B64.encodeToString(device.getPublic().getEncoded());
-        FaceDevice.bind(db,"subject",key,"v1",Workflow.now());
+        boundAt=Workflow.now();
+        FaceDevice.bind(db,"subject",key,"v1",boundAt);
     }
     @AfterEach void close()throws Exception{db.close();}
     private String proof(String n)throws Exception{
@@ -35,7 +37,7 @@ class FaceDeviceTest {
         assertThrows(IllegalArgumentException.class,()->FaceDevice.consume(db,key,nonce,image,p));
     }
     @Test void revocationAndPasswordChange()throws Exception{
-        long now=Workflow.now();
+        long now=boundAt; // test the precise expiry boundary even if setup crosses a second
         assertEquals("subject",FaceDevice.owner(db,key,now+FaceDevice.LIFETIME-1));
         assertThrows(SecurityException.class,()->FaceDevice.owner(db,key,now+FaceDevice.LIFETIME));
         Api.change(db,"UPDATE identities SET pw='v2'");

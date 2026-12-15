@@ -36,6 +36,7 @@ jobs:
           node lab/calendar178.cjs
           node lab/calendar_ui178.cjs
           node lab/bench179.cjs
+          node lab/notice186.cjs
           node lab/today180.cjs
           node lab/today_ui180.cjs
           node lab/venue_ui181.mjs
@@ -68,6 +69,8 @@ jobs:
           export CM_TOMCAT="$RUNNER_TEMP/apache-tomcat-10.1.34"
           export CM_H2="$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
           java -Dfile.encoding=UTF-8 -cp "$CM_H2" lab/Demo183.java 0 --self-test
+          fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk
+          python -B lab/notice_ui186.py
           python -B lab/entry183.py
           python -B lab/profile183.py
           python -B lab/voice_live183.py
