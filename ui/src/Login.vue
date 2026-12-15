@@ -182,10 +182,12 @@ async function submit() {
             :loading="busy"
             >登录 <el-icon><ArrowRight /></el-icon></el-button
           >
+          <div class="login-options">
           <el-button link type="primary" @click="switchTo('recover')"
             >忘记密码？</el-button
           >
           <button class="key-mode" type="button" @click="deviceOnly=true;pass=''">使用设备解锁登录</button>
+          </div>
         </form>
         <form v-else-if="mode === 'register'" @submit.prevent="submit">
           <label
@@ -297,9 +299,13 @@ async function submit() {
   </div>
 </template>
 <style scoped>
-.authform .switcher button{font-size:14px;min-height:40px;white-space:nowrap;padding:5px 2px;display:flex;align-items:center;justify-content:center;gap:4px}
+.authform .switcher button{font-size:14px;min-height:44px;white-space:nowrap;padding:5px 2px;display:flex;align-items:center;justify-content:center;gap:4px}
 .authform .switcher .face-entry{flex:1.14;color:var(--el-color-primary)}
 .authform .switcher button:focus-visible,.key-mode:focus-visible{outline:2px solid currentColor}
-.key-mode{background:transparent;color:var(--muted);border:0;cursor:pointer;padding:8px 0;float:right;font-size:14px}.device-login{display:grid;gap:12px}
+.login-options{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px}
+.authform .login-options :is(.key-mode,.el-button.is-link){display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:0;background:transparent;color:var(--el-color-primary);border:0;cursor:pointer;font:inherit;font-size:14px}
+.login-options button:hover{text-decoration:underline}
+.screenlink{display:inline-flex;align-items:center;min-height:44px}
+.device-login{display:grid;gap:12px}
 @media(max-width:365px){.authform .switcher button{font-size:13px}.face-entry svg{display:none}}
 </style>

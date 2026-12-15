@@ -18,6 +18,12 @@ async function run(){
   await p.goto(url+'/#/login')
   await p.getByPlaceholder('输入校园账号').waitFor()
   await audit('login')
+  assert(await p.evaluate(()=>{
+    const buttons=[...document.querySelectorAll('.login-options button')]
+    return buttons.length===2 && buttons.every(b=>b.offsetHeight>=44)
+      && getComputedStyle(buttons[0]).color===getComputedStyle(buttons[1]).color
+      && buttons[0].offsetTop===buttons[1].offsetTop
+  }),'mobile secondary login actions')
   await p.setViewportSize({width:1440,height:900})
   await p.waitForFunction(()=>getComputedStyle(document.querySelector('.authphoto')).backgroundImage.includes('campus-panorama.webp'))
   assert((await p.request.get(url+'/assets/campus-panorama.webp')).ok())
