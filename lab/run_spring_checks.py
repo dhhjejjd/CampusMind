@@ -1,0 +1,80 @@
+"""Run the Spring acceptance suite in a fresh disposable two-Tomcat/H2 environment."""
+import os
+import argparse
+import contextlib
+import pathlib
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import psutil
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+
+def ports(n):
+    with contextlib.ExitStack() as stack:
+        sockets=[stack.enter_context(socket.socket()) for _ in range(n)]
+        for sock in sockets:sock.bind(("127.0.0.1",0))
+        return [sock.getsockname()[1] for sock in sockets]
+
+@contextlib.contextmanager
+def node(folder,name,args):
+    log=folder/(name+".log")
+    with log.open("w",encoding="utf8") as stream:
+        proc=subprocess.Popen([sys.executable,"-u",str(ROOT/"local_run.py"),*map(str,args)],
+                              cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT)
+        try:yield log
+        finally:
+            if proc.poll() is None:
+                children=psutil.Process(proc.pid).children(recursive=True)
+                # Stop only descendants of the runner created above.
+                for child in reversed(children):
+                    try:child.terminate()
+                    except psutil.NoSuchProcess:pass
+                proc.terminate()
+                _,alive=psutil.wait_procs(children,timeout=5)
+                for child in alive:
+                    try:child.kill()
+                    except psutil.NoSuchProcess:pass
+                proc.wait(timeout=15)
+
+def ready(url,log):
+    until=time.monotonic()+120
+    while time.monotonic()<until:
+        try:
+            with urllib.request.urlopen(url+"/actuator/health",timeout=2) as r:
+                if r.status==200:return
+        except OSError:pass
+        time.sleep(.5)
+    raise RuntimeError("Node startup timed out: "+str(log))
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--tomcat",type=pathlib.Path,required=True)
+    parser.add_argument("--h2",type=pathlib.Path,required=True)
+    parser.add_argument("--java",default="java")
+    opts=parser.parse_args()
+    first,second,rmi,service=ports(4)
+    common=["--tomcat",opts.tomcat.resolve(),"--h2",opts.h2.resolve(),"--java",opts.java,
+            "--rmi-port",rmi,"--rmi-service-port",service]
+    a,b=[f"http://127.0.0.1:{p}" for p in (first,second)]
+    with tempfile.TemporaryDirectory() as path:
+        root=pathlib.Path(path)
+        with node(root,"one",[*common,"--port",first,"--data",root/"first"]) as log:
+            ready(a,log)
+            match=re.search(r"TCP server running at tcp://[^: ]+:(\d+)",log.read_text("utf8",errors="replace"))
+            if not match:raise RuntimeError("Could not identify private H2 port")
+            with node(root,"two",[*common,"--second","--shared-h2-port",match[1],"--port",second,"--data",root/"second"]) as secondlog:
+                ready(b,secondlog)
+                subprocess.run([sys.executable,str(ROOT/"lab/spring_smoke.py"),"--url",a,"--second",b,
+                    "--accounts",str(root/"first/private-accounts.json")],check=True)
+                if os.environ.get("CAMPUS_BROWSER"):
+                    env = dict(os.environ, CAMPUS_UI_URL=a, CAMPUS_SECOND_URL=b, CAMPUS_UI_ACCOUNTS=str(root/"first/private-accounts.json"))
+                    subprocess.run(["node", str(ROOT/"lab/passkey-flow.cjs")], cwd=ROOT, env=env, check=True)
+                    subprocess.run(["node", str(ROOT/"lab/workspace-ui.cjs")], cwd=ROOT, env=env, check=True)
+                    subprocess.run(["node", str(ROOT/"lab/twin-room-live.cjs")], cwd=ROOT, env=env, check=True)
+                    subprocess.run(["node", str(ROOT/"lab/review-flow.cjs")], cwd=ROOT, env=env, check=True)
+if __name__=="__main__":main()

@@ -1,0 +1,1 @@
+{"name":"campus-inference","private":true,"type":"module","scripts":{"start":"node server.mjs"},"dependencies":{"node-llama-cpp":"3.22.4","@node-llama-cpp/win-x64":"3.22.4"}}

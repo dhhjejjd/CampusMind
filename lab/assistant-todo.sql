@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS assistant_todo(owner_uid VARCHAR(64) NOT NULL,task_id VARCHAR(36) NOT NULL,title VARCHAR(160) NOT NULL,due_at BIGINT NOT NULL,stage VARCHAR(16) NOT NULL,revision INT NOT NULL,PRIMARY KEY(owner_uid,task_id));

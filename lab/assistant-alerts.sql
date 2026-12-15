@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS assistant_alert(owner_uid VARCHAR(64) PRIMARY KEY,lead_min INT NOT NULL,topic VARCHAR(16) NOT NULL,week_day INT NOT NULL,at_hour INT NOT NULL,quiet INT NOT NULL,paused INT NOT NULL,revision INT NOT NULL);
+CREATE TABLE IF NOT EXISTS assistant_delivery(owner_uid VARCHAR(64) NOT NULL,delivery_key VARCHAR(100) NOT NULL,event_id INT NOT NULL,sent_at BIGINT NOT NULL,PRIMARY KEY(owner_uid,delivery_key));

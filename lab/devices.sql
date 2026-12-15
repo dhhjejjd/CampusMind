@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS campus_devices(uid VARCHAR(64) NOT NULL,kid CHAR(64) PRIMARY KEY,handle VARCHAR(64),reg TEXT,serial_no BIGINT,epoch CHAR(64),label VARCHAR(64),created_at BIGINT,last_used BIGINT);

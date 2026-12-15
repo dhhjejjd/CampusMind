@@ -1,0 +1,33 @@
+x-campus-image: &runtime
+  build:
+    context: .
+    dockerfile: Dockerfile.runtime
+    args: {CAMPUS_IMAGE_PREFIX: "${CAMPUS_IMAGE_PREFIX:-}"}
+  pull_policy: never
+services:
+  web1: *runtime
+  web2: *runtime
+  eligibility: *runtime
+  primary: &mysql
+    image: ${CAMPUS_IMAGE_PREFIX:-}mysql:8.4
+    pull_policy: missing
+  replica:
+    <<: *mysql
+    hostname: ${CAMPUS_REPLICA_HOSTNAME:-campus-replica}
+  replica-init: *mysql
+  mq:
+    image: ${CAMPUS_IMAGE_PREFIX:-}rabbitmq:4.1.1-alpine
+    pull_policy: missing
+  cache:
+    image: ${CAMPUS_IMAGE_PREFIX:-}memcached:1.6-alpine
+    pull_policy: missing
+  graph:
+    image: ${CAMPUS_IMAGE_PREFIX:-}neo4j:5-community
+    pull_policy: missing
+    environment:
+      NEO4J_server_memory_heap_initial__size: 128m
+      NEO4J_server_memory_heap_max__size: 384m
+      NEO4J_server_memory_pagecache_size: 128m
+  gateway:
+    image: ${CAMPUS_IMAGE_PREFIX:-}nginx:1.28.0-alpine
+    pull_policy: missing

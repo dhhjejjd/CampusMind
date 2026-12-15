@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS campus_keys(uid VARCHAR(64) PRIMARY KEY,kid CHAR(64) UNIQUE,handle VARCHAR(64),reg TEXT,serial_no BIGINT,epoch CHAR(64));
+CREATE TABLE IF NOT EXISTS campus_challenges(id CHAR(64) PRIMARY KEY,owner_id VARCHAR(64),site VARCHAR(255),expires BIGINT);

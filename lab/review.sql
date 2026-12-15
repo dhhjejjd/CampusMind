@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS event_improvement(event_id INT NOT NULL,revision INT NOT NULL,owner VARCHAR(64) NOT NULL,proposal VARCHAR(450) NOT NULL,outcome VARCHAR(450) NOT NULL,created_at BIGINT NOT NULL,PRIMARY KEY(event_id,revision),FOREIGN KEY(event_id) REFERENCES events(id));

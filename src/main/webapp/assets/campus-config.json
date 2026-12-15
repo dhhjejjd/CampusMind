@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "featuredEventIds": [
+    1
+  ],
+  "media": {
+    "astronomy": {
+      "file": "sky.webp",
+      "credit": "ESO / Bruno Gilli",
+      "source": "https://www.eso.org/public/images/milkyway/"
+    },
+    "photography": {
+      "file": "camera.webp",
+      "credit": "Jakob Owens",
+      "source": "https://commons.wikimedia.org/wiki/File:Photography_Tools_(Unsplash).jpg"
+    },
+    "wetland": {
+      "file": "wetland.webp",
+      "credit": "USDAgov",
+      "source": "https://commons.wikimedia.org/wiki/File:Wetland_restoration_(22896884784).jpg"
+    }
+  },
+  "eventMedia": {
+    "1": "astronomy",
+    "2": "photography",
+    "3": "wetland",
+    "4": "photography"
+  },
+  "venues": [
+    {
+      "id": "tdw-gym",
+      "name": "体育馆",
+      "x": 42.8082,
+      "y": 19.3705
+    },
+    {
+      "id": "tdw-field",
+      "name": "田径场",
+      "x": 52.6541,
+      "y": 22.7603
+    },
+    {
+      "id": "tdw-library",
+      "name": "图书馆总馆",
+      "x": 54.9658,
+      "y": 30.2663
+    },
+    {
+      "id": "tdw-east",
+      "name": "图书馆东馆",
+      "x": 83.476,
+      "y": 47.5787
+    },
+    {
+      "id": "tdw-halls",
+      "name": "讲堂群",
+      "x": 75.9846,
+      "y": 30.569
+    },
+    {
+      "id": "tdw-south",
+      "name": "南教楼",
+      "x": 59.9315,
+      "y": 53.8741
+    }
+  ],
+  "schedule": {
+    "warnOnOverlap": true,
+    "includeOffered": true
+  },
+  "heroMedia": "astronomy"
+}

@@ -1,0 +1,36 @@
+const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('node:assert/strict')
+;(async()=>{
+const b=await chromium.launch({executablePath:process.env.CAMPUS_BROWSER})
+try{
+const p=await b.newPage({viewport:{width:1366,height:850}})
+p.setDefaultTimeout(9000)
+const click=name=>p.getByRole('button',{name,exact:true}).first().click()
+await p.goto(process.env.CAMPUS_UI_URL)
+await p.getByPlaceholder('输入校园账号').fill('s001')
+await p.getByPlaceholder('输入密码',{exact:true}).fill(JSON.parse(fs.readFileSync(process.env.CAMPUS_UI_ACCOUNTS)).s001)
+await click('登录')
+await p.locator('.week').waitFor()
+const url=process.env.CAMPUS_UI_URL
+
+p.on('response',r=>{if(r.url().includes('/api/knowledge'))console.log(r.request().method(),r.status())})
+await p.goto(url+'/#/knowledge')
+const ok=()=>p.locator('.el-message-box .el-button--primary').click()
+
+await click('上传文档')
+const seed=Date.now()
+const files=['txt','md'].map(ext=>({name:'批量验证'+seed+'.'+ext,mimeType:'text/plain',buffer:Buffer.from('资料来源是批量试验')}))
+await p.locator('input[type=file][multiple]').setInputFiles(files)
+await click('下一步')
+await click('保存并建立索引')
+await p.locator('.books button').filter({hasText:String(seed)}).nth(1).waitFor()
+await click('新建笔记 · 图片转文字')
+await p.getByPlaceholder('笔记标题').fill('笔记'+seed)
+await p.getByPlaceholder('输入笔记或导入图片中的文字').fill('复习资料')
+await click('确认内容')
+await click('保存并建立索引')
+await p.locator('.books button').filter({hasText:'笔记'+seed}).waitFor()
+await p.reload()
+await p.locator('.books button').filter({hasText:String(seed)}).nth(2).waitFor()
+console.log('PASS batch upload, note creation, reload')
+}finally{await b.close()}
+})()

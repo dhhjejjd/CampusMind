@@ -1,0 +1,10 @@
+# uid role label gate eligible visible
+s001	student	学生 · 林同学		true	true
+s002	student	学生 · 陈同学		true	true
+s003	student	学生 · 周同学		true	true
+club	club	社团 · 星野社	gate	false	true
+club2	club	社团 · 自然社	gate2	false	true
+admin	admin	校方审批		false	true
+gate	gate	签到工作台		false	true
+gate2	gate	签到 · 讲堂群入口		false	true
+s999	student	资格测试		false	false

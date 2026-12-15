@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS wish_links (source_id CHAR(36) PRIMARY KEY,target_id CHAR(36) NOT NULL,reason VARCHAR(350) NOT NULL,reviewer VARCHAR(64) NOT NULL,created_at BIGINT NOT NULL,FOREIGN KEY(source_id) REFERENCES campus_wish(id),FOREIGN KEY(target_id) REFERENCES campus_wish(id));

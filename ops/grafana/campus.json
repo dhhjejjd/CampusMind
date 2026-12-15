@@ -1,0 +1,148 @@
+{
+  "uid": "campus-ai-ops",
+  "title": "知行校园 · AI 与网关",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "AI 吞吐（请求/秒）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campus-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(operation) (rate(campus_ai_requests_total[5m]))"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "AI P99 延迟",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campus-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by(le,operation)(rate(campus_ai_request_seconds_bucket[5m])))"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "AI 5xx（请求/秒）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campus-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(campus_ai_requests_total{status=~\"5..\"}[5m]))"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "网关吞吐（请求/秒）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campus-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(nginx_http_requests_total[5m])"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "采集可用性",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campus-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=~\"ai|nginx\"}"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

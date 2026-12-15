@@ -1,0 +1,158 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { http, setToken, token } from './http'
+export type EventRow = {
+  public_catalog?:number
+  id: number
+  owner?: string
+  deadline:number
+  gate_user?:string
+  revision: number
+  can_checkin?: boolean
+  entrance?: string
+  gate_start?: number
+  gate_stop?: number
+  registration_state?: string
+  floor_no?: number
+  room_name?: string
+  title: string
+  place: string
+  phase: string
+  starts: number
+  ends: number
+  offered?: number
+  register_at?: number
+  booked: number
+  arrived: number
+  waiting: number
+  capacity: number
+}
+export type Venue = { id: string; name: string }
+export const roleNames: Record<string, string> = {
+  student: '学生',
+  club: '社团负责人',
+  gate: '签到员',
+  admin: '校方管理',
+  system: '系统运维',
+  auditor: '审计员',
+}
+export const useCampus = defineStore('campus', () => {
+  const user = ref(''),
+    name = ref(''),
+    role = ref(''),
+    events = ref<EventRow[]>([]),
+    venues = ref<Venue[]>([]),
+    reviews=ref<Record<number,string>>({}),
+    moves=ref<any[]>([]),changes=ref<any[]>([]), updated=ref(0),
+    notices = ref<any[]>([]),
+    tickets = ref<any[]>([]),
+    grants = ref<any[]>([]),
+    busy = ref(false)
+  let initial: Promise<void> | undefined,
+    epoch = 0
+  function clear() {
+    if(user.value)sessionStorage.removeItem('zx:review:'+user.value+':'+role.value)
+    epoch++
+    user.value = name.value = role.value = ''
+    events.value = []
+    venues.value = []
+    reviews.value={}
+    moves.value=[];changes.value=[];updated.value=0
+    notices.value = []
+    tickets.value = []
+    grants.value = []
+    initial = undefined
+    setToken('')
+    sessionStorage.removeItem('zx:activity-filter')
+    sessionStorage.removeItem('zx-grant')
+    sessionStorage.removeItem('zx-work-focus')
+  }
+  async function hydrate() {
+    if (!token()) return
+    const generation = epoch
+    const { data } = await http.get('/api/auth/me')
+    if (generation !== epoch) return
+    user.value = data.user
+    name.value = data.profile?.display_name || data.user
+    role.value = data.role
+    grants.value = data.grants || []
+  }
+  async function init() {
+    if (!initial)
+      initial = hydrate().catch((e) => {
+        initial = undefined
+        throw e
+      })
+    await initial
+  }
+  let request=0
+  const synced=ref(0)
+  async function load(quiet=false) {
+    if (!user.value) return
+    const gen = epoch
+    const attempt=++request
+    if(!quiet)busy.value = true
+    try {
+      const [s, b] = await Promise.all([
+        http.get('/api/state'),
+        http.get('/api/board'),
+      ])
+      if (gen === epoch && attempt===request) {
+        synced.value=Number(s.data.updated)-performance.now()
+        events.value = (s.data.events || []).filter(
+          (e: EventRow & { public_catalog?: number; owner?: string }) =>
+            e.can_checkin || Number(e.public_catalog) !== 0 ||
+            e.owner === user.value ||
+            ['admin', 'system'].includes(role.value) ||
+            s.data.mine?.some(
+              (ticket: { event_id: number }) => ticket.event_id === e.id,
+            ),
+        )
+        reviews.value=Object.fromEntries((s.data.reviewNotes||[]).map((n:any)=>[n.event_id,n.body]))
+        moves.value=s.data.moveTasks||[];changes.value=s.data.changes||[];updated.value=Number(s.data.updated)
+        notices.value = s.data.notices || []
+        tickets.value = s.data.mine || []
+        venues.value = b.data.venues || []
+      }
+    } finally {
+      if (gen === epoch) busy.value = false
+    }
+  }
+  async function login(t: string) {
+    clear()
+    setToken(t)
+    try {
+      await hydrate()
+      await load()
+    } catch (e) {
+      clear()
+      throw e
+    }
+  }
+  async function logout() {
+    try {
+      await http.post('/api/auth/logout')
+    } finally {
+      clear()
+    }
+  }
+  return {
+    catalog: computed(()=>events.value.filter(e=>Number(e.public_catalog)!==0)),
+    reviews, synced,changes,updated,moves,
+    user,
+    name,
+    role,
+    events,
+    venues,
+    notices,
+    tickets,
+    grants,
+    busy,
+    init,
+    hydrate,
+    load,
+    login,
+    logout,
+    clear,
+  }
+})

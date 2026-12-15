@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS room_minutes(event_id INT PRIMARY KEY,revision INT NOT NULL,editor VARCHAR(64) NOT NULL,body VARCHAR(2400) NOT NULL,published_at BIGINT NOT NULL,FOREIGN KEY(event_id) REFERENCES events(id));

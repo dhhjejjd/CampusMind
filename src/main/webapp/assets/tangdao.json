@@ -1,0 +1,124 @@
+{
+  "campus": "中国石油大学（华东）唐岛湾校区",
+  "notice": "校园示意模型，非测绘成果。方位、比例与建筑形态经简化。",
+  "sources": [
+    {
+      "date": "2026-11-29",
+      "url": "https://upce.upc.edu.cn/2018/0404/c8300a143081/pagem.htm",
+      "use": "高清导览图与三维底图纹理来源；位置按图示意"
+    },
+    {
+      "date": "2026-11-29",
+      "url": "https://sports.upc.edu.cn/7677/list.htm",
+      "use": "体育馆与东侧田径场的相对关系"
+    },
+    {
+      "date": "2026-11-29",
+      "url": "https://library.upc.edu.cn/info/1123/2171.htm",
+      "use": "总馆、东馆名称"
+    },
+    {
+      "date": "2026-11-29",
+      "url": "https://hqc.upc.edu.cn/2026/0904/c22148a499027/page.htm",
+      "use": "讲堂群与南教楼名称"
+    }
+  ],
+  "license": "校方导览图用于本项目，建筑几何及路网为示意，容量为教学模拟参数。",
+  "buildings": [
+    {
+      "id": "tdw-gym",
+      "name": "体育馆",
+      "x": -25.625,
+      "z": -25.0,
+      "w": 10,
+      "d": 7,
+      "h": 6,
+      "kind": "arena",
+      "guidePixel": [
+        1000,
+        320
+      ]
+    },
+    {
+      "id": "tdw-field",
+      "name": "田径场",
+      "x": -11.25,
+      "z": -21.5,
+      "w": 7,
+      "d": 6,
+      "h": 0.6,
+      "kind": "field",
+      "guidePixel": [
+        1230,
+        376
+      ]
+    },
+    {
+      "id": "tdw-library",
+      "name": "图书馆总馆",
+      "x": -7.875,
+      "z": -13.75,
+      "w": 7,
+      "d": 5,
+      "h": 10,
+      "kind": "library",
+      "guidePixel": [
+        1284,
+        500
+      ]
+    },
+    {
+      "id": "tdw-east",
+      "name": "图书馆东馆",
+      "x": 33.75,
+      "z": 4.125,
+      "w": 9,
+      "d": 6,
+      "h": 6,
+      "kind": "library",
+      "guidePixel": [
+        1950,
+        786
+      ]
+    },
+    {
+      "id": "tdw-halls",
+      "name": "讲堂群",
+      "x": 22.8125,
+      "z": -13.4375,
+      "w": 17,
+      "d": 8,
+      "h": 5,
+      "kind": "hall",
+      "guidePixel": [
+        1775,
+        505
+      ]
+    },
+    {
+      "id": "tdw-south",
+      "name": "南教楼",
+      "x": -0.625,
+      "z": 10.625,
+      "w": 12,
+      "d": 7,
+      "h": 7,
+      "kind": "hall",
+      "guidePixel": [
+        1400,
+        890
+      ]
+    }
+  ],
+  "guide": {
+    "width": 2336,
+    "height": 1652,
+    "origin": [
+      1410,
+      720
+    ],
+    "pixelsPerUnit": 16,
+    "sha256": "ed6084f66d5ab1ba0c37b2ef7e49a4d55d4878a2edb9f7a92d814d01e9c45c1b",
+    "method": "校方导览图按 2336 × 1652 视图人工读取建筑主体位置。图像左上为原点，右、下为正，非经纬度。"
+  }
+}

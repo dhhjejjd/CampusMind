@@ -1,0 +1,47 @@
+<script>
+import WbDialog from './WorkbenchDialog.vue'
+export default {
+components:{WbDialog},
+ props:['auth','role','uid','events','visible'],emits:['refresh','open','prepare','join','manage'],
+ data(){return {wishPage:1,query:'',items:[],following:[],links:[],candidates:{},busy:false,error:'',form:{title:'',kind:'工作坊',minimum_count:5,maximum_count:20},places:{},choices:{},notes:{},filter:"all",composing:false,loaded:false,reportNotes:{}}},
+ watch:{query(){this.wishPage=1},filter(){this.wishPage=1},visible:{immediate:true,handler(on){if(on)this.load().catch(e=>this.error=e.message)}}},
+ computed:{filtered(){return this.items.filter(w=>w.title.includes(this.query.trim())).filter(w=>this.filter==='all'||(this.filter==='me'&&(w.own||w.owner===this.uid))||(this.filter==='following'&&this.following.includes(w.id))||(this.filter==='published'&&w.phase==='live'))}},
+ methods:{
+ async reveal(id){try{await this.load();const w=this.items.find(x=>x.id===id);if(!w)throw Error('提案已不可见');this.filter='all';this.query=w.title;await this.$nextTick();this.wishPage=Math.floor(this.filtered.indexOf(w)/8)+1;await this.$nextTick();this.$el.querySelector('[data-wish="'+id+'"]')?.focus()}catch(e){this.error=e.message}},
+ time(v){return new Date(Number(v)*1000).toLocaleString('zh-CN')},
+ date(v){return Math.floor(new Date(v).getTime()/1000)},
+ stage(w){return w.closed?'已关闭':({live:'已发布',ended:'已结束',cancelled:'已取消',pending:'待审批',rejected:'待修改',draft:'筹备中'}[w.phase]||(w.owner?'已认领':'征集中'))},
+ event(w){return this.events.find(e=>Number(e.id)===Number(w.event_id))},
+ async load(){const r=await fetch('/wishes.jsp',{headers:this.auth});const data=await r.json();if(!r.ok)throw Error(data.error);this.items=data;this.loaded=true;const lr=await fetch("/wish-links.jsp",{headers:this.auth});if(lr.ok)this.links=await lr.json();if(this.role==='student'){const fr=await fetch('/wish-follow.jsp',{headers:this.auth});const v=await fr.json();if(!fr.ok)throw Error(v.error);this.following=v.map(row=>row.wish_id)}},
+ async follow(id){if(this.busy)return;this.busy=true;try{const r=await fetch('/wish-follow.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({id,op:this.following.includes(id)?'unfollow':'follow'})});const v=await r.json();if(!r.ok)throw Error(v.error);await this.load()}catch(e){this.error=e.message}finally{this.busy=false}},
+ async pair(source,match){this.busy=true;this.error='';try{const r=await fetch('/wish-links.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams(match?{action:'merge',source,target:match.id,reason:match.reason}:{action:'suggest',source})});const v=await r.json();if(!r.ok)throw Error(v.error);if(match){delete this.candidates[source];await this.load()}else this.candidates[source]=v.items}catch(e){this.error=e.message}finally{this.busy=false}},
+ async send(action,id,fields={}){if(this.busy)return;this.busy=true;this.error='';try{
+ const r=await fetch('/wishes.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({action,id,...fields})});const data=await r.json();if(!r.ok)throw Error(data.error);
+ if(action==='propose'){this.form.title='';this.composing=false;this.filter='me'}if(action==='comment')this.notes[id]='';if(action==='report')this.reportNotes[id]='';this.$emit('refresh');await this.load().catch(e=>{this.error='已保存，列表刷新失败：'+e.message});
+ }catch(e){this.error=e.message}finally{this.busy=false}},
+ propose(){let f=this.form;return this.send('propose',crypto.randomUUID(),{...f,slot_a:this.date(f.slot_a),slot_b:this.date(f.slot_b),cutoff:this.date(f.cutoff)})},
+ draft(w){let start=Number(this.choices[w.id]||w.slot_a);return this.send('draft',w.id,{title:w.title,place:this.places[w.id]||'',starts:start,ends:start+3600,deadline:start,capacity:w.maximum_count})},
+ count(w,slot,answer){return w.votes.find(v=>v.slot_no===slot&&v.answer===answer)?.total||0}
+ },
+ 
+}
+</script>
+<template>
+<section class="panel"><div class="wish-head"><h2>活动提案</h2><button v-if="role==='student'" @click="composing=!composing">{{composing?'收起表单':'提出活动建议'}}</button></div><div><p role="alert" v-if="error">{{error}}</p>
+ <el-drawer v-if="role==='student'" v-model="composing" title="提出活动建议" size="min(520px,100vw)"><form class="wish-form" @submit.prevent="propose"><h3>新活动建议</h3><label>主题 <input required maxlength="160" v-model="form.title"></label> <label>形式 <input required v-model="form.kind"></label>
+ <label>最少人数 <input type="number" min="1" required v-model="form.minimum_count"></label><label>最多人数 <input type="number" min="1" max="5000" required v-model="form.maximum_count"></label>
+ <label v-for="(label,k) in {slot_a:'第一候选时间',slot_b:'第二候选时间',cutoff:'投票截止'}">{{label}} <input type="datetime-local" required v-model="form[k]"></label><button :disabled="busy">提出愿望</button></form></el-drawer>
+ <nav class="wish-filters" aria-label="筛选提案"><button v-for="item in [['all','全部'],['me',role==='club'?'我认领的':'我提出的'],...(role==='student'?[['following','我关注的']]:[]),['published','已发布']].filter(i=>i[0]!=='me'||role!=='admin')" :aria-pressed="filter===item[0]" @click="filter=item[0]">{{item[1]}}</button></nav><label>搜索主题 <input type="search" v-model="query"></label><el-pagination v-if="filtered.length>8" v-model:current-page="wishPage" :page-size="8" :total="filtered.length" layout="prev,pager,next"></el-pagination><el-skeleton v-if="!loaded&&!error" :rows="3" animated></el-skeleton><el-empty v-if="loaded&&!filtered.length" description="没有匹配的提案"></el-empty>
+ <article class="wish-item" tabindex="-1" :data-wish="w.id" v-for="w in filtered.slice((wishPage-1)*8,wishPage*8)" :key="w.id"><small class="wish-stage">{{stage(w)}} · {{w.kind}}</small><h3>{{w.title}}</h3><p v-if="w.phase==='live' && event(w)">{{event(w).place}} · {{time(event(w).starts)}}</p><p v-else>{{w.minimum_count}}–{{w.maximum_count}} 人 · 投票截止 {{time(w.cutoff)}}</p>
+ <button v-if="event(w) && w.phase==='live'" class="primary" @click="$emit('open',event(w))">查看已发布活动</button>
+ <p v-if="!w.closed&&!w.event_id">截止前可修改意向。社团选定时段并建立草稿后结束投票，发布后需单独报名。</p>
+ <wb-dialog title="查看候选时间与投票"><div v-for="slot in [1,2]"><strong>{{time(slot===1?w.slot_a:w.slot_b)}}</strong> <span v-for="(label,answer) in {yes:'可以',no:'不可以',maybe:'待定'}"> <button v-if="role==='student'&&!w.closed&&!w.event_id&&Date.now()/1000<w.cutoff" :disabled="busy" @click="send('vote',w.id,{slot_no:slot,answer})">{{label}} {{count(w,slot,answer)}} {{w.mine.some(v=>v.slot_no===slot&&v.answer===answer)?'✓':''}}</button><span v-else>{{label}} {{count(w,slot,answer)}}　</span></span></div></wb-dialog>
+ <button v-if="role==='student'&&(!w.closed||following.includes(w.id))" :disabled="busy" @click="follow(w.id)">{{following.includes(w.id)?'取消关注':'关注需求'}}</button><p v-for="l in links.filter(l=>l.source_id===w.id||l.target_id===w.id)">关联需求 · {{items.find(i=>i.id===(l.source_id===w.id?l.target_id:l.source_id))?.title}} · {{l.reason}}</p>
+ <div v-if="role==='admin'&&!w.closed&&!w.owner"><button :disabled="busy" @click="pair(w.id)">AI 查找相似需求</button><p v-if="candidates[w.id]?.length===0">没有建议归并的候选。</p><div v-for="m in candidates[w.id]"><strong>{{m.title}}</strong><input aria-label="归并理由" v-model="m.reason" maxlength="350"><button :disabled="busy||!m.reason.trim()" @click="pair(w.id,m)">保留原文并将此需求归入该候选</button></div></div><p v-if="w.phase==='live'&&(following.includes(w.id)||w.mine.some(v=>v.answer==='yes'))">你关注或支持的场次已经发布，可查看详情并确认报名。</p>
+ <p v-for="n in w.notes">{{n.body}}</p><p v-for="n in w.reports">待核查举报 · {{n.body}}</p>
+ <div v-if="!w.closed"><wb-dialog title="补充建议"><input :aria-label="'补充建议：'+w.title" maxlength="500" v-model="notes[w.id]" placeholder="给提案补充建议"><button :disabled="busy||!notes[w.id]" @click="send('comment',w.id,{body:notes[w.id]})">发送建议</button></wb-dialog><wb-dialog title="私下举报"><label>举报原因<input v-model="reportNotes[w.id]" maxlength="500"></label><button :disabled="busy||!reportNotes[w.id]" @click="send('report',w.id,{body:reportNotes[w.id]})">提交举报</button></wb-dialog>
+ <button v-if="role==='club'&&!w.owner" :disabled="busy" @click="send('claim',w.id)">认领需求</button>
+ <button v-if="(w.own||role==='admin')&&!w.event_id" :disabled="busy" @click="send('close',w.id)">关闭需求</button>
+ <form v-if="role==='club'&&w.owner===uid&&!w.event_id" @submit.prevent="draft(w)"><label>选定时段 <select v-model="choices[w.id]"><option :value="undefined">{{time(w.slot_a)}}</option><option :value="w.slot_b">{{time(w.slot_b)}}</option></select></label><label>场馆 <input required v-model="places[w.id]"></label><button :disabled="busy">检查场地并创建一小时草稿</button></form>
+ <template v-if="event(w)"><button v-if="w.phase!=='live' && (role==='admin'||(role==='club' && w.owner===uid))" @click="$emit('manage',w.event_id)">查看筹备进度</button><button v-if="role==='club'&&w.owner===uid" @click="$emit('prepare',event(w))">进入 AI 筹备与任务</button></template></div></article></div></section>
+</template>

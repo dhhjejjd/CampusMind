@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const {parse,conflicts,asset}=require('../src/main/webapp/assets/catalog.js');
+const c=parse({schemaVersion:1,venues:[{name:'X'}]});
+const target={id:10,phase:'live',starts:20,ends:40};
+const previous={id:22,phase:'live',starts:15,ends:35};
+for(const state of ['booked','in','offered'])assert.equal(conflicts(c,target,[previous],{22:{state}}).length,1);
+for(const state of ['waiting','cancelled'])assert.equal(conflicts(c,target,[previous],{22:{state}}).length,0);
+for(const phase of ['cancelled','ended','draft'])assert.equal(conflicts(c,target,[{...previous,phase}],{22:{state:'booked'}}).length,0);
+assert.equal(conflicts(parse({...c,schedule:{includeOffered:false}}),target,[previous],{22:{state:'offered'}}).length,0);
+assert.equal(conflicts(parse({...c,schedule:{warnOnOverlap:false}}),target,[previous],{22:{state:'booked'}}).length,0);
+assert.equal(conflicts(c,target,[{...previous,ends:20}],{22:{state:'booked'}}).length,0);
+assert.equal(asset(c,{id:1,title:'随机活动',place:'未登记'}),null);
+assert.throws(()=>parse({schemaVersion:1,venues:[{name:'X',x:-5,y:0}]}));
+assert.throws(()=>parse({schemaVersion:2}));
+console.log('PASS: states, policies, boundaries, unknown venue, config validation');

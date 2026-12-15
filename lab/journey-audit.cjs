@@ -1,0 +1,70 @@
+const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('node:assert/strict')
+;(async()=>{
+const dir=process.env.OUT,pw=JSON.parse(fs.readFileSync(process.env.CAMPUS_UI_ACCOUNTS,'utf8')),url=process.env.CAMPUS_UI_URL||'http://127.0.0.1:18788'
+fs.mkdirSync(dir,{recursive:true})
+const b=await chromium.launch({executablePath:process.env.CAMPUS_BROWSER})
+try{
+for(const [user,name] of [['s001','我的票夹'],['gate','查看核验任务'],['admin','待我审批'],['club','我的申请']]){
+const p=await b.newPage({viewport:{width:1366,height:900}})
+p.setDefaultTimeout(25000)
+const button=name=>p.getByRole('button',{name,exact:true}).first()
+async function shot(label){await p.waitForTimeout(450);await p.screenshot({path:dir+'/'+label+'.png',animations:'disabled'})}
+await p.goto(url)
+await p.getByPlaceholder('输入校园账号').fill(user)
+await p.getByPlaceholder('输入密码',{exact:true}).fill(pw[user])
+await button('登录').click()
+await p.waitForURL('**/#/home')
+await p.locator('.agenda .event-cover').first().waitFor()
+if(user==='s001'){
+ await p.waitForFunction(()=>document.querySelectorAll('.agenda img.event-cover').length>=5)
+ await shot('home')
+}
+await button(name).click()
+await p.waitForURL('**/#/events?**')
+if(user==='s001'){
+ await p.getByText(/待确认 ·/).first().waitFor()
+ await button('羽毛球体验课 · 演示').click()
+ await button('查看电子票').waitFor()
+ await p.locator('.el-drawer:visible img.event-cover').waitFor()
+ await shot('ticket')
+ await p.goto(url+'/#/events')
+ await p.setViewportSize({width:390,height:844})
+ await p.waitForFunction(()=>[...document.querySelectorAll('.compact-events img.event-cover')].filter(i=>i.naturalWidth>0).length>=6)
+ await shot('list')
+ await button('校园接力跑 · 演示').click()
+ await button('报名参加').waitFor()
+ await p.locator('.el-drawer:visible img.event-cover').waitFor()
+ await shot('detail')
+ await button('收藏到本机').click()
+ await p.reload()
+ await button('取消收藏').waitFor()
+ await button('问同场馆活动').click()
+ await p.waitForURL('**/#/chat?**')
+ await p.waitForTimeout(800)
+ assert.equal(await p.locator('.el-drawer:visible').count(),0)
+ assert.ok((await p.locator('.composer textarea').inputValue()).includes('田径场'))
+ assert.equal(await p.locator('.conversation .bubble').count(),0)
+ await shot('agent')
+ await p.goBack()
+ await button('取消收藏').click()
+ await button('场馆大屏').click()
+ await p.waitForURL('**/#/screen?**')
+ await p.locator('.screen').getByText(/田径场 ×/).first().waitFor()
+ await shot('venue')
+}else if(user==='gate'){
+ await button('羽毛球体验课 · 演示').click()
+ await button('开启现场核验').waitFor()
+ await shot('gate')
+}else{
+ await button(user==='admin'?'影像工作坊 · 光线与取景 · 演示':'春季摄影展 · 作品征集 · 演示').click()
+ await button('更换封面').waitFor()
+ await shot(user)
+ await button('进入筹备').click()
+ await p.waitForURL('**/#/planning?id=*')
+ await p.locator('.el-drawer:visible').first().waitFor({state:'hidden'})
+}
+console.log('PASS',user,name)
+await p.close()
+}
+}finally{await b.close()}
+})()

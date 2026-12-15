@@ -1,0 +1,62 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('fs')
+;(async()=>{
+const b=await chromium.launch({channel:'msedge'})
+try{
+const p=await b.newPage(),url='http://127.0.0.1:18088/'
+p.setDefaultTimeout(13000)
+await p.goto(url+'#/login')
+await p.getByPlaceholder('输入校园账号').fill('s001')
+await p.getByPlaceholder('输入密码',{exact:true}).fill(JSON.parse(fs.readFileSync(process.env.CAMPUS_UI_ACCOUNTS)).s001)
+await p.getByRole('button',{name:'登录',exact:true}).first().click()
+await p.waitForURL('**/#/home')
+
+await p.goto(url+'#/chat')
+const t=p.locator('.composer textarea:visible').first()
+const card=p.locator('.rescue:visible')
+async function ask(text){
+ await t.fill(text);await t.press('Enter')
+ await card.filter({hasText:text}).waitFor()
+ console.log(text,await card.locator('p').innerText())
+}
+await p.getByRole('button',{name:'新对话',exact:true}).click()
+await p.locator('.cloud-status:visible input[type=checkbox]').check()
+const tag='版式验证'+Date.now()
+const msg=tag+'。请用 Markdown 给出校园读书会的筹备建议，写一个二级标题、一个两行表格和一段围栏代码块示例。'
+const wait=p.waitForResponse(r=>r.url().includes('student-chat.jsp')&&r.request().method()==='POST',{timeout:60000})
+await t.fill(msg);await t.press('Enter')
+const r=await wait
+console.log('HTTP',r.status(),tag)
+const done=(await r.text()).trim().split('\n').map(x=>JSON.parse(x)).find(x=>x.type==='done')?.data
+assert.equal(done.question,msg)
+const article=p.locator('article').filter({hasText:tag}).last()
+await article.locator('.prose-chat').waitFor()
+console.log('rendered',await article.locator('h2,table,pre').evaluateAll(a=>a.map(x=>x.tagName)))
+await article.locator('.prose-chat').screenshot({path:'../agent151b.png'})
+const open=()=>p.getByRole('button',{name:'历史对话',exact:true}).click()
+await open()
+const row=p.locator('.thread-line').filter({hasText:tag})
+await row.getByText('重命名',{exact:true}).click()
+const dialog=p.locator('.el-message-box:visible')
+await dialog.locator('input').fill(tag+' 新标题')
+const change=p.waitForRequest(r=>r.url().includes('student-chat.jsp')&&r.postData()?.includes('renameThread'))
+await dialog.getByText('保存',{exact:true}).click()
+await row.getByText(tag+' 新标题',{exact:true}).waitFor()
+const request=await change
+const original=new URLSearchParams(request.postData())
+assert(original.get('title')===tag+' 新标题')
+const stale=await p.request.post(request.url(),{headers:{authorization:request.headers().authorization},form:{...Object.fromEntries(original),action:'deleteThread',confirmed:'yes'}})
+console.log('stale request',stale.status())
+assert.equal(stale.status(),409)
+console.log('rename pass')
+await row.getByText('删除',{exact:true}).click()
+await dialog.getByText('保留',{exact:true}).click()
+await row.getByText('删除',{exact:true}).click()
+await dialog.getByText('永久删除',{exact:true}).click()
+await row.waitFor({state:'detached'})
+await p.reload()
+await open()
+await p.getByPlaceholder('搜索标题、问题或回答').fill(tag)
+await p.getByText('没有匹配的对话',{exact:false}).waitFor()
+console.log('PASS cancel, delete, reload')
+}finally{await b.close()}
+})()

@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none';form-action 'none'">
+<title>CampusMind · 配对观察</title>
+<style>
+body{font:16px/1.6 system-ui;color:#2c2931;background:#faf8f3;margin:5vh auto;padding:0 5vw;max-width:710px}
+h1{font-size:30px;margin:.2em 0}small{color:#82422e;letter-spacing:.06em}p{margin:.4em 0 1em}
+label{display:block;margin:.6em 0}input,select,button{border-radius:8px;font:inherit;padding:.45em .7em;border:1px solid #aba49e;background:white;color:inherit}input[type=number]{width:5em}
+button{cursor:pointer;margin:.35em .2em .35em 0}button.main{background:#392f3b;color:white}button:disabled{opacity:.52;cursor:default}
+section{padding:1em 0;border-top:1px solid #d9d3cb}strong{font-variant-numeric:tabular-nums}#clock{font-size:23px;margin-right:1em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.3em}
+</style>
+<small>CampusMind　/　观察员工具</small><h1>一次安排，两种做法</h1>
+<p>比较人工安排与行程规划器。只记操作和反馈，不填姓名、账号或课程原文。可随时退出。记录只在当前页内存中保存，关闭即丢失。导出后由研究人员按同意范围保管。</p>
+<label><input id="consent" type="checkbox"> 已说明研究用途、保管期限、退出方式，参与者自愿同意</label>
+<div class="grid"><label>分组 <select id="group"><option>学生</option><option>学生干部</option><option>社团负责人</option><option>志愿者</option><option>管理人员</option></select></label>
+<label>顺序 <select id="order"><option>AB</option><option>BA</option></select></label></div>
+<section>
+<b id="method"></b><p id="task"></p>
+<details><summary>A 组手工材料 · 仅合成数据</summary><p>13:00 在教学楼上课。摄影构图工作坊 14:15–15:00 运动馆，智能检索讲座 14:20–15:18 报告厅，影像叙事与阅读 15:20–16:10 书院，摄影作品点评 16:25–17:10 运动馆，开源项目交流 15:35–16:30 报告厅，书院夜读 17:25–18:30 书院。</p><p>每秒 1.2 米，步行秒数向上取整，再加 300 秒。同地也要缓冲。标题含“摄影”计 4 分，其余 1 分，优先总分，同分少步行。距离单位为米。</p><table style="width:100%;text-align:left"><tr><th>地点对</th><th>正常</th><th>封桥后</th></tr><tr><td>教学楼 ↔ 运动馆</td><td>497</td><td>497</td></tr><tr><td>教学楼 ↔ 书院</td><td>848</td><td>1583</td></tr><tr><td>教学楼 ↔ 报告厅</td><td>977</td><td>1100</td></tr><tr><td>运动馆 ↔ 书院</td><td>801</td><td>1086</td></tr><tr><td>运动馆 ↔ 报告厅</td><td>603</td><td>603</td></tr><tr><td>书院 ↔ 报告厅</td><td>483</td><td>483</td></tr></table></details><strong id="clock">0.0 秒</strong><button class="main" id="start" disabled>开始计时</button><button id="stop" disabled>结束计时</button>
+<form id="form"><div class="grid">
+<label>点击数 <input name="clicks" type="number" min="0" required></label>
+<label>错误数 <input name="errors" type="number" min="0" required></label>
+<label>求助数 <input name="hints" type="number" min="0" required></label>
+<label>完成 <select name="success" required><option value="">请选择</option><option>是</option><option>否</option></select></label>
+<label>方案可行 <select name="feasible" required><option value="">请选择</option><option>是</option><option>否</option><option>无方案</option></select></label>
+<label>采纳推荐 <select name="accept" required><option value="">请选择</option><option>是</option><option>否</option><option>不适用</option></select></label>
+<label>满意度 1–5 <input type="number" name="rating" min="1" max="5"></label>
+<label>恢复秒数 <input type="number" name="recovery" min="0" step="0.1"></label>
+</div>
+<button class="main" disabled id="save">记录本轮</button></form></section>
+<section><span id="status" role="status"></span> <button id="export" disabled>导出配对 CSV</button><button id="reset">撤回并清空</button></section>
+<script>
+const el=id=>document.getElementById(id), records=[], form=el('form')
+let start=null, elapsed=null, timer=null, code=crypto.randomUUID()
+function update(){
+ const i=records.length, active=start!==null, ready=el('consent').checked
+ const method=el('order').value[i]
+ el('method').textContent=method==='A'?'A　手工安排':method==='B'?'B　使用行程规划器':'两轮已记录'
+ el('task').textContent=i===2?'导出后可清空本页，开始下一位。':(i===0?'情境一　14:00 下课':'情境二　14:10 下课')+'，保留课程，设 5 分钟缓冲，优先摄影，最多选三场。选好后告知步桥关闭，重新核对。'
+ for(const id of ['order','group'])el(id).disabled=active||elapsed!==null||i>0
+ el('start').disabled=!ready||active||elapsed!==null||i===2
+ el('stop').disabled=!active
+ el('save').disabled=!ready||elapsed===null
+ el('export').disabled=!ready||i!==2
+ el('status').textContent='已记录 '+i+' / 2'
+}
+el('start').onclick=()=>{start=performance.now();timer=setInterval(()=>el('clock').textContent=((performance.now()-start)/1000).toFixed(1)+' 秒',100);update()}
+el('stop').onclick=()=>{elapsed=((performance.now()-start)/1000).toFixed(1);clearInterval(timer);start=null;el('clock').textContent=elapsed+' 秒';update()}
+form.onsubmit=e=>{e.preventDefault();if(el('save').disabled)return
+ const data=Object.fromEntries(new FormData(form)),method=el('order').value[records.length]
+ if(method==='A')data.accept='不适用'
+ records.push([code,el('group').value,records.length+1,method,elapsed,...Object.values(data)])
+ elapsed=null;form.reset();el('clock').textContent='0.0 秒';update()
+}
+function reset(){clearInterval(timer);start=elapsed=null;records.length=0;form.reset();code=crypto.randomUUID();el('consent').checked=false;el('clock').textContent='0.0 秒';update()}
+el('reset').onclick=reset;el('consent').onchange=()=>el('consent').checked?update():reset();el('order').onchange=update
+el('export').onclick=()=>{if(el('export').disabled)return
+ const csv='\ufeffid,group,scenario,method,seconds,clicks,errors,hints,success,feasible,accept,rating,recovery\r\n'+records.map(r=>r.join(',')).join('\r\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='study-'+code+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+update()
+</script></html>

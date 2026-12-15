@@ -1,0 +1,41 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('fs')
+;(async()=>{
+const b=await chromium.launch({channel:'msedge'})
+try{
+const p=await b.newPage(),url='http://127.0.0.1:18088/'
+p.setDefaultTimeout(13000)
+await p.goto(url+'#/login')
+await p.getByPlaceholder('输入校园账号').fill('s001')
+await p.getByPlaceholder('输入密码',{exact:true}).fill(JSON.parse(fs.readFileSync(process.env.CAMPUS_UI_ACCOUNTS)).s001)
+await p.getByRole('button',{name:'登录',exact:true}).first().click()
+await p.waitForURL('**/#/home')
+
+await p.goto(url+'#/chat')
+const t=p.locator('.composer textarea:visible').first()
+const card=p.locator('.rescue:visible')
+async function ask(text){
+ await t.fill(text);await t.press('Enter')
+ await card.filter({hasText:text}).waitFor()
+ console.log(text,await card.locator('p').innerText())
+}
+await p.getByRole('button',{name:'新对话',exact:true}).click()
+const panel=p.locator('.alerts:visible')
+await t.fill('活动开始前半小时提醒我出发')
+await t.press('Enter')
+await panel.waitFor()
+assert.equal(await panel.locator('[aria-label="行前提醒"]').inputValue(),'30')
+await panel.locator('[aria-label="主题订阅"]').selectOption({label:'能源'})
+await panel.locator('[aria-label="每周推荐"]').selectOption('1')
+await panel.locator('input').last().check()
+await p.waitForTimeout(450)
+await panel.screenshot({path:'../agent153.png'})
+console.log('PASS draft 30, topic, weekly, pause')
+await p.keyboard.press('Escape')
+await panel.waitFor({state:'hidden'})
+await p.getByRole('button',{name:'自动提醒',exact:true}).click()
+await panel.waitFor()
+console.log('saved lead',await panel.locator('[aria-label="行前提醒"]').inputValue())
+assert.equal(await panel.locator('[aria-label="行前提醒"]').inputValue(),'0')
+console.log('PASS abandoned draft')
+}finally{await b.close()}
+})()

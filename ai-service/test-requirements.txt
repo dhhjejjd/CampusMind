@@ -1,0 +1,12 @@
+fastapi==0.115.12
+httpx==0.28.1
+prometheus-client==0.22.0
+cryptography==45.0.7
+pillow==11.3.0
+numpy==1.26.4
+python-docx==1.2.0
+pypdf==5.9.0
+openpyxl==3.1.5
+defusedxml==0.7.1
+
+neo4j==5.28.1

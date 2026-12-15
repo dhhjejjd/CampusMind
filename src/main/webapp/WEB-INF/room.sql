@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS room_questions (id CHAR(36) PRIMARY KEY,event_id INT NOT NULL,author VARCHAR(64) NOT NULL,question VARCHAR(350) NOT NULL,stage VARCHAR(12) NOT NULL,response_text VARCHAR(500) NOT NULL,created_at BIGINT NOT NULL,FOREIGN KEY(event_id) REFERENCES events(id));
+CREATE TABLE IF NOT EXISTS room_votes (question_id CHAR(36) NOT NULL,student VARCHAR(64) NOT NULL,PRIMARY KEY(question_id,student),FOREIGN KEY(question_id) REFERENCES room_questions(id));
+CREATE TABLE IF NOT EXISTS room_polls (event_id INT PRIMARY KEY,prompt VARCHAR(250) NOT NULL,choice_a VARCHAR(100) NOT NULL,choice_b VARCHAR(100) NOT NULL,stage VARCHAR(12) NOT NULL,FOREIGN KEY(event_id) REFERENCES events(id));
+CREATE TABLE IF NOT EXISTS room_ballots (event_id INT NOT NULL,student VARCHAR(64) NOT NULL,choice_no INT NOT NULL,PRIMARY KEY(event_id,student),FOREIGN KEY(event_id) REFERENCES room_polls(event_id));

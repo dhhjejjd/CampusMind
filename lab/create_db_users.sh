@@ -1,0 +1,13 @@
+#!/bin/bash
+(
+set -eu
+for key in CAMPUS_DB_PASSWORD CAMPUS_REPL_PASSWORD; do
+  [[ "${!key}" =~ ^[A-Za-z0-9_-]{16,128}$ ]] || exit 2
+done
+MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot <<SQL
+CREATE USER IF NOT EXISTS 'app'@'%' IDENTIFIED BY '$CAMPUS_DB_PASSWORD';
+GRANT SELECT,INSERT,UPDATE,DELETE ON campus.* TO 'app'@'%';
+CREATE USER IF NOT EXISTS 'replicator'@'%' IDENTIFIED BY '$CAMPUS_REPL_PASSWORD';
+GRANT REPLICATION SLAVE ON *.* TO 'replicator'@'%';
+SQL
+)

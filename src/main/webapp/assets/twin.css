@@ -1,0 +1,41 @@
+.td-twin{color:#203944;font:14px/1.45 system-ui,"Microsoft Yahei",sans-serif;background:#f4f5ef;border-radius:10px;overflow:hidden;text-align:left;color-scheme:light}.td-twin button,.td-twin select{font:inherit;color:#264450;background:#fff;border:1px solid #bbcbc7;border-radius:5px;cursor:pointer;padding:4px 9px}.td-twin button:focus-visible,.td-twin select:focus-visible{outline:3px solid #296eb5}.td-twin button[aria-pressed=true]{background:#284f55;color:white}.tw-bar,.tw-tools,.tw-route,.tw-modes{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.tw-bar,.tw-tools{padding:8px 12px}.tw-modes{margin-right:auto}.tw-stage{position:relative;height:clamp(320px,43vh,590px);isolation:isolate;background:#cee0dc}.tw-world,.tw-flat,.twin-label-layer{position:absolute;inset:0}.tw-world{touch-action:none;overflow:hidden}.tw-world canvas{display:block;width:100%;height:100%}.twin-label-layer{pointer-events:none}.td-twin .twin-pin{pointer-events:auto;padding:2px 6px;font-size:11px;background:#fffffff2;color:#253f43;border:1px solid #f0f4eb;box-shadow:0 2px 5px #32443730;border-radius:4px;white-space:nowrap}.twin-pin span{display:none}.twin-pin.chosen span,.twin-pin:hover span,.twin-pin:focus-visible span{display:block;font-size:10px;max-width:220px;overflow:hidden;text-overflow:ellipsis}.td-twin .twin-pin.chosen{background:#154b50;color:white}.tw-status{position:absolute;right:6px;bottom:5px;font-size:10px;padding:2px 6px;border-radius:4px;color:white;background:#203b42cc;pointer-events:none}.tw-flat{background:linear-gradient(#ebf1ea30,#ebf1ea30),url('/assets/tangdao-plan.webp') center/100% 100%}.tw-flat svg{width:100%;height:100%;pointer-events:none}.tw-flat polyline{fill:none;stroke:#008b84;stroke-width:1}.tw-flatpin{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}.tw-tools{align-items:baseline}.tw-tools label{display:inline-flex;gap:6px;align-items:center}.tw-nav summary{cursor:pointer}.tw-route{padding:8px 0}.tw-route output{font-weight:600}.tw-info{font-weight:650;padding:2px 12px}.tw-activity{max-height:130px;overflow:auto;padding:3px 12px}.tw-event{display:flex;align-items:center;gap:8px;border-top:1px solid #d3ded9;padding:4px 0}.tw-event span{margin-right:auto;font-size:11px}.tw-event button:first-child{border:0;background:none;padding-left:0;text-align:left}.tw-caption{display:block;padding:4px 12px 9px;color:#4d6369;font-size:11px}.td-twin [hidden]{display:none!important}.tw-tools select:disabled{opacity:.5}@media(max-width:600px){.tw-stage{height:340px}.tw-event{flex-wrap:wrap}.td-twin .twin-pin{font-size:10px}.tw-bar,.tw-tools{padding:6px}}
+
+.tw-room-tag{max-width:230px;color:#fff7de;background:#58431bea;border:1px solid #e2c588;border-radius:4px;padding:2px 5px;font-size:11px}.td-twin:fullscreen{display:flex;flex-direction:column;border-radius:0}.td-twin:fullscreen .tw-stage{flex:1;min-height:45vh}.td-twin:fullscreen .tw-activity{max-height:15vh}
+
+.tw-filter{padding:2px 12px;font-size:12px}.tw-filter summary{cursor:pointer}.tw-filter label{display:inline-grid;gap:3px;margin:4px 8px 4px 0}.tw-filter input{max-width:190px;padding:4px;border:1px solid #bac9c6;border-radius:4px}
+
+.td-twin .tw-flat{container-type:size;background:#e6eee9;overflow:hidden}
+.tw-sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100cqw,141.34cqh);aspect-ratio:80/56.6;background:url('/assets/tangdao-guide.jpg') 72.9167% 35.9057% / 182.5% 182.42% no-repeat}
+.tw-google,.tw-google iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.tw-links:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px}
+.tw-links a{color:inherit;text-decoration:underline;font-weight:600}
+.td-twin .tw-sheet .tw-flatpin{font-size:clamp(11px,2.2cqw,14px);padding:4px 6px;line-height:1.2}
+.tw-sheet .tw-flatpin[data-id=tdw-east]{transform:translate(-75%,-50%)}
+@container (max-width:440px){.td-twin .tw-sheet .tw-flatpin{padding:3px;font-size:11px}}
+
+.td-twin .tw-flat{overflow:auto;overscroll-behavior:contain}
+.tw-scroll{display:grid;place-items:center;min-width:100%;min-height:100%;width:max-content}
+.tw-scroll .tw-sheet{position:relative;left:auto;top:auto;transform:none;width:calc(min(100cqw,141.34cqh)*var(--magnification,1))}
+.tw-zoom{position:absolute;right:8px;top:8px;display:flex;gap:2px;background:#fff;box-shadow:0 2px 6px #10253930;border-radius:6px}
+.tw-zoom button{min-height:32px;min-width:32px;padding:3px 7px}
+.tw-zoom button:disabled{opacity:.55;cursor:default}
+.td-twin .tw-caption,.td-twin .tw-links small,.td-twin .tw-activity small{color:#445665;line-height:1.6}
+.td-twin .tw-route label,.td-twin .tw-tools label{margin:0;padding:0;font-weight:500}
+.td-twin .tw-nav{flex:1 1 180px;margin:0;padding:0}
+.tw-nav[open]{flex-basis:100%}
+.tw-route .tw-directions{color:#125984;text-decoration:underline}
+.tw-tools{align-items:center}
+.tw-route output:not(:empty){flex:1 0 100%;overflow-wrap:anywhere}
+.td-twin{container-type:inline-size}
+@container (max-width:500px){
+.tw-bar,.tw-modes{gap:5px}
+.tw-stage:has(.tw-flat:not([hidden])){height:calc(70.75cqw + 70px)}
+.td-twin .tw-route{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tw-route label,.tw-route output,.tw-route a,.tw-route button:first-of-type{grid-column:1/-1}
+.tw-route select{flex:1;min-width:0}
+.tw-route select,.tw-route button{min-height:36px}
+.td-twin .tw-nav[open]{flex-basis:100%}
+.td-twin .tw-nav summary{padding:5px 0}
+.tw-zoom{right:4px;top:2px}
+.tw-status{bottom:3px}
+}

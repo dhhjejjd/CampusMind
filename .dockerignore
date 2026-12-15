@@ -1,0 +1,10 @@
+node_modules
+target
+local-data
+reports
+.git
+.private/
+*.env
+private-accounts.json
+native-data/
+.runtime/

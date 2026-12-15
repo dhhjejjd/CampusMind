@@ -1,0 +1,41 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('fs')
+;(async()=>{
+const b=await chromium.launch({channel:'msedge'})
+try{
+const p=await b.newPage(),url='http://127.0.0.1:18088/'
+p.setDefaultTimeout(13000)
+await p.goto(url+'#/login')
+await p.getByPlaceholder('输入校园账号').fill('s001')
+await p.getByPlaceholder('输入密码',{exact:true}).fill(JSON.parse(fs.readFileSync(process.env.CAMPUS_UI_ACCOUNTS)).s001)
+await p.getByRole('button',{name:'登录',exact:true}).first().click()
+await p.waitForURL('**/#/home')
+
+await p.goto(url+'#/chat')
+const t=p.locator('.composer textarea:visible').first()
+const card=p.locator('.rescue:visible')
+async function ask(text){
+ await t.fill(text);await t.press('Enter')
+ await card.filter({hasText:text}).waitFor()
+ console.log(text,await card.locator('p').innerText())
+}
+await ask('今天有哪些活动？')
+await ask('只看有余位')
+await ask('明天呢？')
+assert((await card.innerText()).includes('明天有余位'))
+await p.reload()
+await p.getByRole('button',{name:/继续查询 · 明天/}).click()
+await card.waitFor()
+assert((await card.innerText()).includes('明天有余位'))
+await ask('未来七天活动')
+await p.setViewportSize({width:390,height:844})
+const rows=card.locator(':scope > button:not(.el-button)')
+for(const row of await rows.all())await row.click({trial:true,timeout:3000})
+console.log('clickable rows',await rows.count())
+await rows.first().scrollIntoViewIfNeeded()
+await card.screenshot({path:'../agent139.png'})
+const first=await card.locator(':scope > button').first().innerText()
+await t.fill('查看第一个');await t.press('Enter')
+await p.waitForURL(/events\?id=/)
+console.log('PASS filter, restore, link',first,p.url())
+}finally{await b.close()}
+})()
