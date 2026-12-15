@@ -116,7 +116,21 @@ const url=process.env.CAMPUS_UI_URL,accounts=JSON.parse(fs.readFileSync(process.
  ])
  assert.equal(state.status(),200)
  await modal.getByRole('heading',{name:title,exact:true}).waitFor()
- await button(modal,'查找签到记录').waitFor()
+ try {
+   await button(modal,'查找签到记录').waitFor()
+ } catch (err) {
+   // Report structural facts only. No names, event data, credentials or DOM dumps.
+   console.error('attendance controls',await admin.evaluate(()=>{
+     const d=document.querySelector('dialog.attendance-dialog[open]')
+     const buttons=[...document.querySelectorAll('dialog.attendance-dialog[open] .operations button')]
+     return {open:!!d,visible:!document.hidden,encoding:document.characterSet,
+       synced:!!d?.querySelector('.sync')?.textContent,fields:d?.querySelectorAll('.operations input').length,
+       controls:buttons.length,shown:buttons.filter(b=>b.getClientRects().length).length,
+       lookup:buttons.some(b=>b.textContent==='查找签到记录'),inert:!!d?.closest('[inert]'),
+       source:window.campusAttendance?.open.toString().includes('查找签到记录')}
+   }))
+   throw err
+ }
  await admin.keyboard.press('Escape')
  console.log('PASS authorized admin opens check-in rules and correction lookup after publishing')
  await admin.goto(url+'/#/chat');await button(admin,'快捷查询').click()
