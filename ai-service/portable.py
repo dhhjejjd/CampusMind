@@ -63,3 +63,26 @@ def extract(uid,scope,question,doc=None,preview=False):
     refs=[dict(d,ref=i) for i,(_,d) in enumerate(hits,1)]
     answer='本地原文检索 · 未调用生成模型\n'+'\n'.join(f"[{r['ref']}] {r['heading']} · {r['location']}\n{r['text'][:280]}" for r in refs) if refs else '当前范围未找到匹配原文，请换用文档中的关键词。'
     return {'answer':answer,'sources':refs}
+
+
+def document_graph(uid, scope, query):
+    """Local structural links only. A section is not an inferred entity."""
+    edges = []
+    with store.db() as db:
+        rows = db.execute("""
+            SELECT * FROM (
+              SELECT x.doc, x.id, x.location, x.heading, coalesce(n.name,d.id) AS name,
+                     row_number() OVER (PARTITION BY x.doc ORDER BY x.rowid) AS ordinal,
+                     d.rowid AS added
+              FROM chunk x JOIN doc d ON d.owner=x.owner AND d.scope=x.scope
+                AND d.id=x.doc AND d.version=x.version
+              LEFT JOIN doc_name n ON n.owner=d.owner AND n.scope=d.scope AND n.id=d.id
+              WHERE x.owner=? AND x.scope=? AND d.state='ready' AND d.body IS NOT NULL
+                AND (?='' OR instr(lower(x.text),lower(?))>0 OR instr(lower(n.name),lower(?))>0)
+            ) WHERE ordinal<=6 ORDER BY added DESC,ordinal LIMIT 120
+        """, (uid, scope, query, query, query))
+        for row in rows:
+            title = row["heading"] or row["location"] or "正文"
+            edges.append(dict(doc=row["doc"], chunk=row["id"], source=row["name"],
+                              target=f'第{row["ordinal"]}段 · {title[:60]}', relation="包含"))
+    return dict(portable=True, edges=edges, communities=[])

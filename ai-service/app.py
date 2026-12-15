@@ -163,10 +163,14 @@ def ask(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
 
 @app.get("/users/{uid}/scopes/{scope}/graph")
 def graph(q:str="",mode:Literal["local","global","hybrid"]="hybrid",uid=Depends(owner),scope=Depends(scope_name)):
-    import graph_rag
     if len(q)>1200:raise HTTPException(422)
     snapshot=store.ready(uid,scope)
-    result=graph_rag.search(uid,scope,snapshot,q,mode)
+    if PORTABLE:
+        import portable
+        result=portable.document_graph(uid,scope,q)
+    else:
+        import graph_rag
+        result=graph_rag.search(uid,scope,snapshot,q,mode)
     if snapshot!=store.ready(uid,scope):raise HTTPException(409,"document changed")
     nodes={}
     links=[]
@@ -284,7 +288,15 @@ def stream_answer(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
 @app.get(DOC+"/preview")
 def preview(doc:UUID,uid=Depends(owner),scope=Depends(scope_name)):
     import portable
-    return portable.extract(uid,scope,"",str(doc),True)
+    key=str(doc)
+    version=store.ready(uid,scope).get(key)
+    if version is None:
+        raise HTTPException(404,"资料不可用")
+    result=portable.extract(uid,scope,"",key,True)
+    if not result["sources"] or store.ready(uid,scope).get(key)!=version or any(
+            item["version"]!=version or item["document"]!=key for item in result["sources"]):
+        raise HTTPException(404,"资料不可用")
+    return result
 
 class Edit(BaseModel):
     model_config=ConfigDict(extra="forbid")

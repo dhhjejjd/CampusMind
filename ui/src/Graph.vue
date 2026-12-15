@@ -31,6 +31,7 @@ watch(
   () => [s.user, p.scope],
   () => {
     graph.value = { nodes: [], links: [] }
+    q.value=""
     drawer.value=false
     sel.value=undefined
     load()
@@ -77,6 +78,7 @@ const opt = computed(() => {
 })
 </script>
 <template>
+  <p v-if="graph.portable">这里展示资料和原文段落的对应关系。每份资料最多列出前 6 段，点击连线查看出处。</p>
   <el-collapse v-if="graph.communities?.length"><el-collapse-item title="社区摘要"><p v-for="(c,i) in graph.communities" :key="i">{{c.summary}} · {{c.doc}}</p></el-collapse-item></el-collapse>
   <div class="filters">
     <el-input v-model="q" placeholder="筛选实体" /><el-button @click="load"

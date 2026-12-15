@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, onActivated, onDeactivated, watch } from 'vue'
+import { computed, ref, onActivated, onDeactivated, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Upload, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http, download } from './http'
 import { useCampus } from './store'
 import ImageReader from './ImageReader.vue'
+import { BookOpen, FolderLock } from 'lucide-vue-next'
+import { roundRequestId } from './rounds'
 const note=ref(''),noteName=ref(''),noteOpen=ref(false)
 function importNote(){
  const name=noteName.value.trim().replace(/[\\/:*?"<>|]/g,'_')
@@ -39,6 +41,36 @@ const s = useCampus(),
   busy = ref(false),
   detail = ref<any>(),
   detailOpen = ref(false)
+type Section='personal'|'demo'|'all'
+const section=ref<Section>('personal'),missing=ref(false)
+const isExample=(domain:string)=>domain==='demo'
+const sectionFor=(domain:string)=>isExample(domain)?'demo':'personal'
+const domainLabel=(domain:string)=>domain==='personal'?'个人资料':isExample(domain)?'示例资料':domain
+const sections=computed(()=>[
+  {key:'personal' as const,name:'个人资料',icon:FolderLock,count:rows.value.filter(r=>!isExample(r.scope)&&r.state!=='trash').length},
+  {key:'demo' as const,name:'示例资料',icon:BookOpen,count:rows.value.filter(r=>isExample(r.scope)&&r.state!=='trash').length},
+])
+const sectionName=computed(()=>sections.value.find(x=>x.key===section.value)?.name||'全部分区')
+const localRows=computed(()=>section.value==='all'?rows.value:rows.value.filter(r=>sectionFor(r.scope)===section.value))
+const domains=computed(()=>[...new Set<string>(localRows.value.map(x=>x.scope))])
+const hasFilters=computed(()=>!!(q.value||folder.value||scope.value||status.value))
+const emptyText=computed(()=>{
+  if(hasFilters.value)return '当前筛选条件下没有匹配的资料'
+  if(tab.value==='trash')return sectionName.value+'的回收站为空'
+  if(tab.value==='stars')return sectionName.value+'中还没有收藏'
+  if(section.value==='demo')return '暂无示例资料。可导入六份示例，体验阅读与问答。'
+  if(section.value==='personal')return '还没有个人资料。上传文档、拖入文件或新建一篇笔记。'
+  return '还没有资料。可上传文档或导入示例。'
+})
+function resetFilters(){
+  folder.value=scope.value=q.value=status.value=''
+  page.value=1
+}
+function switchSection(key:Section){
+  section.value=key
+  tab.value='all'
+  resetFilters()
+}
 const used=computed(()=>{
  const bytes=rows.value.reduce((n,r)=>n+Number(r.bytes||0),0)
  return bytes<1024?bytes+' B':bytes<1048576?(bytes/1024).toFixed(1)+' KB':(bytes/1048576).toFixed(2)+' MB'
@@ -52,7 +84,7 @@ const names: Record<string, string> = {
   indexing: '索引中',
 }
 const filtered = computed(() =>
-  rows.value.filter(
+  localRows.value.filter(
     (x) =>
       ((tab.value==='trash')===(x.state==='trash')) &&
       (tab.value!=='stars'||x.favorite) &&
@@ -91,16 +123,21 @@ async function read() {
       if (item) detail.value = item
       else detailOpen.value = false
     }
-    if (route.query.id && !drawer.value) {
+    missing.value=false
+    if (route.path==='/knowledge' && route.query.id && !drawer.value) {
       const d = rows.value.find(
         (x) =>
           x.id === route.query.id &&
           (!route.query.scope || route.query.scope === x.scope),
       )
       if (d) {
+        if(!detailOpen.value||detail.value?.id!==d.id||detail.value?.scope!==d.scope){
+          switchSection(sectionFor(d.scope))
+          if(d.state==='trash')tab.value='trash'
+        }
         detail.value = d
         detailOpen.value = true
-      }
+      }else missing.value=true
     }
   } catch {
     if (gen === generation && request === sequence) {
@@ -128,13 +165,15 @@ onActivated(() => {
       read()
   }, 5000)
 })
-onDeactivated(() => {
+function stop(){
   clearPreview()
   generation++
   clearInterval(timer)
   window.removeEventListener('online',resumeSync)
   document.removeEventListener('visibilitychange',resumeSync)
-})
+}
+onDeactivated(stop)
+onBeforeUnmount(stop)
 watch(
   () => [route.query.id, route.query.scope],
   () => {
@@ -178,7 +217,7 @@ async function save() {
   try {
     while(batch.value.length){
     const current=batch.value[0]
-    const id = target.value?.id || crypto.randomUUID()
+    const id = target.value?.id || roundRequestId()
     await http.put('/api/knowledge/' + dest.value + '/' + id, current, {
       headers: { 'Content-Type': 'application/octet-stream' },
       params: {
@@ -189,7 +228,9 @@ async function save() {
     })
     batch.value.shift();file.value=batch.value[0]
     }
-    note.value='';noteName.value='';scope.value=dest.value;tab.value='all';q.value='';status.value='';folder.value=''
+    note.value='';noteName.value=''
+    switchSection(sectionFor(dest.value))
+    scope.value=dest.value
     drawer.value = false
     await read()
     ElMessage.success('文档已保存，已刷新索引状态')
@@ -239,13 +280,13 @@ async function retry(row: any) {
     await read()
   }
 }
-const previewText=ref(''),previewing=ref(false)
+const previewText=ref(''),previewing=ref(false),previewIssue=ref('')
 let previewJob:AbortController|undefined
-function clearPreview(){previewJob?.abort();previewText.value='';previewing.value=false}
+function clearPreview(){previewJob?.abort();previewText.value=previewIssue.value='';previewing.value=false}
 watch(()=>[detailOpen.value,detail.value?.id,detail.value?.scope,detail.value?.version].join('|'),clearPreview)
 const editing=ref(false)
 const fields=ref({name:'',folder:'',favorite:false,tags:''})
-const folders=computed(()=>[...new Set<string>(rows.value.flatMap(x=>x.folder?x.folder.split('/').map((_:any,i:number)=>x.folder.split('/').slice(0,i+1).join('/')):[]))])
+const folders=computed(()=>[...new Set<string>(localRows.value.flatMap(x=>x.folder?x.folder.split('/').map((_:any,i:number)=>x.folder.split('/').slice(0,i+1).join('/')):[]))])
 function edit(){
  const r=detail.value
  fields.value={name:r.name,folder:r.folder||'',favorite:!!r.favorite,tags:r.tags||''}
@@ -273,32 +314,48 @@ const samples=[
  ['校园活动时间安排','周五 16:00 在讲堂群彩排。周六 09:00 到图书馆东馆参加阅读交流。']
 ]
 async function examples(){
- if(!await ElMessageBox.confirm('向独立的 demo 资料分区添加六份示例。不会覆盖同名文件，均可删除。','导入演示资料').catch(()=>false))return
+ if(busy.value||loading.value||failed.value)return
+ if(!await ElMessageBox.confirm('将六份练习文档添加到「示例资料」。已有同名文件会跳过，包括回收站中的文件。','导入演示资料').catch(()=>false))return
+ const gen=generation
+ let added=0
  busy.value=true
  try{
   for(const [title,text] of samples){
    const name='示例 · '+title+'.md'
    if(rows.value.some(r=>r.scope==='demo'&&r.name===name))continue
-   await http.put('/api/knowledge/demo/'+crypto.randomUUID(),new Blob(['# '+title+'\n'+text+'\n仅供功能体验，非校方通知。']),{headers:{'Content-Type':'application/octet-stream'},params:{expectedVersion:0,format:'md',name}})
+   if(generation!==gen)return
+   await http.put('/api/knowledge/demo/'+roundRequestId(),new Blob(['# '+title+'\n'+text+'\n仅供功能体验，非校方通知。']),{headers:{'Content-Type':'application/octet-stream'},params:{expectedVersion:0,format:'md',name}})
+   added++
   }
-  scope.value='demo';tab.value='all';folder.value='';q.value='';status.value=''
- }finally{busy.value=false;await read()}
+  if(generation!==gen)return
+  switchSection('demo')
+  if(!added&&rows.value.some(r=>isExample(r.scope)&&r.state==='trash'))ElMessage.info('同名示例已存在，可从示例分区的回收站恢复。')
+  else ElMessage.success(added?'已导入 '+added+' 份示例资料':'已导入全部示例，没有重复添加。')
+ }catch{if(added&&gen===generation)switchSection('demo')}
+ finally{busy.value=false;if(gen===generation)await read()}
 }
 async function preview(row:any){
  clearPreview()
  const job=new AbortController()
  previewJob=job
  previewing.value=true
+ const options={signal:job.signal,validateStatus:(code:number)=>code>=200&&code<300||code===404}
+ const unavailable='暂时无法预览这份资料。文件可能已移除或预览尚未生成，请刷新列表核对。'
  try{
   if(!/\.(txt|md)$/i.test(row.name)){
-   const r=await http.get('/api/knowledge/'+row.scope+'/'+row.id+'/preview',{signal:job.signal})
+   const r=await http.get('/api/knowledge/'+row.scope+'/'+row.id+'/preview',options)
+   if(job.signal.aborted)return
+   if(r.status===404){previewIssue.value=unavailable;return}
    if(!job.signal.aborted)previewText.value=r.data.sources.map((v:any)=>v.location+'\n'+v.text).join('\n\n')||'暂无可预览文本'
    return
   }
-  const r=await http.get('/api/knowledge/'+row.scope+'/'+row.id,{params:{download:true},responseType:'blob',signal:job.signal})
+  const r=await http.get('/api/knowledge/'+row.scope+'/'+row.id,{...options,params:{download:true},responseType:'blob'})
+  if(job.signal.aborted)return
+  if(r.status===404){previewIssue.value=unavailable;return}
   const text=await r.data.slice(0,100000).text()
   if(!job.signal.aborted)previewText.value=(text||'空文件')+(r.data.size>100000?'…（仅预览前 100 KB）':'')
- }finally{if(!job.signal.aborted)previewing.value=false}
+ }catch{if(!job.signal.aborted)previewIssue.value='预览未完成，请检查连接后重试。'}
+ finally{if(!job.signal.aborted)previewing.value=false}
 }
 async function get(row: any) {
   const r = await http.get('/api/knowledge/' + row.scope + '/' + row.id, {
@@ -309,42 +366,56 @@ async function get(row: any) {
 }
 </script>
 <template>
-  <div class="pagetitle">
+  <div class="pagetitle library-title">
     <h1>我的隐私库</h1>
     <el-button type="primary" :icon="Upload" @click="start()"
       >上传文档</el-button
     >
   </div>
-  <section class="panel" @dragover.prevent @drop.prevent="dropFiles">
+  <section class="panel library" @dragover.prevent @drop.prevent="dropFiles">
+    <nav class="partitions" aria-label="资料分区">
+      <button v-for="part in sections" :key="part.key" :data-testid="'knowledge-'+part.key"
+        :aria-pressed="section===part.key" @click="switchSection(part.key)">
+        <component :is="part.icon" :size="20" aria-hidden="true"/>
+        <strong>{{part.name}}</strong>
+        <span>{{failed||loading?'—':part.count+' 份'}}</span>
+      </button>
+    </nav>
     <div class="shelf">
-      <div><strong>{{rows.filter(r=>r.state!=='trash').length}} 份资料</strong><p>{{rows.filter(r=>r.state==='ready').length}} 份可检索 · 已用 {{used}} / 64 MB</p></div>
-      <el-button :disabled="busy||failed" @click="noteOpen=true">新建笔记 · 图片转文字</el-button>
-      <el-button v-if="!failed" :disabled="busy||loading" @click="examples">导入演示资料</el-button>
+      <span v-if="!failed&&!loading">{{sectionName}} · {{localRows.filter(r=>r.state==='ready').length}} 份可检索</span>
+      <button type="button" data-testid="knowledge-all" :aria-pressed="section==='all'" @click="switchSection('all')">跨分区查看</button>
+      <span class="storage" v-if="!failed&&!loading">总用量 {{used}} / 64 MB</span>
     </div>
-    <p v-if="rows.some(r=>r.portable)" style="color:var(--muted)">本地资料模式 · 小知按关键词查找原文，点击引用可核对出处。</p>
+    <div class="library-actions">
+      <el-button :disabled="busy||failed" @click="noteOpen=true">新建笔记 · 图片转文字</el-button>
+      <el-button type="primary" plain data-testid="knowledge-import" :disabled="busy||loading||failed" @click="examples">导入演示资料</el-button>
+    </div>
+    <p class="library-tip" v-if="section==='demo'">这里的示例仅供体验。导入会补充六份练习文档，跳过同名文件，不会写入个人分区。</p>
+    <p class="library-tip" v-else-if="rows.some(r=>r.portable)">小知按关键词查找原文。打开问答中的引用可核对出处。</p>
+    <el-alert v-if="missing&&!failed" data-testid="knowledge-missing" type="warning" title="找不到这份引用资料。请核对当前账号，或刷新列表查看文件是否仍在。" @close="router.replace('/knowledge')"/>
     <div class="shelf-tabs">
-      <button v-for="item in [['all','全部资料'],['stars','收藏'],['trash','回收站']]" :class="{selected:tab===item[0]}" @click="tab=item[0]">{{item[1]}}</button>
+      <button v-for="item in [['all','全部资料'],['stars','收藏'],['trash','回收站']]" :key="item[0]" :aria-pressed="tab===item[0]" :class="{selected:tab===item[0]}" @click="tab=item[0];status=''">{{item[1]}}</button>
       <button @click="grid=!grid">{{grid?'列表视图':'网格视图'}}</button>
     </div>
-    <div class="filters">
+    <div class="filters library-filters">
       <el-select v-if="folders.length" clearable v-model="folder" placeholder="所有文件夹"><el-option v-for="f in folders" :value="f" :key="f"/></el-select>
       <el-input
         v-model="q"
         :prefix-icon="Search"
         clearable
         placeholder="搜索名称、目录或标签"
-      /><el-select v-model="scope" clearable placeholder="全部知识域"
+      /><el-select v-if="domains.length>1||scope" v-model="scope" clearable placeholder="全部知识域"
         ><el-option
-          v-for="v in [...new Set(rows.map((r) => r.scope))]"
+          v-for="v in domains"
           :key="v"
+          :label="v==='personal'||v==='demo'?domainLabel(v)+' · '+v:v"
           :value="v" /></el-select
-      ><el-select v-model="status" clearable placeholder="索引状态"
+      ><el-select v-if="tab!=='trash'" v-model="status" clearable placeholder="索引状态"
         ><el-option
-          v-for="(v, k) in names"
-          :key="k"
-          :label="v"
+          v-for="k in Object.keys(names).filter(key=>key!=='trash')"
+          :key="k" :label="names[k]"
           :value="k" /></el-select
-      ><el-button @click="read">刷新</el-button>
+      ><el-button :disabled="busy" @click="read">刷新</el-button>
     </div>
     <el-skeleton v-if="loading" :rows="5" animated /><el-result
       v-else-if="failed"
@@ -353,12 +424,16 @@ async function get(row: any) {
       ><template #extra
         ><el-button @click="read">重新连接</el-button></template
       ></el-result>
-    <el-empty v-else-if="!filtered.length" :description="!rows.length?'拖入文件或上传第一份资料，也可导入示例体验问答':tab==='trash'?'回收站中没有匹配的文件':'没有匹配的资料'"/>
+    <el-empty v-else-if="!filtered.length" data-testid="knowledge-empty" :image-size="86" :description="emptyText">
+      <el-button v-if="hasFilters" @click="resetFilters">清除筛选</el-button>
+      <el-button v-else-if="section==='personal'&&tab==='all'" @click="switchSection('demo')">看看示例资料</el-button>
+      <el-button v-else-if="section==='demo'&&tab==='all'" :disabled="busy" @click="examples">导入六份示例</el-button>
+    </el-empty>
     <div v-else-if="grid" class="books">
      <button v-for="r in filtered.slice((page-1)*10,page*10)" :key="r.scope+r.id" @click="detail=r;detailOpen=true">
-      <small>{{r.favorite?'★ ':''}}{{r.folder||({personal:'个人资料',demo:'演示资料'} as any)[r.scope]||r.scope}}</small>
+      <small>{{r.favorite?'★ ':''}}{{domainLabel(r.scope)}}{{r.folder?' / '+r.folder:''}}</small>
       <b>{{r.name}}</b><span>{{r.tags}}</span>
-      <footer>{{r.ext.toUpperCase()}} · v{{r.version}}　{{names[r.state]||r.state}}</footer>
+      <footer>{{(r.ext||r.name?.split('.').pop()||'文件').toUpperCase()}} · v{{r.version}}　{{names[r.state]||r.state}}</footer>
      </button>
     </div>
     <el-table
@@ -375,7 +450,7 @@ async function get(row: any) {
         label="文件名"
         min-width="200" /><el-table-column
         prop="scope"
-        label="知识域" /><el-table-column
+        label="知识域" min-width="110"><template #default="{row}">{{domainLabel(row.scope)}}</template></el-table-column><el-table-column
         prop="version"
         label="版本" /><el-table-column label="索引状态"
         ><template #default="{ row }">{{
@@ -407,7 +482,7 @@ async function get(row: any) {
     </div>
     <div v-else>
       <h2 v-for="f in batch">{{ f.name }}</h2>
-      <p>{{ dest }} · 共 {{batch.length}} 份</p>
+      <p>{{domainLabel(dest)}} · 知识域 {{ dest }} · 共 {{batch.length}} 份</p>
       <el-button @click="step = 0">返回</el-button
       ><el-button type="primary" :loading="busy" @click="save"
         >保存并建立索引</el-button
@@ -422,7 +497,7 @@ async function get(row: any) {
     ><template v-if="detail"
       ><h2>{{ detail.name }}</h2>
       <p>
-        {{ detail.scope }} · 版本 {{ detail.version }} ·
+        {{ domainLabel(detail.scope) }} · 版本 {{ detail.version }} ·
         {{ names[detail.state] || detail.state }}
       </p>
       <el-alert
@@ -456,7 +531,13 @@ async function get(row: any) {
           @click="router.push('/chat?scope=' + detail.scope)"
           >基于此域问答</el-button
         ><el-button type="danger" plain @click="detail.portable?change('trash'):remove(detail)">{{detail.portable?'移入回收站':'删除'}}</el-button>
-      </div><pre v-if="previewText" class="reader">{{previewText}}</pre></template
+      </div>
+      <div v-if="previewIssue" role="alert" data-testid="knowledge-preview-issue" class="preview-issue">
+        <p>{{previewIssue}}</p>
+        <el-button @click="read">刷新列表</el-button>
+        <el-button @click="preview(detail)" :disabled="previewing">重试预览</el-button>
+      </div>
+      <pre v-if="previewText" class="reader">{{previewText}}</pre></template
     ></el-drawer>
   <el-dialog v-model="noteOpen" title="新建笔记" width="min(520px,94vw)">
     <el-input placeholder="笔记标题" v-model="noteName" maxlength="120"/>
@@ -476,8 +557,20 @@ async function get(row: any) {
 </template>
 
 <style scoped>
-.shelf,.shelf-tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-.shelf{justify-content:space-between}.shelf strong{font-size:23px}.shelf p{margin:6px 0;color:var(--muted)}
+.library-title{flex-wrap:wrap}
+.partitions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.partitions button{display:flex;align-items:center;gap:10px;padding:17px;color:var(--ink);border:1px solid var(--line);background:var(--surface);border-radius:14px;text-align:left;font-size:16px}
+.partitions button[aria-pressed=true]{border-color:var(--el-color-primary);color:var(--el-color-primary);background:var(--soft);box-shadow:inset 0 0 0 1px var(--el-color-primary)}
+.partitions span{margin-left:auto;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.shelf,.shelf-tabs,.library-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.library-actions :deep(.el-button){margin:0;min-height:38px}
+.shelf,.library-tip{font-size:13px;color:var(--muted);margin:10px 0 14px;line-height:1.6}
+.shelf button{background:transparent;color:var(--el-color-primary);border:0;padding:5px 0}
+.shelf button[aria-pressed=true]{font-weight:700;text-decoration:underline}
+.storage{margin-left:auto}
+.shelf-tabs{margin:14px 0 12px;border-bottom:1px solid var(--line)}
+.preview-issue{background:var(--soft);border-radius:12px;padding:12px;margin-top:12px}
+.preview-issue p{margin:0 0 12px}
 .shelf-tabs button,.books button{background:none;color:inherit;cursor:pointer;border:none}
 .shelf-tabs button{padding:10px 3px;border-bottom:2px solid transparent}
 .shelf-tabs .selected{border-color:#8872da;color:var(--el-color-primary)}
@@ -486,4 +579,16 @@ async function get(row: any) {
 .books button{display:flex;flex-direction:column;gap:10px;text-align:left;min-height:160px;padding:18px;border:1px solid var(--line);border-radius:15px;overflow-wrap:anywhere;background:linear-gradient(120deg,#8178cc12,transparent)}
 .books button:hover{border-color:var(--el-color-primary)}.books small,.books footer{color:var(--muted);font-size:13px}.books footer{margin-top:auto}.books b{font-size:17px}.books button:nth-child(3n+2){background:linear-gradient(120deg,#ff97631c,transparent)}
 .reader{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+@media(max-width:620px){
+ .partitions{gap:8px}.partitions button{display:grid;grid-template-columns:18px 1fr;gap:5px 7px;padding:11px 9px;font-size:14px}
+ .partitions span{grid-column:2;margin:0;font-size:14px}
+ .shelf{gap:3px 10px}.storage{margin-left:0}
+ .library-actions,.shelf-tabs{gap:6px}
+ .shelf-tabs button{font-size:13px;padding:10px 1px}
+ .library-actions :deep(.el-button){flex:auto;padding-inline:9px;font-size:13px}
+ .library-filters :deep(.el-input),.library-filters :deep(.el-select){min-width:0;max-width:100%}
+ .library-filters>:deep(.el-input){flex-basis:100%}
+ .library-filters>:deep(.el-select){flex:1 1 118px}
+ .library :deep(.el-pagination){flex-wrap:wrap;gap:5px}
+}
 </style>

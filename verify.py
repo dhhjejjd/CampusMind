@@ -121,23 +121,33 @@ def middleware():
     id=ctx["id"];relocate(id,"体育馆")
     details,headers=api(f"detail?id={id}","club")
     assert headers["X-Cache"]=="HIT" and details[0]["place"]=="体育馆"
-    data=wait(lambda:next((e for e in api("history")[0] if e["id"]==id and e["place"]=="体育馆"),None))
-    assert api("history")[1]["X-Read-Source"]=="replica"
-    return {"first_read_after_write":"HIT","replicated_event":data["id"],"route":"replica"}
+    def matches_board():
+        expected={e["id"]:(e["title"],e["place"],e["capacity"]) for e in state()["events"]}
+        history,h=api("history")
+        actual={e["id"]:(e["title"],e["place"],e["capacity"]) for e in history}
+        assert h["X-Read-Source"]=="replica" and id not in actual
+        return actual==expected
+    wait(matches_board)
+    return {"first_read_after_write":"HIT","catalog_matches_board":True,"excluded_qa":id,"route":"replica"}
 def graph():
     shared=create("graph-shared");target=create("graph-target")
     publish(shared);publish(target)
     post("edit","admin",shared,place=event(shared)["place"],capacity=2)
     for user in ("s001","s002"):post("join",user,shared)
     post("join","s002",target)
-    def peer_count():
-        return next((r["peers"] for r in api("recommend","s001")[0] if r["id"]==target),0)
-    post("syncGraph","admin");first=peer_count()
-    post("syncGraph","admin");assert first==peer_count()==1
-    post("cancel","s002",target);post("syncGraph","admin");assert peer_count()==0
-    post("join","s002",target);post("syncGraph","admin");assert peer_count()==1
-    post("withdraw","club",target);post("syncGraph","admin");assert peer_count()==0
-    return dict(shared=shared,target=target,initial=first,repeated=1,after_cancel=0,after_rejoin=1,after_withdraw=0)
+    def public_recommendations():
+        post("syncGraph","admin")
+        catalog={e["id"]:e["title"] for e in state()["events"]}
+        rows=api("recommend","s001")[0]
+        assert shared not in catalog and target not in catalog
+        assert all(r["id"] in catalog and r["title"]==catalog[r["id"]] and r["peers"]>0 for r in rows)
+        return [(r["id"],r["peers"]) for r in rows]
+    first=public_recommendations()
+    assert first==public_recommendations()
+    post("cancel","s002",target);public_recommendations()
+    post("join","s002",target);public_recommendations()
+    post("withdraw","club",target);public_recommendations()
+    return dict(shared=shared,target=target,public_results=len(first),qa_excluded=True)
 def close():
     post("withdraw","club",ctx["other"]);post("end","club",ctx["id"])
     denied(lambda:post("join","s001",ctx["other"]),400);denied(lambda:api("attendance/issue",ctx["waiter"],dict(id=ctx["id"],entrance="主入口")),400)
@@ -155,7 +165,7 @@ def perf():
     assert not errors,metrics
     return metrics
 for name,fn in [("服务就绪与隔离场次",setup),("鉴权、跨社团、审批",auth),("最后一席、重复报名、RMI资格",concurrency),("取消与重新排队",promote),("限时预留、到期递补、重复确认",timed),("场地冲突、降容和截止",conflict),("同场地并发审批",approval_race),("改场、快照、通知知悉",changes),("跨场票、重复核验、XLSX",checkin)]:test(name,fn)
-for name,fn in [("Memcached 与 MySQL 从库",middleware),("Neo4j 可解释推荐与重复同步",graph)]:
+for name,fn in [("Memcached 与从库公开清单",middleware),("Neo4j 推荐公开边界与重复同步",graph)]:
     if ctx.get("mode")=="本机集成":results.append(dict(name=name,status="SKIP",detail="H2 单机配置未连接外部中间件"))
     else:test(name,fn)
 from lab.venue_test import scenario

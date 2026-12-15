@@ -151,7 +151,27 @@ class EventQueries {
         String who=principal.effective();
         var graph=relay.graph;
         try(var c=db.getConnection()){
-            allow(Accounts.role(who).equals("student"));if(rows(c,"SELECT uid FROM identities WHERE uid=? AND eligible=1 AND personalized=1 AND status='active'",who).isEmpty()){output(res,List.of());return;}if(graph==null)throw new IllegalStateException("Neo4j unavailable");try(var g=graph.session()){var candidates=g.run("MATCH (s:Student {id:$id})-[:JOINED]->(:Activity)<-[:JOINED]-(peer:Student)-[:JOINED]->(a:Activity) WHERE peer<>s AND NOT (s)-[:JOINED]->(a) RETURN a.id AS id,a.title AS title,count(DISTINCT peer) AS peers ORDER BY peers DESC ",Map.of("id",who)).list(r->r.asMap());var visible=new ArrayList<Map<String,Object>>();for(var a:candidates){if(!rows(c,"SELECT id FROM events WHERE id=? AND phase='live' AND deadline>? AND NOT EXISTS(SELECT 1 FROM attendance_rule WHERE event_id=events.id AND register_at>?) AND NOT EXISTS(SELECT 1 FROM tickets WHERE event_id=events.id AND student=?)",a.get("id"),Workflow.now(),Workflow.now(),who).isEmpty())visible.add(a);if(visible.size()==5)break;}output(res,visible);}
+            allow(Accounts.role(who).equals("student"));
+            if(rows(c,"SELECT uid FROM identities WHERE uid=? AND eligible=1 AND personalized=1 AND status='active'",who).isEmpty()){
+                output(res,List.of());return;
+            }
+            if(graph==null)throw new IllegalStateException("Neo4j unavailable");
+            try(var g=graph.session()){
+                var candidates=g.run("MATCH (s:Student {id:$id})-[:JOINED]->(:Activity)<-[:JOINED]-(peer:Student)-[:JOINED]->(a:Activity) "
+                    +"WHERE peer<>s AND NOT (s)-[:JOINED]->(a) RETURN a.id AS id,count(DISTINCT peer) AS peers ORDER BY peers DESC,id",
+                    Map.of("id",who)).list(r->r.asMap());
+                var visible=new ArrayList<Map<String,Object>>();
+                long now=Workflow.now();
+                for(var a:candidates){
+                    var current=rows(c,PublicCatalog.RECOMMENDABLE,a.get("id"),now,now,who);
+                    if(current.isEmpty())continue;
+                    var event=current.get(0);
+                    event.put("peers",a.get("peers"));
+                    visible.add(event);
+                    if(visible.size()==5)break;
+                }
+                output(res,visible);
+            }
         }
     }
 }
