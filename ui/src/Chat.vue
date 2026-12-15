@@ -12,6 +12,8 @@ import {parsePreciseIntent,type PreciseIntent} from './preciseIntent'
 import {restoreCalendar,writeCalendar} from './calendarMemory'
 import ImageReader from './ImageReader.vue'
 import HelpDesk from './HelpDesk.vue'
+import {helpHandoff} from './helpHandoff216'
+const helpDesk=ref<InstanceType<typeof HelpDesk>>()
 import Dictation from './Dictation.vue'
 import {useSpeech,voiceName} from './speech'
 import { ref, shallowRef, computed, onActivated, onDeactivated, watch } from 'vue'
@@ -850,7 +852,21 @@ async function fallback(input:string,id:number,announce?:(text:string)=>void){
  status.value=''
  return true
 }
+const localHelp=computed(()=>calendarOwner.value && mode.value==='regular' && !graph.value
+  ?helpHandoff(q.value):null)
+function transferHelp(){
+  if(busy.value||loading.value||acting.value||!localHelp.value)return
+  const draft=localHelp.value.text
+  if(draft.length>500)return ElMessage.info('学习求助最多 500 字，请先精简问题。')
+  if(helpDesk.value?.receiveDraft(calendarOwner.value,draft)){
+    q.value=''
+    retryText.value=''
+    toolsOpen.value=false
+    status.value=''
+  }
+}
 async function send() {
+  if(localHelp.value?.explicit){transferHelp();return}
   if(busy.value||acting.value||loading.value)return
   if(rescue.value&&mode.value==='regular'&&!focusId.value&&/^(?:请)?(?:帮我|给我)?(?:排个行程|安排一下行程|安排活动|规划行程|哪些能参加|哪几场能参加|怎么排|时间怎么排)[？?。！!]*$/.test(q.value.trim())){
    await arrangeList(minutes.value);return
@@ -1115,7 +1131,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         v-model.lazy="scope"
         placeholder="资料范围"
       /><el-button v-else-if="mode==='regular'" :disabled="busy||loading||acting" @click="archive=true">历史对话</el-button>
-      <HelpDesk v-if="calendarOwner&&mode==='regular'&&!graph" :key="calendarOwner"/>
+      <HelpDesk ref="helpDesk" v-if="calendarOwner&&mode==='regular'&&!graph" :key="calendarOwner"/>
       <el-drawer v-model="archive" title="历史对话" direction="ltr" size="min(420px,94vw)">
         <el-input v-model="term" clearable maxlength="80" placeholder="搜索标题、问题或回答" />
         <p role="status">{{searching?'正在搜索…':searchError||(term.trim()?'最近匹配 · 最多 50 条':'全部对话 · 置顶优先')}}</p>
@@ -1510,6 +1526,10 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             <small v-else>{{voice.unavailable}} <button type="button" @click="voice.refresh">重新检查</button></small>
           </div>
         </section>
+      <aside v-if="localHelp" class="help-transfer">
+        <span>{{localHelp.explicit?'发送只会打开求助草稿':'想找人一起弄懂这道题？'}}</span>
+        <button type="button" :disabled="busy||loading||acting" @click="transferHelp">转为私密求助草稿</button>
+      </aside>
       <form class="composer" style="scroll-margin-bottom:96px" @submit.prevent="send">
         <el-input
           v-model="q"
@@ -1546,6 +1566,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 </template>
 
 <style scoped>
+.help-transfer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--el-text-color-regular)}
+.help-transfer button{min-height:44px;background:var(--el-fill-color-light);border:1px solid var(--el-border-color);border-radius:10px;color:var(--el-color-primary);padding:0 12px;font:inherit;cursor:pointer}
 .review-link{display:flex;align-items:center;flex-wrap:wrap;gap:10px;overflow-wrap:anywhere;margin-block:12px}
 .pick{border-top:1px solid var(--line);margin:16px 0;padding-top:12px}
 .plan-diff{border-left:3px solid var(--el-color-primary);background:var(--el-fill-color-light);padding:12px 16px;margin:12px 0;font-size:14px}
@@ -1634,15 +1656,13 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 .assistant-receipt .el-button {
   margin: 6px 8px 0 0;
 }
-</style>
 
-<style scoped>
+
 .rescue{padding:16px;margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:16px;line-height:1.65;overflow-wrap:anywhere}
 .rescue h3{font-size:16px;margin:8px 0}
 .rescue button:not(.el-button){display:block;scroll-margin-block:90px;background:none;color:var(--el-color-primary);border:0;padding:8px 0;text-align:left;cursor:pointer}
-</style>
 
-<style scoped>
+
 .read-aloud,.voice-options{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;min-width:0;font-size:13px}
 .read-aloud{margin:3px 0 6px}
 .read-aloud button,.voice-options select{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:32px;padding:3px}
@@ -1668,8 +1688,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 .extra-tools,.recovery{padding:8px;border-radius:10px;background:var(--el-fill-color-light);margin:6px 0}
 .recovery{justify-content:space-between}
 .degraded{color:var(--muted);font-size:12px}
-</style>
-<style scoped>
+
+
 @media(max-width:800px){
  :global(.learner .zx-full .ask-box){position:relative;background:var(--surface);scroll-margin-bottom:90px}
  :global(.learner .zx-full .conversation){min-height:110px;max-height:48dvh;scroll-padding-block:12px}
@@ -1677,29 +1697,25 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
  .ask-box .composer .el-button{flex:none;padding-inline:12px}
  .ask-box{padding:7px 9px}
 }
-</style>
 
-<style scoped>
+
 .refine{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .refine button,.rescue .refine button:not(.el-button){border:1px solid var(--line);color:inherit;padding:7px 10px;background:var(--surface);border-radius:12px;font-size:13px;cursor:pointer}
 .rescue .refine button[aria-pressed=true]:not(.el-button){background:#514983;color:white}
-</style>
 
-<style scoped>
+
 .cloud-status{font-size:13px;color:var(--muted);line-height:1.65;overflow-wrap:anywhere;margin:8px 0}
 .cloud-check{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between;padding:6px 0}
 .cloud-status summary{cursor:pointer;font-weight:600}
 .cloud-status p{margin:5px 0}
-</style>
 
-<style scoped>
+
 .trip{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}.trip button.gap-choice{padding:6px 12px;border:1px solid var(--line);border-radius:8px}.trip button.gap-choice[aria-pressed=true]{color:white;background:#275ac1}.trip small{width:100%}.trip-note{display:block;font-weight:600;margin-top:5px;color:var(--el-color-primary)}
 .result-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
 .selected-session{padding:14px;margin:12px 0;background:var(--el-fill-color-light);border-radius:14px;scroll-margin-block:80px}
 .selected-session small{display:block;margin-top:8px}
-</style>
 
-<style scoped>
+
 .archive-list{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 .thread-line{border-bottom:1px solid var(--line);padding-bottom:6px}
 .thread-line>button{width:100%}
@@ -1717,9 +1733,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 .joint-row span{flex:1 1 260px;overflow-wrap:anywhere}
 .joint-row button{font:inherit;cursor:pointer;background:transparent;color:var(--el-color-primary);border:1px solid var(--line);border-radius:8px;padding:5px 12px}
 .joint-row button:hover{background:var(--el-color-primary-light-9)}
-</style>
 
-<style scoped>
+
 .memory-panel{display:grid;gap:14px;line-height:1.7}
 .memory-panel :is(p,h3){margin:0}
 .memory-panel p{color:var(--muted);font-size:14px}

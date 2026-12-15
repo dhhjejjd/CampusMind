@@ -54,6 +54,19 @@ function open(){
   saved.value=false
   visible.value=true
 }
+function receiveDraft(author:string,incoming:string){
+  if(!owner.value||author!==owner.value||busy.value||visible.value||incoming.length>500)return false
+  if(saved.value||text.value.trim()||pending.value||topic.value){
+    open()
+    note.value='已保留原草稿。新问题仍在对话输入框。'
+    return false
+  }
+  text.value=incoming
+  open()
+  note.value='尚未发送。可以修改问题，再选择分析方式。'
+  return true
+}
+defineExpose({receiveDraft})
 function stash(){
   suggestion.value=undefined
   picked.value=variant.value=undefined
