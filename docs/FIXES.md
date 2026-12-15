@@ -26,6 +26,7 @@
 |不限时方案多开短讲容易夸大收益|[分开看资源投入与预计覆盖](FIX198-budget.md)|lab/Replay198.java|lab/replay198.py|
 |预览错误地以空白成功页掩盖缺失记录|[不可见资料统一返回未找到](FIX199-preview.md)|ai-service/app.py|lab/demo199.py|
 |同主题重开后旧页面可能误占新名额|[绑定求助编号](FIX200-request.md)|src/main/java/campus/PeerStudy.java|lab/mobile200.py|
+|单个建议容易掩盖歧义，资料引用可能进入草稿|[反问与资料分离](FIX201-contrast.md)|ui/src/HelpReference.vue|lab/demo199.py|
 
 ## 合并前
 

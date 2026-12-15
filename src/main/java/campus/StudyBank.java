@@ -11,6 +11,31 @@ final class StudyBank {
         Item { options = List.copyOf(options); }
     }
 
+    // Independent practice only. Never issue these as scored questions or change a saved attempt.
+    static Map<String,Object> variant(String key,String choice) {
+        if (choice!=null && !choice.matches("[0-2]")) throw new IllegalArgumentException("选项无效");
+        String records="文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。";
+        List<String> subsets=List.of("只有①和②","只有③","①、②和③");
+        Item item=switch (key) {
+            case "boundary" -> new Item("同一教室的两节课分别是 14:00–15:00 和 15:00–16:00。只把第二节开始时间提前到 14:59，重叠时长怎样变化？",
+                List.of("从 0 分钟变为 1 分钟","仍是 0 分钟","从 1 分钟变为 2 分钟"),0,
+                "原本两节课只在 15:00 交接。提前后，14:59 到 15:00 这一分钟两节课都要占用。");
+            case "containment" -> new Item("值班时间为 14:00–15:00。把原本在值班后的十分钟面谈移到 14:25–14:35。现在两项安排重叠多久？",
+                List.of("0 分钟","10 分钟","60 分钟"),1,
+                "面谈从开始到结束都在值班时段内，重叠部分就是这十分钟。");
+            case "travel" -> new Item("15:00 下课，下一节在另一栋楼，步行恰好需要 12 分钟。若把下一节从 15:12 提前到 15:00，下课即出发会怎样？",
+                List.of("两节课重叠 12 分钟","仍能准时到达","两节课不重叠，但会迟到 12 分钟"),2,
+                "两节课在 15:00 交接，可用路程时间变为零。走到下一栋楼时已是 15:12。");
+            case "and" -> new Item(records+"把“甲 OR 乙”改为“甲 AND 乙”，现在能检出哪些文献？",
+                subsets,1,"AND 要求两个词同时出现。只有③符合，①和②都缺少一个词。");
+            case "or" -> new Item(records+"把“甲 AND 乙”改为“甲 OR 乙”，现在能检出哪些文献？",
+                subsets,2,"OR 要求至少出现一个词。①和②各有一个，③两个都有，也符合。");
+            default -> throw new IllegalArgumentException("未知练习");
+        };
+        if (choice==null) return Map.of("prompt",item.prompt(),"options",item.options());
+        return Map.of("prompt",item.prompt(),"options",item.options(),"answer",item.answer(),"why",item.why());
+    }
+
     static List<String> prompts(String topic) {
         return switch (topic) {
             case "boundary" -> List.of("你能画出两个首尾相接的时段吗？",

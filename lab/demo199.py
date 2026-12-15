@@ -238,6 +238,8 @@ def verify(port, vault, mode):
         if os.getenv("CAMPUS_BROWSER"):
             env["CAMPUS_BROWSER"] = os.environ["CAMPUS_BROWSER"]
         subprocess.run(["node", "lab/knowledge199.cjs"], cwd=ROOT, env=env, check=True, timeout=180)
+        if (ROOT / "lab/help201.cjs").is_file():
+            subprocess.run(["node", "lab/help201.cjs"], cwd=ROOT, env=env, check=True, timeout=180)
 
 
 def main():

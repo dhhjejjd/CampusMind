@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import { BookOpen, ChevronRight, Clock3, Lightbulb, LockKeyhole, MessageCircleQuestion, Sparkles, UsersRound } from 'lucide-vue-next'
 import Dictation from './Dictation.vue'
 import ImageReader from './ImageReader.vue'
+import HelpReference from './HelpReference.vue'
 import PeerDesk, {requestId, topics} from './PeerDesk.vue'
 import DemandDesk from './DemandDesk.vue'
 import { form, sessionHeaders } from './http'
@@ -15,7 +16,10 @@ const channels={peer:'找人讲 15 分钟',group:'关注小班进展'}
 type Topic=keyof typeof topics
 type Channel=keyof typeof channels
 type Item={id:string;topic:Topic;channel:Channel;created:number;expires:number}
-type Diagnosis={mode:'cloud'|'manual';topic:Topic;question:string;evidence:string}
+type Candidate={key:string;topic:Topic;label:string;evidence:string}
+type Diagnosis={mode:'cloud'|'rule'|'manual';question:string;uncertainty:string;candidates:Candidate[];yes:string;no:string}
+type Variant={prompt:string;options:string[];answer?:number;why?:string}
+const picked=ref<Candidate>(),unsure=ref(false),variant=ref<Variant>(),attempt=ref<number>()
 const visible=ref(false), page=ref<'draft'|'review'|'mine'>('draft')
 const text=ref(''), topic=ref<Topic>(), hint=ref(false), suggestion=ref<Diagnosis>()
 const items=ref<Item[]>([]), removal=ref(''), pending=ref<Pick<Item,'id'|'topic'|'channel'>>()
@@ -24,9 +28,7 @@ let controller:AbortController|undefined
 
 function clearDraft(){
   text.value=''
-  topic.value=undefined
-  suggestion.value=undefined
-  hint.value=false
+  choose()
   pending.value=undefined
 }
 function reset(){
@@ -54,6 +56,7 @@ function open(){
 }
 function stash(){
   suggestion.value=undefined
+  picked.value=variant.value=undefined
   note.value=''
   saved.value=true
   visible.value=false
@@ -78,7 +81,8 @@ async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void
     if(controller===task)done(data)
   }catch(code){
     if(controller!==task)return
-    note.value=body?.action==='diagnose'?'云端暂不可用，请直接选择疑点。':
+    note.value=body?.action==='contrast'?'暂时无法对照，请手动选择疑点。':
+      body?.action==='variant'?'练习暂时不可用，请稍后重试。':
       code===409?'记录已变化或已选了另一种方式。请先核对我的求助，换方式前需撤回原记录。':
       code===401||code===403?'当前身份无法操作，请重新登录学生本人账号。':
       body?'未能确认结果，请先查看我的求助。':'暂时无法读取，请联网后刷新。'
@@ -87,21 +91,43 @@ async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void
     if(controller===task){busy.value=false;controller=undefined}
   }
 }
-function diagnose(){
-  if(!text.value.trim())return
-  suggestion.value=undefined
+function diagnose(cloud:boolean){
+  const draft=text.value.trim()
+  if(!draft||busy.value)return
   choose()
-  void call<Diagnosis>({action:'diagnose',text:text.value.trim(),consent:1},data=>{
-    if(data.mode==='cloud'&&Object.hasOwn(topics,data.topic))suggestion.value=data
-    else note.value=data.mode==='manual'&&data.question?data.question:'暂时无法判断，请直接选择疑点。'
+  void call<Diagnosis>({action:'contrast',text:draft,consent:cloud?1:0},data=>{
+    if(text.value.trim()!==draft)return
+    if((data.mode==='rule'||data.mode==='cloud'&&cloud)&&data.candidates?.length===2&&data.yes!==data.no&&
+        data.candidates.every(c=>Object.hasOwn(topics,c.topic)&&[data.yes,data.no].includes(c.key))&&
+        data.candidates[0].key!==data.candidates[1].key)suggestion.value=data
+    else note.value=data.mode==='manual'&&data.question?data.question:'暂时无法判断，请手动选择疑点。'
   })
 }
-function choose(value?:Topic){
+function choose(value?:Topic,retain=false){
   topic.value=value
   hint.value=false
-  suggestion.value=undefined
+  if(!retain)suggestion.value=undefined
+  picked.value=variant.value=undefined
+  unsure.value=false
+  attempt.value=undefined
   note.value=''
   if(pending.value?.topic!==value)pending.value=undefined
+}
+function select(key?:string){
+  if(busy.value)return
+  const candidate=suggestion.value?.candidates.find(c=>c.key===key)
+  choose(candidate?.topic,true)
+  picked.value=candidate
+  unsure.value=!candidate
+}
+function practice(choice?:number){
+  const key=picked.value?.key
+  if(!key||busy.value)return
+  void call<Variant>({action:'variant',key,...(choice===undefined?{}:{choice})},data=>{
+    if(key!==picked.value?.key)return
+    variant.value=data
+    attempt.value=choice
+  })
 }
 function review(channel:Channel){
   if(!topic.value||busy.value)return
@@ -162,6 +188,7 @@ function expires(seconds:number){
       </nav>
       <template v-if="page==='draft'">
         <p class="muted"><LockKeyhole :size="15"/> 独立于小知会话。可以直接选疑点，也可以先写下问题。</p>
+        <HelpReference v-if="owner" :key="owner" :owner="owner"/>
         <div class="editor">
           <textarea v-model="text" data-testid="help-text" maxlength="500" rows="3" :disabled="busy"
             autocomplete="off" spellcheck="false" aria-label="我的疑问" placeholder="例如，14 点到 15 点上课，15 点值班，这两段时间算冲突吗？"/>
@@ -172,17 +199,39 @@ function expires(seconds:number){
           </div>
         </div>
         <Dictation v-model="text" :limit="500" :disabled="busy"/>
-        <div class="row consent">
-          <small>仅本次将上方文字发给云端模型。请先删去姓名、联系方式和敏感内容。</small>
-          <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose"><Sparkles :size="16"/>{{busy?'分析中…':'同意并分析一次'}}</button>
-        </div>
-        <aside v-if="suggestion" role="status">
-          <b>小知建议 · {{topics[suggestion.topic][0]}}</b>
-          <p v-if="suggestion.evidence&&text.includes(suggestion.evidence)">“{{suggestion.evidence}}”</p>
-          <p>{{suggestion.question}}</p>
+        <div class="consent">
+          <small>只发送问题框里的文字。请先去掉个人信息。站内规则不调用云端模型，云端授权仅限这一次。</small>
           <div class="row">
-            <button class="primary" data-testid="help-accept" :disabled="busy" @click="choose(suggestion.topic)">采用建议</button>
-            <button data-testid="help-reject" :disabled="busy" @click="choose()">都不是，我自己选</button>
+            <button data-testid="help-rule" :disabled="!text.trim()||busy" @click="diagnose(false)">用站内规则对照</button>
+            <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose(true)"><Sparkles :size="16"/>同意云端对照</button>
+          </div>
+        </div>
+        <aside v-if="suggestion" data-testid="help-contrast" aria-live="polite">
+          <strong>两种可能 · {{suggestion.mode==='rule'?'站内规则':'云端建议'}}</strong>
+          <p v-if="suggestion.uncertainty">{{suggestion.uncertainty}}</p>
+          <div class="pair">
+            <button v-for="c in suggestion.candidates" :key="c.key" :data-testid="'help-candidate-'+c.key"
+                :aria-pressed="picked?.key===c.key" :disabled="busy" @click="select(c.key)">
+              <strong>{{c.label}}</strong><small v-if="c.evidence&&text.includes(c.evidence)">“{{c.evidence}}”</small>
+            </button>
+          </div>
+          <p><strong>{{suggestion.question}}</strong></p>
+          <div class="row">
+            <button data-testid="help-yes" :disabled="busy" @click="select(suggestion.yes)">是</button>
+            <button data-testid="help-no" :disabled="busy" @click="select(suggestion.no)">否</button>
+            <button data-testid="help-unsure" :disabled="busy" :aria-pressed="unsure" @click="select()">不确定</button>
+          </div>
+          <p v-if="unsure">暂不选。可以再看上面的两项，也可以直接手选其他疑点。</p>
+          <p v-else-if="picked" data-testid="help-picked">已选「{{picked.label}}」，可随时改选。</p>
+          <button class="link" data-testid="help-reject" :disabled="busy" @click="choose()">都不是，我自己选</button>
+          <button v-if="picked&&!variant" class="primary" data-testid="help-practice" :disabled="busy" @click="practice()">换一道题试试</button>
+          <div v-if="variant" class="variant" data-testid="help-variant">
+            <p>{{variant.prompt}}</p>
+            <button v-for="(option,i) in variant.options" :key="i" :data-testid="'help-option-'+i"
+              :aria-pressed="attempt===i" :disabled="busy||attempt!==undefined" @click="practice(i)">{{option}}</button>
+            <p v-if="attempt!==undefined&&variant.answer!==undefined" data-testid="help-explanation">
+              <strong>{{attempt===variant.answer?'答对了':'再想想'}} · {{variant.options[variant.answer]}}</strong><br>{{variant.why}}
+            </p>
           </div>
         </aside>
         <p v-if="note" role="status">{{note}}</p>
@@ -274,7 +323,13 @@ function expires(seconds:number){
 .desk .primary,.desk .primary:enabled:hover{color:white;background:#11676c;border-color:#11676c}
 .desk .option{display:flex;width:100%;justify-content:flex-start;margin:7px 0;gap:10px;min-height:46px}
 .option>:last-child,.editor small,.row h3+button{margin-left:auto}
-.consent small{flex:1 1 185px}
+.consent .row{margin-top:6px}
+.consent .row button{flex:1 1 146px;padding:8px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pair button,.variant button{flex-direction:column;align-items:flex-start;overflow-wrap:anywhere;text-align:left}
+.desk aside button[aria-pressed=true]{border-color:var(--el-color-primary);box-shadow:inset 0 0 0 1px var(--el-color-primary);color:var(--el-color-primary)}
+.variant button{width:100%;margin-bottom:5px}
+.variant button:disabled{opacity:1}
 .desk aside,.desk article{padding:14px;border-radius:14px;background:var(--soft);margin:12px 0}
 .axis{display:flex;text-align:center;align-items:center;gap:4px;margin:4px 0 12px;font-size:13px}
 .axis span{flex:1;color:white;background:#11676c;border-radius:8px 0 0 8px;padding:6px 2px}

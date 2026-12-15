@@ -53,6 +53,11 @@ final class StudyHelp {
         return id.toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * POST contrast takes text and consent (0 for local rules, 1 for optional cloud).
+     * yes/no are candidate keys, independent of ranking. Neither answer creates a request.
+     * POST variant takes key and an optional zero-based choice to reveal the explanation.
+     */
     @RequestMapping("/compat/study-help")
     void handle(HttpServletRequest r,HttpServletResponse out) throws IOException {
         out.setHeader("Cache-Control","private, no-store");
@@ -66,6 +71,7 @@ final class StudyHelp {
             require(read||!"list".equals(action),"请刷新后再试");
             Object result;
             String prompt=null;
+            boolean cloud=false;
             Identity.User caller;
             try(var c=db("primary")){
                 c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
@@ -74,13 +80,19 @@ final class StudyHelp {
                 schema(c,r);
                 c.setAutoCommit(false);
                 try{
-                    if("diagnose".equals(action)){
+                    if("diagnose".equals(action)||"contrast".equals(action)){
                         fields(r,"action","text","consent");
-                        require("1".equals(r.getParameter("consent")),"需要同意本次分析");
+                        cloud="1".equals(r.getParameter("consent"));
+                        require(cloud||("contrast".equals(action)&&"0".equals(r.getParameter("consent"))),"需要同意本次分析");
                         prompt=field(r,"text",500);
-                        Identity.limit(c,"study-diagnosis:"+user.uid());
+                        if(cloud) Identity.limit(c,"study-diagnosis:"+user.uid());
                         allow(user.equals(student(c,r)));
                         result=null;
+                    } else if ("variant".equals(action)){
+                        String choice=r.getParameter("choice");
+                        if(choice==null) fields(r,"action","key");
+                        else fields(r,"action","key","choice");
+                        result=StudyBank.variant(field(r,"key",16),choice);
                     } else if (read){
                         fields(r);
                         long at=now();
@@ -97,7 +109,7 @@ final class StudyHelp {
             }
             // Never hold a connection or transaction open during the provider call.
             if(prompt!=null){
-                result=HelpDiagnosis.analyze(prompt,true);
+                result="contrast".equals(action)?HelpDiagnosis.contrast(prompt,cloud):HelpDiagnosis.analyze(prompt,cloud);
                 try(var fresh=db("primary")){allow(caller.equals(student(fresh,r)));}
             }
             output(out,result);

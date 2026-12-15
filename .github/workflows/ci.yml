@@ -38,6 +38,8 @@ jobs:
           export CAMPUS_BROWSER="$(command -v google-chrome)"
           test -x "$CAMPUS_BROWSER"
           python -B lab/check_fixes.py
+          python -B -m unittest discover -s lab -p diagnosis201_test.py
+          python -B lab/diagnosis201.py demo
           node lab/venues183.cjs
           node lab/voice183.cjs
           node lab/venue_map183.mjs
