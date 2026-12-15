@@ -13,15 +13,19 @@ export default defineConfig(({ command }) => ({
     {
       name: 'war-entry',
       closeBundle() {
+        if(command!=='build')return
         const ocr=resolve(web,'ui-dist/ocr')
         mkdirSync(ocr,{recursive:true})
         for(const name of ['tesseract.js/dist/worker.min.js','tesseract.js-core/tesseract-core-lstm.wasm.js','@tesseract.js-data/chi_sim/4.0.0_best_int/chi_sim.traineddata.gz']){
           copyFileSync(resolve(root,'../node_modules',name),resolve(ocr,name.split('/').pop()!))
         }
-        writeFileSync(
-          resolve(web, 'index.html'),
-          readFileSync(resolve(web, 'ui-dist/index.html')),
-        )
+        const entry=readFileSync(resolve(web,'ui-dist/index.html'),'utf8')
+        const ui=entry.match(/src="\/ui-dist\/assets\/(index-[\w-]+\.js)"/)?.[1]
+        const build=readFileSync(resolve(root,'release.properties'),'utf8').trim()
+        if(!ui||!/^build=[\w.-]+$/.test(build))throw Error('Invalid UI release entry')
+        mkdirSync(resolve(web,'WEB-INF'),{recursive:true})
+        writeFileSync(resolve(web,'index.html'),entry)
+        writeFileSync(resolve(web,'WEB-INF/release.properties'),build+'\nui='+ui+'\n')
       },
     },
   ],

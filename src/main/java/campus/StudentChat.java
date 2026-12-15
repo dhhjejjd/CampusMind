@@ -283,6 +283,44 @@ public final class StudentChat {
             }
             if(!"POST".equals(req.getMethod()))throw new Problem(405,"请求方式无效");
             String action=req.getParameter("action");
+            if("journey".equals(action)){
+                if(req.getAttribute("trace")==null)req.setAttribute("trace",UUID.randomUUID().toString());
+                String outcome="failed";
+                Map<String,Object> filters;
+                try{
+                    if(staff||!"student".equals(principal.role())||!principal.scope().isEmpty()||req.getHeader("X-Campus-Grant")!=null)
+                        throw new Problem(403,"仅限本人学生账号规划行程");
+                    uuid(id);
+                    uuid(req.getParameter("requestId"));
+                    if(!(CloudGateway.provider+"/"+MODEL).equals(req.getParameter("cloudConsent")))
+                        throw new Problem(403,"请先授权本次云端行程解析");
+                    String text=JourneyIntent.validate(Objects.toString(req.getParameter("q"),""));
+                    if(!CloudGateway.configured())throw new Problem(503,"云端模型未配置");
+                    slot=CAPACITY.tryAcquire();
+                    if(!slot)throw new Problem(429,"模型正在处理其他问题，请稍后重试");
+                    // Release the shared rate-limit lock before any network I/O.
+                    c.setAutoCommit(false);
+                    try{
+                        Identity.limit(c,"journey:"+uid);
+                        c.commit();
+                    }catch(IllegalArgumentException limited){
+                        c.rollback();
+                        throw new Problem(429,"请求过于频繁，请稍后重试");
+                    }catch(Exception failed){c.rollback();throw failed;}
+                    finally{c.setAutoCommit(true);}
+                    filters=JourneyIntent.resolve(HTTP,text);
+                    if(!principal.equals(Identity.identify(c,req)))throw new Problem(403,"登录身份已变化");
+                    outcome="ok";
+                }catch(JourneyIntent.Rejected e){outcome="denied";throw new Problem(e.status,e.getMessage());}
+                catch(Problem e){outcome="denied";throw e;}
+                catch(HttpTimeoutException e){outcome="timeout";throw new Problem(504,"云端解析超时，可使用手动筛选");}
+                catch(InterruptedException e){Thread.currentThread().interrupt();throw new Problem(503,"云端解析已中断");}
+                finally{
+                    Identity.audit(c,req,principal,"agent.journey","filters",outcome,"行程筛选解析");
+                    req.setAttribute("audited",true);
+                }
+                output(res,filters);return;
+            }
             if("renameThread".equals(action)||"deleteThread".equals(action)){
                 id=uuid(id);
                 boolean deleting="deleteThread".equals(action);

@@ -79,4 +79,4 @@ dist/
 /src/main/webapp/assets/element.css
 /src/main/webapp/assets/twin/
 /src/main/webapp/assets/twin-codecs/
-
+/src/main/webapp/WEB-INF/release.properties

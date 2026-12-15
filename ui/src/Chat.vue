@@ -7,7 +7,7 @@ import ImageReader from './ImageReader.vue'
 import Dictation from './Dictation.vue'
 import {useSpeech} from './speech'
 const {current:reading,speak,stop:stopReading}=useSpeech()
-import { ref, computed, onActivated, onDeactivated, watch } from 'vue'
+import { ref, shallowRef, computed, onActivated, onDeactivated, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage,ElMessageBox } from 'element-plus'
 import { useCampus } from './store'
@@ -17,7 +17,7 @@ const reviewTask=ref<InstanceType<typeof ReviewTask>>()
 import WorkEvidence from './WorkEvidence.vue'
 import WorkQueue from './WorkQueue.vue'
 import Graph from './Graph.vue'
-import {plan,parsePlan,type PlanQuery} from './itinerary'
+import {initial,merge,explicit,manualBlock,days,meterLookup,wantsPlan,candidates,type Constraints,type BusySlot} from './agentJourney'
 import {shanghai,themes} from './places'
 function draftSource(){
  const excerpt=String(sources.value?.text||'').trim().replace(/\s+/g,' ').slice(0,154)
@@ -414,36 +414,68 @@ async function rememberPreference(input:string){
  if(q.value===input)q.value=''
  memoryHint.value=forget?'已清除本机兴趣。':'已记住你喜欢'+chosen+'。'+(prefs.value.paused?'当前已暂停使用偏好。':'')
 }
-const requestPlan=ref<PlanQuery>()
-const excluded=ref<number[]>([])
-const schedule=ref<HTMLElement>()
-const picks=computed(()=>{
- const o=requestPlan.value
- return o?plan(s.events,s.tickets,at.value,o.day,o.gap,o.theme||(prefs.value.paused?'':prefs.value.interest),excluded.value,o):[]
-})
-watch([tid,mode,()=>s.user],()=>{requestPlan.value=undefined})
+const requestPlan=ref<Constraints>()
+const excluded=ref<number[]>([]),locked=ref<number[]>([]),busySlots=ref<BusySlot[]>([])
+const schedule=ref<HTMLElement>(),choice=ref(0),via=ref('')
+const distance=shallowRef<ReturnType<typeof meterLookup>>()
+async function roads(signal?:AbortSignal){
+ if(distance.value)return distance.value
+ const response=await fetch('/assets/upc-geo.json',{signal})
+ if(!response.ok)throw Error('路网加载失败')
+ const g=await response.json()
+ if(!Array.isArray(g.pois)||!Array.isArray(g.roads)||!g.points)throw Error('路网数据不完整')
+ return distance.value=meterLookup(g)
+}
+const solutions=computed(()=>requestPlan.value&&distance.value?
+ candidates(s.events,s.tickets,at.value,requestPlan.value,busySlots.value,excluded.value,locked.value,
+  prefs.value.paused?'':prefs.value.interest,distance.value):undefined)
+const pickedRoute=computed(()=>solutions.value?.routes[choice.value])
+const picks=computed(()=>pickedRoute.value?.rows.filter(x=>!x.fixed).map(x=>s.events.find(e=>e.id===x.id)!)??[])
+watch(()=>solutions.value?.routes.map(r=>r.rows.map(x=>x.id).join()).join('|'),()=>choice.value=0,{flush:'sync'})
+watch([tid,mode,focusId,()=>s.user],()=>{requestPlan.value=undefined})
+watch(()=>s.user,()=>{savedPlan.value=[];planVisible.value=false})
+watch(requestPlan,v=>{if(!v){excluded.value=[];locked.value=[];busySlots.value=[];choice.value=0;via.value=''}},{flush:'sync'})
+function pinStop(id:number){
+ locked.value=locked.value.includes(id)?locked.value.filter(x=>x!==id):[...locked.value,id]
+}
+function skipStop(id:number){
+ locked.value=locked.value.filter(x=>x!==id)
+ excluded.value.push(id)
+}
 const savingPlan=ref(false),savedPlan=ref<any[]>([]),planVisible=ref(false)
 async function personalPlan(write=false){
  if(savingPlan.value||s.role!=='student')return
- const user=s.user,items=picks.value.map(e=>({...e}))
+ const user=s.user,thread=tid.value,items=picks.value.map(e=>({...e}))
  if(write&&!items.length)return
  savingPlan.value=true
  try{
   const url='/compat/personal-plan'
   const {data}=await http.get(url)
-  if(user!==s.user)return
+  if(user!==s.user||thread!==tid.value)return
   savedPlan.value=data.saved
-  planVisible.value=true
-  if(!write)return
+  if(!write){
+   planVisible.value=true
+   requestAnimationFrame(()=>document.querySelector('.saved-plan')?.scrollIntoView({block:'nearest'}))
+   return
+  }
   const titles=(a:any[])=>a.map(e=>e.title+' · '+shanghai(e.starts)).join('；')||'无'
   const ok=await ElMessageBox.confirm('原计划：'+titles(data.saved)+'。新计划：'+titles(items)+'。将替换原计划，不会报名或占座。','核对个人计划',{confirmButtonText:'确认保存计划',cancelButtonText:'取消'}).catch(()=>false)
-  if(!ok||user!==s.user)return
-  if(items.map(x=>x.id).join()!==picks.value.map(x=>x.id).join())return ElMessage.warning('建议已变化，请重新核对')
+  if(!ok||user!==s.user||thread!==tid.value)return
+  await s.load(true)
+  syncClock()
+  const fingerprint=(rows:typeof items)=>JSON.stringify(rows.map(x=>[x.id,x.revision,x.starts,x.ends,x.place]))
+  if(user!==s.user||thread!==tid.value||!s.synced||fingerprint(items)!==fingerprint(picks.value))return ElMessage.warning('建议已变化，请重新核对')
   const result=await http.post(url,form({revision:data.revision,ids:items.map(e=>e.id).join(),versions:items.map(e=>e.revision).join()}))
   if(user!==s.user)return
-  savedPlan.value=result.data.saved
+  const latest=await http.get(url)
+  if(user!==s.user||thread!==tid.value)return
+  savedPlan.value=latest.data.saved
+  planVisible.value=true
+  if(latest.data.revision!==result.data.revision||fingerprint(latest.data.saved)!==fingerprint(items))
+   return ElMessage.warning('其他窗口已更新计划，请核对最新内容')
   ElMessage.success('个人计划已保存，尚未报名')
- }finally{savingPlan.value=false}
+ }catch{ElMessage.warning(write?'保存结果待核实，请先查看个人计划':'个人计划未能同步，请重试')}
+ finally{savingPlan.value=false}
 }
 function exportPlan(){
  if(!picks.value.length)return
@@ -454,16 +486,61 @@ function exportPlan(){
  lines.push('END:VCALENDAR','')
  download(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}),'校园行程建议.ics')
 }
-function arrange(text:string){
- const parsed=parsePlan(text,requestPlan.value)
- if(parsed&&!requestPlan.value&&!prefs.value.paused&&!/分钟|小时/.test(text))parsed.gap=prefs.value.gap
- if(!parsed)return false
- requestPlan.value=parsed
- excluded.value=[]
- q.value=''
- void s.load(true)
- requestAnimationFrame(()=>schedule.value?.scrollIntoView({block:'nearest'}))
- return true
+async function arrange(text:string,manual=false){
+ if(busy.value||loading.value||acting.value||savingPlan.value||s.role!=='student')return
+ const slot=manualBlock(text)
+ if(!slot&&/有课|课程表|课表|没空|有事/.test(text)){
+  status.value='未接入教务课表。请一次添加一个忙碌时段，例如“周五下午有课”。';return
+ }
+ const serial=++sequence,session=tid.value,uid=s.user,config=cloud.value
+ const online=!slot&&!manual&&cloudConsent.value&&config?.configured
+ const task=ctrl=new AbortController()
+ const revoke=watch(cloudConsent,v=>{if(online&&!v)task.abort()},{flush:'sync'})
+ const current=()=>serial===sequence&&!task.signal.aborted&&session===tid.value&&uid===s.user&&(!online||cloudConsent.value)
+ busy.value=true
+ question.value=text
+ stages.value=[online?'理解行程要求':'核对时间条件']
+ status.value=''
+ try{
+  const base=requestPlan.value??initial(prefs.value.paused?15:prefs.value.gap)
+  let next=base
+  if(!slot){
+   let patch=explicit(text)
+   if(online&&config){
+    const {data}=await http.post(chatApi.value,form({action:'journey',q:text,thread:session||crypto.randomUUID(),
+     requestId:crypto.randomUUID(),cloudConsent:config.provider+'/'+config.model}),{signal:task.signal,timeout:21000})
+    if(!current())return
+    if(data.provider!==config.provider||data.model!==config.model)throw Error()
+    patch=data
+   }else if(/下周|下个|小时后|之前|之后|点钟|不去|不要.*(上午|下午|晚上)|\d+点/.test(text)||
+     (patch.day==='keep'&&patch.period==='keep'&&patch.theme==='keep'&&patch.avoid==='keep'&&patch.gap===-1&&
+     !/^(请)?(帮我)?(排个?|规划|安排|安排一下)(活动|行程|日程)[。！]?$/.test(text))){
+    status.value='规则模式可按日期、时段、主题和转场分钟数筛选。例如“明天下午帮我排阅读活动”。';return
+   }
+   try{next=merge(base,patch)}catch(err){status.value=String((err as Error).message);return}
+  }
+  stages.value.push('核对票夹与步行路网')
+  await Promise.all([s.load(true),roads(task.signal)])
+  if(!current())return
+  if(!s.synced)throw Error()
+  syncClock()
+  if(slot&&!busySlots.value.some(b=>b.day===slot.day&&b.period===slot.period))busySlots.value.push(slot)
+  via.value=online?config!.model+' 解析条件':slot?'手动避开忙碌时段':'规则筛选'
+  choice.value=0
+  requestPlan.value=next
+  if(!manual&&q.value.trim()===text)q.value=''
+  requestAnimationFrame(()=>{
+   if(!current())return
+   const el=schedule.value
+   if(!el)return
+   const feed=el.closest('.conversation')
+   if(feed)feed.scrollTop+=el.getBoundingClientRect().top-feed.getBoundingClientRect().top-6
+   if(window.innerWidth<=720)el.closest('.zx-full')?.querySelector('.ask-box')?.scrollIntoView({block:'nearest'})
+  })
+ }catch(err:any){
+  if(current())status.value=err.response?.status===400?'请只输入行程偏好，勿填写个人资料或凭证。':err.response?.status===422?'请只描述日期、时段、主题或间隔，未更改原计划。':
+   '行程暂未更新，输入已保留。请检查连接或稍后重试。'
+ }finally{revoke();if(serial===sequence){if(task.signal.aborted)status.value='已停止，本轮条件未应用。';busy.value=false;question.value='';stages.value=[]}}
 }
 import {Paperclip,ChevronDown,RotateCcw} from 'lucide-vue-next'
 const toolsOpen=ref(false)
@@ -528,13 +605,16 @@ async function arrangeList(gap:number){
   minutes.value=gap
   const now=(s.synced+performance.now())/1000
   const all=[...rows,...s.events.filter(x=>!ids.includes(x.id)&&s.tickets.some(t=>t.event_id===x.id))]
-  const selected=plan(all,s.tickets,now,null,gap,prefs.value.paused?'':prefs.value.interest,[],{day:null,period:'',theme:'',gap})
+  const lookup=await roads()
+  if(serial!==sequence||!rescue.value)return
+  const routes=candidates(all,s.tickets,now,initial(gap),[],[],[],prefs.value.paused?'':prefs.value.interest,lookup)
+  const selected=all.filter(x=>routes.routes[0]?.rows.some(e=>!e.fixed&&e.id===x.id))
   const notes=new Map<number,string>()
   for(const e of rows){
    const ticket=s.tickets.find(t=>t.event_id===e.id)
    const free=e.capacity-e.booked-Number(e.offered||0)
    const clash=all.find(x=>x.id!==e.id&&x.phase==='live'&&x.starts<e.ends+gap*60&&x.ends+gap*60>e.starts&&(selected.includes(x)||s.tickets.some(t=>t.event_id===x.id&&(['booked','in'].includes(t.state)||(t.state==='offered'&&Number(t.expires)>now)))))
-   notes.set(e.id,selected.includes(e)?'建议参加 · 余 '+free+' 席':ticket?(['booked','in'].includes(ticket.state)?'已在行程中':'已有记录，请查看票夹'):e.phase!=='live'||e.ends<=now?'已结束或不可用':e.starts<=now?'已开始':now>=e.deadline?'报名已截止':Number(e.register_at)>now?'报名尚未开放':free<=0?'暂无余位':clash?(clash.starts<e.ends&&clash.ends>e.starts?'时间冲突 · ':'转场时间不足 · ')+clash.title:'本次未优先推荐')
+   notes.set(e.id,selected.includes(e)?'建议参加 · 余 '+free+' 席':ticket?(['booked','in'].includes(ticket.state)?'已在行程中':'已有记录，请查看票夹'):e.phase!=='live'||e.ends<=now?'已结束或不可用':e.starts<=now?'已开始':now>=e.deadline?'报名已截止':Number(e.register_at)>now?'报名尚未开放':free<=0?'暂无余位':clash?(clash.starts<e.ends&&clash.ends>e.starts?'时间冲突 · ':'转场时间不足 · ')+clash.title:routes.reasons.get(e.id)||'本次未优先推荐')
   }
   tripPlan.value={count:selected.length,notes}
   q.value=''
@@ -671,6 +751,15 @@ async function send() {
   stopReading()
   const input=q.value.trim()
   if(mode.value==='regular'&&reviewTask.value?.accept(input)){q.value='';return}
+  if(s.role==='student'&&mode.value==='regular'&&!focusId.value&&!combined&&!/记住|^忘掉|待办|订阅/.test(input)){
+    const switchTo=input.match(/^(?:换成|换到|选择|看看|选)?第([一二三123])个?方案[。！]?$/)
+    if(requestPlan.value&&switchTo){
+     const n='一二三123'.indexOf(switchTo[1])%3
+     if(!solutions.value?.routes[n])return ElMessage.info('当前没有这个方案')
+     choice.value=n;q.value='';return
+    }
+    if(!/^(换掉|去掉|只保留|锁定|解锁)第/.test(input)&&wantsPlan(input,!!requestPlan.value)){await arrange(input);return}
+  }
   if(!staffMode.value&&mode.value==='regular'&&!focusId.value&&!loading.value&&!acting.value&&parseSearch(input)){
     const serial=++sequence
     busy.value=true
@@ -683,6 +772,14 @@ async function send() {
     }finally{if(sequence===serial)busy.value=false}
     return
   }
+  // "查看个人计划" reads the snapshot here. "打开个人计划" navigates to the workspace.
+  if(!staffMode.value&&mode.value==='regular'&&!busy.value&&!acting.value&&!loading.value&&/^(我的计划|查看个人计划|保存计划|保存行程)$/.test(input)){
+    const write=input.startsWith('保存')
+    if(write&&!picks.value.length)return ElMessage.info('请先告诉我怎样安排行程')
+    q.value=''
+    await personalPlan(write)
+    return
+  }
   const destination=mode.value==='regular'&&appCommand(s.role,input)
   if(destination&&!busy.value){q.value='';router.push(destination);return}
   memoryHint.value=''
@@ -691,16 +788,9 @@ async function send() {
     void alertsPanel.value.open(input);return
   }
   if(mode.value==='regular'&&!busy.value&&!loading.value&&!acting.value&&props.todo?.(input)){q.value='';return}
-  if(!staffMode.value&&mode.value==='regular'&&!busy.value&&!acting.value&&!loading.value&&/^(我的计划|查看个人计划|保存计划|保存行程)$/.test(input)){
-    const write=input.startsWith('保存')
-    if(write&&!picks.value.length)return ElMessage.info('请先告诉我怎样安排行程')
-    q.value=''
-    await personalPlan(write)
-    return
-  }
   if(requestPlan.value&&mode.value==='regular'&&!busy.value&&!acting.value&&!loading.value){
     if(/^(都|全部)?(加入日历|导出日历)$/.test(input)&&picks.value.length){exportPlan();q.value='';return}
-    const command=input.match(/^(换掉|去掉|只报名|报名|只保留|查看)第([一二三123])[场个]$/)
+    const command=input.match(/^(换掉|去掉|只报名|报名|只保留|锁定|解锁|查看)第([一二三123])[场个]$/)
     if(command){
      const index='一二三123'.indexOf(command[2])%3
      const chosen=picks.value[index]
@@ -708,12 +798,13 @@ async function send() {
      q.value=''
      if(command[1].includes('报名'))preview(chosen.id)
      else if(command[1]==='查看')router.push('/events?id='+chosen.id)
-     else if(command[1]==='只保留')excluded.value=s.catalog.filter(x=>x.id!==chosen.id).map(x=>x.id)
-     else excluded.value.push(chosen.id)
+     else if(command[1]==='只保留'){locked.value=[chosen.id];excluded.value=s.catalog.filter(x=>x.id!==chosen.id).map(x=>x.id)}
+     else if(['锁定','解锁'].includes(command[1])){
+      if(locked.value.includes(chosen.id)!==(command[1]==='锁定'))pinStop(chosen.id)
+     }else skipStop(chosen.id)
      return
     }
   }
-  if(!staffMode.value&&mode.value==='regular'&&!focusId.value&&!busy.value&&!acting.value&&!loading.value&&!combined&&arrange(input))return
   if(input&&!busy.value&&!acting.value&&!loading.value)requestPlan.value=undefined
   if(mode.value==='regular'&&target.value&&!busy.value&&!loading.value&&!acting.value){
     const kind=localQuestion(input)
@@ -822,7 +913,7 @@ function fromHome(text:string){
 defineExpose({fromHome,ready:computed(()=>!loading.value)})
 </script>
 <template>
-  <div class="pagetitle">
+  <div class="pagetitle assistant-heading">
     <h1>活动助手</h1>
     <ReviewTask v-if="!graph&&mode==='regular'&&['club','admin'].includes(s.role)" :key="s.role+s.user+tid" ref="reviewTask"/>
     <AssistantAlerts v-if="!staffMode&&mode==='regular'&&!graph" ref="alertsPanel" @saved="text=>{if(text===q.trim())q=''}"/>
@@ -848,7 +939,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
       graph ? '返回问答' : '知识图谱'
     }}</el-button>
   </div>
-  <section class="panel">
+  <section class="panel assistant-shell">
     <div class="filters">
       <div class="segmented" aria-label="问答模式">
         <button
@@ -1097,28 +1188,52 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             <small v-if="!s.catalog.some(x=>x.id===e.id&&x.revision===e.revision&&x.phase==='live'&&x.starts>at)">（已变化或已开始，请重新核对）</small>
           </p>
         </section>
-        <section v-if="requestPlan" ref="schedule" class="consult itinerary-chat">
-          <header><strong>我的行程建议</strong><el-button link @click="requestPlan=undefined">收起建议</el-button></header>
-          <p>{{requestPlan.day===null?'未来七天':['今天','明天','后天'][requestPlan.day]}} · {{requestPlan.period||'全天'}} · {{requestPlan.theme||'不限主题'}} · 间隔 {{requestPlan.gap}} 分钟</p>
-          <p v-if="!prefs.paused&&prefs.interest&&!requestPlan.theme">按你的兴趣优先安排{{prefs.interest}}活动。</p>
-          <small>按开始时间筛选，避开已报名和有效预留。保存计划不会占座。</small>
-          <div class="consult-actions">
-            <el-button v-for="x in ['换成明天','不限时段','不限主题','未来七天']" :key="x" :disabled="!!q" @click="arrange(x)">{{x}}</el-button>
+        <section v-if="requestPlan" ref="schedule" class="consult itinerary-chat" :aria-busy="busy">
+          <header><strong>我的行程建议</strong><el-button link :disabled="busy" @click="requestPlan=undefined">收起建议</el-button></header>
+          <small>{{via}} · 校园系统核对余位与步行路线</small>
+          <p>{{days[requestPlan.day]}} · {{requestPlan.period||'全天'}} · {{requestPlan.theme||'不限主题'}}{{requestPlan.avoid?'，排除'+requestPlan.avoid:''}} · 间隔 {{requestPlan.gap}} 分钟</p>
+          <p v-if="!prefs.paused&&prefs.interest&&!requestPlan.theme">优先安排{{prefs.interest}}活动。</p>
+          <p v-if="solutions?.conflicts.length" role="alert">忙碌时段与已有票据冲突，请到票夹核对：{{solutions.conflicts.join('、')}}。未自动退票。</p>
+          <p v-if="solutions?.disconnected">部分场馆之间缺少可核对的步行路线，已分开推荐。</p>
+          <div class="route-options" v-if="solutions?.routes.length">
+            <button v-for="(r,n) in solutions.routes" :key="n" :aria-pressed="n===choice" :disabled="busy" @click="choice=n">
+              <strong>方案 {{n+1}} · {{r.count}} 场</strong>
+              <span class="route-titles">{{r.rows.filter(x=>!x.fixed).map(x=>x.title).join(' → ')}}</span>
+              <span>{{r.rows.length>1?'转场约 '+Math.ceil(r.walk/60)+' 分钟':'无需转场'}}</span>
+            </button>
           </div>
-          <p v-if="!picks.length" role="status">暂无符合条件的场次，可以放宽时间或主题。</p>
+          <div v-if="pickedRoute && solutions?.fixed" class="fixed-line">
+            已避开报名及有效预留
+            <span v-for="e in pickedRoute.rows.filter(x=>x.fixed)" :key="e.id">{{shanghai(e.starts)}} · {{e.title}}</span>
+          </div>
+          <p v-if="!picks.length" role="status">暂无符合条件的场次。{{solutions?.error}}</p>
           <div v-for="(e,index) in picks" :key="e.id" class="pick">
-            <small>第 {{index+1}} 场 · </small><strong>{{e.title}}</strong><p>{{shanghai(e.starts)}} — {{shanghai(e.ends)}} · {{e.place}}</p>
+            <small>第 {{index+1}} 场 · 余 {{e.capacity-e.booked-Number(e.offered||0)}} 席</small>
+            <h3><strong>{{e.title}}</strong></h3><p>{{shanghai(e.starts)}} — {{shanghai(e.ends)}} · {{e.place}}</p>
             <div class="consult-actions">
-              <el-button type="primary" :disabled="!!q||s.busy||loading||acting" @click="preview(e.id)">预览报名</el-button>
+              <el-button type="primary" :disabled="!!q||s.busy||loading||acting||busy" @click="preview(e.id)">预览报名</el-button>
               <el-button @click="router.push('/events?id='+e.id)">查看详情</el-button>
-              <el-button link @click="excluded.push(e.id)">换掉这场</el-button>
+              <el-button link :disabled="busy" @click="pinStop(e.id)">{{locked.includes(e.id)?'解除锁定':'锁定这场'}}</el-button>
+              <el-button link :disabled="busy" @click="skipStop(e.id)">换掉这场</el-button>
             </div>
           </div>
-          <el-button v-if="excluded.length" link @click="excluded=[]">恢复已排除活动</el-button>
-          <el-button v-if="picks.length" :loading="savingPlan" @click="personalPlan(true)">保存计划</el-button>
-          <el-button v-if="picks.length" link @click="exportPlan">导出日历</el-button>
-          <el-button link @click="personalPlan(false)">查看个人计划</el-button>
-          <p>可以继续说“换成下午”或“间隔半小时”。</p>
+          <div class="consult-actions">
+            <el-button v-if="picks.length" type="primary" plain :disabled="busy" :loading="savingPlan" @click="personalPlan(true)">保存计划</el-button>
+            <el-button v-if="picks.length" link @click="exportPlan">导出日历</el-button>
+            <el-button link @click="personalPlan(false)">查看个人计划</el-button>
+          </div>
+          <small>保存会替换个人计划，不报名、不占座。未接入教务课表。</small>
+          <div class="consult-actions">
+            <el-button v-for="(slot,i) in busySlots" :key="slot.day+slot.period" :disabled="busy" @click="busySlots.splice(i,1)">{{days[slot.day]}}{{slot.period}}忙碌 ×</el-button>
+            <el-button v-if="locked.length" link :disabled="busy" @click="locked=[]">解除全部锁定</el-button>
+            <el-button v-if="excluded.length" link :disabled="busy" @click="excluded=[]">恢复已排除活动</el-button>
+            <el-button v-for="x in ['换成明天','不限时段','不限主题','未来七天']" :key="x" size="small" :disabled="busy||!!q" @click="arrange(x,true)">{{x}}</el-button>
+          </div>
+          <details class="route-note" :open="!picks.length"><summary>筛选说明与限制</summary>
+            <p v-for="[label,count] in solutions?.counts" :key="label">{{label}} · {{count}} 场</p>
+            <p>按北京时间的开始时段筛选，最多新增三场。间隔为步行之外的缓冲。以每秒 1.2 米估算步行，入口或路径未核实时不拼接跨馆行程。已报名与有效预留作为固定日程，不替你取消。</p>
+          </details>
+          <small>可以追问“改成下午”“间隔半小时”或“周五下午有课”。</small>
         </section>
         <div class="runlog" v-if="busy&&stages.length" aria-live="polite">
           <span v-for="(step,k) in stages" :key="step">{{k===stages.length-1?'查询中':'已核对'}} · {{step}}</span>
@@ -1169,7 +1284,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           <el-button link type="primary" :loading="checkingCloud" :disabled="busy" @click="refreshCloud">刷新配置</el-button>
         </div>
         <p v-if="!cloud.configured">请管理员配置云端服务。{{staffMode?'可先前往业务页面查询。':'仍可输入“今天有哪些活动”或“我的行程”。'}}</p>
-        <label v-else><input type="checkbox" v-model="cloudConsent" /> 同意将本次问题、最近五轮对话和{{staffMode?'当前角色的工作汇总':'相关校园查询结果'}}发送至 {{cloud.provider}}。请勿输入敏感资料。取消勾选后不再发送新问题。</label>
+        <label v-else><input type="checkbox" v-model="cloudConsent" /> 同意将本次问题、最近五轮对话和{{staffMode?'当前角色的工作汇总':'相关校园查询结果'}}发送至 {{cloud.provider}}。请勿输入敏感资料。取消勾选后不再发送新问题。{{staffMode?'':'行程解析仅发送当轮要求。'}}</label>
       </details>
       <div class="ask-box"  @keydown.esc.stop="toolsOpen=false">
         <div v-if="retryText" class="recovery" role="status">
@@ -1217,6 +1332,31 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 <style scoped>
 .review-link{display:flex;align-items:center;flex-wrap:wrap;gap:10px;overflow-wrap:anywhere;margin-block:12px}
 .pick{border-top:1px solid var(--line);margin:16px 0;padding-top:12px}
+.assistant-heading.pagetitle{justify-content:flex-start;flex-wrap:wrap;gap:8px}
+.assistant-heading h1{white-space:nowrap;margin-right:auto}
+.assistant-heading :deep(.el-button){margin-left:0}
+.assistant-shell .itinerary-chat{max-width:920px;margin-inline:auto}
+.route-options .route-titles{font-weight:600;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.route-options button{min-width:0}
+@media(max-width:720px){
+ .assistant-heading.pagetitle{gap:5px;margin-bottom:10px}
+ .assistant-heading h1{flex-basis:100%;font-size:20px;line-height:1.4;margin-bottom:4px}
+ .assistant-heading :deep(.el-button){font-size:13px;padding-inline:7px;flex:auto}
+ .assistant-shell .filters{gap:6px;margin-bottom:0;min-width:0}
+ .assistant-shell .segmented{display:flex;flex:1 1 100%;gap:0;justify-content:space-between}
+ .assistant-shell .segmented button{font-size:13px;padding:7px 3px;flex:auto}
+ .assistant-shell .itinerary-chat{padding:12px}
+ .assistant-shell .pick{margin:10px 0;padding-top:8px}
+ .assistant-shell .consult-actions{margin-top:8px;gap:7px}
+ .assistant-shell .consult-actions :deep(.el-button){padding-inline:6px}
+ :global(.learner .zx-full .assistant-shell .conversation){max-height:clamp(165px,calc(100dvh - 505px),46dvh)}
+}
+.route-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;margin:12px 0}
+.route-options button{background:var(--surface);border:1px solid var(--line);font:inherit;font-size:14px;border-radius:12px;color:inherit;text-align:left;padding:12px;cursor:pointer}
+.route-options button[aria-pressed=true]{border-color:var(--el-color-primary);color:var(--el-color-primary);background:var(--el-color-primary-light-9)}
+.route-options span,.fixed-line span{display:block;font-size:13px;margin-top:5px}
+.route-note,.fixed-line{font-size:13px;color:var(--muted);margin:12px 0;line-height:1.6}
+.route-note summary{cursor:pointer}
 .itinerary-chat small{color:var(--muted);line-height:1.6}
 
 .event-trail label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-size:13px}
