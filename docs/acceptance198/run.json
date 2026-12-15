@@ -1,0 +1,116 @@
+{
+  "build": "198-cloud",
+  "android": "0.9",
+  "source": "synthetic fixtures only",
+  "sha256": {
+    "ROOT.war": "b1f18145f14b09ccf7b6c803671d46a415b3756d12f8b002bf96496570ca388e",
+    "CampusMind.apk": "e584883ec0e90574eddd0391cc3ce802ce59d06cfd8a5e0d20c0e7aad49de4db",
+    "CampusMind-check.apk": "a69e11679e0092f5869dc46d257351822c04231cd80781e3b6d1784d09f3afb3"
+  },
+  "isolated": {
+    "help192": [
+      "PASS role and consent checks, input limits, model offline, no demand before confirmation",
+      "PASS concurrent and sequential deduplication, channel conflict, foreign and unknown withdrawal",
+      "PASS five independent topics, selective withdrawal, stale retry, fresh consent",
+      "PASS student's ticket history and public wish IDs unchanged",
+      "PASS lesson, private preview, cancel, offline diagnosis, simulated wrong suggestion corrected to travel and explicit group request",
+      "PASS chat after reload, private draft cleared, request retained then withdrawn, no sample outside diagnosis",
+      "PASS disposable service stopped and temporary files removed"
+    ],
+    "peer193": [
+      "PASS approval, role checks, time/capacity bounds and consent-scoped offers",
+      "PASS two-node last seat 200/409, hold replay, private decisions, decline, reuse and close",
+      "PASS clipped hold, withdrawal, revocation of held and accepted seats, stale approval",
+      "PASS Android transport on JVM: decline",
+      "PASS Android transport on JVM: accept",
+      "PASS Android transport on JVM: mentor-cancel",
+      "PASS Android transport on JVM: accept",
+      "PASS Android transport on JVM: cancel",
+      "PASS web 390/320, hold, accept, reload, cancel, history and mentor entry",
+      "PASS six students' existing tickets unchanged",
+      "PASS two temporary services stopped and data removed"
+    ],
+    "study194": [
+      "PASS one synthetic slot moved to server time minus 60s, all three appointments accepted",
+      "PASS mentor-only prompts, private phrase exchange, replay and unrelated role denial",
+      "PASS learner-initiated test, recomputed 1/2 and 2/2, immutable first answers, next day locked",
+      "PASS independent practice, competing first answers 200/409 and account separation",
+      "PASS 390/320, student reply, first choices survive refresh, reload locked result, independent literature",
+      "PASS existing campus tickets unchanged",
+      "PASS disposable service stopped and temporary files removed"
+    ],
+    "demand195": [
+      "PASS four hidden despite duplicates, five visible only by topic and consent, old ID invalid",
+      "PASS simultaneous club submissions 200/409, one owner-only draft and safe replay",
+      "PASS public service matched before scheduling, duplicate denied, solved request removed",
+      "PASS 4/5 threshold, explicit opt-in and withdrawal, 320/390 px, Beijing time, one confirmed draft, no private draft published, solved",
+      "PASS tickets for all six students and public wish IDs unchanged",
+      "PASS disposable service stopped and temporary files removed"
+    ],
+    "mix196": [
+      "PASS default mode hides headcounts, plans, snapshot and individual consent changes",
+      "PASS all six ticket histories unchanged",
+      "PASS disposable service stopped and temporary files removed",
+      "PASS 6 to 4 to 6 to 5, refusal wins over stale tab, ballot reset, volunteer closure",
+      "PASS actual B venue conflict invalidates old preview, no bookings or drafts",
+      "PASS demo 6/4/6 then 5, stale snapshot cleared, withdrawal preserves B vote, B maybe ineligible, 1280/390/320px",
+      "PASS all six ticket histories unchanged",
+      "PASS disposable service stopped and temporary files removed"
+    ],
+    "mobile197": [
+      "PASS crop coordinates, 10000 aspect ratios, sample bound and obsolete callbacks",
+      "PASS HelpApi offline: page cancellation, field limits, scope, ID and response shape",
+      "PASS study room states, draft freeze and restore, role isolation, immutable attempts and retest boundaries",
+      "PASS Android/JVM manual selection, simulated lost acknowledgement, same ID replay, independent opt-out",
+      "PASS Android/JVM switched account denied, stale withdrawal replay, solve and private peer request",
+      "SIMULATED H2 timestamps: session started 60s ago",
+      "PASS Android/JVM initial booking accepted, private first answer and receipt",
+      "PASS Android/JVM initial booking accepted, private first answer and receipt",
+      "SIMULATED H2 timestamps: 21h open and 29h missed",
+      "PASS Android/JVM next booking ended, private first answer and receipt",
+      "PASS Android/JVM missed retest, no answer key",
+      "PASS independent HTTP verification of private results, original tickets unchanged",
+      "PASS disposable service stopped and temporary files removed"
+    ]
+  },
+  "maven": [
+    "[INFO] Tests run: 71, Failures: 0, Errors: 0, Skipped: 0",
+    "PASS temporary graph shut down and removed"
+  ],
+  "android_checks": [
+    "PASS DueRounds 15 synthetic checks",
+    "PASS synthetic library: scoped list, filter, citations, PUT, DELETE, refresh, access, stale version, invalid files, unavailable",
+    "PASS mobile177 ticket start/end and expiry boundaries, checked in, leader, changed ticket, venue and legacy block",
+    "PASS mobile177 review / move / duty / walking notices, stale and incomplete review fallback",
+    "PASS mobile177 preserve original version after move, locked item, expired eligibility, cancel and confirm request fields",
+    "PASS mobile180 26 synthetic checks: chronology, ticket priority, changed venue, weak review, snapshot ordering and reminder dedup",
+    "PASS 256 synthetic QR frames including row padding and offset",
+    "PASS APK pair v2/v3 and matching signer",
+    "PASS CampusMind.apk e584883ec0e90574eddd0391cc3ce802ce59d06cfd8a5e0d20c0e7aad49de4db",
+    "PASS CampusMind-check.apk a69e11679e0092f5869dc46d257351822c04231cd80781e3b6d1784d09f3afb3"
+  ],
+  "prior_flow": {
+    "wishes191": [
+      "PASS distinct quorum, no gain, overlapping hours and closed wishes",
+      "PASS owner access, stale ballot, 6 unique voters, 3+3 seats, gain 2, one pair across retries",
+      "PASS second venue collision rolls back both drafts, original single draft still works",
+      "PASS all six ticket histories unchanged",
+      "PASS independent B publication, matched vote reminder only",
+      "PASS personal calendar opt-in, travel margin, overlap, clear, no vote, 390/320px, foreign browser timezone",
+      "PASS explicit student change and restore B vote",
+      "PASS club preview, two drafts, student refresh, B deep link, 1366/390px",
+      "PASS disposable service stopped and temporary files removed"
+    ]
+  },
+  "cloud_smoke_batch_192": [
+    "boundary mode=cloud topic=boundary matched=true",
+    "containment mode=cloud topic=containment matched=true",
+    "travel mode=cloud topic=travel matched=true",
+    "live synthetic matches 3/3"
+  ],
+  "offline_evidence": [
+    "PASS offline review 1440 px, four states, assets, KPI and links",
+    "PASS offline review 390 px, four states, assets, KPI and links",
+    "PASS offline review 320 px, four states, assets, KPI and links"
+  ]
+}

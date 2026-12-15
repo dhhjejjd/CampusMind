@@ -84,6 +84,11 @@ jobs:
           python -B lab/demand195.py
           python -B lab/mix196.py
           python -B lab/mobile197.py
+          python -B -m unittest discover -s lab -p test_pilot198.py
+          python -B lab/pilot198.py self-check
+          python -B lab/replay198.py
+          python -B lab/benchmark198.py
+          node lab/evidence198.cjs
           python -B lab/notice_ui186.py
           python -B lab/entry183.py
           python -B lab/profile183.py

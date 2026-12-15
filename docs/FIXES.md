@@ -23,6 +23,7 @@
 |登记等小班不代表允许汇总|[报名意愿与统计授权分开](FIX195-demand.md)|src/main/java/campus/Demand.java|lab/demand195.py|
 |拒绝也应废止待提交的旧决定|[撤票后旧页面不能恢复线上意愿](FIX196-mix.md)|src/main/java/campus/WishMix.java|lab/mix196.py|
 |网页先撤回会误登出，选题与测验会被旧响应重置|[多端回读和延迟响应保护](FIX197-mobile.md)|android/src/HelpPage.java|lab/mobile197.py|
+|不限时方案多开短讲容易夸大收益|[分开看资源投入与预计覆盖](FIX198-budget.md)|lab/Replay198.java|lab/replay198.py|
 
 ## 合并前
 

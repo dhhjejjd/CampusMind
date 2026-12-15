@@ -1,0 +1,268 @@
+﻿范围,依赖,版本,包内许可声明线索（未经法律审核）,来源或声明文件
+web-lock,'@babel/helper-string-parser,7.29.15,MIT,package-lock.json
+web-lock,'@babel/helper-validator-identifier,7.29.7,MIT,package-lock.json
+web-lock,'@babel/parser,7.29.15,MIT,package-lock.json
+web-lock,'@babel/types,7.29.15,MIT,package-lock.json
+web-lock,'@ctrl/tinycolor,3.6.1,MIT,package-lock.json
+web-lock,'@element-plus/icons-vue,2.3.2,MIT,package-lock.json
+web-lock,'@floating-ui/core,1.8.0,MIT,package-lock.json
+web-lock,'@floating-ui/dom,1.8.0,MIT,package-lock.json
+web-lock,'@floating-ui/utils,0.2.12,MIT,package-lock.json
+web-lock,'@jridgewell/sourcemap-codec,1.6.0,MIT,package-lock.json
+web-lock,'@popperjs/core,2.11.8,MIT,package-lock.json
+web-lock,'@tesseract.js-data/chi_sim,1.0.0,MIT,package-lock.json
+web-lock,'@types/lodash,4.17.28,MIT,package-lock.json
+web-lock,'@types/lodash-es,4.17.12,MIT,package-lock.json
+web-lock,'@types/trusted-types,2.0.7,MIT,package-lock.json
+web-lock,'@types/web-bluetooth,0.0.16,MIT,package-lock.json
+web-lock,'@vue/compiler-core,3.5.13,MIT,package-lock.json
+web-lock,'@vue/compiler-dom,3.5.13,MIT,package-lock.json
+web-lock,'@vue/compiler-sfc,3.5.13,MIT,package-lock.json
+web-lock,'@vue/compiler-ssr,3.5.13,MIT,package-lock.json
+web-lock,'@vue/devtools-api,6.6.4,MIT,package-lock.json
+web-lock,'@vue/reactivity,3.5.13,MIT,package-lock.json
+web-lock,'@vue/runtime-core,3.5.13,MIT,package-lock.json
+web-lock,'@vue/runtime-dom,3.5.13,MIT,package-lock.json
+web-lock,'@vue/server-renderer,3.5.13,MIT,package-lock.json
+web-lock,'@vue/shared,3.5.13,MIT,package-lock.json
+web-lock,'@vueuse/core,9.13.0,MIT,package-lock.json
+web-lock,vue-demi,0.14.10,MIT,package-lock.json
+web-lock,'@vueuse/metadata,9.13.0,MIT,package-lock.json
+web-lock,'@vueuse/shared,9.13.0,MIT,package-lock.json
+web-lock,vue-demi,0.14.10,MIT,package-lock.json
+web-lock,agent-base,6.0.2,MIT,package-lock.json
+web-lock,ansi-regex,5.0.1,MIT,package-lock.json
+web-lock,ansi-styles,4.3.0,MIT,package-lock.json
+web-lock,argparse,3.0.4,PSF-2.0,package-lock.json
+web-lock,async-validator,4.2.5,MIT,package-lock.json
+web-lock,asynckit,0.4.0,MIT,package-lock.json
+web-lock,axios,1.22.0,MIT,package-lock.json
+web-lock,bmp-js,0.1.0,MIT,package-lock.json
+web-lock,call-bind-apply-helpers,1.0.2,MIT,package-lock.json
+web-lock,camelcase,5.3.1,MIT,package-lock.json
+web-lock,cliui,6.0.0,ISC,package-lock.json
+web-lock,color-convert,2.0.1,MIT,package-lock.json
+web-lock,color-name,1.1.4,MIT,package-lock.json
+web-lock,combined-stream,1.0.8,MIT,package-lock.json
+web-lock,csstype,3.2.4,MIT,package-lock.json
+web-lock,dayjs,1.11.23,MIT,package-lock.json
+web-lock,debug,4.4.3,MIT,package-lock.json
+web-lock,decamelize,1.2.0,MIT,package-lock.json
+web-lock,delayed-stream,1.0.0,MIT,package-lock.json
+web-lock,dijkstrajs,1.0.3,MIT,package-lock.json
+web-lock,dompurify,3.5.1,(MPL-2.0 OR Apache-2.0),package-lock.json
+web-lock,dunder-proto,1.0.1,MIT,package-lock.json
+web-lock,echarts,5.5.1,Apache-2.0,package-lock.json
+web-lock,element-plus,2.9.11,MIT,package-lock.json
+web-lock,emoji-regex,8.0.0,MIT,package-lock.json
+web-lock,entities,4.5.0,BSD-2-Clause,package-lock.json
+web-lock,es-define-property,1.0.1,MIT,package-lock.json
+web-lock,es-errors,1.3.0,MIT,package-lock.json
+web-lock,es-object-atoms,1.1.2,MIT,package-lock.json
+web-lock,es-set-tostringtag,2.1.0,MIT,package-lock.json
+web-lock,escape-html,1.0.3,MIT,package-lock.json
+web-lock,estree-walker,2.0.2,MIT,package-lock.json
+web-lock,find-up,4.1.0,MIT,package-lock.json
+web-lock,follow-redirects,1.16.3,MIT,package-lock.json
+web-lock,form-data,4.0.7,MIT,package-lock.json
+web-lock,function-bind,1.1.2,MIT,package-lock.json
+web-lock,get-caller-file,2.0.5,ISC,package-lock.json
+web-lock,get-intrinsic,1.3.0,MIT,package-lock.json
+web-lock,get-proto,1.0.1,MIT,package-lock.json
+web-lock,gopd,1.2.0,MIT,package-lock.json
+web-lock,gsap,3.13.0,Standard 'no charge' license: https://gsap.com/standard-license.,package-lock.json
+web-lock,has-symbols,1.1.0,MIT,package-lock.json
+web-lock,has-tostringtag,1.0.2,MIT,package-lock.json
+web-lock,hasown,2.0.4,MIT,package-lock.json
+web-lock,https-proxy-agent,5.0.1,MIT,package-lock.json
+web-lock,idb-keyval,6.3.0,Apache-2.0,package-lock.json
+web-lock,is-fullwidth-code-point,3.0.0,MIT,package-lock.json
+web-lock,is-url,1.2.4,MIT,package-lock.json
+web-lock,jsqr,1.4.0,Apache-2.0,package-lock.json
+web-lock,linkify-it,6.1.0,MIT,package-lock.json
+web-lock,locate-path,5.0.0,MIT,package-lock.json
+web-lock,lodash,4.18.1,MIT,package-lock.json
+web-lock,lodash-es,4.18.1,MIT,package-lock.json
+web-lock,lodash-unified,1.0.3,MIT,package-lock.json
+web-lock,lucide-vue-next,0.468.0,ISC,package-lock.json
+web-lock,magic-string,0.30.21,MIT,package-lock.json
+web-lock,markdown-it,15.0.3,MIT,package-lock.json
+web-lock,entities,8.1.0,BSD-2-Clause,package-lock.json
+web-lock,math-intrinsics,1.1.0,MIT,package-lock.json
+web-lock,mdurl,2.1.0,MIT,package-lock.json
+web-lock,memoize-one,6.0.0,MIT,package-lock.json
+web-lock,mime-db,1.52.0,MIT,package-lock.json
+web-lock,mime-types,2.1.35,MIT,package-lock.json
+web-lock,ms,2.1.3,MIT,package-lock.json
+web-lock,nanoid,3.3.20,MIT,package-lock.json
+web-lock,node-fetch,2.7.0,MIT,package-lock.json
+web-lock,normalize-wheel-es,1.2.0,BSD-3-Clause,package-lock.json
+web-lock,opencollective-postinstall,2.0.3,MIT,package-lock.json
+web-lock,p-limit,2.3.0,MIT,package-lock.json
+web-lock,p-locate,4.1.0,MIT,package-lock.json
+web-lock,p-try,2.2.0,MIT,package-lock.json
+web-lock,path-exists,4.0.0,MIT,package-lock.json
+web-lock,picocolors,1.1.1,ISC,package-lock.json
+web-lock,pinia,2.3.1,MIT,package-lock.json
+web-lock,vue-demi,0.14.10,MIT,package-lock.json
+web-lock,pngjs,5.0.0,MIT,package-lock.json
+web-lock,postcss,8.5.34,MIT,package-lock.json
+web-lock,punycode.js,2.3.1,MIT,package-lock.json
+web-lock,qrcode,1.5.4,MIT,package-lock.json
+web-lock,regenerator-runtime,0.13.11,MIT,package-lock.json
+web-lock,require-directory,2.1.1,MIT,package-lock.json
+web-lock,require-main-filename,2.0.0,ISC,package-lock.json
+web-lock,set-blocking,2.0.0,ISC,package-lock.json
+web-lock,sortablejs,1.14.0,MIT,package-lock.json
+web-lock,source-map-js,1.2.4,BSD-3-Clause,package-lock.json
+web-lock,string-width,4.2.3,MIT,package-lock.json
+web-lock,strip-ansi,6.0.1,MIT,package-lock.json
+web-lock,tesseract.js,7.0.0,Apache-2.0,package-lock.json
+web-lock,tesseract.js-core,7.0.0,Apache-2.0,package-lock.json
+web-lock,three,0.180.0,MIT,package-lock.json
+web-lock,tr46,0.0.3,MIT,package-lock.json
+web-lock,tslib,2.3.0,0BSD,package-lock.json
+web-lock,typescript,5.7.3,Apache-2.0,package-lock.json
+web-lock,uc.micro,3.0.0,MIT,package-lock.json
+web-lock,vue,3.5.13,MIT,package-lock.json
+web-lock,vue-router,4.5.1,MIT,package-lock.json
+web-lock,vuedraggable,4.1.0,MIT,package-lock.json
+web-lock,wasm-feature-detect,1.10.1,Apache-2.0,package-lock.json
+web-lock,webidl-conversions,3.0.1,BSD-2-Clause,package-lock.json
+web-lock,whatwg-url,5.0.0,MIT,package-lock.json
+web-lock,which-module,2.0.1,ISC,package-lock.json
+web-lock,wrap-ansi,6.2.0,MIT,package-lock.json
+web-lock,y18n,4.0.3,ISC,package-lock.json
+web-lock,yargs,15.4.1,MIT,package-lock.json
+web-lock,yargs-parser,18.1.3,ISC,package-lock.json
+web-lock,zlibjs,0.3.1,MIT,package-lock.json
+web-lock,zrender,5.6.0,BSD-3-Clause,package-lock.json
+WAR,HdrHistogram-2.2.2.jar,见文件名,"BSD-2-Clause / Public Domain, per Creative Commons CC0",META-INF/LICENSE.txt
+WAR,HikariCP-5.1.0.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,LatencyUtils-2.0.3.jar,见文件名,"Public Domain, per Creative Commons CC0",检查上游 POM
+WAR,SparseBitSet-1.3.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,amqp-client-5.22.0.jar,见文件名,AL 2.0 / GPL v2 / MPL 2.0,检查上游 POM
+WAR,aspectjweaver-1.9.24.jar,见文件名,Eclipse Public License - v 2.0,Maven org/aspectj/aspectjweaver/1.9.24/aspectjweaver-1.9.24.pom
+WAR,bucket4j-core-8.10.1.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,byte-buddy-1.14.19.jar,见文件名,"Apache License, Version 2.0","META-INF/licenses/, META-INF/licenses/ASM, META-INF/NOTICE, META-INF/LICENSE, Maven net/bytebuddy/byte-buddy-parent/1.14.19/byte-buddy-parent-1.14.19.pom"
+WAR,cache-api-1.1.1.jar,见文件名,"Apache License, Version 2.0",检查上游 POM
+WAR,checker-qual-3.43.0.jar,见文件名,The MIT License,"META-INF/LICENSE.txt, Maven org/checkerframework/checker-qual/3.43.0/checker-qual-3.43.0.pom"
+WAR,classmate-1.7.0.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE"
+WAR,commons-codec-1.16.1.jar,见文件名,Apache-2.0,"META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/apache/apache/31/apache-31.pom"
+WAR,commons-collections4-4.4.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/apache/apache/21/apache-21.pom"
+WAR,commons-compress-1.26.2.jar,见文件名,Apache-2.0,"META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/apache/apache/31/apache-31.pom"
+WAR,commons-io-2.16.1.jar,见文件名,Apache-2.0,"META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/apache/apache/31/apache-31.pom"
+WAR,commons-lang3-3.17.0.jar,见文件名,Apache-2.0,"META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/apache/apache/33/apache-33.pom"
+WAR,commons-math3-3.6.1.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/apache/apache/16/apache-16.pom"
+WAR,curvesapi-1.08.jar,见文件名,BSD License,检查上游 POM
+WAR,dynamic-datasource-creator-4.3.1.jar,见文件名,"Apache License, Version 2.0",Maven com/baomidou/dynamic-datasource/4.3.1/dynamic-datasource-4.3.1.pom
+WAR,dynamic-datasource-spring-4.3.1.jar,见文件名,"Apache License, Version 2.0",Maven com/baomidou/dynamic-datasource/4.3.1/dynamic-datasource-4.3.1.pom
+WAR,dynamic-datasource-spring-boot-common-4.3.1.jar,见文件名,"Apache License, Version 2.0",Maven com/baomidou/dynamic-datasource/4.3.1/dynamic-datasource-4.3.1.pom
+WAR,dynamic-datasource-spring-boot3-starter-4.3.1.jar,见文件名,"Apache License, Version 2.0",Maven com/baomidou/dynamic-datasource/4.3.1/dynamic-datasource-4.3.1.pom
+WAR,error_prone_annotations-2.28.0.jar,见文件名,Apache 2.0,检查上游 POM
+WAR,failureaccess-1.0.2.jar,见文件名,"The Apache Software License, Version 2.0",Maven com/google/guava/guava-parent/26.0-android/guava-parent-26.0-android.pom
+WAR,guava-33.3.1-jre.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE, Maven com/google/guava/guava-parent/33.3.1-jre/guava-parent-33.3.1-jre.pom"
+WAR,h2-2.2.224.jar,见文件名,EPL 1.0 / MPL 2.0,Maven com/h2database/h2/2.2.224/h2-2.2.224.pom
+WAR,hibernate-validator-8.0.2.Final.jar,见文件名,Apache License 2.0,Maven org/hibernate/validator/hibernate-validator-parent/8.0.2.Final/hibernate-validator-parent-8.0.2.Final.pom
+WAR,j2objc-annotations-3.0.0.jar,见文件名,"Apache License, Version 2.0",检查上游 POM
+WAR,jackson-annotations-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE"
+WAR,jackson-core-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE"
+WAR,jackson-databind-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE"
+WAR,jackson-dataformat-cbor-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE"
+WAR,jackson-dataformat-yaml-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven com/fasterxml/jackson/dataformat/jackson-dataformats-text/2.17.3/jackson-dataformats-text-2.17.3.pom"
+WAR,jackson-datatype-jdk8-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven com/fasterxml/jackson/jackson-base/2.17.3/jackson-base-2.17.3.pom"
+WAR,jackson-datatype-jsr310-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven com/fasterxml/jackson/jackson-base/2.17.3/jackson-base-2.17.3.pom"
+WAR,jackson-module-parameter-names-2.17.3.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven com/fasterxml/jackson/jackson-base/2.17.3/jackson-base-2.17.3.pom"
+WAR,jakarta.annotation-api-2.1.1.jar,见文件名,EPL 2.0 / GPL2 w/ CPE,"META-INF/LICENSE.md, META-INF/NOTICE.md"
+WAR,jakarta.validation-api-3.0.2.jar,见文件名,Apache License 2.0,检查上游 POM
+WAR,jboss-logging-3.5.3.Final.jar,见文件名,Apache License 2.0,检查上游 POM
+WAR,jcip-annotations-1.0-1.jar,见文件名,"Apache License, Version 2.0",检查上游 POM
+WAR,jodd-util-6.2.2.jar,见文件名,BSD-2-Clause,"META-INF/LICENSE, Maven org/jodd/jodd-util/6.2.2/jodd-util-6.2.2.pom"
+WAR,jsr305-3.0.2.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,kryo-5.6.0.jar,见文件名,3-Clause BSD License,Maven com/esotericsoftware/kryo-parent/5.6.0/kryo-parent-5.6.0.pom
+WAR,listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar,见文件名,"The Apache Software License, Version 2.0",Maven com/google/guava/guava-parent/26.0-android/guava-parent-26.0-android.pom
+WAR,log4j-api-2.23.1.jar,见文件名,Apache-2.0,"META-INF/LICENSE, META-INF/NOTICE"
+WAR,log4j-core-2.23.1.jar,见文件名,Apache-2.0,"META-INF/LICENSE, META-INF/NOTICE"
+WAR,log4j-jul-2.23.1.jar,见文件名,Apache-2.0,"META-INF/LICENSE, META-INF/NOTICE"
+WAR,log4j-layout-template-json-2.23.1.jar,见文件名,Apache-2.0,"META-INF/LICENSE, META-INF/NOTICE"
+WAR,log4j-slf4j2-impl-2.23.1.jar,见文件名,Apache-2.0,"META-INF/LICENSE, META-INF/NOTICE"
+WAR,micrometer-commons-1.13.15.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven io/micrometer/micrometer-commons/1.13.15/micrometer-commons-1.13.15.pom"
+WAR,micrometer-core-1.13.15.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven io/micrometer/micrometer-core/1.13.15/micrometer-core-1.13.15.pom"
+WAR,micrometer-jakarta9-1.13.15.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven io/micrometer/micrometer-jakarta9/1.13.15/micrometer-jakarta9-1.13.15.pom"
+WAR,micrometer-observation-1.13.15.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven io/micrometer/micrometer-observation/1.13.15/micrometer-observation-1.13.15.pom"
+WAR,micrometer-registry-prometheus-1.13.15.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven io/micrometer/micrometer-registry-prometheus/1.13.15/micrometer-registry-prometheus-1.13.15.pom"
+WAR,minlog-1.3.1.jar,见文件名,3-Clause BSD License,检查上游 POM
+WAR,mybatis-3.5.16.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven org/mybatis/mybatis-parent/42/mybatis-parent-42.pom"
+WAR,mybatis-plus-3.5.9.jar,见文件名,"The Apache License, Version 2.0",META-INF/LICENSE
+WAR,mybatis-plus-annotation-3.5.9.jar,见文件名,"The Apache License, Version 2.0",META-INF/LICENSE
+WAR,mybatis-plus-core-3.5.9.jar,见文件名,"The Apache License, Version 2.0",META-INF/LICENSE
+WAR,mybatis-plus-extension-3.5.9.jar,见文件名,"The Apache License, Version 2.0",META-INF/LICENSE
+WAR,mybatis-plus-spring-3.5.9.jar,见文件名,"The Apache License, Version 2.0",META-INF/LICENSE
+WAR,mybatis-plus-spring-boot-autoconfigure-3.5.9.jar,见文件名,"The Apache License, Version 2.0",META-INF/LICENSE
+WAR,mybatis-plus-spring-boot3-starter-3.5.9.jar,见文件名,"The Apache License, Version 2.0",META-INF/LICENSE
+WAR,mybatis-spring-3.0.4.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven org/mybatis/mybatis-parent/45/mybatis-parent-45.pom"
+WAR,mysql-connector-j-8.4.0.jar,见文件名,"The GNU General Public License, v2 with Universal FOSS Exception, v1.0",Maven com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.pom
+WAR,neo4j-java-driver-5.26.0.jar,见文件名,"Apache License, Version 2",Maven org/neo4j/driver/neo4j-java-driver-parent/5.26.0/neo4j-java-driver-parent-5.26.0.pom
+WAR,netty-buffer-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-codec-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-codec-dns-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-common-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-handler-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-resolver-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-resolver-dns-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-tcnative-classes-2.0.72.Final.jar,见文件名,"The Apache Software License, Version 2.0",Maven io/netty/netty-tcnative-parent/2.0.72.Final/netty-tcnative-parent-2.0.72.Final.pom
+WAR,netty-transport-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,netty-transport-native-unix-common-4.1.122.Final.jar,见文件名,"Apache License, Version 2.0",Maven io/netty/netty-parent/4.1.122.Final/netty-parent-4.1.122.Final.pom
+WAR,nimbus-jose-jwt-9.37.3.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,objenesis-3.3.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven org/objenesis/objenesis-parent/3.3/objenesis-parent-3.3.pom"
+WAR,poi-5.3.0.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven org/apache/poi/poi/5.3.0/poi-5.3.0.pom"
+WAR,poi-ooxml-5.3.0.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven org/apache/poi/poi-ooxml/5.3.0/poi-ooxml-5.3.0.pom"
+WAR,poi-ooxml-lite-5.3.0.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven org/apache/poi/poi-ooxml-lite/5.3.0/poi-ooxml-lite-5.3.0.pom"
+WAR,prometheus-metrics-config-1.2.1.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,prometheus-metrics-core-1.2.1.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,prometheus-metrics-exposition-formats-1.2.1.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,prometheus-metrics-model-1.2.1.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,prometheus-metrics-shaded-protobuf-1.2.1.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,prometheus-metrics-tracer-common-1.2.1.jar,见文件名,"The Apache Software License, Version 2.0",检查上游 POM
+WAR,reactive-streams-1.0.4.jar,见文件名,MIT-0,Maven org/reactivestreams/reactive-streams/1.0.4/reactive-streams-1.0.4.pom
+WAR,reactor-core-3.6.18.jar,见文件名,"Apache License, Version 2.0",Maven io/projectreactor/reactor-core/3.6.18/reactor-core-3.6.18.pom
+WAR,redisson-3.37.0.jar,见文件名,Apache v2,"META-INF/LICENSE.txt, META-INF/NOTICE, Maven org/redisson/redisson-parent/3.37.0/redisson-parent-3.37.0.pom"
+WAR,reflectasm-1.11.9.jar,见文件名,3-Clause BSD License,检查上游 POM
+WAR,rxjava-3.1.10.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE, Maven io/reactivex/rxjava3/rxjava/3.1.10/rxjava-3.1.10.pom"
+WAR,slf4j-api-2.0.17.jar,见文件名,MIT,"META-INF/LICENSE.txt, Maven org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.pom"
+WAR,snakeyaml-2.2.jar,见文件名,"Apache License, Version 2.0",检查上游 POM
+WAR,spring-aop-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-aop/6.1.21/spring-aop-6.1.21.pom"
+WAR,spring-beans-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-beans/6.1.21/spring-beans-6.1.21.pom"
+WAR,spring-boot-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot/3.3.13/spring-boot-3.3.13.pom"
+WAR,spring-boot-actuator-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-actuator/3.3.13/spring-boot-actuator-3.3.13.pom"
+WAR,spring-boot-actuator-autoconfigure-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-actuator-autoconfigure/3.3.13/spring-boot-actuator-autoconfigure-3.3.13.pom"
+WAR,spring-boot-autoconfigure-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-autoconfigure/3.3.13/spring-boot-autoconfigure-3.3.13.pom"
+WAR,spring-boot-starter-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter/3.3.13/spring-boot-starter-3.3.13.pom"
+WAR,spring-boot-starter-actuator-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-actuator/3.3.13/spring-boot-starter-actuator-3.3.13.pom"
+WAR,spring-boot-starter-aop-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-aop/3.3.13/spring-boot-starter-aop-3.3.13.pom"
+WAR,spring-boot-starter-jdbc-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-jdbc/3.3.13/spring-boot-starter-jdbc-3.3.13.pom"
+WAR,spring-boot-starter-json-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-json/3.3.13/spring-boot-starter-json-3.3.13.pom"
+WAR,spring-boot-starter-log4j2-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-log4j2/3.3.13/spring-boot-starter-log4j2-3.3.13.pom"
+WAR,spring-boot-starter-security-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-security/3.3.13/spring-boot-starter-security-3.3.13.pom"
+WAR,spring-boot-starter-validation-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-validation/3.3.13/spring-boot-starter-validation-3.3.13.pom"
+WAR,spring-boot-starter-web-3.3.13.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt, Maven org/springframework/boot/spring-boot-starter-web/3.3.13/spring-boot-starter-web-3.3.13.pom"
+WAR,spring-context-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-context/6.1.21/spring-context-6.1.21.pom"
+WAR,spring-core-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-core/6.1.21/spring-core-6.1.21.pom"
+WAR,spring-expression-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-expression/6.1.21/spring-expression-6.1.21.pom"
+WAR,spring-jcl-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-jcl/6.1.21/spring-jcl-6.1.21.pom"
+WAR,spring-jdbc-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-jdbc/6.1.21/spring-jdbc-6.1.21.pom"
+WAR,spring-security-config-6.3.10.jar,见文件名,"Apache License, Version 2.0",Maven org/springframework/security/spring-security-config/6.3.10/spring-security-config-6.3.10.pom
+WAR,spring-security-core-6.3.10.jar,见文件名,"Apache License, Version 2.0",Maven org/springframework/security/spring-security-core/6.3.10/spring-security-core-6.3.10.pom
+WAR,spring-security-crypto-6.3.10.jar,见文件名,"Apache License, Version 2.0",Maven org/springframework/security/spring-security-crypto/6.3.10/spring-security-crypto-6.3.10.pom
+WAR,spring-security-oauth2-core-6.3.10.jar,见文件名,"Apache License, Version 2.0",Maven org/springframework/security/spring-security-oauth2-core/6.3.10/spring-security-oauth2-core-6.3.10.pom
+WAR,spring-security-oauth2-jose-6.3.10.jar,见文件名,"Apache License, Version 2.0",Maven org/springframework/security/spring-security-oauth2-jose/6.3.10/spring-security-oauth2-jose-6.3.10.pom
+WAR,spring-security-web-6.3.10.jar,见文件名,"Apache License, Version 2.0",Maven org/springframework/security/spring-security-web/6.3.10/spring-security-web-6.3.10.pom
+WAR,spring-tx-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-tx/6.1.21/spring-tx-6.1.21.pom"
+WAR,spring-web-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-web/6.1.21/spring-web-6.1.21.pom"
+WAR,spring-webmvc-6.1.21.jar,见文件名,"Apache License, Version 2.0","META-INF/license.txt, META-INF/notice.txt, Maven org/springframework/spring-webmvc/6.1.21/spring-webmvc-6.1.21.pom"
+WAR,spymemcached-2.12.3.jar,见文件名,"The Apache Software License, Version 2.0",Maven net/spy/spymemcached/2.12.3/spymemcached-2.12.3.pom
+WAR,tomcat-embed-el-10.1.42.jar,见文件名,"Apache License, Version 2.0","META-INF/LICENSE, META-INF/NOTICE, Maven org/apache/tomcat/embed/tomcat-embed-el/10.1.42/tomcat-embed-el-10.1.42.pom"
+WAR,webauthn4j-core-0.28.5.RELEASE.jar,见文件名,"The Apache Software License, Version 2.0",Maven com/webauthn4j/webauthn4j-core/0.28.5.RELEASE/webauthn4j-core-0.28.5.RELEASE.pom
+WAR,webauthn4j-util-0.28.5.RELEASE.jar,见文件名,"The Apache Software License, Version 2.0",Maven com/webauthn4j/webauthn4j-util/0.28.5.RELEASE/webauthn4j-util-0.28.5.RELEASE.pom
+WAR,xmlbeans-5.2.1.jar,见文件名,"The Apache Software License, Version 2.0","META-INF/LICENSE.txt, META-INF/NOTICE.txt"
+Android,ZXing core,3.5.3,Apache-2.0,android/ZXing-LICENSE.txt

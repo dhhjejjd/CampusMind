@@ -1,0 +1,41 @@
+{
+  "edition": 198,
+  "source": "SIMULATION",
+  "gates": {
+    "authorized": 0,
+    "consented": 0,
+    "frozen": 0,
+    "randomized": 0,
+    "followup_closed": 0
+  },
+  "incidents": {
+    "disclosure": 0,
+    "duplicate_booking": 0,
+    "over_capacity": 0
+  },
+  "unlinked": 0,
+  "groups": {
+    "T1": {
+      "self": {
+        "assigned": 0,
+        "withdrawn": 0
+      },
+      "peer": {
+        "assigned": 0,
+        "withdrawn": 0
+      }
+    },
+    "L1": {
+      "self": {
+        "assigned": 0,
+        "withdrawn": 0
+      },
+      "peer": {
+        "assigned": 0,
+        "withdrawn": 0
+      }
+    }
+  },
+  "people": [],
+  "review": null
+}

@@ -1,0 +1,568 @@
+{
+  "kind": "synthetic_offline_replay",
+  "reproduce": "python -B lab/replay198.py",
+  "sources": [
+    "src/main/java/campus/MixPlanner.java",
+    "src/main/java/campus/WishSplit.java",
+    "lab/Replay198.java"
+  ],
+  "scope": "只统计尚未安排的独立合成需求。预演不分配个人席位，不更改预约。实际完成、等待和学习效果均未测量。",
+  "projected_path": [
+    6,
+    4,
+    6,
+    5
+  ],
+  "plan_fields": [
+    "a",
+    "b",
+    "short",
+    "covered"
+  ],
+  "eligibility": "A、B 表示本人愿意参加的时段，AB 只计一人。+short 表示另行授权 B 时段的线上短讲。每次仅考虑一名独立且已核准的帮手。",
+  "scenarios": {
+    "two_rooms": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 4,
+        "b_capacity": 4,
+        "overlap": 0,
+        "short_capacity": 0,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B+short",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          4,
+          2,
+          0,
+          6
+        ],
+        "wish_split": [
+          3,
+          3,
+          0,
+          6
+        ],
+        "mix": [
+          3,
+          3,
+          0,
+          6
+        ]
+      }
+    },
+    "room_b_lost": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 4,
+        "b_capacity": 0,
+        "overlap": 0,
+        "short_capacity": 0,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B+short",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "wish_split": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "mix": [
+          4,
+          0,
+          0,
+          4
+        ]
+      }
+    },
+    "short_offered": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 4,
+        "b_capacity": 0,
+        "overlap": 0,
+        "short_capacity": 2,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B+short",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          4,
+          0,
+          2,
+          6
+        ],
+        "wish_split": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "mix": [
+          4,
+          0,
+          2,
+          6
+        ]
+      }
+    },
+    "one_declines": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 4,
+        "b_capacity": 0,
+        "overlap": 0,
+        "short_capacity": 2,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          4,
+          0,
+          1,
+          5
+        ],
+        "wish_split": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "mix": [
+          4,
+          0,
+          1,
+          5
+        ]
+      }
+    },
+    "one_reserved": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 4,
+        "b_capacity": 0,
+        "overlap": 0,
+        "short_capacity": 2,
+        "reserved_short": 1
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B+short",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          4,
+          0,
+          1,
+          5
+        ],
+        "wish_split": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "mix": [
+          4,
+          0,
+          1,
+          5
+        ]
+      }
+    },
+    "no_free_short_seats": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 4,
+        "b_capacity": 0,
+        "overlap": 0,
+        "short_capacity": 2,
+        "reserved_short": 2
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B+short",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "wish_split": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "mix": [
+          4,
+          0,
+          0,
+          4
+        ]
+      }
+    },
+    "overlap": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 4,
+        "b_capacity": 4,
+        "overlap": 1,
+        "short_capacity": 0,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B+short",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "wish_split": [
+          4,
+          0,
+          0,
+          4
+        ],
+        "mix": [
+          4,
+          0,
+          0,
+          4
+        ]
+      }
+    },
+    "both_rooms_busy": {
+      "input": {
+        "waiting": 6,
+        "quorum": 2,
+        "a_capacity": 0,
+        "b_capacity": 0,
+        "overlap": 0,
+        "short_capacity": 2,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "B+short",
+        "B+short",
+        "AB",
+        "AB"
+      ],
+      "plans": {
+        "fcfs": [
+          0,
+          0,
+          2,
+          2
+        ],
+        "wish_split": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "mix": [
+          0,
+          0,
+          2,
+          2
+        ]
+      }
+    },
+    "flexible_arrive_first": {
+      "input": {
+        "waiting": 4,
+        "quorum": 2,
+        "a_capacity": 2,
+        "b_capacity": 2,
+        "overlap": 0,
+        "short_capacity": 0,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "AB",
+        "AB",
+        "A",
+        "A"
+      ],
+      "plans": {
+        "fcfs": [
+          2,
+          0,
+          0,
+          2
+        ],
+        "wish_split": [
+          2,
+          2,
+          0,
+          4
+        ],
+        "mix": [
+          2,
+          2,
+          0,
+          4
+        ]
+      }
+    },
+    "early_b_loses_tie": {
+      "input": {
+        "waiting": 4,
+        "quorum": 2,
+        "a_capacity": 2,
+        "b_capacity": 2,
+        "overlap": 1,
+        "short_capacity": 0,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "B",
+        "B",
+        "A",
+        "A"
+      ],
+      "plans": {
+        "fcfs": [
+          0,
+          2,
+          0,
+          2
+        ],
+        "wish_split": [
+          2,
+          0,
+          0,
+          2
+        ],
+        "mix": [
+          2,
+          0,
+          0,
+          2
+        ]
+      }
+    }
+  },
+  "sample": {
+    "generator": "java.util.Random",
+    "seed": 20261215198,
+    "cases": 1024,
+    "ordered_inputs_sha256": "e42d293433df97c3fac2673088fe21ab550164691b868f0392e2824c400fee95",
+    "total_requests_across_cases": 4503,
+    "design": "每例 1–8 人，等概率仅 A、仅 B 或两者都可。能参加 B 者以 1/2 概率另同意短讲。每场上限 2–5，下限 1 至上限。各场地独立以 1/5 概率不可用，两时段以 1/4 概率互斥。短讲容量 0–3，已占名额均匀取 0 至容量。各例独立，不代表校园分布。",
+    "oracle": "对每例逐人穷举不安排或任一允许的单项，核验三方案均可行，混合方案达到最大覆盖，原双场达到禁用短讲时的最大覆盖。"
+  },
+  "comparison": {
+    "fcfs": {
+      "projected_covered": 2745,
+      "projected_uncovered": 1758,
+      "projected_short_seats": 231,
+      "projected_teaching_minutes": 59205,
+      "cases_below_mix_coverage": 129,
+      "batch_ms": {
+        "median": 0.0321,
+        "p95": 0.0699
+      }
+    },
+    "wish_split": {
+      "projected_covered": 2678,
+      "projected_uncovered": 1825,
+      "projected_short_seats": 0,
+      "projected_teaching_minutes": 59040,
+      "cases_below_mix_coverage": 217,
+      "batch_ms": {
+        "median": 0.0307,
+        "p95": 0.0558
+      }
+    },
+    "mix": {
+      "projected_covered": 2943,
+      "projected_uncovered": 1560,
+      "projected_short_seats": 265,
+      "projected_teaching_minutes": 63795,
+      "cases_below_mix_coverage": 0,
+      "batch_ms": {
+        "median": 0.1027,
+        "p95": 0.1465
+      }
+    }
+  },
+  "equal_budget": {
+    "rule": "每例独立以上述原双场方案采用的预计授课分钟为上限，零分钟也保留。枚举 A、B、短讲的全部八个资源子集，调用 MixPlanner 求解。按实际启用的非空场次计时，先最大化预计覆盖，再最小化预计授课分钟。结余不跨例使用。",
+    "oracle": "逐例检查方案属于逐人穷举可行集合，且预算内没有覆盖更多或同覆盖更省时的方案。原双场本身可行，因此理论上不会输。赢平输只按预计覆盖人数比较。",
+    "cases": 1024,
+    "wish_split_covered": 2678,
+    "mix_covered": 2682,
+    "mix_minutes": 56700,
+    "mix_short_seats": 91,
+    "wins": 4,
+    "ties": 1020,
+    "losses": 0,
+    "wish_split_minutes": 59040,
+    "coverage_difference": 4,
+    "minutes_saved": 2340,
+    "by_minute_limit": [
+      {
+        "cases": 279,
+        "wish_split_covered": 0,
+        "mix_covered": 0,
+        "mix_minutes": 0,
+        "mix_short_seats": 0,
+        "wins": 0,
+        "ties": 279,
+        "losses": 0,
+        "minute_limit_per_case": 0,
+        "wish_split_minutes": 0
+      },
+      {
+        "cases": 506,
+        "wish_split_covered": 1464,
+        "mix_covered": 1467,
+        "mix_minutes": 29460,
+        "mix_short_seats": 40,
+        "wins": 3,
+        "ties": 503,
+        "losses": 0,
+        "minute_limit_per_case": 60,
+        "wish_split_minutes": 30360
+      },
+      {
+        "cases": 239,
+        "wish_split_covered": 1214,
+        "mix_covered": 1215,
+        "mix_minutes": 27240,
+        "mix_short_seats": 51,
+        "wins": 1,
+        "ties": 238,
+        "losses": 0,
+        "minute_limit_per_case": 120,
+        "wish_split_minutes": 28680
+      }
+    ],
+    "positive_example": {
+      "sample_case_1_based": 76,
+      "input": {
+        "quorum": 2,
+        "a_capacity": 2,
+        "b_capacity": 0,
+        "overlap": 0,
+        "short_capacity": 3,
+        "reserved_short": 0
+      },
+      "synthetic_arrival_order": [
+        "A",
+        "A",
+        "AB+short",
+        "B+short",
+        "A",
+        "B+short"
+      ],
+      "plans": {
+        "wish_split": [
+          2,
+          0,
+          0,
+          2
+        ],
+        "mix": [
+          0,
+          0,
+          3,
+          3
+        ]
+      },
+      "minutes": {
+        "wish_split": 60,
+        "mix": 15
+      }
+    },
+    "limits": "仅比较尚未安排的需求总覆盖。两方案覆盖的人员可以不同，不能推断原计划所有人都保留名额。未变更任何预约。此离线预算枚举未计入主表 JVM 求解耗时，不代表真人学习收益。"
+  },
+  "methods": {
+    "fcfs": "合成到达顺序逐人优先选 A、B、短讲。两班互斥时先入座班占用场地。未达下限的班关闭并按原序重排。",
+    "wish_split": "屏蔽不可用场地后运行原双场算法。不支持短讲。未拆场时取达到下限且覆盖更多的单场。",
+    "mix": "按授权及可用资源汇总后运行混合算法。先最大化不同需求覆盖数，依次减少短讲人数、缩小班额差、优先 A。",
+    "minutes": "每开一班按 60 分钟、一次独立短讲按 15 分钟计，含多人时按场计。未计备课、协调和等待。比较时未强制三种方案使用相同的授课分钟。"
+  },
+  "limitations": [
+    "三者读取同一组条件。与双场的覆盖差包括可用短讲这一资源差异，不能归因于算法本身。",
+    "flexible_arrive_first 中两名灵活者先到，另两名仅可到 A。贪心先占 A 使后两人无座。",
+    "early_b_loses_tie 中两名仅 B 者先到，两名仅 A 者后到。场地互斥且覆盖相同，双场和混合均选 A。班额平衡不能保证等待公平。",
+    "没有导入真人固定安排。预占短讲名额从供给中扣除，未建模跨课程、跨时段的个人冲突。不把已约者、改约或签到计作新增覆盖。"
+  ],
+  "timing": {
+    "cpu": "AMD Ryzen 7 7840HS with Radeon 780M Graphics",
+    "jvm": "Java HotSpot(TM) 64-Bit Server VM 21.0.12.1+1-LTS-4",
+    "jvm_available_processors": 16,
+    "warmup_batches_per_method": 40,
+    "measured_batches_per_method": 101,
+    "cases_per_batch": 1024,
+    "unit": "ms per batch",
+    "protocol": "同一 JVM 单线程，轮换三种方法的测量次序，重复同一组输入。System.nanoTime 计入投票汇总和求解，不含数据生成、穷举、启动、数据库或网络。P95 取排序后第 ceil(0.95×批数) 项。耗时受即时编译和主机负载影响。"
+  }
+}
