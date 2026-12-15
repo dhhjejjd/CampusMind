@@ -31,6 +31,7 @@ final class PeerApi {
     throw new IOException();
   }
   long deadline(){return "held".equals(state)?expires:"accepted".equals(state)?starts+900:0;}
+  boolean canStudy(){return "accepted".equals(state)||"ended".equals(state);}
   boolean permits(String action){
    if(now>=deadline())return false;
    return "held".equals(state)?!mentor&&("accept".equals(action)||"decline".equals(action)):"cancel".equals(action);
@@ -60,12 +61,27 @@ final class PeerApi {
    bookings=Collections.unmodifiableMap(all);
   }
  }
+ private void verifyOwner()throws Exception{
+  JSONObject me=api.get("/api/auth/me");
+  if(!"student".equals(me.getString("role"))||!uid.equals(me.getString("user"))||
+     !uid.equals(me.getString("effective")))throw new SecurityException();
+ }
  Snapshot read()throws Exception{
   synchronized(api){
-   JSONObject me=api.get("/api/auth/me");
-   if(!"student".equals(me.getString("role"))||!uid.equals(me.getString("user"))||
-      !uid.equals(me.getString("effective")))throw new SecurityException();
+   verifyOwner();
    return new Snapshot(api.get(PATH));
+  }
+ }
+ JSONObject study(Booking booking,BooleanSupplier current,String... command)throws Exception{
+  if(booking==null||booking.source!=this||!booking.canStudy())throw new SecurityException();
+  String[] fields=Arrays.copyOf(command,command.length+2);
+  fields[command.length]="booking";fields[command.length+1]=booking.id;
+  synchronized(api){
+   if(!current.getAsBoolean())throw new InterruptedIOException();
+   verifyOwner();
+   JSONObject result=api.postForm("/study-lab.jsp",current,fields);
+   if(!current.getAsBoolean())throw new InterruptedIOException();
+   return result;
   }
  }
  Snapshot respond(Booking shown,String action,BooleanSupplier current)throws Exception{

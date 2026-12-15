@@ -21,6 +21,7 @@ public class Main extends Activity {
  private EntryPass passPage;
  private RoundPage rounds;
  private PeerPage peers;
+ private HelpPage help;
  private boolean inLibrary;
  private PlanPage plan;
  private AlertDialog ticketConfirm;
@@ -131,6 +132,27 @@ public class Main extends Activity {
  private void leavePass(){if(passPage!=null){passPage.close();passPage=null;}}
  private void leaveRounds(){if(rounds!=null){rounds.close();rounds=null;}}
  private void leavePeers(){if(peers!=null){peers.close();peers=null;}}
+ private void leaveHelp(){if(help!=null){help.close();help=null;}}
+ private void openHelp(){
+  if(!foreground||working||!isStudent()||help!=null)return;
+  detail=true;
+  help=new HelpPage(this,api,me.optString("user"),io,this::home,this::openPeers,this::helpEvent,
+    ()->{login(false);note("账号已变化，请重新登录。");});
+ }
+ private void helpEvent(int id){
+  final HelpPage source=help;final Api expected=api;
+  if(source==null||!foreground||!isStudent()||working)return;
+  job(()->{
+   JSONObject data=expected.get("/api/state");
+   JSONObject item=TicketAction.find(data,"events","id",id);
+   return ()->{
+    if(source!=help||expected!=api||!isStudent()||!foreground)return;
+    state=data;
+    if(item==null)note("活动状态已变化，请重新核对。");
+    else show(item);
+   };
+  });
+ }
  private void openPeers(){
   if(!foreground||!isStudent()||peers!=null)return;
   detail=true;
@@ -170,6 +192,7 @@ public class Main extends Activity {
   closeTicket();
   if(passPage!=null)passPage.pause();
   if(rounds!=null)rounds.pause();
+  if(help!=null)help.pause();
   if(peers!=null)peers.pause();
   if(plan!=null)plan.close();
   notice.pause();super.onPause();
@@ -178,6 +201,7 @@ public class Main extends Activity {
   super.onResume();foreground=true;notice.resume();
   if(passPage!=null){passPage.resume();return;}
   if(rounds!=null){rounds.resume();return;}
+  if(help!=null){help.resume();return;}
   if(peers!=null){peers.resume();return;}
   if(isStudent()&&!inLibrary){
    if(!detail&&tab==0)readToday();
@@ -190,17 +214,19 @@ public class Main extends Activity {
   if(!working&&passPage==null&&!inLibrary&&isStudent()&&notice.acceptPlan(i)){tab=0;home();return;}
   if(api!=null&&!working&&passPage==null&&!inLibrary&&notice.accept(i)){
    if(plan!=null)plan.close();plan=null;tab=3;
-   if(rounds!=null||peers!=null)home();
+   if(rounds!=null||peers!=null||help!=null)home();
    reminders();
   }
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
   super.onActivityResult(requestCode,resultCode,data);
+  if(help!=null&&help.capture.result(requestCode,resultCode,data))return;
   if(requestCode==Library.PICK&&resultCode==RESULT_OK&&data!=null&&api!=null&&inLibrary)
    Library.picked(this,api,data,this::home);
  }
  @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){
   super.onRequestPermissionsResult(c,p,r);notice.permission(c);
+  if(help!=null&&help.capture.permission(c,r))return;
   if(c==EntryPass.CAMERA&&passPage!=null)passPage.permission(r.length>0&&r[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
  }
  private void entry(JSONObject event,boolean worker){
@@ -222,8 +248,9 @@ public class Main extends Activity {
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
+  leaveHelp();
   leavePeers();
   leaveRounds();
   stopReading();
@@ -348,6 +375,7 @@ public class Main extends Activity {
   if(tab==2){chat();return;}
   if(isStudent()&&tab==0){
    nextCard();
+   button("学习求助与进展",this::openHelp);
    Button library=button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
    library.setTextColor(BRAND);library.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
    if(foreground)ticker.postDelayed(reread,update?0L:60000L);
@@ -356,6 +384,7 @@ public class Main extends Activity {
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
   button("刷新",this::refresh);
   if(tab==0||tab==3)planLink();
+  if(tab==3&&isStudent())button("学习求助与进展",this::openHelp);
   if(tab==3&&isStudent())button("15 分钟互助",this::openPeers);
   if(tab==0) {
    button(gate?"我的核验场次":"日程与电子票",()->{tab=3;home();refresh();});
@@ -505,6 +534,7 @@ public class Main extends Activity {
   button("返回",this::home);
  }
  private void chat(){
+  if(isStudent())button("哪一步没想通？",this::openHelp);
   if(!"student".equals(me.optString("role"))){text("移动版对话暂限学生账号。",16,GRAY);return;}
   text("校园咨询 · 涉及报名请在活动详情中确认。",15,GRAY);
   for(String line:conversation)text(line,16,INK);
@@ -521,10 +551,23 @@ public class Main extends Activity {
     JSONObject cfg=api.get("/student-chat.jsp?cloud=status");
     String model=cfg.optString("provider")+"/"+cfg.optString("model");
     if(!cfg.optBoolean("configured"))return ()->note("云端助手尚未配置");
-    return ()->new AlertDialog.Builder(this).setTitle("授权本次云端问答").setMessage("问题、最近五轮对话与相关校园查询结果将发送至 "+model+"，请勿提供敏感信息。").setNegativeButton("取消",null).setPositiveButton("同意发送",(d,w)->job(()->{
-     JSONObject result=api.post("/student-chat.jsp","cloudConsent",model,"q",q,"thread",thread,"revision",revision,"requestId",UUID.randomUUID().toString());
-     return ()->{chatDraft="";revision=result.optString("seq");conversation.add("我 · "+q);conversation.add("小知 · "+result.optString("reply"));home();};
-    })).show();
+    return ()->{
+     if(!foreground||!input.isAttachedToWindow()||!q.equals(chatDraft.trim())){note("输入已变化，请重新发送。");return;}
+     AlertDialog approval=new AlertDialog.Builder(this).setTitle("确认发送给小知")
+       .setMessage("以下问题、最近五轮对话与相关校园查询结果将发送至 "+model+"，请勿提供敏感信息。\n\n"+q)
+       .setNegativeButton("取消",null).setPositiveButton("同意发送",(d,w)->{
+        if(!foreground||!input.isAttachedToWindow()||!q.equals(chatDraft.trim())){note("请重新确认当前问题。");return;}
+        job(()->{
+         JSONObject result=api.post("/student-chat.jsp","cloudConsent",model,"q",q,"thread",thread,"revision",revision,"requestId",UUID.randomUUID().toString());
+         return ()->{
+          if(q.equals(chatDraft.trim()))chatDraft="";
+          revision=result.optString("seq");conversation.add("我 · "+q);conversation.add("小知 · "+result.optString("reply"));home();
+         };
+        });
+       }).create();
+     approval.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+     approval.show();
+    };
    });
   });
  }

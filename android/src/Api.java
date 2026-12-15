@@ -43,6 +43,7 @@ final class Api {
    refreshAt=System.nanoTime()+180_000_000_000L;
   }
  }
+ static final class RequestUnavailable extends SecurityException{}
  static final class Rejected extends IOException{
   final int status;
   Rejected(int status,String message){super(message);this.status=status;}
@@ -67,6 +68,7 @@ final class Api {
     }
    }
    int status=h.getResponseCode();
+   if(status==403&&"/demand.jsp".equals(path))throw new RequestUnavailable();
    if(status==401||status==403)throw new SecurityException();
    if(status>=400&&status<500){
     String error="";

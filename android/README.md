@@ -1,4 +1,8 @@
-# CampusMind Android 0.7　内部验证包
+# CampusMind Android 0.9　内部验证包
+
+推荐使用 Web 197-cloud 及之后版本。学生从首页、日程或小知进入「学习求助」，按 [Android 0.9 验收清单](Acceptance197.md) 核对语音、拍照、互助、回执和测验。运行 python -B lab/mobile197.py 检查隔离服务与安卓网络层。
+
+## 保留的 0.7 能力与基础工具
 
 本版从「日程」票夹或活动详情进入「工位分轮与回执」，见 [验收说明](Acceptance190.md)。需要 Web 189-cloud 或兼容服务，原票和签到流程保持不变。沿用第 177 批个人计划与票夹协议。第 180 批新增首页行程接续，见 Acceptance180.md。Android Java Views、Camera2、系统文档选择器和本地 ZXing。仅声明网络、相机、通知权限，摄像头为可选硬件。最低 API 26，目标与编译参考 API 34。使用内部签名，未进行应用商店或参赛匿名放行。
 

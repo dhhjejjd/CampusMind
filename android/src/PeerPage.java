@@ -20,7 +20,8 @@ final class PeerPage {
  private final Handler ui=new Handler(Looper.getMainLooper());
  private final Runnable poll=()->load(null,null);
  private final Runnable expire=this::expire;
- private final TextView status;
+ private final TextView status,intro;
+ private StudyRoom room;
  private final Button refresh;
  private final LinearLayout list;
  private AlertDialog prompt;
@@ -33,31 +34,31 @@ final class PeerPage {
   this.host=host;this.io=io;this.denied=denied;
   service=new PeerApi(api,uid);
   host.page("15 分钟互助");
-  host.text("在网页端「伙伴」预留时段，再来这里确认。时间均为北京时间。",15,GRAY);
+  intro=host.text("在网页端「伙伴」预留时段。确认后可进入学习室，结束后可从原预约复测。时间均为北京时间。",15,GRAY);
   status=host.text("",15,BRAND);
   status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
   refresh=secondary(host.button("刷新我的预约",poll));
-  secondary(host.button("返回日程",back));
+  secondary(host.button("返回",back));
   list=new LinearLayout(host);
   list.setOrientation(LinearLayout.VERTICAL);
   host.col.addView(list,new LinearLayout.LayoutParams(-1,-2));
   resume();
  }
- private static Button secondary(Button b){
+ static Button secondary(Button b){
   b.setTextColor(BRAND);
   b.setBackgroundTintList(ColorStateList.valueOf(0xffeeeaf9));
   return b;
  }
- private static String at(long seconds){
+ static String at(long seconds){
   SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.CHINA);
   fmt.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));
   return fmt.format(new Date(seconds*1000L));
  }
- private static String range(PeerApi.Booking b){
+ static String range(PeerApi.Booking b){
   String from=at(b.starts),to=at(b.starts+900);
   return from+" – "+(from.regionMatches(0,to,0,10)?to.substring(11):to);
  }
- private static String title(PeerApi.Booking b){
+ static String title(PeerApi.Booking b){
   String topic;
   switch(b.topic){
    case "boundary":topic="首尾相接";break;
@@ -87,12 +88,33 @@ final class PeerPage {
  }
  void pause(){
   active=false;epoch++;busy=false;
+  if(room!=null){room.pause();return;}
   clear();status.setText("返回后将重新核对预约。");
  }
- void close(){closed=true;pause();}
+ void close(){
+  closed=true;
+  if(room!=null){room.close();room=null;}
+  pause();
+ }
  void resume(){
   if(active||closed)return;
-  active=true;load(null,null);
+  active=true;
+  if(room!=null)room.resume();else load(null,null);
+ }
+ private void enter(PeerApi.Booking row){
+  if(!active||closed||room!=null||busy||prompt!=null||displayed==null||
+    displayed.bookings.get(row.id)!=row||!row.canStudy()||SystemClock.elapsedRealtime()>=until)return;
+  epoch++;clear();refresh.setVisibility(View.GONE);
+  intro.setVisibility(View.GONE);
+  room=new StudyRoom(host,service,row,io,status,list,this::leave);
+  room.resume();
+  ((View)host.col.getParent()).scrollTo(0,0);
+ }
+ private void leave(){
+  if(!active||room==null||closed)return;
+  room.close();room=null;
+  intro.setVisibility(View.VISIBLE);
+  refresh.setVisibility(View.VISIBLE);load(null,null);
  }
  private void expire(){
   clear();
@@ -104,7 +126,7 @@ final class PeerPage {
     SystemClock.elapsedRealtime()<until&&b.permits(action);
  }
  private void load(PeerApi.Booking row,String action){
-  if(!active||busy||prompt!=null)return;
+  if(!active||busy||prompt!=null||room!=null)return;
   boolean submit=row!=null;
   if(submit&&!valid(row,action))return;
   final long serial=++epoch,cutoff=until,start=SystemClock.elapsedRealtime();
@@ -151,6 +173,8 @@ final class PeerPage {
     host.text(title(b),20,INK);
     host.text(range(b),16,INK);
     host.text(label(b)+"  ·  预约尾号 "+b.id.substring(28),15,b.deadline()>0?BRAND:GRAY);
+    if(b.canStudy())host.button("ended".equals(b.state)&&!b.mentor&&!"other".equals(b.topic)?
+      "检测、复测与回执":"进入学习室",()->enter(b));
     if(b.permits("accept")){
      host.button("接受预约",()->ask(b,"accept"));
      secondary(host.button("拒绝预约",()->ask(b,"decline")));
