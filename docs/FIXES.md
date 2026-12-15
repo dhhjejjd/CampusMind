@@ -10,6 +10,7 @@
 |地图选中场地后无法带入活动，标记相互遮挡|[场地](FIX183-venues.md)|ui/src/venueExtensions.json|lab/venue_map183.mjs|
 |可体验的活动太少，部分主题配图不符|[活动](FIX183-samples.md)|lab/Demo183.java|lab/entry183.py|
 |换场后要自己算提前量|[出发时间](FIX184-departure.md)|ui/src/today180.ts|lab/today180.cjs|
+|练习后要重新搜索校内活动|[学习](FIX185-learning.md)|ui/src/Learning185.vue|lab/entry183.py|
 
 ## 合并前
 
