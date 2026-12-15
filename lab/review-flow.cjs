@@ -105,8 +105,18 @@ const url=process.env.CAMPUS_UI_URL,accounts=JSON.parse(fs.readFileSync(process.
  await button(admin,'批准发布').click()
  await button(admin,'确认批准发布').click()
  await admin.getByText('批准发布成功').waitFor()
- await button(admin,'签到规则与更正').click()
- await button(admin,'查找签到记录').waitFor()
+ // The foreground tab alone may request attendance status. Do not bypass the visibility check.
+ await admin.bringToFront()
+ await admin.waitForFunction(()=>document.visibilityState==='visible')
+ const modal=admin.locator('dialog.attendance-dialog[open]')
+ const [state]=await Promise.all([
+   admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/attendance/status' &&
+     new URLSearchParams(r.request().postData()).get('id')===id),
+   button(admin,'签到规则与更正').click()
+ ])
+ assert.equal(state.status(),200)
+ await modal.getByRole('heading',{name:title,exact:true}).waitFor()
+ await button(modal,'查找签到记录').waitFor()
  await admin.keyboard.press('Escape')
  console.log('PASS authorized admin opens check-in rules and correction lookup after publishing')
  await admin.goto(url+'/#/chat');await button(admin,'快捷查询').click()
