@@ -18,6 +18,7 @@
 |离开页面后可能继续答复或沿用换场前的旧地点|[安卓接续](FIX190-mobile.md)|android/src/RoundApi.java|lab/rounds190.py|
 |同一人双选会高估到场意向，第二场冲突易遗留草稿|[共学拼场](FIX191-wishes.md)|src/main/java/campus/WishPlanning.java|lab/wishes191.py|
 |重复登记与撤回后的延迟请求可能恢复需求|[求助隔离与旧请求](FIX192-help.md)|src/main/java/campus/StudyHelp.java|lab/help192.py|
+|多端同时确认、撤权和历史状态可能互相干扰|[跨端预约与到期](FIX193-peer.md)|src/main/java/campus/PeerStudy.java|lab/peer193.py|
 
 ## 合并前
 

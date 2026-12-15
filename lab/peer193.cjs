@@ -1,0 +1,55 @@
+// Private reservations, in the disposable service only.
+const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require('node:assert/strict')
+async function main(){
+ const port=Number(process.env.CAMPUS_FIXTURE_PORT),vault=process.env.CAMPUS_UI_ACCOUNTS
+ assert.ok(port>1024&&port<65536&&![18080,18081,18082,18088,18880].includes(port))
+ assert.match(vault,/[/\\]cm175-[\w-]+[/\\]private-accounts\.json$/)
+ const origin='http://127.0.0.1:'+port,out=process.env.OUT||'work/peer193'
+ fs.mkdirSync(out,{recursive:true})
+ const b=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
+ const accounts=JSON.parse(fs.readFileSync(vault)), errors=[]
+ try{
+  const p=await b.newPage({serviceWorkers:'block',viewport:{width:390,height:900}})
+  p.setDefaultTimeout(9500)
+  p.on('pageerror',e=>errors.push(e.name))
+  await p.goto(origin+'/#/login')
+  await p.getByPlaceholder('输入校园账号').fill('s001')
+  await p.getByPlaceholder('输入密码',{exact:true}).fill(accounts.s001)
+  await p.getByRole('button',{name:'登录',exact:true}).click()
+  await p.waitForURL('**/#/home')
+  const el=k=>p.locator('[data-testid="peer-'+k+'"]:visible')
+  const click=k=>el(k).click()
+  async function shot(name){
+   await p.waitForTimeout(350)
+   assert.ok(await el('desk').evaluate(e=>e.scrollWidth<=e.clientWidth+2 && document.documentElement.scrollWidth<=innerWidth+2))
+   await p.screenshot({path:out+'/'+name+'.png',animations:'disabled'})
+  }
+  await p.goto(origin+'/#/buddies')
+  await click('open')
+  await el('hold').waitFor()
+  await shot('slots')
+  const check=p.waitForResponse(r=>r.url().endsWith('/peer-study.jsp')&&r.request().method()==='POST')
+  await click('hold')
+  const req=(await check).request()
+  assert.equal(new URLSearchParams(req.postData()).get('slot'),process.env.CM_PEER_SLOT)
+  await el('accept').waitFor()
+  await shot('held')
+  await click('accept')
+  await el('cancel').waitFor()
+  await p.reload()
+  await p.setViewportSize({width:320,height:835})
+  await click('open')
+  await click('bookings')
+  await el('cancel').waitFor()
+  await shot('accepted')
+  await click('cancel')
+  await click('confirm')
+  await el('history').filter({hasText:'已取消'}).waitFor()
+  await click('mentor')
+  await el('apply').waitFor()
+  await shot('mentor')
+  assert.deepEqual(errors,[])
+  console.log('PASS web 390/320, hold, accept, reload, cancel, history and mentor entry')
+ }finally{await b.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

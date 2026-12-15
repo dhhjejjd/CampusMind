@@ -20,6 +20,7 @@ public class Main extends Activity {
  private TaskNotice notice;
  private EntryPass passPage;
  private RoundPage rounds;
+ private PeerPage peers;
  private boolean inLibrary;
  private PlanPage plan;
  private AlertDialog ticketConfirm;
@@ -129,6 +130,13 @@ public class Main extends Activity {
  private String chatDraft="";
  private void leavePass(){if(passPage!=null){passPage.close();passPage=null;}}
  private void leaveRounds(){if(rounds!=null){rounds.close();rounds=null;}}
+ private void leavePeers(){if(peers!=null){peers.close();peers=null;}}
+ private void openPeers(){
+  if(!foreground||!isStudent()||peers!=null)return;
+  detail=true;
+  peers=new PeerPage(this,api,me.optString("user"),io,this::home,
+    ()->{login(false);note("请重新登录，核对互助权限和本人预约。");});
+ }
  private void openCurrentTicket(int id){
   final RoundPage source=rounds;
   final Api expected=api;
@@ -162,6 +170,7 @@ public class Main extends Activity {
   closeTicket();
   if(passPage!=null)passPage.pause();
   if(rounds!=null)rounds.pause();
+  if(peers!=null)peers.pause();
   if(plan!=null)plan.close();
   notice.pause();super.onPause();
  }
@@ -169,6 +178,7 @@ public class Main extends Activity {
   super.onResume();foreground=true;notice.resume();
   if(passPage!=null){passPage.resume();return;}
   if(rounds!=null){rounds.resume();return;}
+  if(peers!=null){peers.resume();return;}
   if(isStudent()&&!inLibrary){
    if(!detail&&tab==0)readToday();
    else if(!working&&plan!=null)plan.open();
@@ -180,7 +190,7 @@ public class Main extends Activity {
   if(!working&&passPage==null&&!inLibrary&&isStudent()&&notice.acceptPlan(i)){tab=0;home();return;}
   if(api!=null&&!working&&passPage==null&&!inLibrary&&notice.accept(i)){
    if(plan!=null)plan.close();plan=null;tab=3;
-   if(rounds!=null)home();
+   if(rounds!=null||peers!=null)home();
    reminders();
   }
  }
@@ -212,8 +222,9 @@ public class Main extends Activity {
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
+  leavePeers();
   leaveRounds();
   stopReading();
   closeTicket();
@@ -345,6 +356,7 @@ public class Main extends Activity {
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
   button("刷新",this::refresh);
   if(tab==0||tab==3)planLink();
+  if(tab==3&&isStudent())button("15 分钟互助",this::openPeers);
   if(tab==0) {
    button(gate?"我的核验场次":"日程与电子票",()->{tab=3;home();refresh();});
    if("student".equals(me.optString("role")))button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});

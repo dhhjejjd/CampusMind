@@ -5,6 +5,7 @@ import {ScanText,CalendarDays,ArrowUpRight,RefreshCw,MapPin,Clock3,Search,ScanLi
 import {useCampus,type EventRow} from './store'
 import {shanghai} from './places'
 import {selected} from './applications'
+import PeerDesk from './PeerDesk.vue'
 const s=useCampus(),router=useRouter()
 const props=defineProps<{rows:EventRow[],now:number,date:string}>()
 const personal=()=>!sessionStorage.getItem('zx-grant')
@@ -60,6 +61,7 @@ function status(e:EventRow){return gate?flag(e):e.phase==='draft'?'草稿':e.pha
   <header>
    <div><small>{{date}} · 唐岛湾校区</small><h1>{{title}}</h1></div>
    <div class="new-event-actions">
+   <PeerDesk v-if="s.role==='admin'&&personal()"/>
    <el-button v-if="club&&personal()" plain class="start" @click="router.push('/events?create=1&notice=1')"><ScanText :size="17"/>从通知填写</el-button>
    <el-button type="primary" class="start" @click="router.push(club?'/events?create=1':queue)">
     <component :is="club?FilePenLine:gate?ScanLine:ClipboardList" :size="17"/>{{club?'新建活动':gate?'核验任务':'审批队列'}}

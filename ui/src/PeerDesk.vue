@@ -1,0 +1,296 @@
+<script lang="ts">
+export const topics={
+  boundary:['时间边界','首尾相接算重叠吗？','把上课的结束时刻画成空心点，把值班的开始时刻画成实心点。15 点整被哪一段占用？'],
+  containment:['包含关系','一段落在另一段里','从较短的一段里挑一分钟。它也在长的那段里吗？再试试只比较两个起点会漏掉什么。'],
+  travel:['转场时间','下课后能赶到吗？','用下一场的开始时间减去上一场的结束时间，再和你估计的步行、等车及入场用时比较。地点未定时，先核对地点。'],
+  literature:['文献检索','怎么组合关键词？','把同义词用 OR 连起来并加上括号，再用 AND 连接另一个必须出现的主题。试着只改一个条件，比较结果。'],
+  other:['其他','还说不清','写下最后一个你能解释的步骤。下一步用了什么新条件？先用一个最小的例子试试看。'],
+}
+export function requestId(){
+  if(typeof crypto.randomUUID==='function')return crypto.randomUUID()
+  const bytes=crypto.getRandomValues(new Uint8Array(16))
+  bytes[6]=(bytes[6]&15)|64
+  bytes[8]=(bytes[8]&63)|128
+  return Array.from(bytes,(byte,i)=>([4,6,8,10].includes(i)?'-':'')+byte.toString(16).padStart(2,'0')).join('')
+}
+</script>
+<script setup lang="ts">
+import { computed, ref, onBeforeUnmount, onDeactivated, watch } from 'vue'
+import { Clock3, RefreshCw, ShieldCheck } from 'lucide-vue-next'
+import { useCampus } from './store'
+import { sessionHeaders, form } from './http'
+import { shanghai } from './places'
+
+type Topic=keyof typeof topics
+type Skill={id:string;topic:Topic;state:'pending'|'approved'|'revoked';student?:string}
+type Slot={id:string;topic:Topic;starts:number;capacity:number;available:number;mine:boolean}
+type Booking={id:string;slot:string;topic:Topic;starts:number;expires:number;mentor:boolean;state:keyof typeof labels}
+type Snapshot={now:number;skills:Skill[];slots:Slot[];bookings:Booking[]}
+type Pane='slots'|'bookings'|'mentor'
+type Action='apply'|'approve'|'revoke'|'offer'|'close'|'hold'|'accept'|'decline'|'cancel'
+type Command={action:Action;id:string;topic?:Topic;slot?:string;starts?:number;capacity?:number}
+const labels={held:'待确认',accepted:'已确认',declined:'已拒绝',cancelled:'已取消',expired:'已过期',ended:'已结束'}
+const skillLabels={pending:'待校方审核',approved:'已核准',revoked:'已撤销'}
+const tabs={slots:'可约时段',bookings:'我的预约',mentor:'我来讲解'}
+const s=useCampus(),admin=computed(()=>s.role==='admin')
+const owner=computed(()=>!sessionStorage.getItem('zx-grant')&&(s.role==='student'||admin.value)?s.user+'/'+s.role:'')
+const visible=ref(false),pane=ref<Pane>('slots'),busy=ref(false),note=ref('')
+const data=ref<Snapshot>(),now=ref(0),topic=ref<Topic>('boundary'),start=ref(''),capacity=ref(1)
+const pending=ref<{command:Command;message:string}>()
+const mine=computed(()=>data.value?.slots.filter(x=>x.mine)??[])
+const matches=computed(()=>data.value?.slots.filter(x=>!x.mine&&x.starts>now.value)??[])
+const skill=computed(()=>data.value?.skills.find(x=>x.topic===topic.value&&x.state!=='revoked'))
+const starts=computed(()=>Date.parse(start.value+'+08:00')/1000)
+const valid=computed(()=>starts.value>=now.value+60&&starts.value<=now.value+7*86400)
+const oldestFirst=(a:Booking,b:Booking)=>a.starts-b.starts
+const live=computed(()=>data.value?.bookings.filter(x=>x.state==='held'||x.state==='accepted').sort(oldestFirst)??[])
+const history=computed(()=>data.value?.bookings.filter(x=>x.state!=='held'&&x.state!=='accepted')??[])
+function alreadyBooked(slot:Slot){
+  return live.value.some(x=>!x.mentor&&x.topic===slot.topic)
+}
+function localInput(seconds:number){return new Date((seconds+8*3600)*1000).toISOString().slice(0,16)}
+function span(start:number){
+  const end=shanghai(start+900)
+  const nextDay=Math.floor((start+28800)/86400)!==Math.floor((start+29700)/86400)
+  return shanghai(start)+' – '+(nextDay?end:end.split(' ').pop())
+}
+let controller:AbortController|undefined,timer=0,checkedAt=0
+// Keep the original key across a lost POST response, even if the drawer is reopened.
+const retryKeys=new Map<string,string>()
+function dispose(){
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange',resume)
+  controller?.abort()
+  controller=undefined
+  data.value=undefined
+  pending.value=undefined
+  note.value=start.value=''
+  topic.value='boundary'
+  capacity.value=1
+  visible.value=busy.value=false
+}
+watch(owner,()=>{retryKeys.clear();dispose()},{flush:'sync'})
+onDeactivated(dispose)
+onBeforeUnmount(dispose)
+function resume(){
+  if(!document.hidden&&visible.value&&!busy.value){
+    data.value=undefined
+    void update()
+  }
+}
+function open(){
+  if(!owner.value)return
+  visible.value=true
+  document.addEventListener('visibilitychange',resume)
+  pane.value='slots'
+  void update()
+  clearInterval(timer)
+  timer=window.setInterval(()=>{
+    if(!data.value||busy.value||admin.value)return
+    const prev=now.value
+    now.value=data.value.now+Math.floor((performance.now()-checkedAt)/1000)
+    if(live.value.some(x=>{
+      const until=x.state==='held'?x.expires:x.starts+900
+      return until>prev&&until<=now.value
+    }))void update()
+  },1000)
+}
+function select(tab:Pane){
+  pane.value=tab
+  note.value=''
+  if(!data.value)void update()
+}
+function create(payload:Omit<Command,'id'>){
+  const key=JSON.stringify(payload)
+  const id=retryKeys.get(key)??requestId()
+  retryKeys.set(key,id)
+  void update({...payload,id},key)
+}
+function ask(action:Action,id:string,message:string){
+  pending.value={command:{action,id},message}
+}
+async function update(command?:Command,key?:string){
+  if(!visible.value||busy.value||!owner.value)return
+  busy.value=true
+  note.value=''
+  pending.value=undefined
+  const task=controller=new AbortController()
+  const timeout=window.setTimeout(()=>task.abort(),18000)
+  let posted=false,conflict=''
+  try{
+    const headers=await sessionHeaders()
+    if(controller!==task||task.signal.aborted||headers['X-Campus-Grant'])throw 403
+    const options={headers,cache:'no-store' as const,signal:task.signal}
+    if(command){
+      const r=await fetch('/peer-study.jsp',{...options,method:'POST',body:form(command)})
+      if(r.status===409){
+        const body=await r.json().catch(()=>null)
+        if(typeof body?.error==='string')conflict=body.error
+      }
+      if(!r.ok)throw r.status
+      const result=await r.json()
+      if(controller!==task)return
+      if(!result?.id)throw Error()
+      if(key)retryKeys.delete(key)
+      posted=true
+      if(command.action==='hold')pane.value='bookings'
+      if(command.action==='offer')start.value=''
+    }
+    const r=await fetch('/peer-study.jsp',options)
+    if(!r.ok)throw r.status
+    const snapshot:Snapshot=await r.json()
+    if(controller!==task)return
+    checkedAt=performance.now()
+    data.value=snapshot
+    now.value=snapshot.now
+    if(posted)note.value='已更新，请以当前记录为准。'
+  }catch(code){
+    if(controller!==task)return
+    data.value=undefined
+    if(key&&(code===400||code===403||code===409))retryKeys.delete(key)
+    note.value=code===401?'登录已过期，请重新登录。':
+      code===403?'请用本人账号刷新并核对讲解资格或有效求助。':
+      posted?'提交已收到，请刷新核对最新状态。':
+      code===409?(conflict||'名额、时段或资格已变化')+'。请刷新后核对。':
+      code===400?'请刷新并检查主题、时间和人数。':
+      command?'暂时无法确认结果。请先刷新核对记录，再决定是否重试。':'暂时无法读取，请联网后刷新。'
+  }finally{
+    clearTimeout(timeout)
+    if(controller===task){controller=undefined;busy.value=false}
+  }
+}
+</script>
+<template>
+  <el-button v-if="owner" data-testid="peer-open" plain type="primary" class="start" @click="open">
+    <component :is="admin?ShieldCheck:Clock3" :size="17"/>&nbsp;{{admin?'互助资格审核':'15 分钟互助'}}
+  </el-button>
+  <el-drawer :title="admin?'互助资格审核':'15 分钟互助'" size="min(100vw,510px)" v-model="visible" append-to-body destroy-on-close
+    :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" @close="dispose">
+    <section v-if="visible&&owner" class="peer" data-testid="peer-desk" :aria-busy="busy">
+      <template v-if="pending">
+        <h3>确认操作</h3>
+        <p>{{pending.message}}</p>
+        <div class="row">
+          <button data-testid="peer-confirm" class="primary" @click="update(pending.command)">确认</button>
+          <button @click="pending=undefined">返回</button>
+        </div>
+      </template>
+      <template v-else>
+        <nav v-if="!admin" aria-label="互助服务">
+          <button v-for="(name,key) in tabs" :key="key" :data-testid="'peer-'+key" :disabled="busy" :aria-pressed="pane===key" @click="select(key)">{{name}}</button>
+        </nav>
+        <div class="row bar">
+          <small>{{admin?'校方专用 · 按主题核准':'线上互助 · 北京时间'}}</small>
+          <button class="link" data-testid="peer-refresh" :disabled="busy" @click="update()"><RefreshCw :size="15"/>刷新</button>
+        </div>
+        <p role="status" v-if="busy||note">{{busy?'正在核对…':note}}</p>
+        <template v-if="data&&admin">
+          <p class="intro">请先在线下核对申请人身份和该主题的试讲表现，再核准讲解资格。</p>
+          <p v-if="!data.skills.length">暂无申请。</p>
+          <article v-for="a in data.skills" :key="a.id" data-testid="peer-skill">
+            <div class="row"><strong>{{topics[a.topic][0]}}</strong><b>{{skillLabels[a.state]}}</b></div>
+            <p>申请人　{{a.student}}</p>
+            <small>申请编号　{{a.id}}</small>
+            <div class="actions" v-if="a.state!=='revoked'">
+              <button v-if="a.state==='pending'" class="primary" data-testid="peer-approve" :disabled="busy" @click="ask('approve',a.id,'已线下核对 '+a.student+' 的试讲，核准「'+topics[a.topic][0]+'」讲解资格？')">核准资格</button>
+              <button data-testid="peer-revoke" :disabled="busy" @click="ask('revoke',a.id,'撤销 '+a.student+' 的「'+topics[a.topic][0]+'」申请或资格？相关时段和未结束的预约也会取消。')">撤销</button>
+            </div>
+          </article>
+        </template>
+        <template v-else-if="data">
+          <template v-if="pane==='slots'">
+            <p class="intro">仅显示与本人有效求助匹配的时段。先暂留一个名额，最迟在 2 分钟内且开始前确认。</p>
+            <button v-if="live.length" class="link" :disabled="busy" @click="select('bookings')">查看进行中的预约（{{live.length}}）</button>
+            <p v-if="!matches.length">暂无匹配时段。可在「哪一步没想通」登记「找人讲 15 分钟」，已有登记可稍后刷新。</p>
+            <article v-for="x in matches" :key="x.id" data-testid="peer-slot">
+              <div class="row"><strong>{{topics[x.topic][0]}}</strong><b>余 {{x.available}} / {{x.capacity}} 席</b></div>
+              <p>{{span(x.starts)}}</p>
+              <button class="primary" data-testid="peer-hold" :disabled="busy||x.available<1||alreadyBooked(x)" @click="create({action:'hold',slot:x.id})">
+                {{alreadyBooked(x)?'该疑点已有预约':x.available?'暂留一席':'已满'}}
+              </button>
+            </article>
+          </template>
+          <template v-else-if="pane==='bookings'">
+            <p v-if="!data.bookings.length">暂无预约。选择时段暂留后，请在这里确认或拒绝。</p>
+            <article v-for="b in live" :key="b.id" data-testid="peer-booking">
+              <div class="row"><strong>{{topics[b.topic][0]}} · {{b.mentor?'我讲解':'我求助'}}</strong><b>{{labels[b.state]}}</b></div>
+              <p>{{span(b.starts)}}</p>
+              <template v-if="b.state==='held'">
+                <p class="count">{{b.mentor?'等待同学确认':'请在时限内确认'}} · 剩余 {{Math.max(0,b.expires-now)}} 秒</p>
+                <div v-if="!b.mentor" class="actions">
+                  <button class="primary" data-testid="peer-accept" :disabled="busy||b.expires<=now" @click="update({action:'accept',id:b.id})">确认预约</button>
+                  <button data-testid="peer-decline" :disabled="busy||b.expires<=now" @click="update({action:'decline',id:b.id})">拒绝并释放</button>
+                </div>
+              </template>
+              <button v-else data-testid="peer-cancel" :disabled="busy||b.starts+900<=now" @click="ask('cancel',b.id,'取消 '+span(b.starts)+' 的「'+topics[b.topic][0]+'」预约？双方的预约状态都会更新。')">取消预约</button>
+            </article>
+            <h3 v-if="history.length">过往记录</h3>
+            <article v-for="b in history" :key="b.id" data-testid="peer-history">
+              <div class="row"><strong>{{topics[b.topic][0]}} · {{b.mentor?'我讲解':'我求助'}}</strong><small>{{labels[b.state]}}</small></div>
+              <small>{{span(b.starts)}}</small>
+            </article>
+          </template>
+          <template v-else>
+            <p class="intro">自愿讲解一个小问题。校方可查看申请账号和主题，线下核对试讲并核准后，你就能开放时段。</p>
+            <label>讲解主题
+              <select data-testid="peer-topic" v-model="topic" :disabled="busy">
+                <option v-for="(info,k) in topics" :key="k" :value="k">{{info[0]}} {{data.skills.some(a=>a.topic===k&&a.state==='approved')?'· 已核准':''}}</option>
+              </select>
+            </label>
+            <article v-if="skill?.state==='approved'">
+              <div class="row"><strong>开放 15 分钟</strong><b>已核准</b></div>
+              <label>开始时间（北京时间）
+                <input type="datetime-local" data-testid="peer-starts" :disabled="busy" v-model="start" :min="localInput(now+119)" :max="localInput(now+604800)"/>
+              </label>
+              <label>名额
+                <select data-testid="peer-capacity" v-model.number="capacity" :disabled="busy"><option v-for="n in 3" :key="n" :value="n">{{n}} 人</option></select>
+              </label>
+              <p v-if="start&&valid">{{span(starts)}}</p>
+              <p v-else>请选择至少 1 分钟后、7 天以内的时段。</p>
+              <button class="primary" data-testid="peer-offer" :disabled="busy||!valid" @click="create({action:'offer',topic,starts,capacity})">确认开放时段</button>
+            </article>
+            <p v-else-if="skill" role="status">已提交，待校方审核。</p>
+            <template v-else>
+              <p v-if="data.skills.some(a=>a.topic===topic)">此前的资格已撤销。</p>
+              <button class="primary" data-testid="peer-apply" :disabled="busy" @click="create({action:'apply',topic})">申请讲解「{{topics[topic][0]}}」</button>
+            </template>
+            <h3>我开放的时段</h3>
+            <p v-if="!mine.length">尚未开放时段。</p>
+            <article v-for="x in mine" :key="x.id" data-testid="peer-mine">
+              <div class="row"><strong>{{topics[x.topic][0]}}</strong><b>余 {{x.available}} / {{x.capacity}} 席</b></div>
+              <p>{{span(x.starts)}}</p>
+              <button data-testid="peer-close" :disabled="busy" @click="ask('close',x.id,'关闭 '+span(x.starts)+' 的「'+topics[x.topic][0]+'」时段？所有关联的未结束预约都会取消。')">关闭时段</button>
+            </article>
+          </template>
+          <footer>只展示主题、时段与预约状态，双方互不显示姓名和账号。请使用校方允许的线上渠道，本页不提供通话或聊天。</footer>
+        </template>
+      </template>
+    </section>
+  </el-drawer>
+</template>
+<style scoped>
+.peer{font-size:15px;color:var(--ink);line-height:1.65;overflow-wrap:anywhere;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.row,.actions,.peer nav,.peer button{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row{justify-content:space-between}
+.peer nav{padding:4px;border-radius:14px;background:var(--soft);gap:2px}
+.peer nav button{flex:1;border:none;padding:6px 2px;background:transparent}
+.peer nav button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 4px #152e3b16;color:var(--el-color-primary);font-weight:700}
+.peer button,.peer input,.peer select{border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--surface);font:inherit;min-height:42px;padding:7px 12px}
+.peer button{font-size:14px;justify-content:center}
+.peer button:enabled:hover{border-color:var(--el-color-primary)}
+.peer button:disabled{opacity:.55;cursor:default}
+.peer .primary{background:#11676c;color:#fff}
+.peer .link{border:none;padding:4px 0;color:var(--el-color-primary);background:none}
+.peer p{margin:8px 0 12px}
+.peer small,.peer footer{font-size:13px;color:var(--muted)}
+.peer .intro{border-radius:14px;background:var(--soft);padding:14px;margin:0 0 16px}
+.peer article{border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0;background:var(--surface)}
+.peer b{color:var(--el-color-primary);font-size:14px}
+.peer .count{font-variant-numeric:tabular-nums;font-weight:600;color:var(--el-color-primary)}
+.peer label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:12px 0;font-size:14px}
+.peer input,.peer select{width:100%;min-width:0;font-size:16px}
+.peer h3{font-size:16px;margin:22px 0 10px}
+.peer footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.peer .actions{margin-top:10px}
+.peer .bar{margin:6px 0}
+</style>

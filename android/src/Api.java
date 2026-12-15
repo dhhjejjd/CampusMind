@@ -26,11 +26,16 @@ final class Api {
  long refreshAt;
  synchronized JSONObject request(boolean post,String path,String... kv)throws Exception{
   // Serial refresh before dispatch. Never replay a write after an unknown outcome.
+  if(post)return postForm(path,()->true,kv);
+  renewIfDue();
+  return exchange(null,path,null);
+ }
+ synchronized JSONObject postForm(String path,java.util.function.BooleanSupplier current,String... kv)throws Exception{
   if(!path.equals("/api/auth/logout")&&!path.equals("/api/auth/refresh"))renewIfDue();
-  if(!post)return exchange(null,path,null);
+  if(!current.getAsBoolean())throw new InterruptedIOException();
   StringJoiner j=new StringJoiner("&");
   for(int i=0;i<kv.length;i+=2)j.add(kv[i]+"="+URLEncoder.encode(kv[i+1],"UTF-8"));
-  return exchange(FORM,path,j.toString().getBytes(UTF_8));
+  return exchange(FORM,path,j.toString().getBytes(UTF_8),current);
  }
  synchronized void renewIfDue()throws Exception{
   if(!token.isEmpty()&&System.nanoTime()>=refreshAt){
@@ -49,7 +54,8 @@ final class Api {
   boolean post=contentType!=null;
   HttpURLConnection h=(HttpURLConnection)new URL(base+path).openConnection();
   try{
-   h.setConnectTimeout(7000);h.setReadTimeout(path.startsWith("/api/attendance/")?6500:path.startsWith("/api/rounds")?10000:65000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
+   h.setConnectTimeout(7000);h.setReadTimeout(path.startsWith("/api/attendance/")?6500:
+     path.startsWith("/api/rounds")||path.equals("/peer-study.jsp")?10000:65000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
    if(!token.isEmpty())h.setRequestProperty("Authorization","Bearer "+token);
    if(post){
     h.setRequestMethod("POST");h.setRequestProperty("Content-Type",contentType);
@@ -84,7 +90,7 @@ final class Api {
    }
   }finally{h.disconnect();}
  }
- void login(String user,String pass)throws Exception{
+ synchronized void login(String user,String pass)throws Exception{
   token=post("/api/auth/login","user",user,"password",pass).getString("token");
   refreshAt=System.nanoTime()+180_000_000_000L;
  }

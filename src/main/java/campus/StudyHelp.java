@@ -29,6 +29,7 @@ final class StudyHelp {
         try (var tables=c.getMetaData().getTables(c.getCatalog(),null,"study_request",null)) {
             if(!tables.next())return;
         }
+        PeerStudy.erase(c,uid);
         change(c,"DELETE FROM study_replay WHERE request_id IN (SELECT id FROM study_request WHERE student=?)",uid);
         change(c,"DELETE FROM study_request WHERE student=?",uid);
     }
@@ -85,6 +86,7 @@ final class StudyHelp {
                         result=Map.of("now",at,"items",rows(c,"SELECT "+FIELDS+" FROM study_request WHERE student=? AND active_key IS NOT NULL AND expires>? ORDER BY created DESC,id",user.uid(),at));
                     } else {
                         // Serialize requests per student, including distinct ids for the same topic.
+                        if("withdraw".equals(action))scheduleLock(c);
                         rows(c,"SELECT uid FROM identities WHERE uid=? FOR UPDATE",user.uid());
                         allow(user.equals(student(c,r)));
                         result=write(c,r,user,action);
@@ -116,6 +118,7 @@ final class StudyHelp {
             var mine=rows(c,"SELECT active_key FROM study_request WHERE id=? AND student=? FOR UPDATE",id,uid);
             allow(!mine.isEmpty());
             if(mine.get(0).get("active_key")!=null){
+                PeerStudy.cancelDemand(c,id,PeerStudy.serverTime(c));
                 change(c,"UPDATE study_request SET active_key=NULL,withdrawn=? WHERE id=?",at,id);
                 Identity.audit(c,r,u,"study.withdraw",id,"ok","已撤回");
             }

@@ -7,7 +7,7 @@ tools=Path(os.environ.get("CAMPUS_ANDROID_TOOLS","D:/CampusMindTools"))
 tomcat=Path(os.environ.get('CM_TOMCAT','../tomcat/apache-tomcat-10.1.34')).resolve()
 h2=Path(os.environ.get('CM_H2',str(Path.home()/'.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar')))
 assert h2.exists() and (tomcat/'conf/server.xml').exists()
-env={k:v for k,v in os.environ.items() if not k.upper().startswith(('CAMPUS_','DEEPSEEK','OPENAI','OLLAMA','DIFY','CM_'))}
+env={k:v for k,v in os.environ.items() if not k.upper().startswith(('CAMPUS_','AI_','DASHSCOPE','DEEPSEEK','OPENAI','OLLAMA','DIFY','CM_'))}
 def pick():
  with socket.socket() as s:
   s.bind(('127.0.0.1',0))

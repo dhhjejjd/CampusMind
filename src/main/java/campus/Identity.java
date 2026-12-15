@@ -189,6 +189,7 @@ final class Identity {
         allow(!u.uid.isEmpty());String target=u.uid,summary="";
         if(Set.of("freeze","unfreeze","grant","revoke").contains(op)){
             allow(u.role.equals("system"));target=field(r,"user",32);allow(!target.equals(u.uid));
+            if("freeze".equals(op))scheduleLock(c);
             var found=rows(c,"SELECT base_role,status FROM identities WHERE uid=? FOR UPDATE",target);require(!found.isEmpty(),"账号不存在");
             if(op.equals("grant")){
                 String role=field(r,"role",16),scope=Objects.toString(r.getParameter("scope"),"").strip();long until=param(r,"expires",0);
@@ -199,11 +200,12 @@ final class Identity {
                 change(c,"DELETE FROM role_grants WHERE uid=? AND role_name=? AND scope_id=?",target,role,scope);
                 change(c,"INSERT INTO role_grants VALUES(?,?,?,?,?)",UUID.randomUUID().toString(),target,role,scope,until);summary=role+" "+scope+" 到 "+until;
             }else if(op.equals("revoke"))change(c,"DELETE FROM role_grants WHERE uid=? AND gid=?",target,field(r,"grant",36));
-            else {String status=op.equals("freeze")?"frozen":"active";require(!"closed".equals(found.get(0).get("status")),"账号已关闭");change(c,"UPDATE identities SET status=? WHERE uid=?",status,target);summary=found.get(0).get("status")+" → "+status;}
+            else {String status=op.equals("freeze")?"frozen":"active";require(!"closed".equals(found.get(0).get("status")),"账号已关闭");change(c,"UPDATE identities SET status=? WHERE uid=?",status,target);if(status.equals("frozen"))PeerStudy.suspend(c,target);summary=found.get(0).get("status")+" → "+status;}
             change(c,"DELETE FROM login_sessions WHERE uid=?",target);
         }else if(op.equals("logout")){SessionRegistry.revoke(u.session);change(c,"DELETE FROM login_sessions WHERE digest=?",u.session);}
         else if(op.equals("logoutAll"))change(c,"DELETE FROM login_sessions WHERE uid=?",u.uid);
         else if(op.equals("password")||op.equals("close")){
+            if("close".equals(op))scheduleLock(c);
             var row=rows(c,"SELECT pw FROM identities WHERE uid=? FOR UPDATE",u.uid).get(0);allow(matches(field(r,"current",128),row.get("pw").toString()));
             change(c,"DELETE FROM campus_time_action WHERE subject_id=?",u.uid);
             if(op.equals("password"))change(c,"UPDATE identities SET pw=? WHERE uid=?",hash(field(r,"password",128)),u.uid);

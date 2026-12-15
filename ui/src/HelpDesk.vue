@@ -3,19 +3,13 @@ import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import { BookOpen, ChevronRight, Clock3, Lightbulb, LockKeyhole, MessageCircleQuestion, Sparkles, UsersRound } from 'lucide-vue-next'
 import Dictation from './Dictation.vue'
 import ImageReader from './ImageReader.vue'
+import PeerDesk, {requestId, topics} from './PeerDesk.vue'
 import { form, sessionHeaders } from './http'
 import { useCampus } from './store'
 
 defineProps<{example?:string}>()
 const s=useCampus()
 const owner=computed(()=>s.role==='student'&&!sessionStorage.getItem('zx-grant')?s.user:'')
-const topics={
-  boundary:['时间边界','首尾相接算重叠吗？','把上课的结束时刻画成空心点，把值班的开始时刻画成实心点。15 点整被哪一段占用？'],
-  containment:['包含关系','一段落在另一段里','从较短的一段里挑一分钟。它也在长的那段里吗？再试试只比较两个起点会漏掉什么。'],
-  travel:['转场时间','下课后能赶到吗？','用下一场的开始时间减去上一场的结束时间，再和你估计的步行、等车及入场用时比较。地点未定时，先核对地点。'],
-  literature:['文献检索','怎么组合关键词？','把同义词用 OR 连起来并加上括号，再用 AND 连接另一个必须出现的主题。试着只改一个条件，比较结果。'],
-  other:['其他','还说不清','写下最后一个你能解释的步骤。下一步用了什么新条件？先用一个最小的例子试试看。'],
-}
 const channels={peer:'找人讲 15 分钟',group:'有小班时告诉我'}
 type Topic=keyof typeof topics
 type Channel=keyof typeof channels
@@ -107,13 +101,6 @@ function choose(value?:Topic){
   suggestion.value=undefined
   note.value=''
   if(pending.value?.topic!==value)pending.value=undefined
-}
-function requestId(){
-  if(typeof crypto.randomUUID==='function')return crypto.randomUUID()
-  const bytes=crypto.getRandomValues(new Uint8Array(16))
-  bytes[6]=(bytes[6]&15)|64
-  bytes[8]=(bytes[8]&63)|128
-  return Array.from(bytes,(byte,i)=>([4,6,8,10].includes(i)?'-':'')+byte.toString(16).padStart(2,'0')).join('')
 }
 function review(channel:Channel){
   if(!topic.value||busy.value)return
@@ -225,7 +212,7 @@ function expires(seconds:number){
           <p>{{channels[pending.channel]}}</p>
           <small>仅登记本人的疑点类别和所选方式，不附上原题、答案或对话。有效期 7 天，可提前撤回。</small>
         </aside>
-        <p>目前只登记意向，暂不安排辅导或发送通知。同一疑点只登记一次，重复提交不延长有效期。</p>
+        <p>{{pending.channel==='peer'?'登记后可选择同主题的线上时段，需你再次确认才会预约。':'小班目前只登记意向，暂不发送通知。'}}同一疑点只登记一次，重复提交不延长有效期。</p>
         <p role="status" v-if="note">{{note}}</p>
         <div class="row">
           <button class="primary" data-testid="help-confirm" :disabled="busy" @click="submit">{{busy?'正在确认…':'同意并确认求助'}}</button>
@@ -234,18 +221,20 @@ function expires(seconds:number){
       </template>
       <div v-else data-testid="help-items">
         <div class="row"><h3>有效求助</h3><button class="link" :disabled="busy" @click="mine()">刷新</button></div>
+        <PeerDesk/>
         <p role="status">{{busy?'正在核对…':note}}</p>
         <p v-if="!busy&&!note&&!items.length">暂无有效求助。</p>
         <article v-for="item in items" :key="item.id">
           <strong>{{topics[item.topic][0]}} · {{channels[item.channel]}}</strong>
           <p>意向已登记 · {{expires(item.expires)}} 到期（北京时间）</p>
           <div class="row" v-if="removal===item.id">
+            <small v-if="item.channel==='peer'">撤回会同时取消这条求助下尚未结束的暂留和已确认预约。</small>
             <button data-testid="help-withdraw-confirm" :disabled="busy" @click="withdraw(item.id)">确认撤回</button>
             <button class="link" :disabled="busy" @click="removal=''">保留求助</button>
           </div>
           <button v-else data-testid="help-withdraw" :disabled="busy" @click="removal=item.id;note=''">撤回求助</button>
         </article>
-        <small>仅显示本人的有效记录。当前只登记意向，尚未安排讲解或启用通知。</small>
+        <small>仅显示本人的有效求助。可在「15 分钟互助」中核对预约。小班暂不发送通知。</small>
       </div>
     </section>
   </el-drawer>

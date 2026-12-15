@@ -11,6 +11,8 @@ class StudyEraseTest {
             StudyHelp.erase(c,"alice");
             for(String ddl:Files.readString(Path.of("src/main/webapp/WEB-INF/study-help.sql")).split(";"))
                 if(!ddl.isBlank())Api.change(c,ddl);
+            Api.change(c,"CREATE TABLE calendar_lock(id INT PRIMARY KEY)");
+            Api.change(c,"INSERT INTO calendar_lock VALUES(1)");
             for(String user:new String[]{"alice","bob"}){
                 Api.change(c,"INSERT INTO study_request(id,student,topic,channel,created,expires) VALUES(?,?,'other','peer',1,2)",user,user);
                 Api.change(c,"INSERT INTO study_replay VALUES(?,?)",user,user);
