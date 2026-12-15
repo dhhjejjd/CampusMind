@@ -77,7 +77,7 @@ onMounted(()=>{resize();window.addEventListener('resize',resize);window.addEvent
 onUnmounted(()=>{window.removeEventListener('resize',resize);window.removeEventListener('keydown',hot);window.removeEventListener('zx-home-send',launch);window.removeEventListener('zx-open',show);window.removeEventListener('zx-pref',prefs)})
 </script>
 <template>
-<button v-if="!visible&&!hidden&&r.path!=='/venues'" ref="launcher" class="zx-float" :class="{left,'mobile-launch':!top&&['student','club','admin','gate'].includes(s.role)}" :style="top?{top:top+'px',bottom:'auto'}:{}" aria-label="打开小知助手" title="小知 · Alt + K，可拖动" @pointerdown="down" @pointermove="move" @pointerup="save" @click="if(!drag||!$event.detail)show();drag=false">
+<button v-if="!visible&&!hidden&&!['/venues','/map'].includes(r.path)" ref="launcher" class="zx-float" :class="{left,'mobile-launch':!top&&['student','club','admin','gate'].includes(s.role)}" :style="top?{top:top+'px',bottom:'auto'}:{}" aria-label="打开小知助手" title="小知 · Alt + K，可拖动" @pointerdown="down" @pointermove="move" @pointerup="save" @click="if(!drag||!$event.detail)show();drag=false">
  <i v-if="!quiet&&(unread||todo?.due.length)" class="zx-dot" aria-label="有未读通知"/><MessageCircle/><span class="shore-guide"></span>
 </button>
 <div v-show="visible" ref="panel" tabindex="-1" :class="full?'zx-full':'zx-dock'" aria-label="小知助手">
@@ -112,8 +112,6 @@ onUnmounted(()=>{window.removeEventListener('resize',resize);window.removeEventL
 </style>
 
 <style scoped>
-@media(min-width:360px) and (max-width:600px){
- .zx-float.mobile-launch{top:11px;left:64px;right:auto;bottom:auto;width:40px;height:40px;box-shadow:none;z-index:1010}
- .zx-float.mobile-launch .shore-guide{width:40px;height:40px}
-}
+.zx-float.mobile-launch{width:48px;height:48px}
+.zx-float.mobile-launch .shore-guide{width:48px;height:48px}
 </style>

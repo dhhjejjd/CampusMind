@@ -94,8 +94,20 @@ function go(to: string) {
   search.value = mobile.value = false
   router.push(to)
 }
+const viewport=ref(window.innerWidth)
+const drawer=computed(()=>viewport.value<840 || (s.role==='student' && viewport.value>=1080))
+const rail=ref<HTMLElement>()
+function resized(){viewport.value=window.innerWidth;if(!drawer.value) mobile.value=false}
+onMounted(()=>window.addEventListener('resize',resized))
+onUnmounted(()=>window.removeEventListener('resize',resized))
+watch(mobile,async open=>{
+  await nextTick()
+  if(open!==mobile.value)return
+  if(open)rail.value?.querySelector<HTMLElement>('button.selected, nav button')?.focus()
+  else document.querySelector<HTMLElement>('.menu-toggle')?.focus()
+})
 function compact() {
-  if (innerWidth < 840 || (s.role==='student'&&innerWidth>=1080)) mobile.value = !mobile.value
+  if (drawer.value) mobile.value = !mobile.value
   else {
     collapsed.value = !collapsed.value
     localStorage.setItem('zx-compact', collapsed.value ? '1' : '0')
@@ -107,8 +119,17 @@ function theme() {
   localStorage.setItem('zx-theme', night.value ? 'dark' : 'light')
 }
 function key(e: KeyboardEvent) {
+  if(mobile.value && e.key==='Escape'){mobile.value=false;return}
+  if(mobile.value && e.key==='Tab'){
+    const links=rail.value?.querySelectorAll<HTMLElement>('a,button:not([disabled])')
+    if(links?.length && document.activeElement===links[e.shiftKey?0:links.length-1]){
+      e.preventDefault();links[e.shiftKey?links.length-1:0].focus()
+    }
+    return
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && s.user) {
     e.preventDefault()
+    mobile.value=false
     search.value = !search.value
   }
 }
@@ -211,19 +232,20 @@ onUnmounted(() => window.removeEventListener('keydown', key))
     <div v-else class="shell" :class="{ compact: collapsed, mobile,learner:s.role==='student' }">
       <button
         v-if="mobile"
-        class="veil"
+        class="veil" tabindex="-1"
         aria-label="关闭导航"
         @click="mobile = false"
       />
-      <aside class="rail">
-        <a class="brand" href="#/home"
+      <aside id="campus-nav" ref="rail" class="rail" :inert="drawer && !mobile" :aria-label="'主要导航'">
+        <button v-if="mobile" class="close-nav" @click="mobile=false">关闭菜单</button>
+        <a class="brand" href="#/home" @click="mobile=false"
           ><i class="brandmark"><img src="/assets/shore-mark.svg" width="38" alt=""/></i><b>知行校园</b></a
         >
         <nav>
           <button
             v-for="p in allowed"
             :key="p.path"
-            :title="p.label"
+            :title="p.label" :aria-label="p.label"
             :class="{ selected: r.path === p.path }"
             @click="go(p.path)"
           >
@@ -232,12 +254,12 @@ onUnmounted(() => window.removeEventListener('keydown', key))
           </button>
         </nav>
         <div class="railfoot">
-          <button @click="logout">
+          <button aria-label="退出登录" @click="logout">
             <el-icon><SwitchButton /></el-icon><span>退出登录</span>
           </button>
         </div>
       </aside>
-      <div class="workspace">
+      <div class="workspace" :inert="mobile">
         <header class="top">
  <a class="wordmark" href="#/home"><i class="brandmark"><img src="/assets/shore-mark.svg" width="38" alt=""/></i>知行校园</a>
  <nav v-if="s.role==='student'" class="coast-nav">
@@ -247,11 +269,11 @@ onUnmounted(() => window.removeEventListener('keydown', key))
           <el-button
             text
             :icon="collapsed ? Expand : Fold"
-            aria-label="折叠菜单"
+            class="menu-toggle" aria-controls="campus-nav" :aria-expanded="drawer ? mobile : !collapsed" :aria-label="drawer ? '打开菜单' : '折叠菜单'"
             @click="compact"
           /><span class="crumb"
             >校园空间 <small>/</small> <b>{{ section }}</b></span
-          ><button class="quickfind" @click="search = true">
+          ><button class="quickfind" aria-label="搜索校园内容" @click="search = true">
             <el-icon><Search /></el-icon><span>搜索校园内容</span
             ><kbd>Ctrl K</kbd></button
           ><el-button

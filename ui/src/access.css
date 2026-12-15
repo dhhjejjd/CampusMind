@@ -1,0 +1,24 @@
+.shell .rail[inert]{visibility:hidden}
+.shell .top :is(button,.avatar,.quickfind),.shell .rail button,.shell .wordmark{min-height:44px;min-width:44px}
+.shell .top button.avatar{width:44px;height:44px;border-radius:50%}
+.shell .top .el-button+.el-button{margin:0}
+.shell .content{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+.shell .rail .close-nav{justify-content:center}
+@media(max-width:839px){
+ .shell .top{display:flex;align-items:center;padding-inline:6px;gap:4px;min-height:60px}
+ .shell .top .wordmark{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-size:16px;font-weight:700;text-decoration:none;white-space:nowrap}
+ .shell .wordmark .brandmark{display:none}
+ .shell .menu-toggle{order:-1}
+ .shell .top .quickfind{margin-left:auto;width:44px;padding:0;justify-content:center}
+ .shell .top :is(.el-button,.avatar){padding:0;margin:0}
+ .shell .top .crumb{display:none}
+ .shell .top .el-badge__content.is-fixed{top:6px;right:12px}
+ .shell .rail nav button{min-height:46px}
+ .shell .content :is(.el-button,.el-button.is-link,button:not(.el-switch__core):not(.el-radio-button__inner)){min-height:44px}
+ .shell .tabs button{min-height:44px}
+}
+@media(max-width:359px){
+ .shell .top{gap:0;padding-inline:3px}
+ .shell .top .wordmark{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.shell .rail{transition:none}}

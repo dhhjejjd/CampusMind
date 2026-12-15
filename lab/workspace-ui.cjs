@@ -197,7 +197,25 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
         ),
       )
       await shot('mobile')
-      await page.getByRole('button', { name: '折叠菜单' }).click()
+      const toggle=page.getByRole('button',{name:'打开菜单',exact:true})
+      for(const width of [320,360,390,430,768,390]){
+        await page.setViewportSize({width,height:844})
+        await toggle.waitFor()
+        await page.getByRole('button',{name:'搜索校园内容',exact:true}).waitFor()
+        assert(await page.locator('.rail').evaluate(el=>el.inert))
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1 &&
+          [...document.querySelectorAll('.top button')].every(b=>!b.offsetWidth||
+          (b.offsetWidth>=44&&b.offsetHeight>=44))))
+      }
+      await page.evaluate(()=>document.activeElement.blur())
+      for(let i=0;i<9;i++){
+        await page.keyboard.press('Tab')
+        assert(await page.evaluate(()=>!document.activeElement.closest('.rail')))
+      }
+      await toggle.click()
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(()=>document.activeElement.matches('.menu-toggle'))
+      await toggle.click()
       await page
         .locator('aside nav')
         .getByRole('button', { name: '活动中心' })
