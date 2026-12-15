@@ -1,0 +1,168 @@
+# CampusMind 团队交接手册
+
+本页供内部开发与复核使用。命令从项目根执行，除容器段外按 Windows PowerShell 编写。第一天先完成离线复现，再启动独立测试环境。无须获取真实用户数据、云端密钥或生产访问权。
+
+## 1　先确定手中的版本
+
+|批次|可以据此复核什么|不能据此下的结论|
+|---|---|---|
+|[173](../competition/HANDOFF.md)|Web 173-cloud、Android 0.2、行程组合与失效重排、匿名离线页。最初归档由留存材料重建|不能据归档时间证明早期研发史、成员分工或原创资格|
+|[174](../android/Acceptance174.md)|沿用 Web 173-cloud，Android 0.3，versionCode 3。临时 H2 双 Tomcat 验证了部分动态票与候补，资料库只在第一节点联调|没有证明实体摄像头、系统通知、真实投屏或生产 MySQL 双机可用|
+|[175](AGENT175.md)|Web 175-cloud、Android 0.3。学生小知接入时空规划，构建时生成版本清单。新同学先看 [增量记录](../CHANGELOG.md)，再复跑对应验收|前批 PASS 不自动转为本批结果。未签发的标签、未跑过的 CI、未交接的硬件均不计通过|
+
+~~~powershell
+git status --short --branch
+git log -5 --oneline --decorate
+git tag --list 'batch-*'
+git diff --stat batch-174..batch-175
+java -version
+javac -version
+mvn -version
+node --version
+npm --version
+python --version
+~~~
+
+没有 Git 元数据的增量压缩包无法独立执行版本对比。向维护人索取对应的完整授权副本和版本标识。若有未提交变更，先保全原副本，再用单独目录复核。
+
+推荐与 CI 对齐的环境为 JDK 17、Maven 3.9、Node 22、Python 3.11。浏览器专项需要已安装的 Edge。Java 编译目标 17，Spring Boot 依赖管理 3.3.13，前端 Vue 3.5.13、TypeScript、Vite，具体依赖看 [pom.xml](../pom.xml) 与 [package-lock.json](../package-lock.json)。Android 另需 Windows 工具目录。Linux 集成才需 Docker Engine 和 Compose v2。
+
+## 2　首日上手路线
+
+### 先在独立工作副本跑行程实验室
+
+首次依赖安装需要联网。npm ci 会重建当前目录的依赖树。以下命令不连接校园服务或云模型。任一步退出码非零即停止，保存第一处错误再排查。
+
+~~~powershell
+npm ci
+npm run typecheck
+node lab/journey175.cjs
+node competition/planner/verify.cjs
+node competition/planner/build.mjs
+New-Item -ItemType Directory -Force work/contest173 | Out-Null
+node competition/planner/browser.cjs
+node competition/planner/study.cjs
+python -B competition/audit/test_check.py
+python -B competition/audit/check.py outputs/contest173/CampusMind.html --report work/contest173/standalone.json
+~~~
+
+打开 outputs/contest173/CampusMind.html，锁定一个活动再延长前一节课。观察可行方案是否变化，无法衔接时检查具体原因。脚本在 work/contest173 留下两种宽度截图和扫描报告。程序样例、试用工具的测试输入均为合成场景。匿名扫描只覆盖指定文件，不能代替完整参赛包的逐帧和人工检查。
+
+### 再构建 Web 和便携服务
+
+~~~powershell
+npm run build
+mvn -B package
+Get-FileHash -Algorithm SHA256 target/ROOT.war
+Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -in 18088,12199,12200 }
+~~~
+
+先构建 UI 再打包 WAR。175 的构建交接约定为维护 ui/release.properties，由 Vite 构建生成 src/main/webapp/WEB-INF/release.properties，ui 字段须与本次入口脚本一致。在旧批次上不要假定有自动同步，先核对 ui/vite.config.ts。页面入口与 ui-dist 是生成文件，勿直接修改。已有预览时先确认归属，不抢占端口。以下启动命令只用于首次创建独立便携演示库。使用已有目录会复用账号和状态。首次启动下载并校验 Tomcat 10.1.34、H2 2.3.232，默认给本地资料服务安装独立依赖。
+
+~~~powershell
+if (Test-Path demo-data) { throw '请换空目录复核，保留原数据' }
+./start-demo.ps1 -Java java -Port 18088 -DataDirectory ./demo-data
+~~~
+
+保持窗口打开，另开终端执行以下检查。结束时在启动窗口按 Ctrl+C。不要终止其他 Java 进程。
+
+~~~powershell
+python health134.py --wait
+npm run dev
+~~~
+
+[本机首页](http://127.0.0.1:18088/#/home) 使用部署的 WAR。Vite 地址见终端，代理目标由 CAMPUS_UI_BACKEND 指定，默认回环 18088。health134.py 固定检查 18088 的入口、版本清单对应的脚本及大屏快照。它不测登录、抢票和权限。更换 Web 端口并不会更改启动脚本里的 RMI 端口。
+
+### 按分工继续
+
+- 移动端按 [Android 手册](../android/README.md) 设置 JAVA_HOME 和仓库外的 CAMPUS_ANDROID_TOOLS。先执行 python android/tools/bootstrap.py，再运行 python android/build.py 和 python android/tools/device_build.py。签名材料只能留在受控工具目录。API 26 起，目标 API 34。手机通过授权的 adb reverse 访问本机服务，其他地址使用可信 HTTPS。
+- 资料与模型开发用独立 Python 3.11 虚拟环境。激活后执行 python -m pip install -r ai-service/test-requirements.txt，再执行 python -m unittest discover -s ai-service -v。便携解析依赖另见 ai-service/portable-requirements.txt。单元测试不能证明真实模型命中率。
+- 分布式集成只在独立 Linux 实验机进行。下列 up 会构建镜像、初始化主从、迁移、写入样例并执行回归。项目名固定为 zhixing_campus，先确认没有同名共享环境。首次执行前备份现有数据库和配置。默认入口为回环 18880。
+
+~~~sh
+sh lab/deploy.sh up
+sh lab/deploy.sh status
+sh lab/deploy.sh logs
+sh lab/deploy.sh stop
+~~~
+
+stop 后需重新启动才能继续联调。现有卷与原 .private/compose.env 必须成对保管。Compose 基础配置的数据库为 MySQL 8.4。历史实验机的版本说明不替代当前镜像清单。启用 ai、ops 配置组前，先按 [CI](../.github/workflows/ci.yml) 与 [运维说明](../ops/LLMOps.md) 确认资源和依赖。
+
+## 3　从用户操作定位到代码
+
+|谁负责|优先阅读|联调时核对|
+|---|---|---|
+|学生体验与 Web|ui/src/router.ts、applications.ts、store.ts、http.ts、Home.vue、Events.vue|入口、角色守卫、凭证更新、服务端返回、列表过滤和详情一致|
+|时空规划与地图|ui/src/journey.ts、geo.ts、RoadPlans.vue、competition/planner/|起止时刻、步行秒数、锁定项、断路与无解原因。学校路网和匿名样例分开|
+|对话与可信办理|ui/src/Chat.vue、ReviewTask.vue，Java 的 StudentChat、RoleAgent、Identity、Workflow|授权汇总、候选申请、本人确认、版本检查、事务及结果回查。不能让模型直接写库|
+|报名、票务与签到|Java 的 BookingController、EventCommands、Attendance，android/src/EntryPass.java、GateProtocol.java、CameraScan.java|同一活动、入口、票据与服务端时间。并发后对账有效记录、回执和大屏|
+|资料与隐私|android/src/Library.java、LibraryApi.java，ai-service/portable.py、knowledge.py、graph_rag.py|文档归属、引用、索引延迟和删除后不可检索|
+|移动端与系统集成|android/src/Main.java、Api.java、TaskNotice.java，AndroidManifest.xml|会话切换、权限拒绝、回前台、通知去重、系统返回。离线时先回查写入结果|
+|发布与质量|lab/、compose.yaml、nginx.conf、ops/、.github/workflows/ci.yml|产物哈希、镜像、迁移顺序、回滚演练及证据脱敏|
+
+Java 目录为 src/main/java/campus/。从请求路径先找 Controller，再跟到事务与授权代码。部分兼容入口仍由 src/main/webapp 下的 JSP 转发。服务端以最新权限和主库状态决定能否执行。浏览器隐藏按钮不能作为权限判据。
+
+## 4　最小配置与数据边界
+
+|配置或数据|使用约定|
+|---|---|
+|demo-data、local-data、.runtime|只保留在指定开发机。便携库的随机演示凭据由维护人通过受控方式交接，不能贴到问题单|
+|CAMPUS_UI_ACCOUNTS、CAMPUS_TEST_CREDENTIALS|分别给浏览器脚本和服务测试指定专用凭据文件，必须对应目标数据库。不要指向生产账号|
+|AI_PROVIDER、AI_MODEL、CAMPUS_SECRET_DIR|只由服务端配置。CloudGateway 的默认模型名是选择配置，实际调用需检查响应。测试前确认数据授权和调用费用|
+|.private、签名、文档原件、相机输入、二维码、日志和会话|禁止随提交、截图或评审包流出。演示用合成资料。真实人脸样本与云端调用需独立授权|
+|work/、outputs/、target/、.flow/|本地证据、交付产物、构建缓存与账本分别保管。干净检出缺少它们属于正常现象。敏感信息不能仅依赖忽略规则保护|
+
+仅在独立环境运行会写入的脚本。使用临时数据集和唯一标识，只清理本次创建的样例。若处理真实资料，先明确授权范围、保留期限和删除责任人。机构版仓库保留真实校园资源，参赛包须另行构建，并人工核对地名、照片、地理信息、成员姓名、路径、元数据及录屏。
+
+## 5　改动与验收对应表
+
+|改动|复核入口|通关证据和边界|
+|---|---|---|
+|规划与页面|第 2 节离线命令|保存求解器输出、失败样例和截图。穷举只证明被测规模与约束下的结果|
+|常规 Web|npm run typecheck、npm run build、mvn -B package、python health134.py|记录代码版本、WAR SHA-256 与入口。再用受控角色逐一验证导航和拒绝路径|
+|个人提醒|node lab/notify172.cjs|模拟通知与待办接口。系统权限、锁屏、后台仍需设备检查|
+|审核与任务接续|lab/review167.cjs、lab/sync170.cjs|脚本涉及业务写入或云调用。专用环境核对双会话、取消、过期、重放与清理|
+|移动端|python android/tools/check174.py --fresh|面向 0.3 的检查器。准备两个 APK、既有 WAR、18088 预览、psutil、CM_TOMCAT、CM_H2、CM_LIBRARY_PYTHON。临时双节点用 H2 2.2.224。省略 --fresh 依赖已有 rotations.log，不能当作新联调|
+|独立业务栈|CI 的 checks、integration 及 mvn -B -Pstack-it verify|需按工作流准备依赖及隔离栈，需同时查看失败请求、事务结果、主从与网关。普通 package 不覆盖此项|
+|发布与匿名|competition/audit/test_check.py、competition/audit/check.py|对拟交付的每份文件重新扫描，人工复核扫描器无法判读的媒体、压缩包与外链，保存审阅结论|
+
+优先补齐实机相机、锁屏恢复、通知点击、权限拒绝和日历确认。另需验证真实主从延迟、故障恢复、跨实例文件共享、文档删除后索引失效、真实场景用户试用和无障碍。手机当前学生助手不能代表所有工作人员的原生支持。参赛前以 [竞赛矩阵](../competition/rules.md) 核对真实试用反馈与原创贡献。
+
+### 175 接手任务
+
+1. 先复现[学生行程验收](AGENT175.md)。前端负责候选与撤销交互，后端负责授权、字段契约和保存版本校验。修改枚举时同步两个端的白名单及反例。云端联调用独立教学账号，复核人记录是否发生业务写入。
+2. 地图同学优先核实图书馆总馆、东馆与田径场入口。提交可追溯的授权依据、入口到步道连接和往返路线测试。当前路网仅有“图书馆”通用点，不得把两馆都绑定到该点。
+3. 移动端同学复测原生端与网页个人计划的区别，检查通知权限和相机真实环境。规划草稿当前仅保留在网页会话内，如需跨端同步先约定失效与覆盖规则。
+4. 发布负责人从空目录重建 WAR，对照 175 的入口清单，再开展 MySQL 双实例复核。保留当前环境和上个可用制品直到验证完成。凭据仅通过团队私密渠道单独配置。
+
+## 6　故障与回退
+
+|现象|先检查|恢复及复核|
+|---|---|---|
+|本机拒绝连接|确认启动窗口仍在、Web 与 RMI 端口归属、服务所用数据库目录|仅重启本次进程，保留原目录。恢复后跑健康脚本再登录核对|
+|页面仍旧或版本检查失败|比对 target/ROOT.war 中 WEB-INF/release.properties 的 ui、index.html 的脚本名与 ui-dist/assets 实际文件|从同一提交重新构建前端和 WAR。若清单与哈希不符，先修复发布步骤，再切换服务，不能只改版本字样|
+|模型超时或服务不可用|配置、授权、服务端错误分类及可用容量|保留问题并提供业务查询入口。写入状态未知时先查原记录，避免重复办理|
+|数据库卷存在但启动拒绝|项目名、卷标签、部署配置和备份日期|恢复与卷匹配的私有配置。不要重建口令、删卷或重新灌库|
+|手机无法连接或覆盖安装|USB 授权、端口转发、模拟器地址、HTTPS、签名证书|换独立测试设备或匹配签名的包，保留原设备数据。模拟器与真机各记录一次|
+
+回退前冻结新写入，记录影响范围、最后确认的提交、包哈希、配置与迁移版本。优先在独立目录还原上一个验证过的制品和配套配置。数据库结构已变化时先在隔离副本验证兼容性，不能仅切换代码或盲目回灌。恢复后按登录、只读查询、个人数据隔离、受控事务、统计对账的顺序验收。保留失败现场，记录需要补偿的变更。
+
+## 7　协作与复核约定
+
+以下为建议流程，实际指派由维护人填写。功能负责人先交代用户目标、角色、接口契约、失败路径和可撤销方案。涉及共享字段时由前后端共同确认类型、单位、时区、空值及版本冲突响应。权限、数据库与发布改动由另一位成员独立复核。每个 PR 聚焦一条可验收业务链，避免混入部署数据和无关格式化。
+
+提交前先看 git status --short、git diff --check、git diff --cached --stat，再逐文件审阅 git diff --cached。确认无密钥及个人路径后再按团队授权提交。批次标识使用 batch-编号，已有标签不移动。以 v 开头的推送标签会涉及镜像发布，未获授权不得触发。远程工作流以实际运行记录为准。
+
+可直接用于 PR 和贡献记录的条目：
+
+~~~text
+批次 / 需求 / 变更日期
+负责人角色 / 独立复核角色（实名归属仅保存在团队内部）
+已有成果 / 本次新增 / 第三方组件及许可证 / AI 辅助与人工修改
+修改路径 / 接口及权限变化 / 数据兼容或迁移风险
+测试环境与合成数据范围 / 执行命令 / 预期与实测 / 脱敏证据位置
+失败样例与修复 / 尚未覆盖 / 回退条件与验证过程
+真实提交标识 / 制品哈希 / 审阅结论
+~~~
+
+交班时优先写下下一位成员能独立复现的第一条失败用例。没有实测记录的事项标为待验证，不以历史验收代替本次结果。
