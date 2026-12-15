@@ -2,14 +2,14 @@
 body,button,input,textarea,select{font-family:Inter,"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
 body .brandmark,body .avatar{background:var(--sea);color:white;border-radius:12px}
 .authpage{grid-template-columns:minmax(0,3fr) minmax(436px,2fr)}
-.authpage .authphoto{background:linear-gradient(0deg,#0a245da8,transparent 33%),url('./bay.webp') center/cover}
+.authpage .authphoto{background:linear-gradient(0deg,#071e45cf,transparent 43%,#0b244669),url('/assets/campus-panorama.webp') center/cover}
 .authphoto .photobrand{font-size:14px;letter-spacing:.16em;color:white;text-shadow:0 1px 6px #133963}
 .authphoto .brandmark{background:white;color:#305fcc}
 .authphoto .photofoot{display:block;color:white;font-size:15px;letter-spacing:.06em}
 .photofoot strong{display:block;font-size:clamp(38px,4vw,72px);line-height:1.5;letter-spacing:.1em}
 .authpage .authside{background:var(--surface)}
 .authpage .authform h1{font-size:29px;margin:0 0 26px}
-.authform .switcher{background:transparent;border-bottom:1px solid var(--line);padding:0;border-radius:0}
+.authform .switcher{background:transparent;border:0;border-bottom:1px solid var(--line);padding:0;border-radius:0}
 .authform .switcher button{padding:12px 0;color:var(--muted);border-radius:0}
 .authform .switcher button.active{background:none;box-shadow:inset 0 -3px var(--sea);font-weight:600;color:var(--el-color-primary)}
 .authform .el-input__wrapper,.authform .wide{min-height:46px}

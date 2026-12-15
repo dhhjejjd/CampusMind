@@ -4,6 +4,7 @@
 
 |出现的问题|纠错记录|主要实现|复测入口|
 |---|---|---|---|
+|旧库缺表、网关退出、键盘焦点丢失与会话复核|[交付](FIX218-release.md)|ui/src/App.vue|lab/run_spring_checks.py|
 |找不到刷脸入口，设备解锁和人脸核验混在一起|[登录](FIX183-login.md)|ui/src/FaceLogin.vue|lab/entry183.py|
 |昵称、头像不能修改，窄屏保存按钮不可见|[个人资料](FIX183-profile.md)|ui/src/PersonalCard.vue|lab/profile183.py|
 |每次要点朗读，旧回答容易重播|[语音](FIX183-voice.md)|ui/src/speech.ts|lab/voice_live183.py|

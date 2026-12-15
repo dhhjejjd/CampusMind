@@ -73,6 +73,8 @@ def main():
                     "--accounts",str(root/"first/private-accounts.json")],check=True)
                 if os.environ.get("CAMPUS_BROWSER"):
                     env = dict(os.environ, CAMPUS_UI_URL=a, CAMPUS_SECOND_URL=b, CAMPUS_UI_ACCOUNTS=str(root/"first/private-accounts.json"))
+                    for script in ("perf217", "map213", "screen214", "quality218"):
+                        subprocess.run(["node", str(ROOT/"lab"/(script+".cjs"))],cwd=ROOT,env=env,check=True)
                     subprocess.run(["node", str(ROOT/"lab/passkey-flow.cjs")], cwd=ROOT, env=env, check=True)
                     subprocess.run(["node", str(ROOT/"lab/workspace-ui.cjs")], cwd=ROOT, env=env, check=True)
                     subprocess.run(["node", str(ROOT/"lab/twin-room-live.cjs")], cwd=ROOT, env=env, check=True)
