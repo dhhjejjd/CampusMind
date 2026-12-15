@@ -1,3 +1,4 @@
+import { accepted,mandatory,overlaps,type Duty } from './planReview'
 import { journeys, type Distance, type Stop } from './journey'
 import { walk, type Geo } from './geo'
 import { themes, topic } from './places'
@@ -79,7 +80,8 @@ function matches(e:EventRow,theme:string){
  return tag===theme||e.title.includes(theme)||(theme==='运动'&&tag==='羽毛球')
 }
 export function candidates(events:EventRow[],tickets:{event_id:number,state:string,expires?:number}[],now:number,
- filters:Constraints,blocked:BusySlot[],excluded:number[],locked:number[],interest:string,distance:Distance){
+ filters:Constraints,blocked:BusySlot[],excluded:number[],locked:number[],interest:string,distance:Distance,preferred:number[]=[],shifts:Duty[]=[]){
+ const duties=accepted(shifts)
  const [start,end]=dayRange(filters.day,now)
  const mine=new Map(tickets.map(t=>[t.event_id,t]))
  const stops:Stop[]=[]
@@ -94,7 +96,7 @@ export function candidates(events:EventRow[],tickets:{event_id:number,state:stri
  for(const e of events){
   if(e.phase!=='live'||e.ends<=now||e.starts>=end+86400||e.ends<=start-86400)continue
   const t=mine.get(e.id)
-  const fixed=!!t&&(['booked','in'].includes(t.state)||t.state==='offered'&&Number(t.expires)>now)
+  const fixed=mandatory(t,now)
   if(fixed){
    if(e.starts<end+4*3600&&e.ends>start-4*3600){
     stops.push({...e,fixed:true})
@@ -108,9 +110,11 @@ export function candidates(events:EventRow[],tickets:{event_id:number,state:stri
   if(filters.theme&&!matches(e,filters.theme)||filters.avoid&&matches(e,filters.avoid)){skip('主题不符');continue}
   if(excluded.includes(e.id)){skip('手动排除');continue}
   if(blocks.some(([a,b])=>e.starts<b&&e.ends>a)){skip('与忙碌时段冲突');continue}
+  if(duties.some(d=>overlaps(d,e))){skip('与已接受岗位冲突');continue}
   if(now<Number(e.register_at||0)||now>=e.deadline){skip('报名未开放或已截止');continue}
+  if(Number(e.waiting)>0){skip('需排队候补');continue}
   if(e.capacity<=Number(e.booked)+Number(e.offered||0)){skip('无余位');continue}
-  stops.push({...e,points:interest&&matches(e,interest)?4:1})
+  stops.push({...e,points:(preferred.includes(e.id)?20:0)+(interest&&matches(e,interest)?4:1)})
  }
  const result=journeys(stops,distance,filters.gap*60,locked)
  for(const reason of result.reasons.values())skip(reason)

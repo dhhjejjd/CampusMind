@@ -63,7 +63,7 @@ function show(){toggle(true)}
 const activeEvent=computed(()=>r.path==='/events'?s.catalog.find(e=>e.id===Number(r.query.id)&&e.phase==='live'):null)
 async function launch(e:Event){
  const detail=(e as CustomEvent).detail
- const dest=applicationCommand(s.role,detail.text)
+ const dest=s.role==='student'&&detail.text==='查看个人计划'?undefined:applicationCommand(s.role,detail.text)
  if(dest){detail.clear();toggle(false);router.push(dest);return}
  show()
  for(let i=0;i<80&&open.value&&!agent.value?.ready;i++)await new Promise(r=>setTimeout(r,50))

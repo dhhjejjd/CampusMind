@@ -27,6 +27,11 @@ export function draw(el:HTMLElement,g:Geo,path:XY[],focus:string,select:(name:st
  }
  meshes([new T.ShapeGeometry(shape(g.boundary)).rotateX(-Math.PI/2)],0xbcd5b7)
  meshes(g.green.map(p=>new T.ShapeGeometry(shape(p)).rotateX(-Math.PI/2).translate(0,.35,0)),0x79b793)
+ if(g.track){
+  const ring=shape(g.track.outer)
+  ring.holes.push(new T.Path(g.track.inner.map(([x,y])=>new T.Vector2(x,-y))))
+  meshes([new T.ShapeGeometry(ring).rotateX(-Math.PI/2).translate(0,.52,0)],focus==='田径场'?0xe67d3b:0xb95745)
+ }
  const id=g.pois.find(p=>p.name===focus)?.id
  for(const selected of [false,true]){
   meshes(g.buildings.filter(([i])=>(i===id)===selected).map(([,pts,n])=>new T.ExtrudeGeometry(shape(pts),{depth:n?n*3.5:11,bevelEnabled:false}).rotateX(-Math.PI/2)),selected?0xe87b34:0xe7e3d7)
@@ -63,13 +68,18 @@ export function draw(el:HTMLElement,g:Geo,path:XY[],focus:string,select:(name:st
   if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
   const rect=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster()
   ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
-  const hit=ray.intersectObjects(labels)[0]
+  const hit=ray.intersectObjects(labels.filter(label=>label.visible))[0]
   if(hit)select(hit.object.name)
  }
+ const projected=new T.Vector3()
  const render=()=>{
+  camera.updateMatrixWorld()
   for(const label of labels){
    const width=label.position.distanceTo(camera.position)*.105
    label.scale.set(width,width*.3,1)
+   projected.copy(label.position).project(camera)
+   const halfHeight=width/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.max(.01,-label.position.clone().applyMatrix4(camera.matrixWorldInverse).z))
+   label.visible=projected.z<1&&Math.abs(projected.x)+halfHeight/camera.aspect<1&&Math.abs(projected.y)+halfHeight*.3<1
   }
   renderer.render(scene,camera)
  }

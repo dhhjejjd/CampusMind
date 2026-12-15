@@ -20,10 +20,20 @@ public class Main extends Activity {
  private TaskNotice notice;
  private EntryPass passPage;
  private boolean inLibrary;
+ private PlanPage plan;
+ private void planLink(){
+  if(!"student".equals(me.optString("role"))||!me.optString("user").equals(me.optString("effective")))return;
+  button("我的计划",()->{
+   detail=true;
+   plan=new PlanPage(this,api,me.optString("user"),this::home,fresh->state=fresh);
+   plan.open();
+  });
+ }
  private String chatDraft="";
  private void leavePass(){if(passPage!=null){passPage.close();passPage=null;}}
  @Override protected void onPause(){
   if(passPage!=null)passPage.pause();
+  if(plan!=null)plan.close();
   notice.pause();super.onPause();
  }
  @Override protected void onResume(){
@@ -61,8 +71,9 @@ public class Main extends Activity {
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){leavePass();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){if(plan!=null)plan.close();leavePass();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
+  if(plan!=null)plan.close();
   root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffaf8f3);
   ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   col=new LinearLayout(this);col.setOrientation(1);col.setPadding(dp(20),dp(24),dp(20),dp(20));scroll.addView(col);
@@ -108,7 +119,7 @@ public class Main extends Activity {
   });
  }
  private void login(boolean registration){
-  leavePass();notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
+  leavePass();if(plan!=null)plan.close();plan=null;notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
   page(registration?"创建校园账号":"你好，欢迎回来");
   text("连接你信任的校园服务。仅在本次使用中保留登录状态。",15,GRAY);
   EditText server=field("HTTPS 服务地址",false);
@@ -148,7 +159,7 @@ public class Main extends Activity {
  }
  private void refresh(){job(()->{JSONObject data=api.get("/api/state");return ()->{state=data;home();};});}
  private void home(){
-  leavePass();inLibrary=false;
+  leavePass();if(plan!=null)plan.close();plan=null;inLibrary=false;
   detail=false;
   boolean gate="gate".equals(me.optString("role"));
   String[] labels={"首页","发现","小知",gate?"核验":"日程","我的"};
@@ -168,6 +179,7 @@ public class Main extends Activity {
    text(profile==null?"我的账号":profile.optString("display_name","我的账号"),21,INK);
    if("student".equals(me.optString("role"))){
     button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
+    planLink();
     button("我的电子票",()->{tab=3;home();refresh();});
    }
    button("我的提醒",this::reminders);
@@ -179,6 +191,7 @@ public class Main extends Activity {
   if(tab==2){chat();return;}
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
   button("刷新",this::refresh);
+  if(tab==0||tab==3)planLink();
   if(tab==0) {
    button(gate?"我的核验场次":"日程与电子票",()->{tab=3;home();refresh();});
    if("student".equals(me.optString("role")))button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});

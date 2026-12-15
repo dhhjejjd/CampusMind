@@ -24,7 +24,7 @@ async function plan(){
 }
 </script>
 <template>
-<div class="pagetitle"><h1>校园地图</h1><el-button @click="router.push('/screen')">实时大屏</el-button></div>
+<div class="pagetitle map-title"><h1>校园地图</h1><el-button @click="router.push('/screen')">实时大屏</el-button></div>
 <div class="atlas" :class="{searching:query.trim()}">
  <aside>
   <el-input v-model="query" @input="focus && select('')" clearable placeholder="搜索场馆或近期活动"/>
@@ -40,12 +40,15 @@ async function plan(){
   </button>
  </aside>
  <section>
-  <div class="line"><h2>{{focus||'唐岛湾校区'}}</h2><button v-if="['讲堂群','体育馆','南教楼','图书馆','南门','东门','北门','西北门'].includes(focus)" @click="plan">规划步行路线</button></div>
+  <div class="line"><h2>{{focus||'唐岛湾校区'}}</h2><button v-if="view?.canRoute" @click="plan">规划步行路线</button></div>
   <CampusMap v-if="active" ref="view" :focus="focus" :events="events" @select="select" @open="router.push('/events?id='+$event)"/>
  </section>
 </div>
 </template>
 <style scoped>
+.map-title.pagetitle{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.map-title h1{white-space:nowrap;margin:0}
+.map-title :deep(.el-button){width:auto;flex:none}
 .atlas{display:grid;grid-template-columns:minmax(240px,28%) minmax(0,1fr);gap:20px;align-items:start}
 aside,section{padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;min-width:0}
 aside{max-height:78dvh;overflow:auto}

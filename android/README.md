@@ -1,6 +1,6 @@
-# CampusMind Android 0.3　内部验证包
+# CampusMind Android 0.4　内部验证包
 
-适配 Web 173-cloud 现有接口。Android Java Views、Camera2、系统文档选择器和本地 ZXing。仅声明网络、相机、通知权限，摄像头为可选硬件。最低 API 26，目标与编译参考 API 34。使用内部签名，未进行应用商店或参赛匿名放行。
+适配 已部署个人计划服务的 Web 端。Android Java Views、Camera2、系统文档选择器和本地 ZXing。仅声明网络、相机、通知权限，摄像头为可选硬件。最低 API 26，目标与编译参考 API 34。使用内部签名，未进行应用商店或参赛匿名放行。
 
 ## 连接与操作
 
@@ -22,6 +22,14 @@ adb shell am start -n app.campusmind.mobile/.Main
 5. 「我的」或「查看个人提醒」可手动开启本次登录的提醒。前台每 30 秒查询，恢复时补查，后台暂停。通知不展示标题或正文。详见 Notifications.md。
 6. 手机小知沿用学生端云端授权问答，未将其他角色的 Web 助手迁入原生界面。系统日历由本人核对保存。聊天草稿在登录期间切换页面时保留。
 
+## 手机接续网页端计划
+
+学生登录后，从「首页」「日程」或「我的」进入「我的计划」。每次打开和手动刷新都重新验证身份，读取网页端保存的计划及活动快照。时间使用北京时间。点开场次详情可对照原安排和当前场地、时间、票据或候补状态。时间冲突只核对计划场次、持票场次和未过期的候补邀请，首尾相接不算重叠。未计算值班、通勤、课表和设备日历。报名开放仅说明最近一次核对的状态，余位并未锁定。
+
+在详情中选择「从计划中移除」，核对标题、时间、地点及剩余场次后点「确认移除」。若保留场次有更新，确认框会列出将同步的新安排。其余场次已经开始或不可用时会阻止整份改写。计划页面没有报名、退票或取消候补操作。只移除最后一场会清空计划。多人设备请先退出再切换账号。
+
+应用提交当前计划版本和保留场次的版本号。冲突后重新读取，网络异常不会重放写请求。确认窗口在应用转入后台时关闭，返回后请刷新再操作。登录和计划仅在进程内使用。服务端已有的报名或电子票可返回日程查看。
+
 ## 回归和构建
 
 Windows、JDK 17 或 21、Python 3.10+。设置 JAVA_HOME 和私有目录 CAMPUS_ANDROID_TOOLS，默认工具目录 D:/CampusMindTools。下载脚本校验哈希。首次构建生成本机测试证书，仅在私有工具目录保存。换机生成的签名无法直接覆盖原包，请使用独立测试机。私钥与账号未随包提供。
@@ -30,10 +38,12 @@ Windows、JDK 17 或 21、Python 3.10+。设置 JAVA_HOME 和私有目录 CAMPUS
 python android/tools/bootstrap.py
 python android/build.py
 python android/tools/device_build.py
-python android/tools/check174.py
+python android/tools/check174.py --apk-only
 ~~~
 
-check174.py 运行 JVM 合成测试、验签、Manifest 与 DEX 检查并复核随附日志。全部后端联调需在原工程根运行下列命令，具备 target/ROOT.war、数据库建表脚本、Tomcat 10.1.34、H2 2.2.224、Python psutil 和安装了 ai-service 所需依赖的解释器。自定义路径通过 CM_TOMCAT、CM_H2、CM_LIBRARY_PYTHON 设置。测试脚本使用临时库、随机回环端口、合成账号，完成后关闭自建进程。不要对日常预览手动执行测试写操作。
+上述 --apk-only 检查运行合成 JVM 回归、验签以及 Manifest 与 DEX 检查，不连接日常预览。重跑本次计划联调请在完整后端工程根目录执行 python android/tools/lab176.py，需已有 target/ROOT.war、Tomcat、H2 和 psutil，无需云端模型。它会在两个随机回环端口启动临时 Tomcat，共享临时 H2，用合成账号测试。Android 源码压缩包不包含后端或数据库。详见 Acceptance176.md。
+
+第 174 批旧版回归另行执行。全部后端联调需在原工程根运行下列命令，具备 target/ROOT.war、数据库建表脚本、Tomcat 10.1.34、H2 2.2.224、Python psutil 和安装了 ai-service 所需依赖的解释器。自定义路径通过 CM_TOMCAT、CM_H2、CM_LIBRARY_PYTHON 设置。测试脚本使用临时库、随机回环端口、合成账号，完成后关闭自建进程。不要对日常预览手动执行测试写操作。
 
 ~~~powershell
 python android/tools/check174.py --fresh

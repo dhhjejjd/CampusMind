@@ -27,13 +27,49 @@ for i,w in ways.items():
  for a,b in zip(ids,ids[1:]):
   if a in blocked or b in blocked or not inside(xy(a)) or not inside(xy(b)):continue
   roads.append([a,b,h]);network.update([a,b])
+# The track is a relation. Its outer/inner ways have no standalone leisure tags.
+# Reject changed or partial source data rather than silently using the soccer pitch.
+def require(ok, message):
+ if not ok: raise ValueError(message)
+track_rel=next((r for r in es if r['type']=='relation' and r['id']==10606154),None)
+require(track_rel and all(track_rel.get('tags',{}).get(k)==v for k,v in
+ {'leisure':'track','sport':'running','type':'multipolygon'}.items()),'Review OSM track relation 10606154')
+track={}
+for role,way_id in [('outer',764688531),('inner',764688532)]:
+ require([m['ref'] for m in track_rel['members'] if m['role']==role and m['type']=='way']==[way_id],
+         'Review track '+role+' geometry')
+ ring=[xy(i) for i in ways[way_id]['nodes']]
+ require(len(ring)>=4 and ring[0]==ring[-1] and all(inside(p) for p in ring),'Incomplete track '+role)
+ track[role]=ring
+
+# The library's closest vertex in the former map is a restricted gate.
+# Use the reviewed road node near the other gate. Never add an artificial last leg.
+library=ways[924350767]
+gate=next((e for e in es if e['type']=='node' and e['id']==8629536079),None)
+require(library.get('tags',{}).get('amenity')=='library' and
+        len(set(library['nodes']) & set(ways[930702738]['nodes']))>=2 and
+        gate and gate['id'] in library['nodes'] and gate.get('tags',{}).get('barrier')=='gate' and
+        allowed(gate['tags']) and gate['id'] not in blocked,'Review library outline and access')
 pois=[]
-for name,i in [('体育馆',924350769),('南教楼',856247224),('讲堂群',924350798),('图书馆',924350767),('南门',8581684501),('东门',8581684500),('北门',8581684521),('西北门',8581684522)]:
- pts=[xy(j) for j in ways[i]['nodes'][:-1]] if i in ways else [xy(i)]
+for name,i in [('体育馆',924350769),('南教楼',856247224),('讲堂群',924350798),('图书馆总馆',924350767),('田径场',10606154),('南门',8581684501),('东门',8581684500),('北门',8581684521),('西北门',8581684522)]:
+ pts=track['outer'][:-1] if i==10606154 else [xy(j) for j in ways[i]['nodes'][:-1]] if i in ways else [xy(i)]
  center=[round(sum(v)/len(pts),2) for v in zip(*pts)]
- d,j=min((min(math.dist(xy(j),p) for p in pts),j) for j in network)
+ refs=pts
+ note=None
+ if i==924350767:
+  refs=[xy(gate['id'])]
+  note='路线止于总馆附近道路。按馆方公告由南门进馆，请留意临时调整。'
+ elif i==10606154:
+  center=[round((min(v)+max(v))/2,2) for v in zip(*pts)]
+  note='路线止于跑道外侧步道，入口请以现场指引为准。'
+ d,j=min((min(math.dist(xy(j),p) for p in refs),j) for j in network)
+ if i in [924350767,10606154]:
+  require(j=={924350767:2317863651,10606154:7984106885}[i] and d<55,
+          'Road geometry changed, recheck anchor for '+name)
  print(name,i,round(d,1),j)
- pois.append(dict(name=name,id=i,pos=center,anchor=j if d<55 else None,gap=round(d)))
-data=dict(source='https://api.openstreetmap.org/api/0.6/map.json?bbox=120.163,35.936,120.179,35.950',license='OpenStreetMap contributors ODbL 1.0',timestamp=raw['osm3s']['timestamp_osm_base'] if 'osm3s' in raw else raw.get('timestamp'),boundary=boundary,roads=roads,buildings=buildings,green=green,pois=pois,points={j:xy(j) for j in sorted(network)})
+ poi=dict(name=name,id=i,pos=center,anchor=j if d<55 else None,gap=round(d))
+ if note:poi['note']=note
+ pois.append(poi)
+data=dict(source='https://api.openstreetmap.org/api/0.6/map.json?bbox=120.163,35.936,120.179,35.950',license='OpenStreetMap contributors ODbL 1.0',timestamp=raw['osm3s']['timestamp_osm_base'] if 'osm3s' in raw else raw.get('timestamp'),boundary=boundary,roads=roads,buildings=buildings,green=green,track=track,pois=pois,points={j:xy(j) for j in sorted(network)})
 pathlib.Path('src/main/webapp/assets/upc-geo.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf8')
 print(len(roads),len(buildings))

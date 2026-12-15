@@ -56,10 +56,10 @@ function changeRole(gid:string){if(gid)sessionStorage.setItem('zx-grant',gid);el
 <el-result v-if="error" icon="warning" :title="error"><template #extra><el-button @click="load">重新连接</el-button></template></el-result>
 <el-skeleton v-else-if="!auth" animated/>
 <div v-else class="panel service-body">
-<WishBoard v-if="route.path==='/wishes'" visible :auth="auth" :role="s.role" :uid="s.user" :events="s.events" @refresh="load" @open="detail" @manage="detail" @join="detail" @prepare="(e:any)=>router.push('/planning?id='+e.id)"/>
-<BuddyPanel v-else-if="route.path==='/buddies'" :initial-event="s.events.find(e=>e.id===Number(route.query.id))" :auth="auth" visible/>
+<WishBoard v-if="route.path==='/wishes'" :visible="true" :auth="auth" :role="s.role" :uid="s.user" :events="s.events" @refresh="load" @open="detail" @manage="detail" @join="detail" @prepare="(e:any)=>router.push('/planning?id='+e.id)"/>
+<BuddyPanel v-else-if="route.path==='/buddies'" :initial-event="s.events.find(e=>e.id===Number(route.query.id))" :auth="auth" :visible="true"/>
 <GuidePanel v-else-if="route.path==='/guides'" :auth="auth"/>
-<CampusPlan v-else-if="route.path==='/schedule'" visible :auth="auth" :events="s.events" :mine="mine" :display-title="String" :updated="s.updated" @detail="detail" @journey="detail" @join="detail"/>
+<CampusPlan v-else-if="route.path==='/schedule'" :visible="true" :auth="auth" :events="s.events" :mine="mine" :display-title="String" :updated="s.updated" @detail="detail" @journey="detail" @join="detail"/>
 <ShiftManager v-else-if="route.path==='/shifts'" :auth="auth" :display-title="String" @detail="detail"/>
 <template v-else-if="route.path==='/venues'">
 <VenueDesk :request="request" :role="s.user" :kind="s.role" :events="s.events" :changes="s.changes" :updated="s.updated" @refresh="load"/>

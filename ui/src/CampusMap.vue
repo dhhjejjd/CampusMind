@@ -13,7 +13,9 @@ function beginRoute(){
  if(dest.value===from.value)from.value='东门'
  if(navigation.value)navigation.value.open=true
 }
-defineExpose({beginRoute})
+const canRoute=computed(()=>!!pin.value?.anchor)
+const endpoint=computed(()=>geo.value?.pois.find(x=>x.name===dest.value))
+defineExpose({beginRoute,canRoute})
 const pin=computed(()=>geo.value?.pois.find(x=>x.name===p.focus))
 const illustrated=ref(false)
 const floor=ref(0)
@@ -62,19 +64,21 @@ onBeforeUnmount(()=>controller.abort())
    <rect v-if="illustrated" x="-1200" y="-1200" width="4000" height="4000" fill="url(#sea-ripple)"/>
    <path :d="line(geo.boundary)" fill="#cbdcc7" stroke="#94b896" stroke-width="4"/>
    <path v-for="(a,i) in geo.green" :key="'g'+i" :d="line(a)" fill="#93c6a8"/>
+   <path v-if="geo.track" class="track" :d="line(geo.track.outer)+'Z'+line(geo.track.inner)+'Z'" fill-rule="evenodd" :fill="focus==='田径场'?'#de7138':'#b95745'"/>
    <path :d="roads" stroke="#fffdf3" stroke-width="6" fill="none"/>
    <path class="footprint" v-for="[id,pts] in geo.buildings" :key="id" :d="line(pts)" :fill="id===pin?.id?'#e68743':'#f7f2e8'" stroke="#adb3ac" stroke-width="3"/>
    <polyline v-if="route" :points="route.path.join(' ')" stroke="#404ac7" stroke-width="10" stroke-linecap="round" fill="none"/>
    <template v-if="route"><circle v-for="(pt,i) in [route.path[0],route.path.at(-1)!]" :key="'pin'+i" :cx="pt[0]" :cy="pt[1]" r="9" :fill="i?'#b34a25':'#203348'" stroke="white" stroke-width="3"/></template>
    <g v-for="v in geo.pois" :key="v.name" :transform="'translate('+v.pos.join(' ')+')'" tabindex="0" role="button" :aria-label="v.name" @click="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
-    <g :transform="route?'translate(0,-26) scale(.48)':pin?'scale(.7)':'scale(1)'"><rect x="-72" y="-28" width="144" height="56" rx="12" :fill="v.name===focus?'#4448ad':'#203348'"/>
-    <text text-anchor="middle" y="12" fill="white" font-size="36">{{v.name}}</text></g>
+    <g :transform="route?'translate(0,-26) scale(.48)':pin?'scale(.7)':'scale(1)'"><rect :x="v.name.length>3?-106:-70" y="-28" :width="v.name.length>3?212:140" height="56" rx="12" :fill="v.name===focus?'#4448ad':'#203348'"/>
+    <text text-anchor="middle" y="12" fill="white" font-size="33">{{v.name}}</text></g>
    </g>
   </svg>
   <div v-if="illustrated&&!three" class="guide-note"><span class="shore-guide thinking"></span>点选地点查看活动。波纹为装饰，校外区域未绘制。</div>
   <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转':'上北下南'}}</small>
+  <p v-if="pin?.note" class="place-note">{{pin.note}}</p>
   <p v-if="focus&&!pin">「{{focus}}」尚未确认对应建筑，暂不提供定位。</p>
-  <label v-if="focus">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in 3" :key="i" :value="i">{{i}} 楼</option></select></label>
+  <label v-if="focus&&focus!=='田径场'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in 3" :key="i" :value="i">{{i}} 楼</option></select></label>
   <p v-if="focus&&!rows.length">暂无符合条件的活动</p>
   <div v-if="focus" class="matches"><button v-for="e in rows" :key="e.id" @click="emit('open',e.id)">{{e.title}} {{e.room_name}} · 已签到 {{e.arrived}} 人 ›</button></div>
   <details ref="navigation">
@@ -84,15 +88,17 @@ onBeforeUnmount(()=>controller.abort())
     <label>到<select v-model="dest"><option value="">选择地点</option><option v-for="v in geo.pois" :key="v.name">{{v.name}}</option></select></label>
     <label class="stairs"><input type="checkbox" v-model="avoid"/>避开已标注台阶</label>
    </div>
-   <p aria-live="polite" v-if="route">约 {{route.meters}} 米 · 步行 {{Math.ceil(route.meters/75)}} 分钟（按每分钟 75 米）</p>
+   <p aria-live="polite" v-if="route">约 {{route.meters}} 米 · 步行 {{Math.ceil(route.meters/72)}} 分钟（按每分钟 72 米）</p>
    <p aria-live="polite" v-else-if="dest">{{from===dest?'请换一个起点':'未找到连通道路，暂无法规划'}}</p>
    <small v-if="route">仅计算附近道路节点之间的距离。起终点距对应地物约 {{geo.pois.find(v=>v.name===from)?.gap}} / {{geo.pois.find(v=>v.name===dest)?.gap}} 米。出入口与临时封路请以现场为准。</small>
+   <p v-if="route&&endpoint?.note&&endpoint.name!==focus" class="place-note">{{endpoint.note}}</p>
    <button v-if="dest" @click="dest=''">清除路线</button>
   </details>
  </template>
 </div>
 </template>
 <style scoped>
+.place-note{font-size:14px;line-height:1.6;padding:9px 12px;margin:8px 0;color:var(--ink);background:var(--el-fill-color-light);border-inline-start:3px solid var(--el-color-primary)}
 .geoview{font-size:14px;line-height:1.6}
 .space{display:block;width:100%;height:clamp(350px,48vh,620px);background:#e8eeef;border-radius:6px;overflow:hidden}
 .space g,summary{cursor:pointer}

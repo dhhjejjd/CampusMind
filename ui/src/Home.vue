@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlanPulse from './PlanPulse.vue'
 import TodoPanel from './TodoPanel.vue'
 const personalDesk=!sessionStorage.getItem('zx-grant')
 import RoleDesk from "./RoleDesk.vue"
@@ -26,6 +27,11 @@ function submitHome(){
  }
  const timeout=window.setTimeout(()=>finish(false),6500)
  window.dispatchEvent(new CustomEvent('zx-home-send',{detail:{text,clear:()=>finish(true),keep:()=>finish(false)}}))
+}
+function reviewSaved(){
+ if(sending.value||homeText.value.trim()){homeHint.value='请先处理输入框中的草稿。';return}
+ homeText.value='帮我重排已保存的计划'
+ submitHome()
 }
 function launch(){window.dispatchEvent(new Event('zx-open'))}
 const {versions}=art
@@ -230,6 +236,7 @@ function deskRoute(id: number) {
   </form>
   <button v-else class="home-ask"  @click="launch"><ChatDotRound style="width:22px"/>问小知 · {{s.role==='student'?'查行程、安排活动':'查询工作与待办'}}<span>开始对话 →</span></button>
   <p v-if="homeHint">{{homeHint}}</p>
+  <PlanPulse v-if="personalDesk&&s.role==='student'" :key="s.user" :now="now" @review="reviewSaved"/>
   <div :class="{ homegrid: !staff }">
     <section v-if="!staff" class="panel">
       <div class="panelhead">

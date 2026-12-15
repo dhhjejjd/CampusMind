@@ -2,7 +2,8 @@ export type XY=[number,number]
 export interface Geo{
  boundary:XY[];roads:[number,number,string][];points:Record<number,XY>
  buildings:[number,XY[],number][];green:XY[][]
- pois:{name:string,id:number,pos:XY,anchor:number|null,gap:number}[]
+ pois:{name:string,id:number,pos:XY,anchor:number|null,gap:number,note?:string}[]
+ track?:{outer:XY[];inner:XY[]}
 }
 export function walk(g:Geo,from:string,to:string,noStairs:boolean){
  const a=g.pois.find(p=>p.name===from)?.anchor,b=g.pois.find(p=>p.name===to)?.anchor
