@@ -204,11 +204,22 @@ final class Identity {
             change(c,"DELETE FROM login_sessions WHERE uid=?",target);
         }else if(op.equals("logout")){SessionRegistry.revoke(u.session);change(c,"DELETE FROM login_sessions WHERE digest=?",u.session);}
         else if(op.equals("logoutAll"))change(c,"DELETE FROM login_sessions WHERE uid=?",u.uid);
+        else if(op.equals("logoutOthers")){
+            allow(u.scope.isEmpty() && !u.session.isBlank());
+            var pw=rows(c,"SELECT pw FROM identities WHERE uid=? AND status='active' FOR UPDATE",u.uid);
+            allow(pw.size()==1 && matches(field(r,"current",128),pw.get(0).get("pw").toString()));
+            change(c,"DELETE FROM login_sessions WHERE uid=? AND digest<>?",u.uid,u.session);
+        }
         else if(op.equals("password")||op.equals("close")){
             if("close".equals(op))scheduleLock(c);
             var row=rows(c,"SELECT pw FROM identities WHERE uid=? FOR UPDATE",u.uid).get(0);allow(matches(field(r,"current",128),row.get("pw").toString()));
             change(c,"DELETE FROM campus_time_action WHERE subject_id=?",u.uid);
-            if(op.equals("password"))change(c,"UPDATE identities SET pw=? WHERE uid=?",hash(field(r,"password",128)),u.uid);
+            if(op.equals("password")){
+                String replacement=field(r,"password",128);
+                require(replacement.equals(r.getParameter("password").strip()) && replacement.equals(r.getParameter("password")),"密码首尾不能有空格");
+                require(!replacement.equals(field(r,"current",128)),"新密码不能与当前密码相同");
+                change(c,"UPDATE identities SET pw=? WHERE uid=?",hash(replacement),u.uid);
+            }
             else {
                 require(u.role.equals("student"),"管理账号须先完成交接");scheduleLock(c);
                 for(var t:rows(c,"SELECT event_id FROM tickets WHERE student=? AND state<>'in' ORDER BY event_id",u.uid)){

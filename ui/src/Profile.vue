@@ -156,7 +156,7 @@ onDeactivated(() => {
         <button @click="router.push('/events')"><CalendarDays/>活动中心</button>
         <button @click="router.push('/knowledge')"><BookOpen/>我的隐私库</button>
         <button @click="router.push('/chat')"><MessagesSquare/>活动助手</button>
-        <button v-if="!sessionGrant()" @click="router.push('/security')"><ShieldCheck/>账号安全</button>
+        <button v-if="!sessionGrant()" @click="router.push('/security')"><ShieldCheck/>账号安全 · 修改密码</button>
         <button @click="router.push('/map')"><MapPin/>校园地图</button>
       </nav>
       <details v-if="student" class="pref-fold"><summary>行程与推荐偏好 · {{prefs.paused?'已暂停':prefs.interest||'不限主题'}}</summary>
