@@ -1,5 +1,5 @@
 import { accepted,mandatory,overlaps,type Duty } from './planReview'
-import { journeys, type Distance, type Stop } from './journey'
+import { journeys, newDeparture, type Distance, type Stop } from './journey'
 import { walk, type Geo } from './geo'
 import { themes, topic } from './places'
 import type { EventRow } from './store'
@@ -53,7 +53,7 @@ export function explicit(text:string){
  }
 }
 const dayAt=(t:number)=>Math.floor((t+28800)/86400)
-function dayRange(key:string,now:number){
+export function dayRange(key:string,now:number){
  const today=dayAt(now),wd=(today+4)%7
  const first=key==='weekend'?(wd===0?0:6-wd):weekdays.includes(key)?(weekdays.indexOf(key)-wd+7)%7:
   key==='tomorrow'?1:key==='after'?2:0
@@ -61,13 +61,13 @@ function dayRange(key:string,now:number){
  const start=(today+first)*86400-28800
  return [start,start+count*86400]
 }
-export function meterLookup(g:Geo):Distance{
+export function meterLookup(g:Geo,avoidSteps=false):Distance{
  const cache=new Map<string,number|undefined>()
  return (a,b)=>{
   if(a===b)return 0
   const key=JSON.stringify([a,b])
   if(!cache.has(key)){
-   const path=walk(g,a,b,false)
+   const path=walk(g,a,b,avoidSteps)
    const ma=g.pois.find(x=>x.name===a),mb=g.pois.find(x=>x.name===b)
    const d=path&&ma&&mb?path.meters+ma.gap+mb.gap:undefined
    cache.set(key,d!=null&&Number.isFinite(d)&&d>=0?d:undefined)
@@ -105,9 +105,10 @@ export function candidates(events:EventRow[],tickets:{event_id:number,state:stri
    continue
   }
   if(t||Number(e.public_catalog)===0||e.starts<=now||e.starts<start||e.starts>=end)continue
+  const retained=preferred.includes(e.id)
   const hour=Math.floor((e.starts+28800)/3600)%24
-  if(filters.period&&filters.period!==(hour<12?'上午':hour<18?'下午':'晚上')){skip('时段不符');continue}
-  if(filters.theme&&!matches(e,filters.theme)||filters.avoid&&matches(e,filters.avoid)){skip('主题不符');continue}
+  if(!retained&&filters.period&&filters.period!==(hour<12?'上午':hour<18?'下午':'晚上')){skip('时段不符');continue}
+  if(!retained&&(filters.theme&&!matches(e,filters.theme)||filters.avoid&&matches(e,filters.avoid))){skip('主题不符');continue}
   if(excluded.includes(e.id)){skip('手动排除');continue}
   if(blocks.some(([a,b])=>e.starts<b&&e.ends>a)){skip('与忙碌时段冲突');continue}
   if(duties.some(d=>overlaps(d,e))){skip('与已接受岗位冲突');continue}
@@ -116,10 +117,16 @@ export function candidates(events:EventRow[],tickets:{event_id:number,state:stri
   if(e.capacity<=Number(e.booked)+Number(e.offered||0)){skip('无余位');continue}
   stops.push({...e,points:(preferred.includes(e.id)?20:0)+(interest&&matches(e,interest)?4:1)})
  }
- const result=journeys(stops,distance,filters.gap*60,locked)
+ const result=journeys(stops,distance,filters.gap*60,locked,3,new Set(preferred))
+ // Alternate suggestions must not sacrifice more retained activities just for variety.
+ if(preferred.length&&result.routes.length){
+  const kept=(r:typeof result.routes[number])=>r.rows.filter(x=>preferred.includes(x.id)).length
+  const floor=kept(result.routes[0])
+  result.routes=result.routes.filter(r=>kept(r)===floor)
+ }
  for(const reason of result.reasons.values())skip(reason)
  const options=stops.filter(e=>!e.fixed)
  const disconnected=options.length>1&&result.routes[0]?.count===1&&options.some((a,i)=>options.slice(i+1).some(b=>
-  a.place!==b.place&&(a.ends<=b.starts||b.ends<=a.starts)&&distance(a.place,b.place)==null))
+  a.place!==b.place&&(a.ends<=b.starts&&!newDeparture(a.ends,b.starts)||b.ends<=a.starts&&!newDeparture(b.ends,a.starts))&&distance(a.place,b.place)==null))
  return {...result,counts,conflicts,disconnected,fixed:stops.filter(x=>x.fixed).length}
 }

@@ -3,19 +3,25 @@ import {computed,ref,shallowRef,onActivated,onDeactivated,onMounted,onBeforeUnmo
 import {CalendarClock,RefreshCw,ChevronRight} from 'lucide-vue-next'
 import {useCampus} from './store'
 import {http} from './http'
-import {preferences} from './preferences'
 import {assess,type PlanSnapshot,type Duty} from './planReview'
-import {meterLookup} from './agentJourney'
 import {shanghai} from './places'
 import {useRoute} from 'vue-router'
 const s=useCampus(),route=useRoute()
 const props=defineProps<{now:number}>()
 const emit=defineEmits<{review:[]}>()
-const plan=shallowRef<PlanSnapshot>(),shifts=shallowRef<Duty[]>([]),distance=shallowRef<ReturnType<typeof meterLookup>>()
+const plan=shallowRef<PlanSnapshot>(),shifts=shallowRef<Duty[]>([])
 const busy=ref(false),error=ref(false),expanded=ref(false)
 const rows=computed(()=>{
- const pref=preferences(s.user)
- return plan.value&&s.synced?assess(plan.value,s.events,s.tickets,shifts.value,Math.max(props.now,(s.synced+performance.now())/1000),pref.paused?15:pref.gap,distance.value):[]
+ const snapshot=plan.value
+ if(!snapshot||!s.synced)return []
+ const now=Math.max(props.now,(s.synced+performance.now())/1000)
+ return assess(snapshot,s.events,s.tickets,shifts.value,now,snapshot.gap??15).map(row=>{
+  const server=snapshot.risks?.[row.old.id]
+  const stale=snapshot.liveVersions?.[row.old.id] !== (row.live?.phase==='live'?row.live.revision:0)
+  const reasons=stale||!server?['场次状态待重新同步']:server
+  if(row.live&&row.live.ends<=now)return {...row,reasons:['已结束']}
+  return {...row,reasons}
+ })
 })
 const flagged=computed(()=>rows.value.filter(x=>x.reasons.length))
 const first=computed(()=>flagged.value[0]??rows.value[0])
@@ -28,14 +34,12 @@ async function refresh(){
  const task=abort=new AbortController()
  busy.value=true
  try{
-  const {data}=await http.get<PlanSnapshot>('/compat/personal-plan',{signal:task.signal})
+  const {data}=await http.get<PlanSnapshot>('/compat/personal-plan?review=1',{signal:task.signal})
   if(id!==serial||s.user!==user)return
   if(data.saved.length){
-   const [r,g]=await Promise.all([http.get<Duty[]>('/compat/shifts',{signal:task.signal}),
-    distance.value?undefined:fetch('/assets/upc-geo.json',{signal:task.signal}).then(x=>{if(!x.ok)throw Error();return x.json()}),
+   const [r]=await Promise.all([http.get<Duty[]>('/compat/shifts',{signal:task.signal}),
     s.load(true)])
    if(id!==serial||s.user!==user)return
-   if(g)distance.value=meterLookup(g)
    shifts.value=r.data
   }
   if(plan.value?.revision!==data.revision)expanded.value=false
@@ -87,11 +91,11 @@ onBeforeUnmount(stop)
   </div>
   <div v-if="expanded&&!error" class="details">
    <div v-for="row in rows" :key="row.old.id">
-    <b>{{row.old.title}}</b>
+    <b>{{row.old.title}}{{plan?.lockedIds?.includes(row.old.id)?' · 已锁定':''}}</b>
     <span>{{shanghai(row.old.starts)}} · {{row.old.place}} · {{row.reasons.join('，')||row.note}}</span>
     <router-link v-if="row.live?.phase==='live'" :to="'/events?id='+row.old.id">核对详情</router-link>
    </div>
-   <small>与手机共用已保存的计划 · 第 {{plan?.revision}} 版 · {{rows.length}} 场。保存不会占座，报名情况以票夹为准。</small>
+   <small>转场缓冲 {{plan?.gap}} 分钟{{plan?.avoidSteps?' · 避开台阶':''}} · 第 {{plan?.revision}} 版 · {{rows.length}} 场。保存不会占座，报名情况以票夹为准。</small>
   </div>
  </section>
 </template>

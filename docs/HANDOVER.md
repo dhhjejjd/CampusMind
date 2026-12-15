@@ -10,6 +10,7 @@
 |[174](../android/Acceptance174.md)|沿用 Web 173-cloud，Android 0.3，versionCode 3。临时 H2 双 Tomcat 验证了部分动态票与候补，资料库只在第一节点联调|没有证明实体摄像头、系统通知、真实投屏或生产 MySQL 双机可用|
 |[175](AGENT175.md)|Web 175-cloud、Android 0.3。学生小知接入时空规划，构建时生成版本清单。新同学先看 [增量记录](../CHANGELOG.md)，再复跑对应验收|前批 PASS 不自动转为本批结果。未签发的标签、未跑过的 CI、未交接的硬件均不计通过|
 |[176](PLAN176.md)|Web 176-cloud、Android 0.4。已保存计划跨端接续，首页风险提示、小知重排和覆盖确认，平面和 3D 地图同步[校区核查](MAP176.md)|手机 JVM API 与真实浏览器已测，安卓实体设备、场馆入口最后一段和生产主从仍待复核|
+|[177](NEXT177.md)|Web 177-cloud 与 Android 0.5 共用行程风险和票夹规则，局部保留原始快照、锁定与避阶设置|旧客户端无完整快照。首次写会升级 payload，禁止新旧节点混跑|
 
 ~~~powershell
 git status --short --branch

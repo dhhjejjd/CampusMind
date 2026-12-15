@@ -18,7 +18,13 @@ final class PlanApi {
  Snapshot read()throws Exception{
   synchronized(api){
    verify();
-   return new Snapshot(this,api.get(PATH),api.get("/api/state"));
+   JSONObject plan;
+   try{plan=api.get(PATH+"?review=1");}
+   catch(Api.Rejected e){
+    if(e.status!=400&&e.status!=404)throw e;
+    plan=api.get(PATH);
+   }catch(IOException e){plan=api.get(PATH);}
+   return new Snapshot(this,plan,api.get("/api/state"));
   }
  }
  static final class Item {
@@ -26,7 +32,8 @@ final class PlanApi {
   final int id;
   final String ticket,status;
   final boolean changed,retainable;
-  final List<String> conflicts=new ArrayList<>();
+  final List<String> conflicts=new ArrayList<>(),risks=new ArrayList<>();
+  boolean reviewed,locked;
   Item(JSONObject saved,JSONObject current,String ticket,boolean eligible,long now)throws JSONException{
    original=saved;live=current;id=saved.getInt("id");this.ticket=ticket;
    changed=current==null||current.getInt("revision")!=saved.getInt("revision")||
@@ -55,12 +62,18 @@ final class PlanApi {
  static final class Snapshot {
   final PlanApi source;
   final long revision,now;
-  final boolean eligible;
+  final boolean eligible,preserve,avoidSteps;
+  final int gap;
+  final long reviewedAt;
+  boolean reviewComplete=true;
   final JSONObject state;
   final Map<Integer,Item> items=new LinkedHashMap<>();
   Snapshot(PlanApi source,JSONObject plan,JSONObject state)throws Exception{
    this.source=source;this.state=state;revision=plan.getLong("revision");now=state.getLong("updated")/1000;
-   eligible=plan.getBoolean("eligible");
+   eligible=plan.getBoolean("eligible");preserve=Boolean.TRUE.equals(plan.opt("preserve"));
+   gap=plan.optInt("gap",-1);avoidSteps=plan.optBoolean("avoidSteps");
+   reviewedAt=plan.optLong("reviewedAt");
+   JSONObject risks=plan.optJSONObject("risks"),versions=plan.optJSONObject("liveVersions");
    JSONArray saved=plan.getJSONArray("saved"),events=state.getJSONArray("events"),mine=state.getJSONArray("mine");
    if(revision<0||now<=0||saved.length()>20||(revision==0&&saved.length()>0))throw new IOException();
    Map<Integer,JSONObject> byId=new LinkedHashMap<>();
@@ -81,9 +94,29 @@ final class PlanApi {
    }
    for(int i=0;i<saved.length();i++){
     JSONObject row=saved.getJSONObject(i);int id=row.getInt("id");
-    if(id<=0||items.containsKey(id))throw new IOException();
+    if(id<=0||items.containsKey(id)||row.getInt("revision")<=0)throw new IOException();
     items.put(id,new Item(row,byId.get(id),tickets.getOrDefault(id,""),eligible,now));
    }
+   JSONArray locks=plan.optJSONArray("lockedIds");
+   for(int i=0;locks!=null&&i<locks.length();i++){
+    Item item=items.get(locks.getInt(i));
+    if(item!=null)item.locked=true;
+   }
+   // A plan review and the ticket snapshot are separate reads. Discard stale or incomplete results.
+   for(Item a:items.values()){
+    String key=Integer.toString(a.id);
+    JSONArray messages=risks==null?null:risks.optJSONArray(key);
+    int expected=a.live==null||!"live".equals(a.live.optString("phase"))?0:a.live.getInt("revision");
+    a.reviewed=messages!=null&&messages.length()<=100&&gap>=0&&gap<=120&&plan.opt("avoidSteps") instanceof Boolean&&
+      reviewedAt>0&&Math.abs(now-reviewedAt)<=60&&versions!=null&&versions.optInt(key,-1)==expected;
+    if(a.reviewed)for(int i=0;i<messages.length();i++){
+     Object m=messages.opt(i);
+     if(!(m instanceof String)||((String)m).trim().isEmpty()||((String)m).length()>1024){a.reviewed=false;break;}
+     a.risks.add((String)m);
+    }
+    if(!a.reviewed)reviewComplete=false;
+   }
+   if(!reviewComplete)for(Item a:items.values()){a.reviewed=false;a.risks.clear();}
    for(Item a:items.values()){
     if(a.live==null||!"live".equals(a.live.optString("phase"))||a.live.optLong("ends")<=now)continue;
     for(JSONObject b:byId.values()){
@@ -96,10 +129,7 @@ final class PlanApi {
   }
   String blocked(int id){
    if(!items.containsKey(id))return "请刷新后重新选择场次";
-   for(Item item:items.values())if(item.id!=id){
-    if(!eligible)return "暂无资格保留其他场次，请先在网页端核对计划。";
-    if(!item.retainable)return "其他场次已开始或不可用，请先处理该场次或在网页端重排。";
-   }
+   if(!preserve)return "当前服务无法保证其他场次的原始安排不变，请升级服务后再移除。";
    return "";
   }
  }
@@ -110,13 +140,19 @@ final class PlanApi {
    verify();
    StringJoiner ids=new StringJoiner(","),versions=new StringJoiner(",");
    for(Item item:seen.items.values())if(item.id!=id){
-    ids.add(Integer.toString(item.id));versions.add(Integer.toString(item.live.getInt("revision")));
+    ids.add(Integer.toString(item.id));versions.add(Integer.toString(item.original.getInt("revision")));
    }
    // A single compare-and-swap. Never retry a POST, even if its response was lost.
-   JSONObject receipt=api.post(PATH,"revision",Long.toString(seen.revision),"ids",ids.toString(),"versions",versions.toString());
+   JSONObject receipt=api.post(PATH,"preserve","1","revision",Long.toString(seen.revision),"ids",ids.toString(),"versions",versions.toString());
    Snapshot fresh=read();
    StringJoiner actual=new StringJoiner(",");
-   for(int remaining:fresh.items.keySet())actual.add(Integer.toString(remaining));
+   for(int remaining:fresh.items.keySet()){
+    actual.add(Integer.toString(remaining));
+    if(!seen.items.containsKey(remaining)||seen.items.get(remaining).locked!=fresh.items.get(remaining).locked)throw new Api.Rejected(409,"保留场次已变化");
+    JSONObject before=seen.items.get(remaining).original,after=fresh.items.get(remaining).original;
+    for(String key:new String[]{"title","place","starts","ends","revision","phase"})
+     if(!String.valueOf(before.get(key)).equals(String.valueOf(after.get(key))))throw new Api.Rejected(409,"保留场次已变化");
+   }
    if(receipt.getLong("revision")!=seen.revision+1||fresh.revision!=seen.revision+1||!ids.toString().equals(actual.toString()))
     throw new Api.Rejected(409,"计划已有新版");
    return fresh;

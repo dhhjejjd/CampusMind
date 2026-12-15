@@ -138,9 +138,15 @@ final class Identity {
         if(op.equals("prepareAction")){
             allow(u.role.equals("student"));int event=Integer.parseInt(field(r,"id",12));var e=event(c,event);
             String action=field(r,"action",12);require(Set.of("join","cancel","confirm").contains(action),"不支持的助手操作");
-            var mine=rows(c,"SELECT id,state FROM tickets WHERE student=? AND event_id=?",u.uid,event);
-            require("live".equals(e.get("phase"))&&(action.equals("join")?mine.isEmpty():!mine.isEmpty()),"场次或票据已变更");
-            long until=now()+120;return Map.of("code",timed(c,action,u.uid,event,number(e,"revision"),mine.isEmpty()?0:number(mine.get(0),"id"),until),"expires",until);
+            long until=now()+120;
+            if(!action.equals("join")){
+                var ticket=TicketActions.lock(c,u.uid,event,r,action.equals("confirm"));
+                until=Math.min(until,ticket.ends());
+                if(ticket.state().equals("offered"))until=Math.min(until,ticket.expires());
+                return Map.of("code",timed(c,action,u.uid,event,ticket.intentRevision(),ticket.ticketId(),until),"expires",until);
+            }
+            require("live".equals(e.get("phase"))&&rows(c,"SELECT id FROM tickets WHERE student=? AND event_id=?",u.uid,event).isEmpty(),"场次或票据已变更");
+            return Map.of("code",timed(c,action,u.uid,event,number(e,"revision"),0,until),"expires",until);
         }
         if(Set.of("issueInvite","issueReset","revokeLink").contains(op)){
             allow(u.role.equals("system"));String target=field(r,"user",32);

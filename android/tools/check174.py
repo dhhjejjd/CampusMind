@@ -7,7 +7,7 @@ tools=Path(os.environ.get("CAMPUS_ANDROID_TOOLS","D:/CampusMindTools"))
 app=Path('android/CampusMind.apk')
 runner=Path('android/CampusMind-check.apk')
 base=Path('work/mobile174')
-base.mkdir(parents=True,exist_ok=True)
+if '--apk-only' not in sys.argv:base.mkdir(parents=True,exist_ok=True)
 evidence=base/'rotations.log'
 def run(*args):
  out=sp.check_output(list(map(str,args)),timeout=90)
@@ -15,13 +15,13 @@ def run(*args):
 def check():
  with tempfile.TemporaryDirectory() as d:
   cp=os.pathsep.join(map(str,[d,tools/'json.jar',tools/'zxing.jar']))
-  files=['android/src/'+n+'.java' for n in ('Api','LibraryApi','QrCodec','TaskNotice','GateProtocol','PlanApi')]
-  tests=['QrTest','NoticeProbe','LibraryProbe','AttendanceProbe','PlanProbe']
+  files=['android/src/'+n+'.java' for n in ('Api','LibraryApi','QrCodec','TaskNotice','GateProtocol','PlanApi','TicketAction')]
+  tests=['QrTest','NoticeProbe','LibraryProbe','Mobile177Probe','AttendanceProbe','PlanProbe']
   run('javac','--release','17','-proc:none','-encoding','UTF-8','-d',d,'-cp',cp+os.pathsep+str(tools/'android.jar'),*files,*['android/tools/'+n+'.java' for n in tests])
-  for name in tests[:3]:run('java','-cp',cp,'app.campusmind.mobile.'+name)
+  for name in tests[:4]:run('java','-cp',cp,'app.campusmind.mobile.'+name)
  run('java','-cp',tools/'apksig.jar','android/tools/VerifyPair.java',app,runner)
  data=sp.check_output([str(tools/'aapt2.exe'),'dump','badging',str(app)]).decode('utf8','replace')
- assert "versionName='0.4'" in data and "versionCode='4'" in data and "minSdkVersion:'26'" in data and "targetSdkVersion:'34'" in data
+ assert "versionName='0.5'" in data and "versionCode='5'" in data and "minSdkVersion:'26'" in data and "targetSdkVersion:'34'" in data
  assert set(re.findall("uses-permission: name='android.permission.([^']+)'",data))=={'INTERNET','CAMERA','POST_NOTIFICATIONS'}
  for path in [app,runner]:
   with zipfile.ZipFile(path) as z:
@@ -30,7 +30,7 @@ def check():
    assert not re.search(rb'sk-[a-zA-Z0-9]{20,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY|[A-Z]:[/\\]Users[/\\]',dex)
    if path==app:
     assert 'assets/ZXing-LICENSE.txt' in z.namelist()
-    for name in ['Main','CameraScan','QrCodec','GateProtocol','EntryPass','TaskNotice','Library','LibraryApi','PlanApi','PlanPage']:
+    for name in ['Main','CameraScan','QrCodec','GateProtocol','EntryPass','TaskNotice','Library','LibraryApi','PlanApi','PlanPage','TicketAction']:
      assert ('Lapp/campusmind/mobile/'+name+';').encode() in dex
     assert b'Landroid/webkit/WebView;' not in dex
    else:assert b'Lapp/campusmind/mobile/check/Check;' in dex

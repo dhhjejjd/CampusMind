@@ -17,6 +17,7 @@ const reviewTask=ref<InstanceType<typeof ReviewTask>>()
 import WorkEvidence from './WorkEvidence.vue'
 import WorkQueue from './WorkQueue.vue'
 import Graph from './Graph.vue'
+import { localPatch } from './planPatch'
 import {assess,changes,type PlanSnapshot,type Duty,type SavedStop} from './planReview'
 import {initial,merge,explicit,manualBlock,days,meterLookup,wantsPlan,candidates,type Constraints,type BusySlot} from './agentJourney'
 import {shanghai,themes} from './places'
@@ -418,18 +419,22 @@ async function rememberPreference(input:string){
 const requestPlan=ref<Constraints>()
 const excluded=ref<number[]>([]),locked=ref<number[]>([]),busySlots=ref<BusySlot[]>([])
 const schedule=ref<HTMLElement>(),choice=ref(0),via=ref('')
-const distance=shallowRef<ReturnType<typeof meterLookup>>()
+const avoidSteps=ref(false)
+const network=shallowRef<import('./geo').Geo>()
+const distance=computed(()=>network.value?meterLookup(network.value,avoidSteps.value):undefined)
 async function roads(signal?:AbortSignal){
  if(distance.value)return distance.value
  const response=await fetch('/assets/upc-geo.json',{signal})
  if(!response.ok)throw Error('路网加载失败')
  const g=await response.json()
  if(!Array.isArray(g.pois)||!Array.isArray(g.roads)||!g.points)throw Error('路网数据不完整')
- return distance.value=meterLookup(g)
+ network.value=g
+ return distance.value!
 }
 const priorPlan=shallowRef<PlanSnapshot>()
 const duties=shallowRef<Duty[]>([])
-const comparison=computed(()=>priorPlan.value?changes(priorPlan.value.saved,picks.value):undefined)
+const patchPlan=computed(()=>localPatch(priorPlan.value,picks.value,s.events,s.tickets,at.value,requestPlan.value,excluded.value,locked.value))
+const comparison=computed(()=>priorPlan.value?changes(priorPlan.value.saved,patchPlan.value.rows):undefined)
 const priorIssues=computed(()=>priorPlan.value&&requestPlan.value?
  assess(priorPlan.value,s.events,s.tickets,duties.value,at.value,requestPlan.value.gap,distance.value).filter(row=>row.reasons.length):[])
 const solutions=computed(()=>requestPlan.value&&distance.value?
@@ -439,7 +444,7 @@ const pickedRoute=computed(()=>solutions.value?.routes[choice.value])
 const picks=computed(()=>pickedRoute.value?.rows.filter(x=>!x.fixed).map(x=>s.events.find(e=>e.id===x.id)!)??[])
 watch(()=>solutions.value?.routes.map(r=>r.rows.map(x=>x.id).join()).join('|'),()=>choice.value=0,{flush:'sync'})
 watch([tid,mode,focusId,()=>s.user],()=>{requestPlan.value=undefined})
-watch(()=>s.user,()=>{savedPlan.value=[];planVisible.value=false})
+watch(()=>s.user,()=>{avoidSteps.value=false;savedPlan.value=[];planVisible.value=false})
 watch(requestPlan,v=>{if(!v){priorPlan.value=undefined;duties.value=[];excluded.value=[];locked.value=[];busySlots.value=[];choice.value=0;via.value=''}},{flush:'sync'})
 function pinStop(id:number){
  locked.value=locked.value.includes(id)?locked.value.filter(x=>x!==id):[...locked.value,id]
@@ -451,7 +456,11 @@ function skipStop(id:number){
 const savingPlan=ref(false),savedPlan=ref<SavedStop[]>([]),planVisible=ref(false)
 async function personalPlan(write=false){
  if(savingPlan.value||s.role!=='student')return
- const user=s.user,thread=tid.value,base=priorPlan.value,items=picks.value.map(e=>({...e}))
+ const user=s.user,thread=tid.value,base=priorPlan.value,delta=patchPlan.value
+ const items=delta.rows.map(e=>({...e}))
+ const policy=()=>JSON.stringify([locked.value,avoidSteps.value,requestPlan.value,excluded.value,patchPlan.value.preserveIds])
+ const seenPolicy=policy()
+ if(write&&delta.error)return ElMessage.warning(delta.error)
  if(write&&!items.length)return
  savingPlan.value=true
  try{
@@ -459,6 +468,11 @@ async function personalPlan(write=false){
   const {data}=await http.get(url)
   if(user!==s.user||thread!==tid.value)return
   savedPlan.value=data.saved
+  if(write&&!data.preserve)return ElMessage.warning('服务尚未支持局部更新，已保留原计划')
+  if(write&&!base&&data.saved.length){
+   planVisible.value=true
+   return ElMessage.warning('已有个人计划，点击「检查并重排」后合并，当前计划未改变')
+  }
   if(write&&base&&data.revision!==base.revision){
    requestPlan.value=undefined
    planVisible.value=true
@@ -470,15 +484,15 @@ async function personalPlan(write=false){
    return
   }
   const titles=(a:SavedStop[])=>a.map(e=>e.title+' · '+shanghai(e.starts)+' · '+e.place).join('；')||'无'
-  const ok=await ElMessageBox.confirm('原计划：'+titles(data.saved)+'。新计划：'+titles(items)+'。将替换原计划，不会报名或占座。','核对个人计划',{confirmButtonText:'确认保存计划',cancelButtonText:'取消'}).catch(()=>false)
+  const ok=await ElMessageBox.confirm('将移出：'+titles(delta.removed)+'。变更与新增：'+titles(items.filter(row=>!data.saved.some((old:SavedStop)=>old.id===row.id&&old.revision===row.revision)))+'。共保留和安排 '+items.length+' 场，锁定 '+delta.lockedIds.length+' 场。'+(delta.preserveIds.length?'未参与本次计算的 '+delta.preserveIds.length+' 场保留原记录，仍需单独核对。':'')+'仅保存计划，不会报名或退票。','核对个人计划',{confirmButtonText:'确认保存计划',cancelButtonText:'取消'}).catch(()=>false)
   if(!ok||user!==s.user||thread!==tid.value)return
   const [,latestShifts]=await Promise.all([s.load(true),http.get<Duty[]>('/compat/shifts')])
   if(user!==s.user||thread!==tid.value)return
   duties.value=latestShifts.data
   syncClock()
   const fingerprint=(rows:typeof items)=>JSON.stringify(rows.map(x=>[x.id,x.revision,x.starts,x.ends,x.place]))
-  if(user!==s.user||thread!==tid.value||!s.synced||fingerprint(items)!==fingerprint(picks.value))return ElMessage.warning('建议已变化，请重新核对')
-  const result=await http.post(url,form({revision:data.revision,ids:items.map(e=>e.id).join(),versions:items.map(e=>e.revision).join()}))
+  if(user!==s.user||thread!==tid.value||!s.synced||policy()!==seenPolicy||fingerprint(items)!==fingerprint(patchPlan.value.rows))return ElMessage.warning('建议已变化，请重新核对')
+  const result=await http.post(url,form({revision:data.revision,preserveIds:delta.preserveIds.join(),lockedIds:delta.lockedIds.join(),avoidSteps:Number(avoidSteps.value),gap:requestPlan.value?.gap,ids:items.map(e=>e.id).join(),versions:items.map(e=>e.revision).join()}))
   if(user!==s.user)return
   const latest=await http.get(url)
   if(user!==s.user||thread!==tid.value)return
@@ -558,6 +572,11 @@ async function arrange(text:string,manual=false,revisit=false){
    requestPlan.value=undefined
    planVisible.value=false
    priorPlan.value=snapshot.data.saved.length?snapshot.data:undefined
+   if(priorPlan.value){
+    locked.value=[...snapshot.data.lockedIds??[]]
+    avoidSteps.value=!!snapshot.data.avoidSteps
+    next={...next,gap:snapshot.data.gap??next.gap}
+   }
   }
   duties.value=assignments.data
   if(slot&&!busySlots.value.some(b=>b.day===slot.day&&b.period===slot.period))busySlots.value.push(slot)
@@ -1233,6 +1252,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           <small>{{via}} · 校园系统核对余位与步行路线</small>
           <p>{{days[requestPlan.day]}} · {{requestPlan.period||'全天'}} · {{requestPlan.theme||'不限主题'}}{{requestPlan.avoid?'，排除'+requestPlan.avoid:''}} · 间隔 {{requestPlan.gap}} 分钟</p>
           <p v-if="!prefs.paused&&prefs.interest&&!requestPlan.theme">优先安排{{prefs.interest}}活动。</p>
+          <label><input type="checkbox" :disabled="busy||savingPlan" v-model="avoidSteps"> 避开已标注台阶</label>
+          <small v-if="avoidSteps">路径中断时不安排连续转场。入口及现场通行条件仍需核实。</small>
           <div class="plan-diff" v-if="priorPlan&&comparison">
             <strong>以已保存的第 {{priorPlan.revision}} 版为基础</strong>
             <p v-for="row in priorIssues" :key="row.old.id">{{row.old.title}} · {{row.reasons.join('，')}}</p>
@@ -1242,13 +1263,18 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
              <p v-if="comparison.added.length">新增 · {{comparison.added.map(e=>e.title).join('、')}}</p>
              <p v-if="comparison.removed.length">移出计划 · {{comparison.removed.map(e=>e.title).join('、')}}</p>
             </template>
-            <small>优先保留能衔接的原场次。最多选三场，范围外的安排不会自动保留。确认替换前，原计划和票据均不变。</small>
+            <small>保留能衔接的原场次，最多新增三场。日期范围外的安排保留原记录。确认前不修改计划。</small>
+          </div>
+          <p v-if="patchPlan.preserveIds.length">另有 {{patchPlan.preserveIds.length}} 场保留原记录，未计入本次建议，请核对票夹和变更。</p>
+          <p v-if="patchPlan.error" role="alert">{{patchPlan.error}}</p>
+          <div v-if="locked.length" class="consult-actions">
+            <el-button v-for="id in locked" :key="id" :disabled="savingPlan||busy" @click="pinStop(id)">解锁 · {{s.events.find(e=>e.id===id)?.title||priorPlan?.saved.find(e=>e.id===id)?.title||'场次 '+id}}</el-button>
           </div>
           <p v-if="solutions?.conflicts.length" role="alert">忙碌时段与已有票据冲突，请到票夹核对：{{solutions.conflicts.join('、')}}。未自动退票。</p>
           <p v-if="solutions?.disconnected">部分场馆之间缺少可核对的步行路线，已分开推荐。</p>
           <div class="route-options" v-if="solutions?.routes.length">
             <button v-for="(r,n) in solutions.routes" :key="n" :aria-pressed="n===choice" :disabled="busy" @click="choice=n">
-              <strong>方案 {{n+1}} · {{r.count}} 场</strong>
+              <strong>{{n===0?(priorPlan?'优先保留原安排':'首选行程'):'备选 '+n}} · {{r.count}} 场</strong>
               <span class="route-titles">{{r.rows.filter(x=>!x.fixed).map(x=>x.title).join(' → ')}}</span>
               <span>{{r.rows.length>1?'转场约 '+Math.ceil(r.walk/60)+' 分钟':'无需转场'}}</span>
             </button>
@@ -1273,7 +1299,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             <el-button v-if="picks.length" link @click="exportPlan">导出日历</el-button>
             <el-button link @click="personalPlan(false)">查看个人计划</el-button>
           </div>
-          <small>已避开接受的岗位时段。保存会替换个人计划，不报名、不占座。未接入教务课表。</small>
+          <small>已避开接受的岗位时段。仅在确认后更新个人计划，不报名、不占座。未接入教务课表。</small>
           <div class="consult-actions">
             <el-button v-for="(slot,i) in busySlots" :key="slot.day+slot.period" :disabled="busy" @click="busySlots.splice(i,1)">{{days[slot.day]}}{{slot.period}}忙碌 ×</el-button>
             <el-button v-if="locked.length" link :disabled="busy" @click="locked=[]">解除全部锁定</el-button>
@@ -1282,7 +1308,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           </div>
           <details class="route-note" :open="!picks.length"><summary>筛选说明与限制</summary>
             <p v-for="[label,count] in solutions?.counts" :key="label">{{label}} · {{count}} 场</p>
-            <p>按北京时间的开始时段筛选，最多新增三场。间隔为步行之外的缓冲。以每秒 1.2 米估算步行，入口或路径未核实时不拼接跨馆行程。已报名与有效预留作为固定日程，不替你取消。</p>
+            <p>按北京时间的开始时段筛选，最多新增三场。间隔为步行之外的缓冲。跨日相隔至少四小时按重新出发计算。以每秒 1.2 米估算步行，入口或路径未核实时不拼接跨馆行程。已报名与有效预留作为固定日程，不替你取消。</p>
           </details>
           <small>可以追问“改成下午”“间隔半小时”或“周五下午有课”。</small>
         </section>

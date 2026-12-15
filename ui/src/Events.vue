@@ -198,10 +198,34 @@ function state(e: EventRow) {
     )[t?.state] || phases[e.phase]
   )
 }
-async function manage(action: 'confirm' | 'cancel') {
-  const e = current.value,
-    t = mine.value
+type WalletAction = 'confirm' | 'cancel'
+type WalletTicket = {
+  ticket_id: number
+  state: string
+  expires: number
+  actionVersion?: number
+  revision?: number
+  canCancel?: boolean
+  canConfirm?: boolean
+  cancelReason?: string
+  confirmReason?: string
+}
+function blocked(action: WalletAction, e: EventRow, t: WalletTicket) {
+  if (t.actionVersion !== 1) return '票夹服务需更新，请刷新后再操作'
+  if (e.revision !== t.revision) return '活动信息已更新，请重新核对'
+  if (e.phase !== 'live' || now.value >= e.ends) return '活动已关闭'
+  if (t.state === 'offered' && now.value >= t.expires) return '邀请已过期，请刷新票夹'
+  if (action === 'confirm') return t.canConfirm === true ? '' : t.confirmReason || '暂不可确认'
+  return t.canCancel === true ? '' : t.cancelReason || '暂不可取消'
+}
+const cancelBlock = computed(() => current.value && mine.value ? blocked('cancel',current.value,mine.value) : '')
+const confirmBlock = computed(() => current.value && mine.value ? blocked('confirm',current.value,mine.value) : '')
+async function manage(action: WalletAction) {
+  const e = current.value, t: WalletTicket | undefined = mine.value
   if (!e || !t || busy.value) return
+  tick()
+  const reason = blocked(action,e,t)
+  if (reason) { ElMessage.warning(reason); await s.load(true); return }
   const label =
     action === 'confirm'
       ? '确认递补席位'
@@ -210,28 +234,29 @@ async function manage(action: 'confirm' | 'cancel') {
         : t.state === 'offered'
           ? '放弃席位'
           : '取消报名'
-  if (
-    !(await ElMessageBox.confirm(
-      label + '「' + e.title + '」？',
-      '票夹操作',
-    ).catch(() => false))
-  )
-    return
+  const consequence = action === 'confirm' ? '确认后将获得正式席位。'
+    : t.state === 'waiting' ? '退出后将失去当前排队顺位。'
+    : '席位可能立即递补给他人。' + (now.value >= e.deadline ? '报名已截止，取消后无法重新报名。' : '')
+  const request = { id:e.id, ticketId:t.ticket_id, actionVersion:t.actionVersion,
+    revision:t.revision, ticketState:t.state, expires:t.expires }
+  const owner = s.user
+  if (!(await ElMessageBox.confirm('「' + e.title + '」' + consequence, label + '？',
+    {confirmButtonText:label, cancelButtonText:'返回'}).catch(() => false))) return
   tick()
-  const latest=mine.value
-  if(!drawer.value||current.value?.id!==e.id||current.value.revision!==e.revision||
-     !latest||latest.ticket_id!==t.ticket_id||latest.state!==t.state||terminal(current.value)||
-     (latest.state==='offered'&&(latest.expires!==t.expires||latest.expires<=now.value))){
+  const latest = mine.value
+  if (busy.value || s.user !== owner || !drawer.value || current.value?.id !== request.id ||
+      current.value.revision !== request.revision || !latest || latest.ticket_id !== request.ticketId ||
+      latest.state !== request.ticketState || latest.expires !== request.expires ||
+      blocked(action,current.value,latest)) {
     ElMessage.warning('席位或场次已变化，请重新查看票夹')
     return
   }
   busy.value = true
   try {
-    await http.post('/api/' + action, form({ id: e.id, ticketId: t.ticket_id }))
+    await http.post('/api/' + action, form(request))
     ElMessage.success(label + '成功')
   } finally {
-    busy.value = false
-    await s.load(true)
+    try { await s.load(true) } finally { busy.value = false }
   }
 }
 const pocket=ref('all')
@@ -254,7 +279,7 @@ function selectPocket(key:string){
 const canAct=computed(()=>{
  const e=current.value,t=mine.value
  if(!e||terminal(e)||e.phase!=='live')return false
- return t?t.state!=='offered'||t.expires>now.value:available(e)
+ return t ? ['booked','in'].includes(t.state) || !cancelBlock.value || !confirmBlock.value : available(e)
 })
 const filtered = computed(() =>
   (wallet.value?(archive.value?archived.value:pocketRows.value.filter(e=>belongs(e,pocket.value))):s.catalog)
@@ -625,6 +650,8 @@ function calendar() {
         <template v-else>{{Number(current.register_at)>now?'开放报名 '+date(current.register_at!):'报名截止 '+date(current.deadline)}}（北京时间）
         <template v-if="mine?.state==='waiting'"> · 空出名额后按顺序递补</template></template>
       </p>
+      <p v-if="s.role==='student' && mine && !terminal(current) && mine.state!=='in' && cancelBlock &&
+        !(mine.state==='offered' && mine.expires<=now)" class="timing">{{cancelBlock}}</p>
       <p v-if="s.role === 'gate' && !current.can_checkin">本场签到已关闭</p>
       <section v-if="gate && current.can_checkin" class="gate-brief">
         <h3>{{current.place}} · {{current.entrance||'授权入口'}}</h3>
@@ -685,16 +712,16 @@ function calendar() {
       </div></template>
     <template #footer v-if="current&&(gate?(current.can_checkin&&current.phase==='live'&&now>=Number(current.gate_start)&&now<Number(current.gate_stop)):s.role!=='student'||canAct)">
       <div class="actions primary-ticket-actions"  :class="{checkpoint:s.role==='gate'}">
-        <template v-if="mine && current.phase === 'live' && current.ends > now">
+        <template v-if="s.role === 'student' && mine && current.phase === 'live' && current.ends > now">
           <el-button
-            v-if="mine.state === 'offered' && mine.expires > now"
+            v-if="mine.state === 'offered' && !confirmBlock"
             type="primary"
             :loading="busy"
             @click="manage('confirm')"
             >确认递补席位</el-button
           >
           <el-button
-            v-if="mine.state !== 'in' && !(mine.state==='offered' && mine.expires<=now)"
+            v-if="!cancelBlock"
             :loading="busy"
             @click="manage('cancel')"
             >{{

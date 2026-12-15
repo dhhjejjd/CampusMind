@@ -37,6 +37,7 @@ venv/
 .pytest_cache/
 .gradle/
 *.apk
+/android/dist[0-9]*/
 *.aab
 *.jar
 *.war

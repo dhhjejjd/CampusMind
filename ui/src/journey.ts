@@ -28,12 +28,17 @@ export function rank(a: Route, b: Route) {
       .localeCompare(b.rows.map((x) => x.id).join(','), 'en')
   )
 }
+// Reset after an overnight break, never at midnight alone.
+export function newDeparture(end:number,start:number) {
+  return start-end>=14400 && Math.floor((end+28800)/86400)!==Math.floor((start+28800)/86400)
+}
 export function journeys(
   input: Stop[],
   distance: Distance,
   gap: number,
   locked: number[] = [],
   k = 3,
+  existing: ReadonlySet<number> = new Set(),
 ) {
   if (
     !Number.isInteger(gap) ||
@@ -64,6 +69,9 @@ export function journeys(
     return fail('锁定场次已不在当前范围，请解除锁定')
   const must = (x: Stop) => x.fixed || locked.includes(x.id)
   const empty: Route = { rows: [], benefit: 0, meters: 0, walk: 0, count: 0 }
+  const allowance = Math.min(3,Math.max(0,20-existing.size))
+  // Group prefixes by new stops. Existing entries never spend a suggestion.
+  const used = new WeakMap<Route,number>([[empty,0]])
   let frontier = [empty]
   for (const e of list) {
     if (e.blocked) {
@@ -71,30 +79,34 @@ export function journeys(
       continue
     }
     const byLength: Route[][] = [[], [], [], []]
-    let reason = '时间冲突或已达三场上限'
+    let reason = '时间冲突或计划已达上限'
     for (const prev of frontier) {
       const count = prev.count + Number(!e.fixed)
-      if (count > 3) continue
+      const added = used.get(prev)! + Number(!e.fixed && !existing.has(e.id))
+      if (added > allowance) continue
       const last = prev.rows.at(-1)
       if (last && last.ends > e.starts) continue
+      const reset = last && newDeparture(last.ends,e.starts)
       const meters =
-        !last || last.place === e.place ? 0 : distance(last.place, e.place)
+        !last || reset || last.place === e.place ? 0 : distance(last.place, e.place)
       if (meters == null || !Number.isFinite(meters) || meters < 0) {
         reason = '缺少可核对的步行路线'
         continue
       }
       const walk = Math.ceil(meters / 1.2)
-      if (last && last.ends + walk + gap > e.starts) {
+      if (last && !reset && last.ends + walk + gap > e.starts) {
         reason = '步行和缓冲时间不足'
         continue
       }
-      byLength[count].push({
+      const nextRoute = {
         rows: [...prev.rows, e],
         count,
         benefit: prev.benefit + (e.fixed ? 0 : (e.points ?? 1)),
         meters: prev.meters + meters,
         walk: prev.walk + walk,
-      })
+      }
+      used.set(nextRoute,added)
+      byLength[added].push(nextRoute)
     }
     const next = byLength.flatMap((rows) => rows.sort(rank).slice(0, k))
     if (!next.length) {

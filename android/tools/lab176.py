@@ -38,7 +38,7 @@ def main():
    start(second,data/'secondary',['--second','--shared-h2-port',db])
    vault=data/'private-accounts.json'
    cp=os.pathsep.join(map(str,[data,tools/'json.jar']))
-   run(['javac','--release','17','-encoding','UTF-8','-cp',cp,'-d',data,'android/src/Api.java','android/src/PlanApi.java','android/tools/PlanProbe.java'])
+   run(['javac','--release','17','-encoding','UTF-8','-cp',cp,'-d',data,'android/src/Api.java','android/src/PlanApi.java','android/src/TicketAction.java','android/tools/PlanProbe.java'])
    run(['java','-cp',cp,'app.campusmind.mobile.PlanProbe',vault,first,second],env=env)
   finally:
    for p in reversed(children):

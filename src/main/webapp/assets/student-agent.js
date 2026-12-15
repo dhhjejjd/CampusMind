@@ -116,14 +116,15 @@ window.PersonalEventAgent={
     await this.find(q,tool,word,s)
    }catch(e){if(!this.closed)this.message=e.message||'读取失败，请重试。'}finally{this.busy=false}
  },
- allowed(op,e,s){if(!e)return false;const t=s.mine[e.id];return op==='join'?this.openFor(e)&&!t:op==='confirm'?t?.state==='offered'&&t.expires*1000>s.now:op==='cancel'?e.phase==='live'&&t&&t.state!=='in':op==='ticket'?t?.state==='booked':true},
+ allowed(op,e,s){if(!e)return false;const t=s.mine[e.id];return op==='join'?this.openFor(e)&&!t:op==='confirm'?t?.actionVersion===1&&t.canConfirm&&t.expires*1000>s.now&&e.ends*1000>s.now:op==='cancel'?t?.actionVersion===1&&t.canCancel&&e.ends*1000>s.now&&(t.state!=='offered'||t.expires*1000>s.now):op==='ticket'?t?.state==='booked':true},
  async prepare(op,e,s){if(!this.allowed(op,e,s)){this.message='该场次目前不满足办理条件，请重新查询。';return}this.selected=e.id;this.action='';if(op==='detail'){this.$emit('open',e.id);this.message='已打开活动详情。';return}if(op==='ticket'){this.$emit('journey',e.id);this.message='已定位到这次行程，可自行出示电子票。';return}
- const intent=await this.json('auth/prepareAction',{method:'POST',body:new URLSearchParams({id:e.id,action:op})});if(this.closed)return;
- this.pending={intent:intent.code,op,id:e.id,title:this.displayTitle(e.title),revision:e.revision,ticket:s.mine[e.id]?.ticket_id,place:e.place,starts:e.starts};this.message=op==='cancel'?'取消会释放席位或放弃候补顺位。':op==='join'?(this.free(e)?'将按实时名额提交报名。':'当前已满，提交后将加入候补。'):'确认后将占用预留席位。'},
+ const t=s.mine[e.id],snapshot=op==='join'?{}:{ticketId:t.ticket_id,ticketState:t.state,expires:t.expires,revision:t.revision,actionVersion:t.actionVersion};
+ const intent=await this.json('auth/prepareAction',{method:'POST',body:new URLSearchParams({id:e.id,action:op,...snapshot})});if(this.closed)return;
+ this.pending={intent:intent.code,snapshot,op,id:e.id,title:this.displayTitle(e.title),revision:e.revision,ticket:s.mine[e.id]?.ticket_id,place:e.place,starts:e.starts};this.message=op==='cancel'?'取消会释放席位或放弃候补顺位。':op==='join'?(this.free(e)?'将按实时名额提交报名。':'当前已满，提交后将加入候补。'):'确认后将占用预留席位。'},
  async choose(op,e){if(this.busy)return;this.busy=true;this.receipt=null;try{await this.discard();const s=await this.snapshot();await this.prepare(op,s.events.find(x=>x.id===e.id),s)}catch(x){this.message=x.message}finally{this.busy=false}},
  async execute(){if(!this.pending||this.busy)return;const a=this.pending;this.pending=null;this.busy=true;try{const s=await this.snapshot(),e=s.events.find(x=>x.id===a.id);if(!this.allowed(a.op,e,s)||e.revision!==a.revision||s.mine[a.id]?.ticket_id!==a.ticket){this.rows=[];this.prior=[];this.message=a.op==='join'&&(!e||!this.openFor(e))?'该场次当前未开放报名，本次未提交。':'场次或票据状态已变，本次未提交，请重新选择。';return}
  if(a.op==='join'){const result=await this.joinFlow(a.id,false,a.intent);if(result!=='done'){this.message=result||'请先处理日程冲突提示。';return}}
- else{await this.request(a.op+'?id='+a.id,{method:'POST',body:new URLSearchParams({intent:a.intent})});await this.refreshAll()}
+ else{await this.request(a.op+'?id='+a.id,{method:'POST',body:new URLSearchParams({intent:a.intent,...a.snapshot})});await this.refreshAll()}
  const t=(await this.snapshot()).mine[a.id];if(!t&&a.op!=='cancel'){this.message='已提交，暂未查到票据，请在我的行程核对。';return}this.message='「'+this.displayTitle(e.title)+'」'+(t?(this.states[t.state]||t.state):'已取消报名')+'。';this.receipt={id:e.id,booked:!!t,title:this.displayTitle(e.title),place:e.place,state:t?.state};this.rows=[];this.prior=[];
  }catch(e){this.message=e.message+'；可查询我的日程核对当前状态。'}finally{this.busy=false}}
  },

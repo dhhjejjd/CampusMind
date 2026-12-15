@@ -9,7 +9,7 @@ import WbDialog from './WorkbenchDialog.vue'
 export default {
 components:{WbDialog,CampusList},
  props:['auth','events','mine','visible','updated','displayTitle'],emits:['journey','detail'],
- data:()=>({editing:false,mode:0,saving:false,serial:0,clearPrompt:false,shifts:[],ready:false,error:'',message:'',revision:0,saved:[],eligible:false,date:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}),days:7,begin:'08:00',end:'22:00',duration:180,interest:'',exclude:'',place:'',wait:false,locked:[],skip:[],modes:['兴趣优先','场地优先','类型多样'],topics:Object.keys(studentTopics)}),
+ data:()=>({editing:false,mode:0,saving:false,serial:0,clearPrompt:false,risks:{},savedLocks:[],routeGap:15,avoidSteps:false,shifts:[],ready:false,error:'',message:'',revision:0,saved:[],eligible:false,date:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}),days:7,begin:'08:00',end:'22:00',duration:180,interest:'',exclude:'',place:'',wait:false,locked:[],skip:[],modes:['兴趣优先','场地优先','类型多样'],topics:Object.keys(studentTopics)}),
  beforeUnmount(){this.serial++},
  deactivated(){this.serial++},
  activated(){if(this.ready&&this.visible&&!this.saving)this.load(true)},
@@ -57,12 +57,12 @@ components:{WbDialog,CampusList},
  methods:{
   tags(e){return this.topics.filter(t=>studentTopics[t].some(k=>e.title.includes(k)))},
   free(e){return e.capacity-Number(e.booked||0)-Number(e.offered||0)},
-  async call(fields){return (await (fields?http.post('/compat/personal-plan',new URLSearchParams(fields)):http.get('/compat/personal-plan'))).data},
+  async call(fields){return (await (fields?http.post('/compat/personal-plan',new URLSearchParams(fields)):http.get('/compat/personal-plan?review=1'))).data},
   async load(background=false){const serial=++this.serial;try{let v=await this.call();const {data:shifts}=await http.get('/compat/shifts');if(serial!==this.serial)return;this.shifts=shifts;if(background&&this.ready&&(this.editing||this.clearPrompt)&&v.revision!==this.revision){
     this.error='另一设备已更新，请重新读取后再操作。';return
    }
    if(background&&this.ready&&(this.editing||this.clearPrompt))return;
-   this.error='';this.clearPrompt=false;if(!background){this.locked=[];this.skip=[];this.editing=!v.saved.length}Object.assign(this,{revision:v.revision,eligible:v.eligible,saved:v.saved,ready:true});if(!this.saved.length)this.editing=true}catch(e){if(serial===this.serial)this.error=e.message}},
+   this.error='';this.clearPrompt=false;if(!background){this.locked=[];this.skip=[];this.editing=!v.saved.length}Object.assign(this,{revision:v.revision,risks:v.risks||{},savedLocks:v.lockedIds||[],routeGap:v.gap??15,avoidSteps:!!v.avoidSteps,eligible:v.eligible,saved:v.saved,ready:true});if(!this.saved.length)this.editing=true}catch(e){if(serial===this.serial)this.error=e.message}},
 
  async save(items){
    if(this.saving||this.error||!this.visible)return
@@ -72,13 +72,18 @@ components:{WbDialog,CampusList},
    const rows=items.map(e=>({...e}))
    try{
     if(rows.length){
+     const dropped=this.saved.filter(o=>!rows.some(e=>e.id===o.id))
+     if(dropped.some(o=>this.savedLocks.includes(o.id))){this.error='已锁定的场次不能移除，请在小知重排中先解锁。';return}
+     const names=dropped.map(o=>o.title).join('、')
      const list=rows.map(e=>e.title+' · '+this.stamp(e.starts)+' · '+e.place).join('；')
-     const ok=await ElMessageBox.confirm(list+'。保存将同步到手机并替换现有计划，不会报名或退票。','核对个人计划',
+     const ok=await ElMessageBox.confirm(list+'。将移出：'+(names||'无')+'。保存将同步到手机并替换现有计划，不会报名或退票。','核对个人计划',
       {confirmButtonText:'确认保存计划',cancelButtonText:'取消'}).catch(()=>false)
      if(!ok||!this.visible||serial!==this.serial)return
     }
     const v=await this.call({revision,ids:rows.map(e=>e.id).join(','),versions:rows.map(e=>e.revision).join(',')})
     if(serial!==this.serial)return
+    this.risks={}
+    this.savedLocks=v.lockedIds||[]
     this.saved=v.saved
     this.revision=v.revision
     this.clearPrompt=false
@@ -86,6 +91,7 @@ components:{WbDialog,CampusList},
     this.message=rows.length?'计划已保存，可逐场查看报名条件。':'个人计划已清空。'
     this.error=''
     window.dispatchEvent(new Event('zx-plan-changed'))
+    await this.load(true)
    }catch(e){
     this.error=e.response?.status===409?'计划已有新版，未覆盖，请重新读取。':e.response?.data?.error||'保存结果待核对，请重新读取。'
    }finally{this.saving=false}
@@ -110,8 +116,8 @@ components:{WbDialog,CampusList},
 <template>
 <section class="panel student-plan"><header><div><h2>我的计划</h2><p>在这里比较想参加的活动，报名结果保存在“我的行程”。</p></div><button v-if="ready && saved.length" @click="editing=!editing;clearPrompt=false">{{editing?'返回已存计划':'重新安排'}}</button></header>
  <p role="alert" v-if="error">{{error}} <button @click="error='';load()">重新读取</button></p><p role="status" v-if="message">{{message}}</p><el-skeleton v-if="!ready && !error" :rows="3" animated aria-label="正在读取计划"></el-skeleton>
- <div v-if="ready && saved.length && !editing"><campus-list :rows="saved" :fields="['title','place']" facet="place" facet-label="活动场馆" v-if="saved.length" v-slot="{items}"><article v-for="e in items" :key="e.id" class="saved-plan"><small>{{status(e)}}</small><h3>{{displayTitle(e.title)}}</h3><template v-if="changed(e)"><p>保存时：{{stamp(e.starts)}}–{{stamp(e.ends)}} · {{e.place}}</p><p>最新：{{stamp(current(e).starts)}}–{{stamp(current(e).ends)}} · {{current(e).place}}</p></template><p v-else>{{stamp(e.starts)}} · {{e.place}}</p><button v-if="mine[e.id]" @click="$emit('journey',e.id)">查看这次行程</button><button v-if="current(e)?.phase==='live'" @click="$emit('detail',e.id)">{{changed(e)?'核对最新场次':'查看活动详情'}}</button></article></campus-list>
- <details><summary>日历与计划管理</summary><button :disabled="!saved.some(e=>current(e)?.phase==='live' && current(e).ends>updated/1000)" @click="ics">导出当前有效场次日历</button><button @click="clearPrompt=true">清空计划</button><div v-if="clearPrompt"><p>清空后已报名的行程仍保留。</p><button :disabled="saving||!!error" @click="save([])">确认清空</button><button @click="clearPrompt=false">保留计划</button></div></details></div>
+ <div v-if="ready && saved.length && !editing"><campus-list :rows="saved" :fields="['title','place']" facet="place" facet-label="活动场馆" v-if="saved.length" v-slot="{items}"><article v-for="e in items" :key="e.id" class="saved-plan"><small>{{status(e)}}{{savedLocks.includes(e.id)?' · 已锁定':''}}</small><p v-if="risks[e.id]?.length">{{risks[e.id].join('，')}}</p><h3>{{displayTitle(e.title)}}</h3><template v-if="changed(e)"><p>保存时：{{stamp(e.starts)}}–{{stamp(e.ends)}} · {{e.place}}</p><p>最新：{{stamp(current(e).starts)}}–{{stamp(current(e).ends)}} · {{current(e).place}}</p></template><p v-else>{{stamp(e.starts)}} · {{e.place}}</p><button v-if="mine[e.id]" @click="$emit('journey',e.id)">查看这次行程</button><button v-if="current(e)?.phase==='live'" @click="$emit('detail',e.id)">{{changed(e)?'核对最新场次':'查看活动详情'}}</button></article></campus-list>
+ <details><summary>日历与计划管理</summary><button :disabled="!saved.some(e=>current(e)?.phase==='live' && current(e).ends>updated/1000)" @click="ics">导出当前有效场次日历</button><button @click="clearPrompt=true">清空计划</button><div v-if="clearPrompt"><p>清空将移除所有计划和锁定。已报名的行程仍保留。</p><button :disabled="saving||!!error" @click="save([])">确认清空</button><button @click="clearPrompt=false">保留计划</button></div></details></div>
  <div v-if="ready && editing" class="plan-builder"><h3>安排空闲时间</h3> <label>起始日期 <input type="date" v-model="date"></label> <select aria-label="计划周期" v-model="days"><option :value="1">一天</option><option :value="7">一周</option></select>
  <label>每日空闲 <input type="time" v-model="begin"> 至 <input type="time" v-model="end"></label> <label>单场最长（分钟） <input type="number" min="1" v-model="duration"></label>
  <wb-dialog title="兴趣、场馆与候补偏好"><label>偏好主题 <select v-model="interest"><option value="">不限</option><option v-for="t in topics">{{t}}</option></select></label> <label>排除主题 <select v-model="exclude"><option value="">不限</option><option v-for="t in topics">{{t}}</option></select></label>

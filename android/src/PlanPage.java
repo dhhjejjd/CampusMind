@@ -49,15 +49,18 @@ final class PlanPage {
   a.text("计划仅用于安排时间，报名和电子票请到「日程」核对。",15,GRAY);
   a.button("刷新计划",this::open);a.button("返回",back);
   if(s.items.isEmpty()){a.text("暂无计划",20,INK);a.text("请在网页端保存个人计划，再回到这里刷新。",16,GRAY);return;}
+  if(s.reviewComplete)a.text("通勤与岗位核对 · "+a.stamp(s.reviewedAt)+"\n预留 "+s.gap+" 分钟"+(s.avoidSteps?" · 避开台阶":""),15,GRAY);
+  else a.text("通勤、岗位与改址风险未完整核对，当前仅比较场次和票据。请刷新或到网页端核实。",15,WARN);
   if(!s.eligible)a.text("当前没有报名资格，请核对个人状态。",16,WARN);
   int i=0;
   for(PlanApi.Item item:s.items.values()){
    JSONObject e=item.display();
-   a.text((++i)+"  "+e.optString("title"),20,INK);
+   a.text((++i)+"  "+e.optString("title")+(item.locked?" · 已锁定":""),20,INK);
    a.text(when(e),16,GRAY);
    a.text(item.status+(item.ticket.isEmpty()||item.status.equals(item.ticket)?"":" · "+item.ticket),16,BRAND);
    if(item.changed)a.text(item.live==null?"仅保留原安排，当前活动不可见":"场次已有更新，请核对详情",15,WARN);
-   if(!item.conflicts.isEmpty())a.text("时间冲突 · "+item.conflicts.get(0)+(item.conflicts.size()>1?" 等 "+item.conflicts.size()+" 场":""),15,WARN);
+   if(item.reviewed&&!item.risks.isEmpty())a.text(item.risks.get(0)+(item.risks.size()>1?" · 另有 "+(item.risks.size()-1)+" 项提醒":""),15,WARN);
+   else if(!item.conflicts.isEmpty())a.text("时间冲突 · "+item.conflicts.get(0)+(item.conflicts.size()>1?" 等 "+item.conflicts.size()+" 场":""),15,WARN);
    a.button("查看第 "+i+" 场详情",()->detail(s,item));
   }
  }
@@ -66,6 +69,9 @@ final class PlanPage {
   a.button("返回计划",()->list(s,""));a.button("重新核对全部场次",this::open);
   a.text(item.display().optString("title"),21,INK);
   a.text((item.live==null?"保存时的安排\n":"当前安排 · 北京时间\n")+when(item.display()),16,INK);
+  if(item.locked)a.text("已锁定 · 重新排程时保留，仍须核对交通和票据。",15,BRAND);
+  String move=TicketAction.moveNotice(s.state,item.display());
+  if(!move.isEmpty())a.text(move,16,WARN);
   a.text(item.status,17,BRAND);
   if(!item.ticket.isEmpty()&&!item.status.equals(item.ticket))a.text("票据记录 · "+item.ticket,16,GRAY);
   if(item.live!=null&&"live".equals(item.live.optString("phase"))&&item.live.optInt("public_catalog")==1){
@@ -74,8 +80,13 @@ final class PlanPage {
    a.text("报名截止  "+a.stamp(e.optLong("deadline"))+"\n余位 "+item.seats()+" / "+e.optInt("capacity")+"  ·  候补 "+e.optInt("waiting")+" 人",15,GRAY);
   }
   if(item.changed&&item.live!=null)a.text("场次已更新，原计划为\n"+item.original.optString("title")+"\n"+when(item.original),16,WARN);
-  for(String conflict:item.conflicts)a.text("时间冲突 · "+conflict,16,WARN);
-  a.text("仅核对计划与持票时间。移除计划不会退票、取消候补或报名。",15,GRAY);
+  if(!item.reviewed)a.text("通勤、岗位与改址风险未完整核对，请刷新后再判断。",15,WARN);
+  else {
+   a.text("行程核对 · 预留 "+s.gap+" 分钟"+(s.avoidSteps?" · 避开台阶":""),15,GRAY);
+   for(String risk:item.risks)a.text(risk,16,WARN);
+  }
+  if(item.risks.isEmpty())for(String conflict:item.conflicts)a.text("时间冲突 · "+conflict,16,WARN);
+  a.text("移除计划不会退票、取消候补、确认改址或报名。",15,GRAY);
   String blocked=s.blocked(item.id);
   if(!blocked.isEmpty()){a.text(blocked,16,WARN);return;}
   a.button("从计划中移除",()->confirm(s,item));
@@ -84,8 +95,8 @@ final class PlanPage {
   if(!active()||dialog!=null)return;
   StringBuilder msg=new StringBuilder(item.display().optString("title")).append("\n").append(when(item.display()))
    .append("\n\n仅从第 ").append(s.revision).append(" 版计划移除这一场，保留其余 ").append(s.items.size()-1).append(" 场。票据及候补不变。");
-  for(PlanApi.Item other:s.items.values())if(other!=item&&other.changed)
-   msg.append("\n\n同时更新已变更场次的安排\n").append(other.live.optString("title")).append("\n").append(when(other.live));
+  if(item.locked)msg.append("\n这场已锁定。确认将同时解除这一场的锁定。");
+  if(s.items.size()>1)msg.append("\n其余场次的原计划和锁定状态不变，改址提示仍保留。");
   dialog=new AlertDialog.Builder(a).setTitle("确认移除这一场？").setMessage(msg)
    .setNegativeButton("保留",null).setPositiveButton("确认移除",(d,which)->{
     if(active()&&dialog==d)a.job(()->{

@@ -1,8 +1,8 @@
 import type { EventRow } from './store'
-import type { Distance } from './journey'
+import { newDeparture, type Distance } from './journey'
 
 export type SavedStop = Pick<EventRow, 'id'|'title'|'place'|'starts'|'ends'|'revision'>
-export interface PlanSnapshot { revision:number; saved:SavedStop[]; eligible:boolean }
+export interface PlanSnapshot { revision:number; saved:SavedStop[]; eligible:boolean; gap?:number; avoidSteps?:boolean; preserve?:boolean; lockedIds?:number[]; risks?:Record<string,string[]>; liveVersions?:Record<string,number> }
 export type Duty = {stage:string; phase:string; starts:number; ends:number}
 export type Ticket = {event_id:number; state:string; expires?:number}
 export function accepted(shifts:Duty[]){
@@ -69,7 +69,7 @@ export function assess(plan:PlanSnapshot,events:EventRow[],tickets:Ticket[],shif
  for(let i=1;i<order.length;i++){
   const b=order[i],a=order[i-1]
   for(let j=0;j<i;j++)if(overlaps(order[j],b))warn(order[j],b,'时间冲突')
-  if(a.ends>b.starts)continue
+  if(a.ends>b.starts||newDeparture(a.ends,b.starts))continue
   const meters=a.place===b.place?0:distance?.(a.place,b.place)
   if(meters==null)warn(a,b,'跨馆路线待核实')
   else if(a.ends+Math.ceil(meters/1.2)+gap*60>b.starts)warn(a,b,'步行与缓冲不足（约需 '+Math.ceil((Math.ceil(meters/1.2)+gap*60)/60)+' 分钟，间隔 '+Math.floor((b.starts-a.ends)/60)+' 分钟）')

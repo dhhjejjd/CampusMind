@@ -80,18 +80,24 @@ final class Workflow {
       }
     }
     var e=event(c,id);String phase=e.get("phase").toString();boolean owner=who.equals(e.get("owner")),admin=Accounts.role(who).equals("admin");
-    expire(c,e);
-    if((op.equals("/cancel")||op.equals("/confirm"))&&r.getParameter("ticketId")!=null){
-      require(!rows(c,"SELECT id FROM tickets WHERE event_id=? AND student=? AND id=?",id,who,param(r,"ticketId",-1)).isEmpty(),"票据已变化，请刷新票夹");
+    TicketActions selection=null;
+    if(op.equals("/cancel")||op.equals("/confirm")){
+      allow(Accounts.role(who).equals("student"));
+      selection=TicketActions.lock(c,who,id,r,op.equals("/confirm"));
     }
+    expire(c,e);
     if(r.getParameter("intent")!=null){
         if(Set.of("/submit","/approve").contains(op)){
             var actor=Identity.identify(c,r);
             allow(actor.scope().isEmpty()&&actor.uid().equals(who)&&actor.role().equals(op.equals("/approve")?"admin":"club"));
             require(param(r,"revision",-1)==number(e,"revision")&&number(e,"deadline")>now(),"申请已变化或报名已截止，请重新核对");
         }
-        var mine=rows(c,"SELECT id FROM tickets WHERE event_id=? AND student=?",id,who);
-        Identity.consume(c,field(r,"intent",64),op.substring(1),who,id,number(e,"revision"),mine.isEmpty()?0:number(mine.get(0),"id"));
+        if(selection!=null) {
+          Identity.consume(c,field(r,"intent",64),op.substring(1),who,id,selection.intentRevision(),selection.ticketId());
+        } else {
+          var mine=rows(c,"SELECT id FROM tickets WHERE event_id=? AND student=?",id,who);
+          Identity.consume(c,field(r,"intent",64),op.substring(1),who,id,number(e,"revision"),mine.isEmpty()?0:number(mine.get(0),"id"));
+        }
     }
     switch(op){
       case "/submit","/approve","/reject","/withdraw","/end" -> {
@@ -134,14 +140,21 @@ final class Workflow {
         }
       }
       case "/cancel" -> {
-        allow(Accounts.role(who).equals("student"));require(phase.equals("live"),"活动已关闭");var mine=rows(c,"SELECT state FROM tickets WHERE event_id=? AND student=?",id,who);
-        require(mine.isEmpty()||!mine.get(0).get("state").equals("in"),"已签到");
         releaseMembership(c,id,who,false);
-        change(c,"DELETE FROM tickets WHERE event_id=? AND student=?",id,who);fill(c,e);
+        selection.check(false,now());
+        try(var p=query(c,"DELETE FROM tickets WHERE event_id=? AND student=? AND id=? AND state=? AND expires=?",
+            id,who,selection.ticketId(),selection.state(),selection.expires())){
+          require(p.executeUpdate()==1,"票据已变化，请刷新票夹");
+        }
+        fill(c,e);
       }
       case "/confirm" -> {
-        require(now()<number(e,"ends"),"活动已结束");
-        allow(Accounts.role(who).equals("student"));require(phase.equals("live"),"活动已关闭");try(var p=query(c,"UPDATE tickets SET state='booked',expires=0 WHERE event_id=? AND student=? AND state='offered' AND expires>?",id,who,now())){require(p.executeUpdate()==1,"邀请无效或已过期");}
+        long time=now();
+        selection.check(true,time);
+        try(var p=query(c,"UPDATE tickets SET state='booked',expires=0 WHERE event_id=? AND student=? AND id=? AND state='offered' AND expires=? AND expires>?",
+            id,who,selection.ticketId(),selection.expires(),time)){
+          require(p.executeUpdate()==1,"邀请无效或已过期");
+        }
       }
       case "/checkin" -> throw new IllegalArgumentException("请使用动态签到工作台");
       case "/seen","/read","/ack" -> {

@@ -50,6 +50,11 @@ public final class PlanProbe {
   web.post("/api/join","id",""+a);
   save(web,0,a,b,c);
   PlanApi.Snapshot initial=plan.read();
+  check(initial.preserve&&initial.reviewComplete);
+  check(!initial.items.get(b).risks.isEmpty());
+  JSONObject my=TicketAction.find(initial.state,"mine","event_id",a);
+  check(TicketAction.blocked(initial.items.get(a).live,my,initial.now,false).isEmpty());
+  System.out.println("PASS review, conflict, safe ticket protocol and preserve capability");
   check(initial.revision==1&&initial.items.size()==3&&initial.items.get(a).ticket.equals("已持票"));
   check(initial.items.get(b).conflicts.size()==1&&initial.items.get(b).conflicts.get(0).contains("已持票")&&initial.items.get(c).conflicts.isEmpty());
   check(initial.items.get(c).status.equals("报名开放"));
@@ -59,7 +64,7 @@ public final class PlanProbe {
   reject(()->plan.remove(initial,a),409);
   var fresh=plan.read();check(fresh.revision==2&&fresh.items.size()==3);
   System.out.println("PASS stale plan rejected with 409, other client changes retained");
-  var changed=plan.read();changed.items.get(b).live.put("revision",9999);
+  var changed=plan.read();changed.items.get(b).original.put("revision",9999);
   reject(()->plan.remove(changed,a),409);
   check(plan.read().revision==2);
   System.out.println("PASS wrong remaining event revision rejected with 409");
