@@ -68,7 +68,13 @@ final class VenueDirectory {
     }
     static Object preview(Connection c,HttpServletRequest req,int id,String who)throws SQLException{
         scheduleLock(c);var e=authorized(c,id,who);allow(who.equals(e.get("owner")));
-        return preview(c,id,who,e,venue(c,field(req,"venue",36)),text(req,"needs"));
+        var v=venue(c,field(req,"venue",36));
+        // A legacy preview has neither version. Never accept a partial simulation snapshot.
+        if(req.getParameter("revision")!=null || req.getParameter("venueVersion")!=null){
+            if(number(e,"revision")!=param(req,"revision",-1) || number(v,"version")!=param(req,"venueVersion",-1))
+                throw new VenueImpact.Changed();
+        }
+        return preview(c,id,who,e,v,text(req,"needs"));
     }
     static Map<String,Object> preview(Connection c,int id,String who,Map<String,Object> e,Map<String,Object> v,String needs)throws SQLException{
         var reasons=reasons(c,e,v,needs);

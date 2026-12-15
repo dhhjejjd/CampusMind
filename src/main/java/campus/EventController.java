@@ -46,6 +46,13 @@ class EventController {
     @GetMapping("/api/accounts")
     void accounts(HttpServletResponse res)throws Exception{output(res,List.of());}
 
+    @GetMapping("/api/venueImpact")
+    void venueImpact(HttpServletRequest req,HttpServletResponse res)throws Exception{
+        res.setHeader("Cache-Control","private, no-store");
+        Workflow.require(req.getParameter("id")!=null&&!req.getParameter("id").isBlank(),"请选择活动");
+        queries.venueImpact(id(req),Identity.active.get(),req,res);
+    }
+
     @GetMapping("/api/venueCompare")
     void venueCompare(HttpServletRequest req,HttpServletResponse res)throws Exception{
         queries.venueCompare(id(req),Identity.active.get(),req,res);
@@ -107,7 +114,10 @@ class EventController {
     void error(Exception ex,HttpServletRequest req,HttpServletResponse res)throws IOException{
         if(res.isCommitted())throw new IOException(ex);
         res.resetBuffer();
-        if(ex instanceof SecurityException){
+        if(ex instanceof VenueImpact.Changed){
+            res.setStatus(409);
+            output(res,Map.of("error","活动或场馆版本已更新，请重新模拟"));
+        }else if(ex instanceof SecurityException){
             res.setStatus(req.getHeader("Authorization")==null?401:403);
             output(res,Map.of("error","当前身份无此权限"));
         }else if(ex instanceof IllegalArgumentException){
@@ -121,6 +131,6 @@ class EventController {
         }
     }
     static void finish(HttpServletRequest req,HttpServletResponse res,String trace){
-        try{var u=Identity.active.get();String route=req.getRequestURI().substring(req.getContextPath().length()+4);if(req.getAttribute("audited")==null && ((req.getMethod().equals("POST") && (!route.startsWith("/auth/")||res.getStatus()>=400))||Set.of("/export","/venueRoster").contains(route))){try(var c=db("primary")){String resource=Objects.toString(req.getParameter("id"),"");if(!resource.matches("[0-9]{1,12}"))resource="";if(req.getAttribute("claimedUser")!=null)resource=req.getAttribute("claimedUser").toString();Identity.audit(c,req,u==null?Identity.PUBLIC:u,route,resource,res.getStatus()<400?"ok":"denied","HTTP "+res.getStatus()+(req.getAttribute("exportPurpose")==null?"":" purpose="+req.getAttribute("exportPurpose")));}}}catch(Exception ex){log.warn("audit unavailable trace={}",trace);}Identity.active.remove();
+        try{var u=Identity.active.get();String route=req.getRequestURI().substring(req.getContextPath().length()+4);if(req.getAttribute("audited")==null && ((req.getMethod().equals("POST") && (!route.startsWith("/auth/")||res.getStatus()>=400))||Set.of("/export","/venueRoster","/venueImpact").contains(route))){try(var c=db("primary")){String resource=Objects.toString(req.getParameter("id"),"");if(!resource.matches("[0-9]{1,12}"))resource="";if(req.getAttribute("claimedUser")!=null)resource=req.getAttribute("claimedUser").toString();Identity.audit(c,req,u==null?Identity.PUBLIC:u,route,resource,res.getStatus()<400?"ok":"denied","HTTP "+res.getStatus()+(req.getAttribute("exportPurpose")==null?"":" purpose="+req.getAttribute("exportPurpose")));}}}catch(Exception ex){log.warn("audit unavailable trace={}",trace);}Identity.active.remove();
     }
 }

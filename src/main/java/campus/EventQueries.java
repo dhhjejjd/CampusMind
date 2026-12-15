@@ -23,6 +23,15 @@ class EventQueries {
         this.db=new TransactionAwareDataSourceProxy(ds);
     }
 
+    public void venueImpact(int id,Identity.User principal,HttpServletRequest req,HttpServletResponse res)throws Exception{
+        try(var c=db.getConnection()){
+            var revision=Workflow.param(req,"revision",-1);
+            Workflow.require(revision>0,"请带上当前活动版本");
+            output(res,VenueImpact.compare(c,id,principal,revision,VenueDirectory.text(req,"needs"),
+                Workflow.now(),PlanReview.network(req.getServletContext())));
+        }
+    }
+
     public void venueCompare(int id,Identity.User principal,HttpServletRequest req,HttpServletResponse res)throws Exception{
         String who=principal.effective();
         try(var c=db.getConnection()){
