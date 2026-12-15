@@ -20,24 +20,78 @@ const pin=computed(()=>geo.value?.pois.find(x=>x.name===p.focus))
 const illustrated=ref(false)
 const floor=ref(0)
 const rows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus&&(!floor.value||Number(e.floor_no)===floor.value)))
-const bounds=computed(()=>{
- const pts=route.value?.path
- if(!pts)return pin.value?[pin.value.pos[0]-350,pin.value.pos[1]-350,700,700].join(' '):'0 0 1440 1560'
- const xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1])
- return [Math.min(...xs)-150,Math.min(...ys)-150,Math.max(...xs)-Math.min(...xs)+300,Math.max(...ys)-Math.min(...ys)+300].join(' ')
+const svg=ref<SVGSVGElement>()
+const size=ref([480,420]),zoom=ref(1),pan=ref<XY>([0,0])
+function reset(){zoom.value=1;pan.value=[0,0]}
+watch([route,pin,three],reset)
+watch(svg,(el,_,clean)=>{
+ if(!el)return
+ const observer=new ResizeObserver(([e])=>{
+  const {width,height}=e.contentRect
+  if(width&&height)size.value=[width,height]
+ })
+ observer.observe(el)
+ clean(()=>observer.disconnect())
 })
-// Displace only the caption, never the mapped feature or route anchor.
+const frame=computed(()=>{
+ const path=route.value?.path
+ const points:XY[]=path?.length?path:pin.value?[pin.value.pos]:[[0,0],[1440,1560]]
+ const box=([0,1] as const).map(i=>{
+  const n=points.map(v=>v[i])
+  return {mid:(Math.min(...n)+Math.max(...n))/2,span:Math.max(...n)-Math.min(...n)}
+ })
+ const extra=path?.length?300:pin.value?700:0
+ const unit=Math.max(...box.map((d,i)=>(d.span+extra)/size.value[i]))/zoom.value
+ const [w,h]=size.value.map(n=>n*unit)
+ return {unit,w,h,x:box[0].mid+pan.value[0]-w/2,y:box[1].mid+pan.value[1]-h/2}
+})
+const bounds=computed(()=>{const {x,y,w,h}=frame.value;return [x,y,w,h].join(' ')})
+function move(dx:number,dy:number){
+ const {x,y,w,h,unit}=frame.value
+ const clamp=(n:number,max:number)=>Math.min(Math.max(n,0),max)-n
+ const tx=x+w/2+dx*unit,ty=y+h/2+dy*unit
+ pan.value=[pan.value[0]+dx*unit+clamp(tx,1440),pan.value[1]+dy*unit+clamp(ty,1560)]
+}
+let drag:XY|undefined
+function start(e:PointerEvent){
+ if((e.target as Element).closest('[role=button]')||!e.isPrimary)return
+ svg.value?.setPointerCapture(e.pointerId)
+ drag=[e.clientX,e.clientY]
+}
+function slide(e:PointerEvent){
+ if(!drag||!e.isPrimary)return
+ move(drag[0]-e.clientX,drag[1]-e.clientY)
+ drag=[e.clientX,e.clientY]
+}
+const counts=computed(()=>{
+ const m=new Map<string,number>()
+ for(const e of p.events)m.set(e.place,(m.get(e.place)||0)+1)
+ return m
+})
+// Fit captions in screen pixels. Never move the underlying feature.
 const captions=computed(()=>{
- const taken:{x:number,y:number,w:number}[]=[]
- const offsets:XY[]=[[0,0],[0,-60],[0,60],[-72,0],[72,0],[0,-120],[0,120]]
- const scale=route.value ? .48 : pin.value ? .7 : 1
- return (geo.value?.pois??[]).map(v=>{
-  const w=(v.name.length>3?106:70)*scale
-  const [dx,dy]=offsets.find(([a,b])=>!taken.some(r=>
-    Math.abs(r.x-v.pos[0]-a)<r.w+w+4&&Math.abs(r.y-v.pos[1]-b)<56*scale+3
-  ))??offsets[0]
-  taken.push({x:v.pos[0]+dx,y:v.pos[1]+dy,w})
-  return {v,dx,dy,scale}
+ const {x,y,w,h,unit:scale}=frame.value
+ const taken:{x:number,y:number,width:number}[]=[]
+ const score=(name:string)=>name===p.focus?4:name===dest.value?3:counts.value.has(name)?2:1
+ const pois=[...(geo.value?.pois||[])].sort((a,b)=>score(b.name)-score(a.name))
+ return pois.flatMap(v=>{
+  const [a,b]=v.pos
+  if(a<x||a>x+w||b<y||b>y+h)return []
+  const width=Math.max(46,14*v.name.length+16)
+  const left=(x-a)/scale+width/2+3,right=(x+w-a)/scale-width/2-3
+  if(left>right)return []
+  for(const j of [0,-1,1,-2,2,-3,3]){
+   for(const i of [0,-1,1]){
+    const dx=Math.max(left,Math.min(right,i*(width+6)))
+    const dy=j*48-(route.value?24:0)
+    const px=a/scale+dx,py=b/scale+dy
+    if(py<y/scale+23||py>(y+h)/scale-23)continue
+    if(taken.some(r=>Math.abs(px-r.x)<(r.width+width)/2+4&&Math.abs(py-r.y)<46))continue
+    taken.push({x:px,y:py,width})
+    return [{v,dx:dx*scale,dy:dy*scale,width,scale}]
+   }
+  }
+  return []
  })
 })
 const line=(pts:XY[])=>'M'+pts.join('L')
@@ -73,7 +127,8 @@ onBeforeUnmount(()=>controller.abort())
  <p role="alert" v-if="fail">{{fail}}</p>
  <template v-if="geo">
   <div v-if="three" class="space" ref="host"></div>
-  <svg v-else :viewBox="bounds" class="space" aria-label="唐岛湾校区道路与建筑">
+  <svg v-else ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
+   @keydown.left.prevent="move(-48,0)" @keydown.right.prevent="move(48,0)" @keydown.up.prevent="move(0,-48)" @keydown.down.prevent="move(0,48)" :viewBox="bounds" class="space" aria-label="唐岛湾校区道路与建筑">
    <defs><pattern id="sea-ripple" width="90" height="65" patternUnits="userSpaceOnUse"><path d="M10 36 q10 10 20 0 t20 0" fill="none" stroke="#fff" stroke-opacity=".52" stroke-width="3"/></pattern></defs>
    <rect v-if="illustrated" x="-1200" y="-1200" width="4000" height="4000" fill="url(#sea-ripple)"/>
    <path :d="line(geo.boundary)" fill="#cbdcc7" stroke="#94b896" stroke-width="4"/>
@@ -86,12 +141,25 @@ onBeforeUnmount(()=>controller.abort())
    <path class="footprint" v-for="[id,pts] in geo.buildings" :key="id" :d="line(pts)" :fill="id===pin?.id?'#e68743':'#f7f2e8'" stroke="#adb3ac" stroke-width="3"/>
    <polyline v-if="route" :points="route.path.join(' ')" stroke="#404ac7" stroke-width="10" stroke-linecap="round" fill="none"/>
    <template v-if="route"><circle v-for="(pt,i) in [route.path[0],route.path.at(-1)!]" :key="'pin'+i" :cx="pt[0]" :cy="pt[1]" r="9" :fill="i?'#b34a25':'#203348'" stroke="white" stroke-width="3"/></template>
-   <g v-for="{v,dx,dy,scale} in captions" :key="v.name" :transform="'translate('+v.pos.join(' ')+')'" tabindex="0" role="button" :aria-label="v.name" @click="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
-    <line v-if="dx||dy" x1="0" y1="0" :x2="dx" :y2="dy" stroke="#203348" stroke-width="3"/>
-    <g :transform="'translate('+dx+','+(dy-(route?26:0))+') scale('+scale+')'"><rect :x="v.name.length>3?-106:-70" y="-28" :width="v.name.length>3?212:140" height="56" rx="12" :fill="v.name===focus?'#4448ad':'#203348'"/>
-    <text text-anchor="middle" y="12" fill="white" font-size="33">{{v.name}}</text></g>
+   <g v-for="{v,dx,dy,scale} in captions" :key="'lead'+v.name" :transform="'translate('+v.pos.join(' ')+')'" pointer-events="none">
+    <line :x2="dx" :y2="dy" stroke="#6486bd" :stroke-width="1.5*scale"/>
+    <circle :r="3*scale" fill="#345ad7"/>
+   </g>
+   <g v-for="{v,dx,dy,width,scale} in captions" :key="v.name" :transform="'translate('+(v.pos[0]+dx)+' '+(v.pos[1]+dy)+') scale('+scale+')'" tabindex="0" role="button" :aria-label="v.name" @click="emit('select',v.name)" @keydown.space.prevent="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
+    <rect :x="-width/2" y="-22" :width="width" height="44" fill="transparent"/>
+    <rect class="plate" :class="{chosen:v.name===focus}" :x="-width/2" y="-15" :width="width" height="30" rx="8" fill="#203348"/>
+    <text text-anchor="middle" y="5" fill="white" font-size="14">{{v.name}}</text>
    </g>
   </svg>
+  <div v-if="!three" class="tools">
+   <button aria-label="放大地图" :disabled="zoom>=4" @click="zoom=Math.min(4,zoom*1.5)">＋</button>
+   <button aria-label="缩小地图" :disabled="zoom<=0.5" @click="zoom=Math.max(0.5,zoom/1.5)">−</button>
+   <button @click="reset();dest='';emit('select','')">复位</button>
+   <select aria-label="定位到校园地点" :value="focus" @change="reset();dest='';emit('select',($event.target as HTMLSelectElement).value)">
+    <option value="">定位地点</option><option v-for="v in geo.pois" :key="v.name">{{v.name}}</option>
+   </select>
+  </div>
+  <small v-if="!three">可拖动或按方向键平移 · 圆点为地点，连线指向名称 · 红环为跑道<span v-if="route"> · 蓝线为步行参考路线</span></small><br/>
   <div v-if="illustrated&&!three" class="guide-note"><span class="shore-guide thinking"></span>点选地点查看活动。波纹为装饰，校外区域未绘制。</div>
   <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转':'上北下南'}}</small>
   <p v-if="pin?.note" class="place-note">{{pin.note}}</p>
@@ -133,6 +201,11 @@ onBeforeUnmount(()=>controller.abort())
 .illustrated .space{background:#aadaef}
 .illustrated .space>path:first-of-type{fill:#c6e3aa;stroke:#709e74}
 .illustrated .footprint{filter:drop-shadow(5px 7px 0 #aa9474);stroke:#bd9b73}
-.illustrated .space g rect{fill:#284c81;stroke:white;stroke-width:4}
+.illustrated .space g .plate{fill:#284c81;stroke:white;stroke-width:4}
 .guide-note{display:flex;align-items:center;margin-top:8px;gap:6px}
+svg.space{touch-action:none;user-select:none;cursor:grab}
+.space g .plate.chosen,.space g:focus .plate{fill:#315bd6;stroke:white;stroke-width:2}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.geoview button,.geoview select{min-height:44px;min-width:44px;max-width:100%;border-radius:9px}
+.tools button:disabled{opacity:.55}
 </style>

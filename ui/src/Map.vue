@@ -13,6 +13,7 @@ onDeactivated(()=>{active.value=false;clearInterval(timer)})
 const places=computed(()=>[...new Set(s.venues.map(v=>v.name).concat(s.catalog.map(e=>e.place)))].filter(Boolean))
 const events=computed(()=>s.catalog.filter(e=>e.phase==='live'&&e.ends>now.value).sort((a,b)=>a.starts-b.starts))
 const choices=computed(()=>places.value.filter(name=>name.includes(query.value.trim())||events.value.some(e=>e.place===name&&e.title.includes(query.value.trim()))))
+const counts=computed(()=>events.value.reduce((m,e)=>m.set(e.place,(m.get(e.place)||0)+1),new Map<string,number>()))
 const selected=computed(()=>s.venues.find(v=>v.name===focus.value))
 function select(place:string){
  focus.value=place
@@ -31,7 +32,7 @@ async function plan(){
   <el-input v-model="query" @input="focus && select('')" clearable placeholder="搜索场馆或近期活动"/>
   <nav aria-label="选择场馆">
    <button v-for="place in choices" :key="place" :aria-pressed="focus===place" @click="select(place)">
-    <b>{{place}}</b><small>{{events.filter(e=>e.place===place).length}} 场</small>
+    <b>{{place}}</b><small v-if="counts.has(place)">{{counts.get(place)}} 场</small>
    </button>
   </nav>
   <p v-if="!choices.length">没有匹配的场馆或近期活动。</p>
@@ -59,7 +60,7 @@ aside,section{padding:18px;background:var(--surface);border:1px solid var(--line
 aside{max-height:78dvh;overflow:auto}
 nav{margin:16px 0}
 button,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
-button{padding:12px;border:0;width:100%;border-radius:9px;background:transparent;text-align:left;color:inherit;cursor:pointer}
+button{min-height:44px;padding:12px;border:0;width:100%;border-radius:9px;background:transparent;text-align:left;color:inherit;cursor:pointer}
 button:hover,button[aria-pressed=true]{background:var(--soft);color:var(--el-color-primary)}
 .event{display:grid;border-top:1px solid var(--line)}
 small{font-size:13px;color:var(--muted)}
