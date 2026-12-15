@@ -2,7 +2,7 @@
 import {computed,ref,watch} from 'vue'
 import type {EventRow} from './store'
 import {
-  accepting, campusInput, campusSeconds, defaultWindow, roundRange, roundTime,
+  accepting, campusInput, campusSeconds, defaultWindow, roundRange, roundRequestId, roundTime,
   type RoundDraft, type RoundStatus
 } from './rounds'
 
@@ -61,7 +61,7 @@ function confirm(){
   const draft={eventId,revision,snapshot,desks,extra,devices:[...picked.value].sort(),split:split.value,replyUntil:replyUntil.value}
   const signature=JSON.stringify(draft)
   if(signature!==previous){
-    requestId=crypto.randomUUID()
+    requestId=roundRequestId()
     previous=signature
   }
   emit('invite',{...draft,action:'invite',requestId})
@@ -102,6 +102,8 @@ function confirm(){
         <span>首轮 · {{roundRange(event.starts,split)}}</span>
         <span>第二轮 · {{roundRange(split,event.ends)}}</span>
         <span>工位 · {{[...picked].sort().join('、')}}</span>
+        <span v-if="event.gate_start&&event.gate_stop">原签到时段 · {{roundRange(event.gate_start,event.gate_stop)}}</span>
+        <b v-if="event.gate_stop&&event.gate_stop<=split">第二轮开始时签到已截止，请提醒参加第二轮的同学提前签到。</b>
         <span>答复截止 · {{roundTime(replyUntil)}}（北京时间）</span>
         <span>将向 {{preview.movedPeople}} 人发送站内通知，请他们在活动详情中分别答复。所有人同意后，仍需你在截止前确认。原票和签到时间不变。</span>
       </div>

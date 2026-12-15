@@ -166,3 +166,14 @@ CREATE TABLE IF NOT EXISTS round_member (
  PRIMARY KEY(plan_id,uid), UNIQUE(plan_id,ticket_id),
  FOREIGN KEY(plan_id) REFERENCES round_plan(plan_id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS round_confirmation (
+ plan_id CHAR(36) PRIMARY KEY, roster_hash CHAR(64) NOT NULL,
+ confirmed_at BIGINT NOT NULL, receipt_count INT NOT NULL,
+ FOREIGN KEY(plan_id) REFERENCES round_plan(plan_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS round_receipt (
+ plan_id CHAR(36) NOT NULL, ticket_id BIGINT NOT NULL,
+ receipt_id CHAR(36) NOT NULL UNIQUE, device_key VARCHAR(64) NOT NULL,
+ PRIMARY KEY(plan_id,ticket_id),
+ FOREIGN KEY(plan_id,ticket_id) REFERENCES round_member(plan_id,ticket_id) ON DELETE CASCADE
+);

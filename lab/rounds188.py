@@ -79,11 +79,11 @@ class Campus:
 class Event:
     """Two real pairs in booking order. Only the second pair should receive an invitation."""
 
-    def __init__(self, site, day, second=SECOND):
+    def __init__(self, site, day, second=SECOND, capacity=4):
         self.site, self.students = site, FIRST + second
         self.start = (site.now // 60) * 60 + day * 86400
         self.end = self.start + 3600
-        draft = {"title": f"数据库实践课 · 第 {day - 20} 场", "place": "文理楼", "capacity": 4,
+        draft = {"title": f"数据库实践课 · 第 {day - 20} 场", "place": "文理楼", "capacity": capacity,
                  "starts": self.start, "ends": self.end, "deadline": self.start - 3600}
         self.id = site.call("club", "/api/create", draft)["id"]
         self.path = f"/api/v2/events/{self.id}"
@@ -202,7 +202,7 @@ def check_consent(site):
         require(private["stage"] == "pending" and private["choice"] == "pending" and private["round"] == 2
                 and private["planId"] == host["planId"], "own ballot")
         require(set(private) <= {"eventId", "stage", "now", "choice", "round", "planId", "split",
-                                 "replyUntil", "starts", "ends"}, "unexpected participant details")
+                                 "replyUntil", "starts", "ends", "checkinStart", "checkinStop"}, "unexpected participant details")
     leader, partner = SECOND
     event.vote("club", host, expected=403)
     event.send(leader, {"eventId": event.id, "action": "agree", "planId": host["planId"], "uid": partner}, 400)

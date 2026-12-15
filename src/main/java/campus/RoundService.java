@@ -60,6 +60,7 @@ class RoundService {
     static String phase(Connection c,Map<String,Object> e,Map<String,Object> plan,long time) throws Exception {
         if(plan==null) return "none";
         String stage=plan.get("stage").toString();
+        if("confirmed".equals(stage)) return RoundConfirmation.current(c,e,plan,time)?"confirmed":"stale";
         if(!OPEN.contains(stage)) return stage;
         if(time>=number(plan,"reply_until")) return "expired";
         if(!e.get("owner").equals(plan.get("host_uid"))) return "stale";
@@ -96,12 +97,26 @@ class RoundService {
             data.put("extra",plan.get("extra"));
             data.put("deviceKeys",keys(plan));
         } else {
-            var mine=rows(c,"SELECT reply,round_no FROM round_member WHERE plan_id=? AND uid=? AND round_no=2",pid,user.uid());
+            var mine=rows(c,"""
+                SELECT m.reply,m.round_no FROM round_member m
+                JOIN tickets t ON t.id=m.ticket_id AND t.event_id=? AND t.student=m.uid AND t.state IN ('booked','in')
+                WHERE m.plan_id=? AND m.uid=? AND (m.round_no=2 OR EXISTS(
+                    SELECT 1 FROM round_confirmation rc WHERE rc.plan_id=m.plan_id))
+                """,e.get("id"),pid,user.uid());
             if(mine.isEmpty()) return data;
             data.put("choice",mine.get(0).get("reply"));
             data.put("round",mine.get(0).get("round_no"));
         }
-        data.put("stage",phase(c,e,plan,time));
+        String state=phase(c,e,plan,time);
+        data.put("stage",state);
+        var rule=Attendance.rule(c,e);
+        data.put("checkinStart",rule.start());
+        data.put("checkinStop",rule.stop());
+        if("confirmed".equals(state)) RoundConfirmation.project(c,user,plan,data);
+        if("ready".equals(state) && host(user)) {
+            String issue=RoundConfirmation.issue(c,e,rule,time);
+            if(!issue.isEmpty()) data.put("confirmIssue",issue);
+        }
         data.put("planId",pid);
         data.put("starts",plan.get("starts"));
         data.put("ends",plan.get("ends"));
@@ -137,15 +152,17 @@ class RoundService {
                 String digest=Identity.sha(json.writeValueAsString(cmd.invite()));
                 if(!cached.isEmpty()) {
                     var prior=cached.get(0);
+                    check(plan!=null && plan.get("plan_id").equals(prior.get("plan_id")),"已有更新的征询，请刷新");
                     check(user.uid().equals(prior.get("host_uid")) && digest.equals(prior.get("request_hash")),"请重新核对征询内容");
                     return display(c,e,user,prior,time);
                 }
                 invite(c,e,plan,user,cmd.invite(),digest,time);
                 changed=true;
             } else {
-                allow(host(user)=="withdraw".equals(cmd.action()));
+                allow(host(user)==Set.of("withdraw","confirm").contains(cmd.action()));
                 check(plan!=null && cmd.planId().equals(plan.get("plan_id")),"征询已更新，请刷新");
-                changed=answer(c,e,plan,user,cmd,time);
+                changed="confirm".equals(cmd.action()) ? RoundConfirmation.confirm(c,e,plan,user,cmd,time)
+                        : answer(c,e,plan,user,cmd,time);
             }
             plan=latest(c,id,false);
             if(changed) {
@@ -223,6 +240,7 @@ class RoundService {
         }
         var mine=rows(c,"SELECT reply FROM round_member WHERE plan_id=? AND uid=? AND round_no=2 FOR UPDATE",cmd.planId(),user.uid());
         allow(mine.size()==1);
+        check(!"confirmed".equals(plan.get("stage")),"分轮已经确认，无法更改答复");
         if(cmd.action().equals(mine.get(0).get("reply"))) return false;
         check(OPEN.contains(phase(c,e,plan,time)) && now()<number(plan,"reply_until"),"征询已结束或条件已变化，请刷新查看");
         change(c,"UPDATE round_member SET reply=?,replied_at=? WHERE plan_id=? AND uid=?",cmd.action(),time,cmd.planId(),user.uid());

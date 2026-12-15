@@ -1,6 +1,6 @@
 // Only temporary, synthetic accounts provisioned by rounds188.py.
 const {chromium}=require('playwright-core'), fs=require('node:fs'), assert=require('node:assert/strict')
-async function main(){
+async function main(afterReady){
  const port=Number(process.env.CAMPUS_FIXTURE_PORT),vault=process.env.CAMPUS_UI_ACCOUNTS
  assert.ok(port>1024&&port<65536&&![18080,18081,18082,18088,18880].includes(port))
  assert.match(vault,/[/\\]cm175-[\w-]+[/\\]private-accounts\.json$/)
@@ -68,6 +68,11 @@ async function main(){
    await shot(host,'ready')
    await click(leader,'刷新进度')
    await expect(leader,'全员已同意')
+   if(afterReady){
+     await afterReady({host,leader,member,open,expect,click,shot,status})
+     assert.deepEqual(errors,[])
+     return
+   }
    await click(leader,'撤回同意')
    await click(leader,'确认撤回同意')
    await expect(leader,'你已拒绝')
@@ -82,4 +87,5 @@ async function main(){
    throw e
  }finally{await b.close()}
 }
-main().catch(e=>{console.error(e);process.exitCode=1})
+module.exports=main
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})

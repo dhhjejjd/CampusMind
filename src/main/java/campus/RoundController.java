@@ -64,10 +64,10 @@ record RoundCommand(int eventId,String action,String planId,long version,Invite 
             return new RoundCommand(id,action,null,0,new Invite(uuid(n,"requestId"),positive(n,"revision",Long.MAX_VALUE),
                     snapshot,desks,extra,List.copyOf(keys),positive(n,"split",Long.MAX_VALUE),positive(n,"replyUntil",Long.MAX_VALUE)));
         }
-        boolean withdraw="withdraw".equals(action);
-        require((withdraw || "agree".equals(action) || "decline".equals(action))
-                && n.size()==(withdraw?4:3),"操作有误");
-        return new RoundCommand(id,action,uuid(n,"planId"),withdraw?positive(n,"version",Long.MAX_VALUE):0,null);
+        boolean hostAction="withdraw".equals(action) || "confirm".equals(action);
+        require((hostAction || "agree".equals(action) || "decline".equals(action))
+                && n.size()==(hostAction?4:3),"操作有误");
+        return new RoundCommand(id,action,uuid(n,"planId"),hostAction?positive(n,"version",Long.MAX_VALUE):0,null);
     }
 
     private static long positive(JsonNode n,String field,long max) {

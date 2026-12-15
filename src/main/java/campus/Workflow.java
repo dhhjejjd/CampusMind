@@ -137,6 +137,8 @@ final class Workflow {
           boolean available=occupied(c,id)<number(e,"capacity");
           require(available||!Boolean.TRUE.equals(r.getAttribute("studentChatFormalSeat")),"正式席位已满");
           change(c,"INSERT INTO tickets(event_id,student,state,token) VALUES(?,?,?,?)",id,who,available?"booked":"waiting",UUID.randomUUID().toString());
+          // Only a genuinely new confirmed seat invalidates the issued round, even if later cancelled.
+          if(available)change(c,"UPDATE round_plan SET stage='stale',updated_at=?,version_no=version_no+1 WHERE event_id=? AND stage='confirmed'",now(),id);
         }
       }
       case "/cancel" -> {
