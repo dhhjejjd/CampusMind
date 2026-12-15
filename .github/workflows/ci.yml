@@ -77,7 +77,7 @@ jobs:
           python -m unittest discover -s ai-service -v
           mkdir -m 700 .private
           python lab/create_env.py .private/compose.env
-          docker compose --env-file .private/compose.env --profile ai --profile ops config --quiet
+          docker compose --env-file .private/compose.env --profile ai --profile ops config --format json | python -B lab/readiness218.py
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil

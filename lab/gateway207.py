@@ -17,6 +17,11 @@ ERRORS = {
     "connection refused": "upstream-down",
     "upstream timed out": "upstream-timeout",
     "cannot allocate memory": "memory",
+    "poolinitializationexception": "database-pool",
+    "communications link failure": "database-connection",
+    "access denied for user": "database-login",
+    "classnotfoundexception": "missing-class",
+    "noclassdeffounderror": "missing-dependency",
     "pull access denied": "image-access",
 }
 
@@ -39,7 +44,7 @@ def capture(args, cwd):
 
 def diagnose():
     base = ["docker", "compose", "--env-file", ".private/compose.env", "-p", "zhixing_campus"]
-    for service in ("gateway", "frontend", "web1", "web2"):
+    for service in ("gateway", "frontend", "web1", "web2", "eligibility", "primary"):
         info = capture([*base, "ps", "-a", "-q", service], ROOT)
         state = "unavailable"
         if re.fullmatch("[a-f0-9]{12,64}", info.stdout.strip()):

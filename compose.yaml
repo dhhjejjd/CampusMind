@@ -23,7 +23,7 @@ x-app: &app
     replica-init: {condition: service_completed_successfully}
     mq: {condition: service_healthy}
     cache: {condition: service_started}
-    eligibility: {condition: service_started}
+    eligibility: {condition: service_healthy}
     redis: {condition: service_healthy}
 services:
   web1:
@@ -35,7 +35,13 @@ services:
   eligibility:
     build: .
     mem_limit: 384m
-    healthcheck: {test: ["CMD","bash","-c","true >/dev/tcp/127.0.0.1/1099"], interval: 15s, timeout: 4s, retries: 8}
+    depends_on: {primary: {condition: service_healthy}}
+    restart: on-failure:3
+    healthcheck:
+      test: ["CMD","bash","-c","true >/dev/tcp/127.0.0.1/1099 && true >/dev/tcp/127.0.0.1/1100"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
     environment: {CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"}
     volumes: ["./src/main/resources/demo-accounts.tsv:/etc/campus/demo-accounts.tsv:ro"]
     command: ["java","-cp","/usr/local/tomcat/webapps/ROOT/WEB-INF/classes:/usr/local/tomcat/webapps/ROOT/WEB-INF/lib/*","campus.Eligibility"]
