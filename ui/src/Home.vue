@@ -236,12 +236,11 @@ function deskRoute(id: number) {
     </div>
   </section>
 
-  <form class="home-ask" v-if="s.role==='student'" @submit.prevent="submitHome">
-   <ChatDotRound style="width:22px"/><input v-model="homeText" maxlength="600" :disabled="sending" placeholder="问小知，或说“帮我排行程”" aria-label="给小知发消息"/>
+  <form class="home-ask" @submit.prevent="submitHome">
+   <ChatDotRound style="width:22px"/><input v-model="homeText" maxlength="600" :disabled="sending" :placeholder="s.role==='student'?'问小知，或说“帮我排行程”':'问小知，或说“查看我的待办”'" aria-label="给小知发消息"/>
    <el-button v-if="homeText.trim()" native-type="submit" :loading="sending" type="primary">发送</el-button>
    <el-button v-else link type="primary" @click="launch">打开小知</el-button>
   </form>
-  <button v-else class="home-ask"  @click="launch"><ChatDotRound style="width:22px"/>问小知 · {{s.role==='student'?'查行程、安排活动':'查询工作与待办'}}<span>开始对话 →</span></button>
   <p v-if="homeHint">{{homeHint}}</p>
   <Learning185 v-if="personalDesk&&s.role==='student'" :key="s.user" :now="now" :draft-busy="sending||!!homeText.trim()" @draft="prepareQuestion"/>
 
@@ -257,7 +256,7 @@ function deskRoute(id: number) {
        <button v-if="mine||search||pickDay!==null" @click="resetFilters">重置</button>
       </div>
       <div v-if="s.role==='student'" class="week campus-week">
-        <button v-for="(d,i) in week" :key="d.day" :aria-pressed="pickDay===i" :aria-label="(i?'周'+d.label:'今天')+'，'+d.list.length+'场'" @click="pickDay=pickDay===i?null:i"><small>{{i?'周'+d.label:'今天'}}</small><strong>{{d.day}}</strong><i :class="{filled:d.list.length}"/></button>
+        <button v-for="(d,i) in week" :key="d.day" :aria-pressed="pickDay===i" :aria-label="(i?'周'+d.label:'今天')+'，'+d.list.length+'场'" @click="pickDay=pickDay===i?null:i"><small>{{i?'周'+d.label:'今天'}}</small><strong>{{d.day}}</strong><span class="week-count" aria-hidden="true">{{d.list.length?d.list.length+'场':'—'}}</span></button>
       </div>
       <Itinerary v-if="s.role==='student'&&!mine&&!search.trim()" :now="now" :day="pickDay"/>
       <el-skeleton v-if="s.busy" :rows="3"  animated />
@@ -368,6 +367,8 @@ function deskRoute(id: number) {
 <style scoped>
 
 
+.week-count{font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
+.home-ask:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .home-ask{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--surface);color:inherit;padding:14px 16px;border-radius:15px;margin:14px 0;cursor:pointer;text-align:left;font:inherit;font-size:14px}
 .home-ask input{min-width:0;flex:1;padding:8px 0;color:inherit;border:0;background:transparent;font-size:14px}.home-ask span{margin-left:auto;color:var(--el-color-primary);font-size:13px}
 .home-ask:hover{border-color:var(--el-color-primary)}

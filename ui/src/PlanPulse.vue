@@ -97,10 +97,6 @@ onBeforeUnmount(stop)
  <section class="plan-pulse" aria-label="个人计划动态">
   <header>
    <strong>{{label}}</strong>
-   <button class="sync" :disabled="busy" aria-label="同步个人计划" @click="refresh">
-    <RefreshCw :size="15" aria-hidden="true"/>{{busy?'同步中':stale?'重试同步':'同步'}}
-   </button>
-   <small v-if="plan?.reviewedAt">最近核对 {{dueAt(plan.reviewedAt)}}</small>
   </header>
   <p v-if="stale&&(!busy||plan)" role="status" class="notice">行程暂未同步，票务、地点和时间可能已变。请联网后重新同步。</p>
   <div v-if="first" class="pulse-summary">
@@ -134,6 +130,10 @@ onBeforeUnmount(stop)
    <button v-if="today.rows.length" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起':'看计划'}}<ChevronDown :size="15"/></button>
    <strong v-if="!stale&&today.flagged.length" class="flag">{{today.flagged.length}} 场需要核对</strong>
    <button v-if="!stale&&plan?.saved.length" class="review" :disabled="busy" @click="emit('review')">小知帮我重排<ChevronRight :size="15"/></button>
+   <button class="sync" :disabled="busy" aria-label="同步个人计划" @click="refresh">
+    <RefreshCw :size="15" aria-hidden="true"/>{{busy?'同步中':stale?'重试同步' :'刷新行程'}}
+   </button>
+   <small v-if="plan?.reviewedAt && stale">最近核对 {{dueAt(plan.reviewedAt)}}</small>
   </footer>
   <div v-if="expanded" class="details">
    <small v-if="plan?.saved.length">第 {{plan.revision}} 版 · 已保存 {{plan.saved.length}} 场 · 缓冲 {{plan.gap??15}} 分钟{{plan.avoidSteps?' · 避开台阶':''}}。保存计划不占座。个人日历冲突请在小知对话中核对。</small>
@@ -175,7 +175,7 @@ onBeforeUnmount(stop)
 header,footer,.empty,.place,.seat-invite button,.transfer,.warn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 header strong{color:var(--accent);font-size:15px;letter-spacing:.05em;margin-right:auto}
 header small{order:1}
-header .sync{order:2;font-size:13px}
+footer .sync{margin-inline-start:auto;font-size:14px;color:var(--muted);min-height:44px;background:transparent}
 small,.place,.before,time{color:var(--muted);font-size:13px}
 p{margin:4px 0}
 a,button{display:inline-flex;justify-content:center;align-items:center;gap:5px;font:inherit;color:var(--accent);
