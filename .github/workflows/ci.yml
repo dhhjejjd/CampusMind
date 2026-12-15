@@ -70,6 +70,7 @@ jobs:
           export CM_H2="$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
           java -Dfile.encoding=UTF-8 -cp "$CM_H2" lab/Demo183.java 0 --self-test
           fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk
+          python -B lab/rehearsal187.py
           python -B lab/notice_ui186.py
           python -B lab/entry183.py
           python -B lab/profile183.py

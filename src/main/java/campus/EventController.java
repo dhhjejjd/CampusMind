@@ -47,6 +47,11 @@ class EventController {
     @GetMapping("/api/accounts")
     void accounts(HttpServletResponse res)throws Exception{output(res,List.of());}
 
+    @GetMapping("/api/rehearsal")
+    void rehearsal(HttpServletRequest req,HttpServletResponse res)throws Exception{
+        queries.rehearsal(Identity.active.get(),req,res);
+    }
+
     @GetMapping("/api/venueImpact")
     void venueImpact(HttpServletRequest req,HttpServletResponse res)throws Exception{
         res.setHeader("Cache-Control","private, no-store");
@@ -122,6 +127,9 @@ class EventController {
         if(ex instanceof PersonalCard.Stale){
             res.setStatus(409);
             output(res,Map.of("error","资料已在其他页面修改，请重新读取后再保存"));
+        }else if(ex instanceof RehearsalSnapshot.Changed){
+            res.setStatus(409);
+            output(res,Map.of("error",ex.getMessage()));
         }else if(ex instanceof VenueImpact.Changed){
             res.setStatus(409);
             output(res,Map.of("error","活动或场馆版本已更新，请重新模拟"));

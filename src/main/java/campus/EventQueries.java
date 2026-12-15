@@ -23,6 +23,30 @@ class EventQueries {
         this.db=new TransactionAwareDataSourceProxy(ds);
     }
 
+    public void rehearsal(Identity.User principal,HttpServletRequest req,HttpServletResponse res)throws Exception{
+        allow(req.getHeader("X-Campus-Grant")==null);
+        int id=whole(req,"id",1,Integer.MAX_VALUE);
+        int revision=whole(req,"revision",1,Integer.MAX_VALUE);
+        int desks=whole(req,"desks",0,10000),extra=whole(req,"extra",0,10000);
+        String previous=req.getParameter("snapshot");
+        Workflow.require(previous==null || req.getParameterValues("snapshot").length==1 && previous.matches("[a-f0-9]{64}"),"预演信息无效");
+        try(var c=db.getConnection()){
+            var roster=RehearsalSnapshot.read(c,id,revision,principal,Workflow.now());
+            if(previous!=null && !previous.equals(roster.snapshot()))
+                throw RehearsalSnapshot.conflict("报名、组队或签到已变化，请重新预演。");
+            res.setHeader("X-Read-Source","primary");
+            output(res,RehearsalSnapshot.preview(roster,desks,extra));
+        }
+    }
+
+    private static int whole(HttpServletRequest r,String key,int min,int max){
+        String[] values=r.getParameterValues(key);
+        Workflow.require(values!=null && values.length==1 && values[0].matches("[0-9]{1,10}"),"请填写工位数量");
+        long n=Long.parseLong(values[0]);
+        Workflow.require(n>=min && n<=max,"请检查数量范围");
+        return (int)n;
+    }
+
     public void venueImpact(int id,Identity.User principal,HttpServletRequest req,HttpServletResponse res)throws Exception{
         try(var c=db.getConnection()){
             var revision=Workflow.param(req,"revision",-1);

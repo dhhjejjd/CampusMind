@@ -6,6 +6,7 @@ const art=useArtwork()
 const {versions}=art
 import { useWebSocket } from './useWebSocket'
 import ReviewActions from './ReviewActions.vue'
+import Rehearsal from './Rehearsal.vue'
 import Collaboration from './Collaboration.vue'
 import {
   computed,
@@ -646,6 +647,7 @@ function calendar() {
         {{current.phase==='pending'?(s.role==='admin'?'请核对场地、时段和名额，再决定是否发布。':'申请已提交，等待校方审核。'):current.phase==='rejected'?'请对照退回意见修改申请。':'草稿尚未发布，请核对信息后提交审核。'}}
       </p>
       <p v-if="mine && terminal(current)" class="timing">我的记录 · {{mine.state==='in'?'已签到':mine.state==='waiting'?'曾加入候补':mine.state==='offered'?'曾收到候补邀请':'已报名'}}</p>
+      <Rehearsal v-if="drawer&&s.role==='club'&&current.owner===s.user&&current.phase==='live'&&!terminal(current)" :key="'workstations-'+current.id" :event="current"/>
       <ReviewActions v-if="s.role==='admin'||(s.role==='club'&&current.owner===s.user)" :key="current.id" :event="current"/>
 
       <p v-if="s.role==='student' && current.phase==='live' && current.ends>now" class="timing">
