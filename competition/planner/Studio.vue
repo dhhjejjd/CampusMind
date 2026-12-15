@@ -20,7 +20,9 @@ const base = [
   [5, 3],
   [1, 3],
 ]
-const closed = ref(false),
+const resetIndex = ref(0)
+const scenario = ref('X'),
+  closed = ref(false),
   change = ref(false),
   cancel = ref(false),
   finish = ref(14 * 60),
@@ -44,6 +46,13 @@ const data = computed<Geo>(() => ({
   boundary: [],
 }))
 const distance = (a: string, b: string) => walk(data.value, a, b, false)?.meters
+const bridge = computed(() => {
+  const [src, dst] = [locations[1], locations[2]]
+  const meters = distance(src, dst)
+  const seconds = meters == null ? 0 : Math.ceil(meters / 1.2)
+  return meters == null ? '暂无可核实路线' : meters + ' 米，步行约 ' +
+    Math.floor(seconds / 60) + ' 分 ' + seconds % 60 + ' 秒'
+})
 const start = Date.parse('2027-01-09T00:00:00+08:00') / 1000
 function event(
   id: number,
@@ -55,7 +64,7 @@ function event(
 ): Stop {
   return {
     id,
-    title,
+    title: id ? '#'+id+' '+title : title,
     place: locations[loc],
     starts: start + a * 60,
     ends: start + b * 60,
@@ -68,18 +77,20 @@ const items = computed(() => [
   event(1, '摄影构图工作坊', 1, 855, 900, cancel.value ? '主办方已取消' : ''),
   event(2, '智能检索讲座', 3, 860, 918, seat.value ? '' : '当前无余位'),
   event(3, '影像叙事与阅读', 2, 920, 970),
-  event(4, '摄影作品点评', change.value ? 0 : 1, 985, 1030),
+  event(4, '摄影作品点评', change.value ? 0 : 1, scenario.value === 'Y' ? 987 : 985, 1030),
   event(5, '开源项目交流', 3, 935, 990),
   event(6, '书院夜读', 2, 1045, 1110),
 ])
 function reset() {
+  resetIndex.value++
+  scenario.value = 'X'
   closed.value = change.value = cancel.value = false
   finish.value = 840
   seat.value = true
 }
 </script>
 <template>
-  <header><strong>CampusMind</strong><span>行程实验室　 /　 01</span></header>
+  <header><strong>CampusMind</strong><span>行程实验室　 /　 合成演示</span></header>
   <main>
     <div class="intro">
       <div>
@@ -130,7 +141,10 @@ function reset() {
             <text text-anchor="middle" y="-16" font-size="15">{{ name }}</text>
           </g>
         </svg>
-        <small>合成路网 · 仅用于算法演示</small>
+        <div class="bridge" aria-live="polite" :data-closed="closed">
+          <strong>{{ closed ? '中央步桥封闭，需绕行' : '中央步桥通行' }}</strong>
+          <small>运动馆 ↔ 书院　{{ bridge }}</small>
+        </div>
         <label
           >下课时间<select v-model.number="finish">
             <option :value="840">14:00</option>
@@ -138,6 +152,12 @@ function reset() {
             <option :value="870">14:30</option>
           </select></label
         >
+        <label>场景
+          <select aria-label="场景" v-model="scenario">
+            <option value="X">X · 点评 16:25</option>
+            <option value="Y">Y · 点评 16:27</option>
+          </select>
+        </label>
         <label
           ><input type="checkbox" v-model="closed" />中央步桥临时关闭</label
         >
@@ -154,6 +174,7 @@ function reset() {
       <section>
         <h2>比较可行行程</h2>
         <JourneyChoices
+          :key="resetIndex"
           :items="items"
           :locations="locations"
           :distance="distance"
@@ -236,6 +257,18 @@ h2 {
   cursor: pointer;
   margin-bottom: 12px;
 }
+.bridge {
+  padding: 8px 0 12px;
+  border-bottom: 1px solid #ded9cb;
+}
+.bridge strong {
+  display: block;
+  font-size: 15px;
+  color: #3d5838;
+}
+.bridge[data-closed="true"] strong {
+  color: #953514;
+}
 aside label {
   border-bottom: 1px solid #e6e2d9;
   display: flex;
@@ -277,11 +310,18 @@ svg {
     margin-bottom: 24px;
   }
   aside svg {
-    max-height: 145px;
+    max-height: 190px;
     display: block;
   }
   aside label {
     padding: 7px 0;
   }
+}
+@media (max-width: 400px) {
+  header { padding-block: 14px; }
+  header span { white-space: nowrap; letter-spacing: 0; font-size: 12px; }
+  header strong { font-size: 20px; }
+  .journey .variants button { padding-inline: 5px; }
+  .journey .variants span { font-size: 12px; text-wrap: balance; }
 }
 </style>

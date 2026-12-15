@@ -20,9 +20,9 @@ export function walk(g:Geo,from:string,to:string,noStairs:boolean){
  while(open.size){
   let cur=[...open].reduce((i,j)=>score(i)<score(j)?i:j)
   if(cur===b){
-   const path=[g.points[cur]]
-   while(cur!==a){cur=prev.get(cur)!;path.unshift(g.points[cur])}
-   return {path,meters:Math.round(cost.get(b)!)}
+   const nodes=[cur],path=[g.points[cur]]
+   while(cur!==a){cur=prev.get(cur)!;nodes.unshift(cur);path.unshift(g.points[cur])}
+   return {path,nodes,meters:Math.round(cost.get(b)!)}
   }
   open.delete(cur)
   for(const j of edges.get(cur)||[]){

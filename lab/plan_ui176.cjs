@@ -55,6 +55,20 @@ async function run(){
   await panel.getByText(/移出计划/).waitFor()
   await click('展开为完整对话')
   await p.waitForURL('**/#/chat')
+  if(process.env.CM_TEST_179==='1'){
+   for(const name of ['转场从容','少走路','兴趣优先']){
+    await click(name)
+    assert.equal(await panel.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true')
+   }
+   await click('模拟路段关闭')
+   await panel.getByText(/未发布路况/).waitFor()
+   assert.equal(await panel.locator('button:enabled').filter({hasText:'保存计划'}).count(),0)
+   await panel.screenshot({path:out+'/closure.png'})
+   await click('恢复路网')
+   await panel.getByText('模拟路段关闭').first().waitFor()
+   assert.equal(planWrites,0)
+   console.log('PASS strategy switching, blocked road cannot persist, restore without writes')
+  }
   await p.screenshot({path:out+'/replan.png'})
   await put(1,[3])
   await panel.getByText('保存计划',{exact:true}).click()

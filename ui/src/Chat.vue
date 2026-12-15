@@ -3,6 +3,9 @@ import {command as appCommand} from './applications'
 import AssistantAlerts from './AssistantAlerts.vue'
 const alertsPanel=ref<InstanceType<typeof AssistantAlerts>>()
 import ChatMarkdown from './ChatMarkdown.vue'
+import {closeRoad,midpoint,type BlockedSegment} from './transfers'
+import TransferReview from './TransferReview.vue'
+import type {Stop,Strategy} from './journey'
 import CalendarImport from './CalendarImport.vue'
 import type { CalendarSlot } from './calendarImport'
 import {parsePreciseIntent,type PreciseIntent} from './preciseIntent'
@@ -451,7 +454,24 @@ function clearExact(){
  status.value='已清除精确起止条件。日历和票夹仍参与核对。'
 }
 const network=shallowRef<import('./geo').Geo>()
-const distance=computed(()=>network.value?meterLookup(network.value,avoidSteps.value):undefined)
+const strategy=ref<Strategy>('interest')
+const blockedRoad=shallowRef<BlockedSegment>()
+const beforeRoad=shallowRef<Stop[]>([])
+const distance=computed(()=>network.value?meterLookup(closeRoad(network.value,blockedRoad.value),avoidSteps.value):undefined)
+function restoreRoad(){
+ blockedRoad.value=undefined
+ beforeRoad.value=[]
+ choice.value=0
+}
+function tryClosure(from:string,to:string){
+ if(!network.value||!pickedRoute.value)return
+ const segment=midpoint(network.value,from,to,avoidSteps.value)
+ if(!segment)return ElMessage.warning('没有可模拟的路段')
+ beforeRoad.value=pickedRoute.value.rows.map(row=>({...row}))
+ blockedRoad.value=segment
+ choice.value=0
+}
+watch([requestPlan,strategy,avoidSteps,exact,slots,()=>locked.value.join(),()=>excluded.value.join()],restoreRoad,{flush:'sync'})
 async function roads(signal?:AbortSignal){
  if(distance.value)return distance.value
  const response=await fetch('/assets/upc-geo.json',{signal})
@@ -469,7 +489,7 @@ const priorIssues=computed(()=>priorPlan.value&&requestPlan.value?
  assess(priorPlan.value,s.events,s.tickets,duties.value,at.value,requestPlan.value.gap,distance.value).filter(row=>row.reasons.length):[])
 const solutions=computed(()=>requestPlan.value&&distance.value?
  candidates(s.events,s.tickets,at.value,requestPlan.value,busySlots.value,excluded.value,locked.value,
-  prefs.value.paused?'':prefs.value.interest,distance.value,priorPlan.value?.saved.map(x=>x.id),duties.value,{slots:slots.value,intent:exact.value}):undefined)
+  prefs.value.paused?'':prefs.value.interest,distance.value,priorPlan.value?.saved.map(x=>x.id),duties.value,{slots:slots.value,intent:exact.value},strategy.value):undefined)
 const pickedRoute=computed(()=>solutions.value?.routes[choice.value])
 const picks=computed(()=>pickedRoute.value?.rows.filter(x=>!x.fixed).map(x=>s.events.find(e=>e.id===x.id)!)??[])
 watch(()=>solutions.value?.routes.map(r=>r.rows.map(x=>x.id).join()).join('|'),()=>choice.value=0,{flush:'sync'})
@@ -488,8 +508,9 @@ async function personalPlan(write=false){
  if(savingPlan.value||s.role!=='student')return
  const user=s.user,thread=tid.value,base=priorPlan.value,delta=patchPlan.value
  const items=delta.rows.map(e=>({...e}))
- const policy=()=>JSON.stringify([locked.value,avoidSteps.value,exact.value,slots.value,requestPlan.value,excluded.value,patchPlan.value.preserveIds])
+ const policy=()=>JSON.stringify([blockedRoad.value,strategy.value,locked.value,avoidSteps.value,exact.value,slots.value,requestPlan.value,excluded.value,patchPlan.value.preserveIds])
  const seenPolicy=policy()
+ if(write&&blockedRoad.value)return ElMessage.warning('请恢复路网再保存实际行程')
  if(write&&delta.error)return ElMessage.warning(delta.error)
  if(write&&!items.length)return
  savingPlan.value=true
@@ -546,6 +567,7 @@ async function personalPlan(write=false){
  finally{savingPlan.value=false}
 }
 function exportPlan(){
+ if(blockedRoad.value)return ElMessage.warning('请先恢复路网')
  if(!picks.value.length)return
  const stamp=(t:number)=>new Date(t*1000).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')
  const esc=(v:string)=>v.replace(/\\/g,'\\\\').replace(/[\r\n]+/g,'\\n').replace(/[,;]/g,'\\$&')
@@ -1328,6 +1350,11 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           </div>
           <p v-if="solutions?.conflicts.length" role="alert">忙碌时段与已有票据冲突，请到票夹核对：{{solutions.conflicts.join('、')}}。未自动退票。</p>
           <p v-if="solutions?.disconnected">部分场馆之间缺少可核对的步行路线，已分开推荐。</p>
+          <div class="strategy179" role="group" aria-label="安排偏好">
+            <button v-for="(label,key) in {interest:'兴趣优先',walk:'少走路',margin:'转场从容'}" :key="key" type="button" :disabled="savingPlan||busy" :aria-pressed="strategy===key" @click="strategy=key">{{label}}</button>
+          </div>
+          <small>{{strategy==='interest'?'保留原安排，优先选择感兴趣的活动。':strategy==='walk'?'优先保留原安排，场次数相同时缩短步行。':'优先保留原安排，场次数相同时减少余量不足五分钟的转场。'}}</small>
+          <TransferReview v-if="distance" :rows="pickedRoute?.rows??[]" :distance="distance" :gap="requestPlan.gap" :before="beforeRoad" :blocked="blockedRoad" @simulate="tryClosure" @restore="restoreRoad"/>
           <div class="route-options" v-if="solutions?.routes.length">
             <button v-for="(r,n) in solutions.routes" :key="n" :aria-pressed="n===choice" :disabled="busy" @click="choice=n">
               <strong>{{n===0?(priorPlan?'优先保留原安排':'首选行程'):'备选 '+n}} · {{r.count}} 场</strong>
@@ -1351,8 +1378,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             </div>
           </div>
           <div class="consult-actions">
-            <el-button v-if="picks.length" type="primary" plain :disabled="busy" :loading="savingPlan" @click="personalPlan(true)">保存计划</el-button>
-            <el-button v-if="picks.length" link @click="exportPlan">导出日历</el-button>
+            <el-button v-if="picks.length" type="primary" plain :disabled="busy||!!blockedRoad" :loading="savingPlan" @click="personalPlan(true)">保存计划</el-button>
+            <el-button v-if="picks.length&&!blockedRoad" link @click="exportPlan">导出日历</el-button>
             <el-button link @click="personalPlan(false)">查看个人计划</el-button>
           </div>
           <small>已避开接受的岗位时段。仅在确认后更新个人计划，不报名、不占座。未接入教务课表。</small>
@@ -1478,6 +1505,9 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 .assistant-heading :deep(.el-button){margin-left:0}
 .assistant-shell .itinerary-chat{max-width:920px;margin-inline:auto}
 .route-options .route-titles{font-weight:600;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.strategy179{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:14px 0 6px}
+.strategy179 button{font:inherit;background:none;border:0;padding:9px 12px;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer}
+.strategy179 [aria-pressed=true]{border-color:currentColor;color:var(--el-color-primary);font-weight:650}
 .window-line{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:12px 0;border-block:1px solid var(--line);margin:12px 0;font-size:14px}
 .route-options button{min-width:0}
 @media(max-width:720px){

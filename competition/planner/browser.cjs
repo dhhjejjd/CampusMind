@@ -1,11 +1,13 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url'),path=require('node:path')
 ;(async()=>{
+require('node:fs').mkdirSync('work/contest173',{recursive:true})
 const b=await chromium.launch({channel:'msedge'})
 try{
-for(const width of [1366,390]){
+for(const width of [1366,390,320]){
 const p=await b.newPage({viewport:{width,height:width===390?844:900},offline:true})
 p.setDefaultTimeout(4500)
-const errs=[]
+const errs=[],network=[]
+p.on('request',r=>{if(!r.url().startsWith('file:'))network.push(r.resourceType())})
 p.on('pageerror',e=>{console.log(e.message);errs.push(e.message)})
 await p.goto(pathToFileURL(path.resolve('outputs/contest173/CampusMind.html')).href)
 await p.locator('.variants').waitFor()
@@ -15,17 +17,40 @@ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 await p.getByPlaceholder('如：摄影').fill('摄影')
 const row=p.locator('.line').filter({hasText:'摄影构图工作坊'})
 await row.getByText('锁定',{exact:true}).click()
-await p.locator('aside select').selectOption({label:'14:30'})
+await p.locator('aside select').first().selectOption({label:'14:30'})
 await p.getByText(/无法衔接/).first().waitFor()
 await p.getByText('还原情境').click()
+await p.getByPlaceholder('如：摄影').fill('摄影')
+await row.getByText('锁定',{exact:true}).click()
 await p.getByText('摄影构图工作坊取消').click()
 assert((await p.locator('[role=status]').innerText()).includes('取消'))
 await p.getByText('清空锁定与排除').click()
 await p.getByText('中央步桥临时关闭').click()
 await p.locator('.variants button').first().waitFor()
 assert.equal(await row.count(),0)
+for(const scene of ['X','Y']){
+ await p.reload()
+ await p.getByPlaceholder('如：摄影').fill('摄影')
+ await p.getByLabel('场景',{exact:true}).selectOption(scene)
+ assert.match(await p.innerText('.bridge'),/801 米.*11 分 8 秒/)
+ assert.equal(await p.getByPlaceholder('如：摄影').inputValue(),'摄影')
+ const ids=async()=> (await p.locator('.line h3').allTextContents()).map(text=>text.match(/#(\d+)/)?.[1]).filter(Boolean).join('|')
+ const expected=scene==='X'?'1|4':'1|3|4'
+ assert.equal(await ids(),expected)
+ await p.getByText('中央步桥临时关闭').click()
+ assert.equal(await ids(),'1|4')
+ assert.match(await p.innerText('.bridge'),/1086 米.*15 分 5 秒/)
+ if(scene==='Y')await p.screenshot({path:'work/contest173/blocked'+width+'.png',fullPage:true})
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await p.getByText('中央步桥临时关闭').click()
+ assert.equal(await ids(),expected)
+}
+await p.getByText('还原情境').click()
+assert.equal(await p.getByPlaceholder('如：摄影').inputValue(),'')
+assert.equal(await p.getByLabel('场景',{exact:true}).inputValue(),'X')
 assert.deepEqual(errs,[])
-console.log('offline',width,'lock, delay, cancellation, reroute passed')
+assert.deepEqual(network,[])
+console.log('offline',width,'lock, delay, cancellation, X/Y bridge and reopening passed')
 }
 }finally{await b.close()}
 })()

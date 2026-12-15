@@ -1,61 +1,213 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none';form-action 'none'">
 <title>CampusMind · 配对观察</title>
 <style>
-body{font:16px/1.6 system-ui;color:#2c2931;background:#faf8f3;margin:5vh auto;padding:0 5vw;max-width:710px}
-h1{font-size:30px;margin:.2em 0}small{color:#82422e;letter-spacing:.06em}p{margin:.4em 0 1em}
-label{display:block;margin:.6em 0}input,select,button{border-radius:8px;font:inherit;padding:.45em .7em;border:1px solid #aba49e;background:white;color:inherit}input[type=number]{width:5em}
-button{cursor:pointer;margin:.35em .2em .35em 0}button.main{background:#392f3b;color:white}button:disabled{opacity:.52;cursor:default}
-section{padding:1em 0;border-top:1px solid #d9d3cb}strong{font-variant-numeric:tabular-nums}#clock{font-size:23px;margin-right:1em}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.3em}
-</style>
-<small>CampusMind　/　观察员工具</small><h1>一次安排，两种做法</h1>
-<p>比较人工安排与行程规划器。只记操作和反馈，不填姓名、账号或课程原文。可随时退出。记录只在当前页内存中保存，关闭即丢失。导出后由研究人员按同意范围保管。</p>
-<label><input id="consent" type="checkbox"> 已说明研究用途、保管期限、退出方式，参与者自愿同意</label>
-<div class="grid"><label>分组 <select id="group"><option>学生</option><option>学生干部</option><option>社团负责人</option><option>志愿者</option><option>管理人员</option></select></label>
-<label>顺序 <select id="order"><option>AB</option><option>BA</option></select></label></div>
-<section>
-<b id="method"></b><p id="task"></p>
-<details><summary>A 组手工材料 · 仅合成数据</summary><p>13:00 在教学楼上课。摄影构图工作坊 14:15–15:00 运动馆，智能检索讲座 14:20–15:18 报告厅，影像叙事与阅读 15:20–16:10 书院，摄影作品点评 16:25–17:10 运动馆，开源项目交流 15:35–16:30 报告厅，书院夜读 17:25–18:30 书院。</p><p>每秒 1.2 米，步行秒数向上取整，再加 300 秒。同地也要缓冲。标题含“摄影”计 4 分，其余 1 分，优先总分，同分少步行。距离单位为米。</p><table style="width:100%;text-align:left"><tr><th>地点对</th><th>正常</th><th>封桥后</th></tr><tr><td>教学楼 ↔ 运动馆</td><td>497</td><td>497</td></tr><tr><td>教学楼 ↔ 书院</td><td>848</td><td>1583</td></tr><tr><td>教学楼 ↔ 报告厅</td><td>977</td><td>1100</td></tr><tr><td>运动馆 ↔ 书院</td><td>801</td><td>1086</td></tr><tr><td>运动馆 ↔ 报告厅</td><td>603</td><td>603</td></tr><tr><td>书院 ↔ 报告厅</td><td>483</td><td>483</td></tr></table></details><strong id="clock">0.0 秒</strong><button class="main" id="start" disabled>开始计时</button><button id="stop" disabled>结束计时</button>
-<form id="form"><div class="grid">
-<label>点击数 <input name="clicks" type="number" min="0" required></label>
-<label>错误数 <input name="errors" type="number" min="0" required></label>
-<label>求助数 <input name="hints" type="number" min="0" required></label>
-<label>完成 <select name="success" required><option value="">请选择</option><option>是</option><option>否</option></select></label>
-<label>方案可行 <select name="feasible" required><option value="">请选择</option><option>是</option><option>否</option><option>无方案</option></select></label>
-<label>采纳推荐 <select name="accept" required><option value="">请选择</option><option>是</option><option>否</option><option>不适用</option></select></label>
-<label>满意度 1–5 <input type="number" name="rating" min="1" max="5"></label>
-<label>恢复秒数 <input type="number" name="recovery" min="0" step="0.1"></label>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui;color:#302b28;background:#faf9f4;margin:4vh auto;padding:0 5vw;max-width:840px}
+h1{font-size:clamp(26px,5vw,36px);margin:0}small{color:#82422e;letter-spacing:.06em}p{margin:.4em 0 1em}
+label{display:block;margin:.55em 0}input,select,button{max-width:100%;font:inherit;padding:.45em .7em;border-radius:8px;border:1px solid #aba49e;background:white;color:inherit}
+input[type=number]{width:5em}button{cursor:pointer;margin:.3em .2em .3em 0}button.main{background:#392f3b;color:white}button:disabled{opacity:.52;cursor:default}
+section,fieldset{min-width:0;margin:1em 0;padding:1em 0;border:0;border-top:1px solid #d9d3cb}strong{font-variant-numeric:tabular-nums}#clock{font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5em}table{width:100%;font-size:15px;text-align:left;border-collapse:collapse}
+td,th{padding:.3em 0;border-bottom:1px solid #ded9cb}summary{cursor:pointer;color:#82371c}#message{color:#873722;font-weight:bold}
+#status{font-weight:600}#before,#after{width:100%}#brief{color:#695c50}[hidden]{display:none!important}
+@media(max-width:400px){h1{font-size:24px;text-wrap:balance}.grid{gap:0}label{margin:.35em 0}#clock{font-size:19px}table{font-size:14px}}
+</style></head>
+<body>
+<small>CampusMind　/　观察员工具　·　179</small><h1>封桥前后，行程如何调整？</h1>
+<p>四轮合成情境。只记录操作和反馈，不输入身份信息。原始记录仅存于当前页内存，关闭会丢失。真实试用须提前说明用途、保管期限和撤回方式，导出后由研究人员负责删除。请先告知参与者，提前结束可填 0，撤回将清空整组记录。</p>
+<div class="grid">
+<label>记录来源 <select id="source"><option value="synthetic">合成演练</option><option value="consented">真实试用</option></select></label>
+<label>分组 <select id="group"><option>学生</option><option>学生干部</option><option>社团负责人</option><option>志愿者</option><option>管理人员</option></select></label>
+<label>首轮顺序 <select id="order"><option>AB</option><option>BA</option></select></label>
+<label>情境顺序 <select id="scenes"><option>XY</option><option>YX</option></select></label>
 </div>
-<button class="main" disabled id="save">记录本轮</button></form></section>
-<section><span id="status" role="status"></span> <button id="export" disabled>导出配对 CSV</button><button id="reset">撤回并清空</button></section>
+<label><input id="consent" type="checkbox"> <span id="permission">确认此次仅为合成演练，不能计为用户样本</span></label>
+<p id="status" role="status"></p>
+<section id="round">
+<strong id="method"></strong><p id="task"></p><p id="brief"></p>
+<button id="start" disabled class="main">开始计时</button>　<strong id="clock">0.0 秒</strong>
+<details id="manual" hidden><summary>A 手工材料 · 合成场次与步行距离</summary>
+<p>从教学楼出发。标题含“摄影”计 4 分，其他计 1 分。每段步行秒数为距离除以 1.2 向上取整，再加 300 秒。同地也需缓冲。先比较总分，同分优先少步行。</p>
+<table><thead><tr><th>编号与活动</th><th>场馆</th><th>时间</th></tr></thead><tbody id="catalog"></tbody></table>
+<table><thead><tr><th>地点对</th><th>正常 / 米</th><th class="changed" hidden>封桥 / 米</th></tr></thead><tbody id="meters"></tbody></table>
+</details>
+<form id="form" autocomplete="off">
+<fieldset id="initial" disabled>
+<label>初次方案 · 按时间填写 1–3 个活动编号，用空格或逗号隔开。未完成填 0
+<input id="before" inputmode="text" autocomplete="off" maxlength="32"></label>
+<button id="announce" type="button">提交首次安排，公布路况</button>
+</fieldset>
+<fieldset id="follow" hidden disabled>
+<strong>路况更新 · 中央步桥关闭</strong><p id="notice"></p>
+<label>复核后方案 · 不变也需重新填写。未完成填 0<input id="after" maxlength="32" autocomplete="off"></label>
+<button id="stop" type="button">确认复核并停止计时</button>
+</fieldset>
+<p id="message" role="alert"></p>
+<fieldset id="metrics" hidden disabled>
+<legend>观察记录</legend><div class="grid">
+<label>点击数 <input name="clicks" type="number" min="0" max="9999" required></label>
+<label>错误数 <input name="errors" type="number" min="0" max="9999" required></label>
+<label>求助数 <input name="hints" type="number" min="0" max="9999" required></label>
+<label id="adoption">采纳推荐 <select name="accept" required><option value="">请选择</option><option>是</option><option>否</option><option>不适用</option></select></label>
+<label>满意度 1–5 <input type="number" name="rating" min="1" max="5"></label>
+</div><button class="main" disabled id="save">记录本轮</button></fieldset>
+</form></section>
+<section id="summary" hidden><h2>四轮已完成</h2><div id="results"></div></section>
+<button id="export" disabled>导出配对 CSV</button><button id="reset">撤回并清空</button>
+<noscript>此离线工具需要启用 JavaScript。</noscript>
+<script id="reference">
+// Fixed published task sheet, independent of the production solver, geodata and UI.
+const venues=['教学楼','运动馆','书院','报告厅']
+const pairs=[[0,1,497,497],[0,2,848,1583],[0,3,977,1100],[1,2,801,1086],[1,3,603,603],[2,3,483,483]]
+function catalog(scene){
+  return [
+    [1,'摄影构图工作坊',1,855,900],[2,'智能检索讲座',3,860,918],[3,'影像叙事与阅读',2,920,970],
+    [4,'摄影作品点评',1,scene==='Y'?987:985,1030],[5,'开源项目交流',3,935,990],[6,'书院夜读',2,1045,1110]
+  ]
+}
+function parseIds(input){
+  const text=input.trim()
+  if(text==='0')return []
+  if(!/^[1-6](?:(?:\s*[,，]\s*|\s+)[1-6]){0,2}$/.test(text))return null
+  const ids=text.split(/[\s,，]+/).map(Number)
+  return new Set(ids).size===ids.length?ids:null
+}
+function evaluateSelection(scene,closed,ids){
+  if(!ids.length)return {feasible:false,reason:'unfinished',points:0,walk:0}
+  let from=0,end=840,points=0,walk=0
+  const items=catalog(scene)
+  for(const id of ids){
+    const [,title,to,start,finish]=items[id-1]
+    const pair=from===to?null:pairs.find(([a,b])=>a===Math.min(from,to)&&b===Math.max(from,to))
+    const seconds=from===to?0:Math.ceil(pair[closed?3:2]/1.2)
+    if(end*60+seconds+300>start*60)
+      return {feasible:false,reason:end>start?'overlap_or_order':'transfer',points:0,walk:0}
+    end=finish;from=to;walk+=seconds;points+=title.includes('摄影')?4:1
+  }
+  return {feasible:true,reason:'ok',points,walk}
+}
+function benchmark(scene,closed){
+  const rows=[],items=catalog(scene)
+  for(let mask=1;mask<64;mask++){
+    const ids=items.filter(([id])=>mask&(1<<(id-1))).sort((a,b)=>a[3]-b[3]).map(x=>x[0])
+    if(ids.length<=3)rows.push({ids,...evaluateSelection(scene,closed,ids)})
+  }
+  const ranked=rows.filter(x=>x.feasible).sort((a,b)=>b.points-a.points||a.walk-b.walk)
+  return {count:rows.length,best:ranked[0],ranked}
+}
+function grade(scene,closed,ids){
+  const answer=evaluateSelection(scene,closed,ids)
+  const {best}=benchmark(scene,closed)
+  return {...answer,optimal:answer.feasible&&answer.points===best.points&&answer.walk===best.walk}
+}
+function orderFor(order,scenes){
+  return [order[0]+scenes[0],order[1]+scenes[1],order[1]+scenes[0],order[0]+scenes[1]]
+}
+</script>
 <script>
 const el=id=>document.getElementById(id), records=[], form=el('form')
-let start=null, elapsed=null, timer=null, code=crypto.randomUUID()
-function update(){
- const i=records.length, active=start!==null, ready=el('consent').checked
- const method=el('order').value[i]
- el('method').textContent=method==='A'?'A　手工安排':method==='B'?'B　使用行程规划器':'两轮已记录'
- el('task').textContent=i===2?'导出后可清空本页，开始下一位。':(i===0?'情境一　14:00 下课':'情境二　14:10 下课')+'，保留课程，设 5 分钟缓冲，优先摄影，最多选三场。选好后告知步桥关闭，重新核对。'
- for(const id of ['order','group'])el(id).disabled=active||elapsed!==null||i>0
- el('start').disabled=!ready||active||elapsed!==null||i===2
- el('stop').disabled=!active
- el('save').disabled=!ready||elapsed===null
- el('export').disabled=!ready||i!==2
- el('status').textContent='已记录 '+i+' / 2'
+let code=crypto.randomUUID(),timer,stage='ready',t0,t1,t2,before,after
+const settings=['source','order','scenes','group']
+const sequence=()=>orderFor(el('order').value,el('scenes').value)
+const seconds=ms=>(ms/1000).toFixed(3)
+const clock=value=>el('clock').textContent=value+' 秒'
+function setStage(next){
+  stage=next
+  const ready=stage==='ready',done=stage==='done'
+  const [method,scene]=sequence()[records.length]||''
+  for(const id of settings)el(id).disabled=!!records.length||!ready||el('consent').checked
+  el('start').disabled=!ready||!el('consent').checked
+  el('round').hidden=done
+  el('summary').hidden=!done
+  el('initial').disabled=stage!=='initial'
+  el('follow').hidden=el('follow').disabled=!['follow','metrics'].includes(stage)
+  el('stop').disabled=stage!=='follow'
+  el('after').disabled=stage!=='follow'
+  el('metrics').hidden=el('metrics').disabled=stage!=='metrics'
+  el('save').disabled=stage!=='metrics'
+  el('adoption').hidden=form.elements.accept.disabled=method!=='B'
+  el('manual').hidden=method!=='A'||ready
+  el('export').disabled=!done||!el('consent').checked
+  el('message').textContent=''
+  el('permission').textContent=el('source').value==='consented'?'参与者自愿同意，已说明用途、期限与撤回方式':'确认此次仅为合成演练，不能计为用户样本'
+  el('status').textContent='已记录 '+records.length+' / 4　·　'+el('source').selectedOptions[0].textContent
+  if(done)return
+  el('method').textContent=(method==='A'?'A　手工安排':'B　使用行程规划器')+'　·　场景 '+scene
+  el('task').textContent='14:00 在教学楼下课，保留课程，优先摄影，缓冲 5 分钟，最多三场。点评从 '+(scene==='X'?'16:25':'16:27')+' 开始。先比总分，同分少步行。'
+  el('brief').textContent=method==='A'?'按下开始后展开手工材料。':'开始时打开全新的离线行程页。先选场景 '+scene+'，再输入“摄影”。保持其余默认，不锁定或排除。'
+  el('notice').textContent=method==='A'?'按手工材料中的封桥列复核。':'在行程页单独勾选“中央步桥临时关闭”，再复核。'
+  document.querySelectorAll('.changed').forEach(e=>e.hidden=!['follow','metrics'].includes(stage))
 }
-el('start').onclick=()=>{start=performance.now();timer=setInterval(()=>el('clock').textContent=((performance.now()-start)/1000).toFixed(1)+' 秒',100);update()}
-el('stop').onclick=()=>{elapsed=((performance.now()-start)/1000).toFixed(1);clearInterval(timer);start=null;el('clock').textContent=elapsed+' 秒';update()}
-form.onsubmit=e=>{e.preventDefault();if(el('save').disabled)return
- const data=Object.fromEntries(new FormData(form)),method=el('order').value[records.length]
- if(method==='A')data.accept='不适用'
- records.push([code,el('group').value,records.length+1,method,elapsed,...Object.values(data)])
- elapsed=null;form.reset();el('clock').textContent='0.0 秒';update()
+const hm=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
+el('start').onclick=()=>{
+ const scene=sequence()[records.length][1]
+ el('catalog').innerHTML=catalog(scene).map(([id,title,v,a,b])=>'<tr><td>#'+id+' '+title+'</td><td>'+venues[v]+'</td><td>'+hm(a)+'–'+hm(b)+'</td></tr>').join('')
+ el('meters').innerHTML=pairs.map(([a,b,x,y])=>'<tr><td>'+venues[a]+' ↔ '+venues[b]+'</td><td>'+x+'</td><td class="changed">'+y+'</td></tr>').join('')
+ setStage('initial')
+ t0=performance.now();timer=setInterval(()=>clock(((performance.now()-t0)/1000).toFixed(1)),100)
 }
-function reset(){clearInterval(timer);start=elapsed=null;records.length=0;form.reset();code=crypto.randomUUID();el('consent').checked=false;el('clock').textContent='0.0 秒';update()}
-el('reset').onclick=reset;el('consent').onchange=()=>el('consent').checked?update():reset();el('order').onchange=update
-el('export').onclick=()=>{if(el('export').disabled)return
- const csv='\ufeffid,group,scenario,method,seconds,clicks,errors,hints,success,feasible,accept,rating,recovery\r\n'+records.map(r=>r.join(',')).join('\r\n')
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='study-'+code+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-update()
-</script></html>
+function read(id){
+ const ids=parseIds(el(id).value)
+ if(!ids)el('message').textContent='请按顺序填写 1–3 个不同编号（1 至 6），未完成填 0。'
+ return ids
+}
+el('announce').onclick=()=>{
+ before=read('before')
+ if(!before)return
+ setStage('follow');t1=performance.now();el('follow').scrollIntoView({block:'nearest'})
+}
+el('stop').onclick=()=>{
+ after=read('after')
+ if(!after)return
+ t2=performance.now();clearInterval(timer);clock(seconds(t2-t0));setStage('metrics');el('metrics').scrollIntoView({block:'nearest'})
+}
+form.onsubmit=e=>{
+ e.preventDefault()
+ if(stage!=='metrics'||!el('consent').checked)return
+ const [method,scene]=sequence()[records.length]
+ const observed=new FormData(form)
+ const a=grade(scene,false,before),b=grade(scene,true,after)
+ const validAfterClosure=evaluateSelection(scene,true,before).feasible
+ const row={schema:'bridge179',source:el('source').value,id:code,group:el('group').value,sequence:sequence().join('_'),
+   round:records.length+1,method,scene,firstSeconds:seconds(t1-t0),reviewSeconds:seconds(t2-t1),seconds:seconds(t2-t0),
+   before:before.join('|')||'0',after:after.join('|')||'0',beforeFeasible:a.feasible,afterFeasible:b.feasible,
+   beforeReason:a.reason,afterReason:b.reason,beforeOptimal:a.optimal,afterOptimal:b.optimal,
+   beforePoints:a.points,afterPoints:b.points,beforeWalk:a.walk,afterWalk:b.walk,
+   affected:a.feasible?!validAfterClosure:'NA',changed:before.length&&after.length?before.join()!==after.join():'NA',
+   maintained:a.feasible&&validAfterClosure?Number(before.join()===after.join()):'NA',
+   recovered:a.feasible&&!validAfterClosure?Number(b.feasible):'NA',
+   clicks:Number(observed.get('clicks')),errors:Number(observed.get('errors')),hints:Number(observed.get('hints')),
+   accept:method==='A'?'不适用':observed.get('accept'),rating:observed.get('rating')?Number(observed.get('rating')):''}
+ records.push(row)
+ form.reset();el('manual').open=false;clock('0.0');before=after=null
+ if(records.length===4){
+  el('results').replaceChildren()
+  for(const r of records){
+    const p=document.createElement('p')
+    const result=(feasible,optimal)=>optimal?'符合目标':feasible?'可行，非最优':'不可行或未完成'
+    p.textContent=r.round+' · '+r.method+r.scene+'　'+r.before+'（'+result(r.beforeFeasible,r.beforeOptimal)+'） → '+r.after+'（'+result(r.afterFeasible,r.afterOptimal)+'）'
+    el('results').append(p)
+  }
+ }
+ setStage(records.length===4?'done':'ready');el('status').scrollIntoView({block:'start'})
+}
+function reset(){
+ clearInterval(timer);records.length=0;form.reset();code=crypto.randomUUID();before=after=t0=t1=t2=null
+ el('manual').open=false;el('results').replaceChildren();el('consent').checked=false
+ for(const id of settings)el(id).selectedIndex=0
+ clock('0.0');setStage('ready')
+}
+window.addEventListener('pagehide',reset)
+el('reset').onclick=reset
+el('consent').onchange=()=>el('consent').checked?setStage('ready'):reset()
+for(const id of settings)el(id).onchange=()=>setStage('ready')
+el('export').onclick=()=>{
+ if(el('export').disabled||records.length!==4)return
+ const csv='\ufeff'+[Object.keys(records[0]),...records.map(Object.values)].map(r=>r.join(',')).join('\r\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+ a.download='study-'+records[0].source+'-'+code+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+setStage('ready')
+</script></body></html>

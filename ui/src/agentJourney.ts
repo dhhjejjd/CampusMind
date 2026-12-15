@@ -1,6 +1,6 @@
 import {conflict,type WindowRules} from './timeWindow'
 import { accepted,mandatory,overlaps,type Duty } from './planReview'
-import { journeys, newDeparture, type Distance, type Stop } from './journey'
+import { journeys, newDeparture, type Strategy, type Distance, type Stop } from './journey'
 import { walk, type Geo } from './geo'
 import { themes, topic } from './places'
 import type { EventRow } from './store'
@@ -66,7 +66,7 @@ export function meterLookup(g:Geo,avoidSteps=false):Distance{
  const cache=new Map<string,number|undefined>()
  return (a,b)=>{
   if(a===b)return 0
-  const key=JSON.stringify([a,b])
+  const key=a+'\u0000'+b
   if(!cache.has(key)){
    const path=walk(g,a,b,avoidSteps)
    const ma=g.pois.find(x=>x.name===a),mb=g.pois.find(x=>x.name===b)
@@ -81,7 +81,7 @@ function matches(e:EventRow,theme:string){
  return tag===theme||e.title.includes(theme)||(theme==='运动'&&tag==='羽毛球')
 }
 export function candidates(events:EventRow[],tickets:{event_id:number,state:string,expires?:number}[],now:number,
- filters:Constraints,blocked:BusySlot[],excluded:number[],locked:number[],interest:string,distance:Distance,preferred:number[]=[],shifts:Duty[]=[],rules?:WindowRules){
+ filters:Constraints,blocked:BusySlot[],excluded:number[],locked:number[],interest:string,distance:Distance,preferred:number[]=[],shifts:Duty[]=[],rules?:WindowRules,strategy:Strategy='interest'){
  const duties=accepted(shifts)
  const [start,end]=dayRange(filters.day,now)
  const mine=new Map(tickets.map(t=>[t.event_id,t]))
@@ -122,7 +122,7 @@ export function candidates(events:EventRow[],tickets:{event_id:number,state:stri
   if(e.capacity<=Number(e.booked)+Number(e.offered||0)){skip('无余位');continue}
   stops.push({...e,points:(preferred.includes(e.id)?20:0)+(interest&&matches(e,interest)?4:1)})
  }
- const result=journeys(stops,distance,filters.gap*60,locked,3,new Set(preferred))
+ const result=journeys(stops,distance,filters.gap*60,locked,3,new Set(preferred),strategy)
  // Alternate suggestions must not sacrifice more retained activities just for variety.
  if(preferred.length&&result.routes.length){
   const kept=(r:typeof result.routes[number])=>r.rows.filter(x=>preferred.includes(x.id)).length
