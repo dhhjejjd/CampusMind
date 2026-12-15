@@ -48,11 +48,12 @@ async function read(n:any){
  else if(s.events.some(e=>e.id===n.event_id))detail(n.event_id)
 }
 function logout(){s.clear();router.replace('/login')}
+function openGuide(){window.dispatchEvent(new Event('zx-open'))}
 function changeRole(gid:string){if(gid)sessionStorage.setItem('zx-grant',gid);else sessionStorage.removeItem('zx-grant');location.replace('/#/home');location.reload()}
 </script>
 <template>
 <section v-if="item" class="business">
-<header class="pagetitle"><h1>{{item.name}}</h1><el-button @click="router.push('/apps')">全部应用</el-button></header>
+<header class="pagetitle"><h1>{{item.name}}</h1><el-button v-if="route.path==='/venues'" text type="primary" aria-label="打开小知助手" @click="openGuide">问小知</el-button><el-button @click="router.push('/apps')">全部应用</el-button></header>
 <el-result v-if="error" icon="warning" :title="error"><template #extra><el-button @click="load">重新连接</el-button></template></el-result>
 <el-skeleton v-else-if="!auth" animated/>
 <div v-else class="panel service-body">

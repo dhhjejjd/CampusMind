@@ -1,0 +1,21 @@
+{
+  "name": "campusmind-lab",
+  "private": true,
+  "description": "Offline route planning and synthetic closure trials",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node competition/planner/build.mjs",
+    "test": "node competition/planner/bridge179.cjs",
+    "test:browser": "node competition/planner/browser.cjs && node competition/planner/study.cjs"
+  },
+  "dependencies": {
+    "vue": "3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "5.2.4",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1",
+    "typescript": "5.7.3",
+    "vite": "5.4.21"
+  }
+}

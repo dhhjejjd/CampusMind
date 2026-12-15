@@ -1,0 +1,5 @@
+schema,source,id,group,sequence,round,method,scene,firstSeconds,reviewSeconds,seconds,before,after,beforeFeasible,afterFeasible,beforeReason,afterReason,beforeOptimal,afterOptimal,beforePoints,afterPoints,beforeWalk,afterWalk,affected,changed,maintained,recovered,clicks,errors,hints,accept,rating
+bridge179,synthetic,0685c46c-6570-4479-86a3-da1dbc991dd9,学生,AX_BY_BX_AY,1,A,X,0.092,0.041,0.133,1|4,1|4,true,true,ok,ok,true,true,8,8,415,415,false,false,1,NA,0,0,0,不适用,
+bridge179,synthetic,0685c46c-6570-4479-86a3-da1dbc991dd9,学生,AX_BY_BX_AY,2,B,Y,0.025,0.025,0.051,1|3|4,1|3|4,true,false,ok,transfer,true,false,9,0,1751,0,true,false,NA,0,0,0,0,不适用,
+bridge179,synthetic,0685c46c-6570-4479-86a3-da1dbc991dd9,学生,AX_BY_BX_AY,3,B,X,0.024,0.024,0.048,0,0,false,false,unfinished,unfinished,false,false,0,0,0,0,NA,NA,NA,NA,0,0,0,不适用,
+bridge179,synthetic,0685c46c-6570-4479-86a3-da1dbc991dd9,学生,AX_BY_BX_AY,4,A,Y,0.050,0.108,0.158,1|3|4,1|4,true,true,ok,ok,true,true,9,8,1751,415,true,true,NA,1,0,0,0,不适用,

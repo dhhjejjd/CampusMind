@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url'),path=require('node:path')
 ;(async()=>{
 require('node:fs').mkdirSync('work/contest173',{recursive:true})
-const b=await chromium.launch({channel:'msedge'})
+const b=await chromium.launch({...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})})
 try{
 for(const width of [1366,390,320]){
 const p=await b.newPage({viewport:{width,height:width===390?844:900},offline:true})

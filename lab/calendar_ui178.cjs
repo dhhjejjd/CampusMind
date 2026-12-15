@@ -18,7 +18,7 @@ const app=buildSync({stdin:{resolveDir:dir,loader:'ts',contents:compiled.content
  createApp({render(){return h(Calendar,{key:key.value,slots:slots.value,onChange:rows=>{window.commits.push(JSON.stringify(rows));slots.value=rows}})}}).mount('main')`},
  bundle:true,platform:'browser',write:false,define:{'process.env.NODE_ENV':'"production"'}}).outputFiles[0].text
 async function main(){
- const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'})
+ const browser=await chromium.launch({...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:process.env.BROWSER_CHANNEL||'msedge'})})
  try{
  const page=await browser.newPage({timezoneId:'America/New_York',viewport:{width:360,height:780}})
  const network=[],issues=[]

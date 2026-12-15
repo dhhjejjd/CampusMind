@@ -26,7 +26,7 @@ const assets=[bundle].flat()[0].output
 const html='<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+assets.find(e=>e.fileName.endsWith('.css')).source+'body{font:16px system-ui;margin:12px;color:#1f2638;--muted:#48546a;--line:#d8d9e4;--el-color-primary:#5146e5;--el-color-primary-light-9:#eeedff;--surface:white;--soft:#f2f3f8;--el-color-danger:#aa3300}</style><div class="business" id="app"></div><script src="/fixture.js"></script></html>'
 const out=process.env.OUT181||'work/venue181'
 fs.mkdirSync(out,{recursive:true})
-const b=await chromium.launch({channel:'msedge'})
+const b=await chromium.launch({...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})})
 try{
 for(const [width,kind] of [[1366,'club'],[390,'admin'],[320,'club']]){
  const p=await b.newPage({viewport:{width,height:900},serviceWorkers:'block'})

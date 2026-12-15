@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core'), assert=require('node:assert/strict'
 const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('node:fs')
 ;(async()=>{
  fs.mkdirSync('work/contest173',{recursive:true})
- const b=await chromium.launch({channel:'msedge'})
+ const b=await chromium.launch({...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})})
  try{
   for(const [order,scenes,expected] of [
     ['BA','XY','BX AY AX BY'],['AB','XY','AX BY BX AY'],

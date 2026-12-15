@@ -36,7 +36,7 @@ router.push('/home').then(()=>createApp({render:()=>h(Pulse,{now:t,onReview:()=>
 const app=buildSync({stdin:{resolveDir:dir,loader:'ts',contents:compiled.content.replace(/import [^\n]+ from ['"]\.\/(store|http)['"]/g,'')+'\n'+mock},
  bundle:true,platform:'browser',write:false,define:{'process.env.NODE_ENV':'"production"'}}).outputFiles[0].text
 async function main(){
- const b=await chromium.launch({channel:'msedge'})
+ const b=await chromium.launch({...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})})
  try{
  const p=await b.newPage({viewport:{width:1200,height:860}}),network=[],issues=[]
  p.setDefaultTimeout(4500)

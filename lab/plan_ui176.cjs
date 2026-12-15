@@ -8,7 +8,7 @@ async function run(){
  const secret=JSON.parse(fs.readFileSync(creds)).s003
  const root='http://127.0.0.1:'+port+'/',out=process.env.OUT||'work/plan176'
  fs.mkdirSync(out,{recursive:true})
- const b=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
+ const b=await chromium.launch({...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'}),args:['--enable-unsafe-swiftshader']})
  try{
   const p=await b.newPage({viewport:{width:1366,height:880}})
   p.setDefaultTimeout(10000)

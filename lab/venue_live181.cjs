@@ -39,6 +39,9 @@ async function run(){
   for(const width of [390,1366]){
    await p.setViewportSize({width,height:880})
    await p.waitForTimeout(320)
+   assert.equal(await p.locator('.zx-float').count(),0)
+   assert.ok(await p.getByRole('button',{name:'打开小知助手'}).isVisible())
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
    assert.ok(await section.evaluate(s=>s.scrollWidth<=s.clientWidth+1))
    assert.ok(await map.evaluate(s=>getComputedStyle(s).backgroundImage==='none'&&s.querySelector('input').offsetWidth<=22))
    await section.screenshot({path:out+'/owner-'+width+'.png'})
