@@ -22,6 +22,7 @@ public final class Wishes {
         try(var c=db("primary")){
             var u=Identity.identify(c,r);allow(Set.of("student","club","admin").contains(u.role())&&u.scope().isEmpty());
             localSchema(c,r);
+            if("mix".equals(r.getParameter("action")))StudyHelp.schema(c,r);
             if("GET".equals(r.getMethod()))c.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
             c.setAutoCommit(false);
             String actor=u.uid();
@@ -34,6 +35,7 @@ public final class Wishes {
                         w.put("splitPlan",WishPlanning.preview(c,w));
                     w.put("votes",rows(c,"SELECT slot_no,answer,COUNT(*) AS total FROM wish_vote WHERE wish_id=? GROUP BY slot_no,answer",id));
                     w.put("mine",rows(c,"SELECT slot_no,answer FROM wish_vote WHERE wish_id=? AND student=?",id,actor));
+                    WishMix.describe(c,w,u);
                     w.put("notes",rows(c,"SELECT kind,body,created_at FROM wish_note WHERE wish_id=? AND kind='comment' ORDER BY id",id));
                     if(u.role().equals("admin"))w.put("reports",rows(c,"SELECT body,created_at FROM wish_note WHERE wish_id=? AND kind='report' ORDER BY id",id));
                 }
@@ -51,10 +53,12 @@ public final class Wishes {
                 var found=rows(c,"SELECT * FROM campus_wish WHERE id=? FOR UPDATE",id);require(!found.isEmpty(),"需求不存在");var w=found.get(0);
                 require(number(w,"closed")==0,"该需求已关闭");
                 switch(action){
+                    case "online","mix"->WishMix.act(c,r,u,w,result,action);
                     case "split"->WishPlanning.split(c,r,u,w,result);
                     case "claim"->{allow(u.role().equals("club"));require(w.get("owner")==null,"已有社团认领");change(c,"UPDATE campus_wish SET owner=? WHERE id=?",actor,id);}
                     case "vote"->{allow(u.role().equals("student"));long slot=param(r,"slot_no",0);String answer=field(r,"answer",12);
                         require(now()<number(w,"cutoff")&&w.get("event_id")==null,"投票已结束");require((slot==1||slot==2)&&Set.of("yes","no","maybe").contains(answer),"投票选项无效");
+                        if(slot==2 && !"yes".equals(answer))WishMix.reset(c,id,actor);
                         change(c,"DELETE FROM wish_vote WHERE wish_id=? AND student=? AND slot_no=?",id,actor,slot);
                         change(c,"INSERT INTO wish_vote VALUES(?,?,?,?)",id,actor,slot,answer);}
                     case "close"->{allow(u.role().equals("admin")||actor.equals(w.get("author")));require(w.get("event_id")==null,"正式活动需另行处理");change(c,"UPDATE campus_wish SET closed=1 WHERE id=?",id);}

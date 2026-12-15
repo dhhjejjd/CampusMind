@@ -12,3 +12,8 @@ CREATE TABLE IF NOT EXISTS wish_split (
  FOREIGN KEY(wish_id) REFERENCES campus_wish(id),
  FOREIGN KEY(second_event_id) REFERENCES events(id)
 );
+
+CREATE TABLE IF NOT EXISTS wish_online (
+ wish_id CHAR(36) NOT NULL, student VARCHAR(64) NOT NULL, willing INT NOT NULL, revision BIGINT NOT NULL,
+ PRIMARY KEY(wish_id, student), FOREIGN KEY(wish_id) REFERENCES campus_wish(id)
+);

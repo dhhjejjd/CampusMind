@@ -4,10 +4,11 @@ import {ElMessage} from 'element-plus'
 import {roundRequestId,campusSeconds} from '../rounds'
 import WishTimeCheck from './WishTimeCheck.vue'
 import WishPlanner from './WishPlanner.vue'
+import WishMix from './WishMix.vue'
 import DemandDesk from '../DemandDesk.vue'
 import WbDialog from './WorkbenchDialog.vue'
 export default {
-components:{WbDialog,WishTimeCheck,WishPlanner,DemandDesk},
+components:{WbDialog,WishTimeCheck,WishPlanner,WishMix,DemandDesk},
  props:['auth','role','uid','events','visible'],emits:['refresh','open','prepare','join','manage'],
  data(){return {clock:0,syncPoint:0,tick:null,wishPage:1,query:'',items:[],following:[],links:[],candidates:{},busy:false,error:'',form:{title:'',kind:'工作坊',minimum_count:5,maximum_count:20},notes:{},filter:"all",composing:false,loaded:false,reportNotes:{}}},
  mounted(){this.tick=setInterval(()=>this.clock=performance.now(),1000)},
@@ -71,6 +72,7 @@ components:{WbDialog,WishTimeCheck,WishPlanner,DemandDesk},
  <button v-if="role==='club'&&!w.owner" :disabled="busy" @click="send('claim',w.id)">认领需求</button>
  <button v-if="(w.own||role==='admin')&&!w.event_id" :disabled="busy" @click="send('close',w.id)">关闭需求</button></div>
  <WishPlanner v-if="role==='club'&&w.owner===uid&&w.splitPlan&&!w.event_id" :wish="w" :now="now(w)" :busy="busy" @refresh="reload" @save="(action,fields)=>savePlan(w,action,fields)"/>
+ <WishMix v-if="w.mixTopic&&!w.event_id&&(role==='student'||(role==='club'&&w.owner===uid))" :wish="w" :uid="uid" :busy="busy" @online="(answer,revision)=>send('online',w.id,{answer,revision})"/>
  <div v-if="w.second_event_id" class="wish-sessions">
   <p>两场分别审批，发布后请选择合适的时段报名。</p>
   <div v-for="row in sessions(w)" :key="row.id" class="wish-session">

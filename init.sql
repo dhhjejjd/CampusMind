@@ -230,3 +230,8 @@ CREATE TABLE IF NOT EXISTS demand_class (
  event_id INT PRIMARY KEY, topic VARCHAR(32) NOT NULL, reviewed CHAR(64) NOT NULL,
  created BIGINT NOT NULL, FOREIGN KEY(event_id) REFERENCES events(id), INDEX ix_demand_class(topic)
 );
+
+CREATE TABLE IF NOT EXISTS wish_online (
+ wish_id CHAR(36) NOT NULL, student VARCHAR(64) NOT NULL, willing INT NOT NULL, revision BIGINT NOT NULL,
+ PRIMARY KEY(wish_id, student), FOREIGN KEY(wish_id) REFERENCES campus_wish(id)
+);
