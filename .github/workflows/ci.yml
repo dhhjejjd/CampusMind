@@ -40,7 +40,7 @@ jobs:
           test -x "$CAMPUS_BROWSER"
           python -B lab/check_fixes.py
           python -B lab/pilot204.py
-          python -B -m unittest discover -s lab -p test_pilot204.py
+          python -B lab/test_pilot204.py
           python -B -m unittest discover -s lab -p diagnosis201_test.py
           python -B lab/diagnosis201.py demo
           node lab/venues183.cjs
