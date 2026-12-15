@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {badgeFor,pocketFor,pocketTabs,pocketAliases} from './ticketView'
 import EventServices from './EventServices.vue'
 import EventCover from './EventCover.vue'
 import {useArtwork} from './artwork'
@@ -262,19 +263,25 @@ async function manage(action: WalletAction) {
 }
 const pocket=ref('all')
 const ticketSearch=ref(false)
-const pocketTabs=[['all','全部'],['offered','待确认'],['booked','已报名'],['waiting','候补中'],['in','已签到'],['past','历史']]
+const alias=computed(()=>Object.prototype.hasOwnProperty.call(pocketAliases,pocket.value)?pocketAliases[pocket.value]:undefined)
 function belongs(e:EventRow,key:string){
  if(key==='all')return true
  const g=group(e)
  if(key==='in')return ticket(e)?.state==='in'
  if(key==='past')return terminal(e)||g==='expired'
- return g===key
+ if(key==='booked'||key==='offered')return g===key
+ return pocketFor(ticket(e)?.state,terminal(e)||g==='expired')===key
+}
+function tone(e:EventRow){
+ const status=group(e)
+ return badgeFor(status==='mine'?ticket(e)?.state:status)
 }
 const pocketRows=computed(()=>s.catalog.filter(e=>ticket(e)))
 function selectPocket(key:string){
  archive.value=false
  clearFilters()
  pocket.value=key
+ router.replace({query:{...route.query,pocket:key,venue:undefined}})
  page.value=1
 }
 const canAct=computed(()=>{
@@ -350,7 +357,7 @@ watch(()=>[route.query.calendar,route.query.saved,route.query.wallet,route.path]
 watch(()=>[route.path,route.query.wallet,route.query.pocket],()=>{
  if(route.path==='/events'&&wallet.value){
    const key=String(route.query.pocket||'all')
-   if(pocketTabs.some(([k])=>k===key))pocket.value=key
+   pocket.value=pocketTabs.some(([k])=>k===key)||Object.prototype.hasOwnProperty.call(pocketAliases,key)?key:'all'
  }
 },{immediate:true,flush:'post'})
 onActivated(sync)
@@ -501,9 +508,13 @@ function calendar() {
     <el-alert v-if="route.query.id&&!drawer&&!s.busy" type="warning" title="此场次已下线或当前身份不可查看" :closable="false"/>
     <template v-if="wallet">
       <nav class="pocket-tabs" aria-label="票夹分类" v-if="!archive">
-       <button v-for="[key,label] in pocketTabs" :key="key" :aria-pressed="pocket===key" @click="selectPocket(key)">{{label}} <b>{{pocketRows.filter(e=>belongs(e,key)).length}}</b></button>
+       <button v-for="[key,label] in pocketTabs" :key="key" :aria-pressed="(alias?.[0]||pocket)===key" @click="selectPocket(key)">{{alias?.[0]===key?alias[1]:label}} <b>{{pocketRows.filter(e=>belongs(e,alias?.[0]===key?pocket:key)).length}}</b></button>
       </nav>
-      <div class="event-links"><el-button :aria-expanded="ticketSearch" @click="ticketSearch=!ticketSearch">{{ticketSearch?'收起查询':'查找票据'}}</el-button><el-button @click="calendarOpen=!calendarOpen;exactDate=''">{{calendarOpen?'收起月历':'按月查看'}}</el-button>
+      <div class="ticket-tools">
+      <span v-if="alias">仅看{{alias[1]}} <el-button link @click="selectPocket('all')">清除</el-button></span>
+      <span v-else-if="pocket==='done'">已签到的活动。取消和过期记录见「全部」。</span>
+      <span v-else-if="pocket==='waiting'">含待确认的候补邀请，优先显示。</span>
+      <el-button link :aria-expanded="ticketSearch" @click="ticketSearch=!ticketSearch">{{ticketSearch?'收起查询':'查找票据'}}</el-button><el-button link :aria-expanded="calendarOpen" @click="calendarOpen=!calendarOpen;exactDate=''">{{calendarOpen?'收起月历':'按月查看'}}</el-button>
       <el-button v-if="exactDate" @click="exactDate=''">清除日期 {{exactDate}}</el-button></div>
       <div v-if="calendarOpen" class="month">
         <div><button @click="month--">上月</button><b>{{new Date(monthStart).toISOString().slice(0,7)}}</b><button @click="month++">下月</button></div>
@@ -551,14 +562,15 @@ function calendar() {
       <el-button v-if="wallet && archived.length && (ticketSearch||archive)" link @click="toggleArchive">{{archive?'返回我的票夹':'测试记录（'+archived.length+'）'}}</el-button>
     </div>
     <el-skeleton v-if="s.busy" :rows="6" animated />
-    <el-empty v-else-if="!filtered.length" :image-size="66" :description="hasFilters?'没有符合条件的场次':wallet?'还没有活动票':gate?'暂无核验任务':'暂无活动'">
+    <el-empty v-else-if="!filtered.length" :image-size="66" :description="hasFilters?'没有符合条件的场次':wallet?(pocket==='all'?'还没有活动票':'该分类暂无票据'):gate?'暂无核验任务':'暂无活动'">
       <el-button v-if="hasFilters" @click="clearFilters">显示全部</el-button>
-      <el-button v-if="wallet&&!hasFilters" @click="router.push('/events')">去活动中心</el-button>
+      <el-button v-if="wallet&&!hasFilters&&pocket!=='all'" @click="selectPocket('all')">查看全部票据</el-button>
+      <el-button v-else-if="wallet&&!hasFilters" @click="router.push('/events')">去活动中心</el-button>
     </el-empty>
     <div v-else-if="small || s.role==='student'" class="compact-events" :class="{gallery:s.role==='student'&&!wallet&&!listMode,stubs:wallet}">
-      <button v-for="e in filtered.slice((page-1)*10,page*10)" :key="e.id" :aria-label="e.title" @click="open(e)">
+      <button v-for="e in filtered.slice((page-1)*10,page*10)" :key="e.id" :aria-label="e.title" :aria-describedby="'state-'+e.id" @click="open(e)">
         <template v-if="wallet">
-          <span class="pass-top" :class="group(e)"><span><CalendarRange :size="16"/> {{date(e.starts)}}</span><b>{{state(e).split(' · ')[0]}}</b></span>
+          <span class="pass-top" :class="group(e)"><span><CalendarRange :size="16"/> {{date(e.starts)}}</span><b :id="'state-'+e.id" class="event-state" :class="tone(e)">{{state(e).split(' · ')[0]}}</b></span>
           <span class="pass-main"><strong>{{e.title}}</strong><small><MapPin :size="15"/> {{e.place}}</small></span>
           <span class="pass-tail">
             <span v-if="group(e)==='offered'">{{date(ticket(e).expires)}} 前确认</span>
@@ -566,7 +578,7 @@ function calendar() {
             <b>{{group(e)==='offered'?'处理邀请':group(e)==='booked'?'查看票据':'查看详情'}} →</b>
           </span>
         </template><template v-else>
-        <span class="session-heading"><b>{{e.title}}</b><small :class="{offered:ticket(e)?.state==='offered',closed:terminal(e)}">{{state(e)}}</small></span>
+        <span class="session-heading"><b>{{e.title}}</b><small :id="'state-'+e.id" class="event-state" :class="tone(e)">{{state(e)}}</small></span>
         <span><template v-if="e.sample_intro">体验活动 · </template>{{e.place}}<template v-if="!wallet"> · {{date(e.starts)}}</template></span>
         <EventCover v-if="!wallet && !gate && !queue && !listMode" :id="e.id" :version="versions[e.id]" wide />
         <span v-if="s.role==='student'&&!wallet && available(e)&&!ticket(e)&&!full(e)" class="places">余 {{Math.max(0,e.capacity-Number(e.booked)-Number(e.offered||0))}} 席</span>
@@ -597,9 +609,7 @@ function calendar() {
           {{ date(row.gate_stop) }}</template
         ></el-table-column
       ><el-table-column v-if="gate" label="累计签到" width="105"><template #default="{row}">{{row.arrived}} 人</template></el-table-column><el-table-column label="状态" 
-        ><template #default="{ row }">{{
-          state(row)
-        }}</template></el-table-column
+        ><template #default="{ row }"><span class="event-state" :class="tone(row)">{{state(row)}}</span></template></el-table-column
       ><template #empty
         ><el-empty description="没有符合条件的活动" /></template></el-table
     ><el-pagination
@@ -624,7 +634,7 @@ function calendar() {
     "
     ><template v-if="current"
       ><header class="detail-title">
-        <span class="tag">{{state(current)}}</span>
+        <span class="event-state" :class="tone(current)">{{state(current)}}</span>
         <h1>{{current.title}}</h1>
       </header>
       <section v-if="current.sample_intro" class="sample-intro">
@@ -831,16 +841,28 @@ function calendar() {
 </style>
 
 <style scoped>
-.pocket-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
-.pocket-tabs button{cursor:pointer;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 16px;font-size:14px}
-.pocket-tabs button[aria-pressed=true]{background:#345dcc;color:white;border-color:#345dcc}
-.pocket-tabs b{margin-left:5px}
+.pocket-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);max-width:600px}
+.pocket-tabs button{cursor:pointer;color:var(--muted);border:0;border-bottom:3px solid transparent;background:transparent;padding:4px 0;min-height:44px;font-size:14px}
+.pocket-tabs button[aria-pressed=true]{color:var(--el-color-primary);font-weight:700;border-color:currentColor}
+.pocket-tabs b{font-size:12px;font-variant-numeric:tabular-nums}
+.ticket-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-bottom:10px}
+.ticket-tools .el-button.is-link{min-height:44px;margin:0;padding:4px}
+@media(max-width:440px){.pocket-tabs b{display:block}}
+.shell .panel .event-state,.event-state{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;width:fit-content;color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,var(--surface));border-radius:8px;padding:4px 8px;font-size:13px;line-height:1.4;font-weight:600}
+.event-state.neutral{--tone:var(--muted)}
+.event-state.positive{--tone:var(--el-color-primary)}
+.event-state.attention{--tone:#985003}
+.event-state.negative{--tone:#ab3243}
+.event-state.positive::before{content:'✓'}
+.event-state.attention::before{content:'!'}
+.event-state.negative::before{content:'×'}
+:global(html.dark .event-state.attention){--tone:#ffcf86}
+:global(html.dark .event-state.negative){--tone:#ffa7ac}
 .shell .panel .compact-events.stubs>button{padding:0;gap:0;border-radius:18px;box-shadow:0 5px 16px #29375808}
 .shell .panel .stubs>button>.pass-top,.shell .panel .stubs>button>.pass-tail{padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .pass-top{background:var(--soft);font-size:15px;font-weight:600}
 .pass-top>span,.pass-main small{display:flex;align-items:center;gap:6px}
-.pass-top.offered{background:#fff2db;color:#894107}
-.pass-top.booked{background:#e4f3ff;color:#1f4f9c}
+
 .shell .panel .stubs>button>.pass-main{padding:18px 16px;display:grid;gap:8px;flex:1}
 .pass-main strong{font-size:18px;line-height:1.4}
 .shell .panel .stubs>button>.pass-main small{font-size:14px;color:var(--muted)}

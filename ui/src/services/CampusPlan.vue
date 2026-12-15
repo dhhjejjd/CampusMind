@@ -3,11 +3,13 @@ const studentTopics={
  '阅读':['阅读','读书','书评','文学'],'摄影':['摄影','影像','相机','拍摄'],'运动':['运动','体育','跑步','篮球','田径'],'科技':['科普','科学','工程','人工智能','编程','机器人'],'艺术':['艺术','绘画','音乐','舞蹈','展览'],'公益':['志愿','公益','服务']
 };
 import CampusList from './CampusList.vue'
-import {ElMessageBox} from 'element-plus'
+import 'element-plus/es/components/time-picker/style/css'
+import 'element-plus/es/components/date-picker/style/css'
+import {ElMessageBox,ElDatePicker,ElTimePicker} from 'element-plus'
 import {http} from '../http'
 import WbDialog from './WorkbenchDialog.vue'
 export default {
-components:{WbDialog,CampusList},
+components:{WbDialog,CampusList,ElDatePicker,ElTimePicker},
  props:['auth','events','mine','visible','updated','displayTitle'],emits:['journey','detail'],
  data:()=>({editing:false,mode:0,saving:false,serial:0,clearPrompt:false,risks:{},savedLocks:[],routeGap:15,avoidSteps:false,shifts:[],ready:false,error:'',message:'',revision:0,saved:[],eligible:false,date:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}),days:7,begin:'08:00',end:'22:00',duration:180,interest:'',exclude:'',place:'',wait:false,locked:[],skip:[],modes:['兴趣优先','场地优先','类型多样'],topics:Object.keys(studentTopics)}),
  beforeUnmount(){this.serial++},
@@ -118,8 +120,15 @@ components:{WbDialog,CampusList},
  <p role="alert" v-if="error">{{error}} <button @click="error='';load()">重新读取</button></p><p role="status" v-if="message">{{message}}</p><el-skeleton v-if="!ready && !error" :rows="3" animated aria-label="正在读取计划"></el-skeleton>
  <div v-if="ready && saved.length && !editing"><campus-list :rows="saved" :fields="['title','place']" facet="place" facet-label="活动场馆" v-if="saved.length" v-slot="{items}"><article v-for="e in items" :key="e.id" class="saved-plan"><small>{{status(e)}}{{savedLocks.includes(e.id)?' · 已锁定':''}}</small><p v-if="risks[e.id]?.length">{{risks[e.id].join('，')}}</p><h3>{{displayTitle(e.title)}}</h3><template v-if="changed(e)"><p>保存时：{{stamp(e.starts)}}–{{stamp(e.ends)}} · {{e.place}}</p><p>最新：{{stamp(current(e).starts)}}–{{stamp(current(e).ends)}} · {{current(e).place}}</p></template><p v-else>{{stamp(e.starts)}} · {{e.place}}</p><button v-if="mine[e.id]" @click="$emit('journey',e.id)">查看这次行程</button><button v-if="current(e)?.phase==='live'" @click="$emit('detail',e.id)">{{changed(e)?'核对最新场次':'查看活动详情'}}</button></article></campus-list>
  <details><summary>日历与计划管理</summary><button :disabled="!saved.some(e=>current(e)?.phase==='live' && current(e).ends>updated/1000)" @click="ics">导出当前有效场次日历</button><button @click="clearPrompt=true">清空计划</button><div v-if="clearPrompt"><p>清空将移除所有计划和锁定。已报名的行程仍保留。</p><button :disabled="saving||!!error" @click="save([])">确认清空</button><button @click="clearPrompt=false">保留计划</button></div></details></div>
- <div v-if="ready && editing" class="plan-builder"><h3>安排空闲时间</h3> <label>起始日期 <input type="date" v-model="date"></label> <select aria-label="计划周期" v-model="days"><option :value="1">一天</option><option :value="7">一周</option></select>
- <label>每日空闲 <input type="time" v-model="begin"> 至 <input type="time" v-model="end"></label> <label>单场最长（分钟） <input type="number" min="1" v-model="duration"></label>
+ <div v-if="ready && editing" class="plan-builder"><h3>安排空闲时间</h3>
+ <div class="plan-window">
+   <label>起始日期<el-date-picker v-model="date" type="date" format="YYYY年MM月DD日" value-format="YYYY-MM-DD" aria-label="起始日期" :clearable="false"/></label>
+   <label>计划周期<select aria-label="计划周期" v-model="days"><option :value="1">一天</option><option :value="7">一周</option></select></label>
+   <label>每日开始<el-time-picker v-model="begin" format="HH:mm" value-format="HH:mm" :clearable="false" aria-label="每日开始"/></label>
+   <label>每日结束<el-time-picker v-model="end" format="HH:mm" value-format="HH:mm" :clearable="false" aria-label="每日结束"/></label>
+   <label>单场最长（分钟）<input type="number" min="1" v-model="duration"></label>
+   <span>按北京时间安排，当天结束。</span>
+ </div>
  <wb-dialog title="兴趣、场馆与候补偏好"><label>偏好主题 <select v-model="interest"><option value="">不限</option><option v-for="t in topics">{{t}}</option></select></label> <label>排除主题 <select v-model="exclude"><option value="">不限</option><option v-for="t in topics">{{t}}</option></select></label>
  <label>偏好场馆 <input v-model="place"></label><label><input type="checkbox" v-model="wait">接受候补</label></wb-dialog>
  <p v-if="ready&&!eligible">当前账号不具备活动参与资格。</p><p>按北京时间检查报名、预留席位、已确认岗位及方案内部的场次重叠。计划最多六场，场地偏好按地点名称匹配。</p>
@@ -136,3 +145,12 @@ components:{WbDialog,CampusList},
  <button v-if="opt.items.length" class="primary" :disabled="saving||!!error" @click="save(opt.items)">{{saved.length?'用此方案替换已存计划':'保存此方案'}}</button></div><button v-if="skip.length" @click="skip=[]">恢复排除的场次</button></div>
 </section>
 </template>
+
+<style scoped>
+.student-plan .plan-builder .plan-window{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,212px),1fr));gap:16px;max-width:540px;margin:16px 0;align-items:end}
+.student-plan .plan-window>label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:500}
+.student-plan .plan-window>span{align-self:center;color:var(--muted);font-size:14px}
+.student-plan .plan-window :deep(.el-date-editor),.student-plan .plan-window>label>select,.student-plan .plan-window>label>input{width:100%;height:44px;min-width:0;margin:0;border-radius:10px;color:var(--ink)}
+.student-plan .plan-window :deep(.el-input__wrapper){padding:0 12px;border-radius:10px;background:var(--surface);min-width:0}
+.student-plan .plan-window :deep(input.el-input__inner){min-width:0;height:40px;border:none;background:none;padding:0;margin:0;color:var(--ink)}
+</style>
