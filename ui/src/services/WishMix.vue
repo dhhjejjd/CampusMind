@@ -11,6 +11,7 @@ type Wish={
 }
 type Coverage={a:number;b:number;peer:number;covered:number}
 type Mix={
+  equalBudget?:{limitMinutes:number;usedMinutes:number;plan:Coverage;gain:number;waiting:number;longestWaitSeconds:number;protectedCount:number;reason:string}
   snapshot:string;demo:boolean;summary:string
   aOpen:boolean;bOpen:boolean;overlap:boolean
   unique?:number;baseline?:Coverage;withoutB?:Coverage;withPeer?:Coverage
@@ -35,6 +36,7 @@ const scenarios=computed(()=>{
   ]
 })
 const current=computed(()=>scenarios.value[selected.value])
+const comparison=computed(()=>result.value?.demo?result.value.equalBudget:undefined)
 const total=computed(()=>result.value?.demo===true?result.value.unique??0:0)
 const gain=computed(()=>scenarios.value.length?scenarios.value[2].v.covered-scenarios.value[1].v.covered:0)
 const width=(n:number)=>100*n/Math.max(1,total.value)+'%'
@@ -132,6 +134,13 @@ async function preview(){
               <p v-if="selected===2">{{gain>0?'相比只保留 A 场，预计可多帮助 '+gain+' 人。':'补入线上讲解暂时不能增加覆盖人数。'}}</p>
             </div>
           </div>
+          <section v-if="comparison" class="budget" data-testid="mix-budget">
+            <strong>同样的授课时间，能帮到多少人？</strong>
+            <p>最多 {{comparison.limitMinutes}} 分钟，预计用 {{comparison.usedMinutes}} 分钟覆盖 {{comparison.plan.covered}} 人<span v-if="comparison.gain>0">，多覆盖 {{comparison.gain}} 人</span>。</p>
+            <p>A 场 {{comparison.plan.a}} 人 · B 场 {{comparison.plan.b}} 人 · 短讲 {{comparison.plan.peer}} 人</p>
+            <p>保留已有安排 {{comparison.protectedCount}} 人，仍需等待 {{comparison.waiting}} 人<span v-if="comparison.waiting">{{comparison.longestWaitSeconds<0?'（暂无可用开场时间或等待记录）':'，截至首场开始，预计最长等待 '+Math.ceil(comparison.longestWaitSeconds/60)+' 分钟'}}</span>。</p>
+            <small>{{comparison.reason}} 同等覆盖、同等用时下，优先等待更久的人。旧票未记录时间时同级优先。</small>
+          </section>
         </template>
         <p data-testid="mix-summary">{{result.summary}}</p>
       </div>
@@ -140,6 +149,7 @@ async function preview(){
   </section>
 </template>
 <style scoped>
+.budget{margin-top:14px;border-block-start:1px solid currentColor;padding-block:14px 4px;line-height:1.65}.budget p{margin:.25em 0}
 .mix{margin:14px 0;padding:15px 17px;border-radius:16px;background:var(--soft);color:var(--ink);font-size:15px;overflow-wrap:anywhere}
 .mix h4,.mix .controls,.heading,.legend,.mix button.run{display:flex;align-items:center;gap:8px}
 .mix h4{margin:0 0 7px;font-size:17px}

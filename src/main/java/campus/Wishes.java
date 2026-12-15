@@ -60,7 +60,8 @@ public final class Wishes {
                         require(now()<number(w,"cutoff")&&w.get("event_id")==null,"投票已结束");require((slot==1||slot==2)&&Set.of("yes","no","maybe").contains(answer),"投票选项无效");
                         if(slot==2 && !"yes".equals(answer))WishMix.reset(c,id,actor);
                         change(c,"DELETE FROM wish_vote WHERE wish_id=? AND student=? AND slot_no=?",id,actor,slot);
-                        change(c,"INSERT INTO wish_vote VALUES(?,?,?,?)",id,actor,slot,answer);}
+                        change(c,"INSERT INTO wish_vote VALUES(?,?,?,?)",id,actor,slot,answer);
+                        WishMix.track(c,id,actor);}
                     case "close"->{allow(u.role().equals("admin")||actor.equals(w.get("author")));require(w.get("event_id")==null,"正式活动需另行处理");change(c,"UPDATE campus_wish SET closed=1 WHERE id=?",id);}
                     case "comment","report"->{change(c,"INSERT INTO wish_note(wish_id,actor,kind,body,created_at) VALUES(?,?,?,?,?)",id,actor,action,field(r,"body",500),now());}
                     case "draft"->{allow(u.role().equals("club")&&actor.equals(w.get("owner")));require(w.get("event_id")==null,"已有草稿");long start=param(r,"starts",0);

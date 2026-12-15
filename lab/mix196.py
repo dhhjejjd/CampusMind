@@ -83,6 +83,10 @@ def assert_standard(wish, seats):
             and result["withoutB"] == dict(a=4, b=0, peer=0, covered=4)
             and result["withPeer"] == dict(a=4, b=0, peer=seats, covered=4+seats),
             "six different people, four A seats and only authorized short-session seats")
+    fair = result["equalBudget"]
+    require(fair["limitMinutes"] == 120 and fair["usedMinutes"] == (75 if seats == 2 else 120)
+            and fair["plan"]["covered"] == 6 and fair["waiting"] == fair["protectedCount"] == 0,
+            "equal-budget plan must retain full coverage")
     require(preview(wish, snapshot=result["snapshot"]) == result, "preview changed without any input change")
     return result["snapshot"]
 
@@ -180,6 +184,8 @@ def check_venues(site, wish):
         site.call(uid, "/api/" + action, dict(id=event, revision=events(site)[event]["revision"]))
     stale(wish, snapshot)
     changed = preview(wish)
+    require(changed["equalBudget"]["limitMinutes"] == 60 and changed["equalBudget"]["plan"]["covered"] == 4,
+            "lost B cannot buy another 15 minutes")
     require(changed["aOpen"] and not changed["bOpen"] and changed["baseline"]["covered"] == 4
             and changed["withPeer"]["covered"] == 6, "B room occupancy not reflected")
     unchanged(site, slot)

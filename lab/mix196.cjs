@@ -62,6 +62,7 @@ async function main(){
     async function coverage(expected){
       const values=await Promise.all(['baseline','withoutB','withPeer'].map(k=>el(k).getAttribute('data-covered')))
       assert.deepEqual(values.map(Number),expected)
+      assert.match(await el('budget').innerText(),/预计用.*分钟覆盖/)
       assert.doesNotMatch(await el('result').innerText(),/s001|s002|trial196_mentor/)
     }
     assert.ok(await el('preview').isDisabled())
