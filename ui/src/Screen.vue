@@ -7,6 +7,7 @@ import CampusMap from './CampusMap.vue'
 import { useWebSocket } from './useWebSocket'
 import { token } from './http'
 import type { EventRow } from './store'
+const clock=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'})
 const router = useRouter(),
   data = ref<any>({ events: [], entries: [], trend: [], recent: [] }),
   focus = ref(String(router.currentRoute.value.query.venue||'').slice(0,64)),
@@ -44,6 +45,7 @@ const rank = computed(() =>
       {} as Record<string, number>,
     ),
   )
+    .filter(([,count])=>count>0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 7),
 )
@@ -51,7 +53,7 @@ const buckets = computed(() => {
   if (!data.value.updated) return []
   const end = Math.floor(data.value.updated / 300000) * 300
   const m = new Map(
-    data.value.trend.map((t: any) => [Number(t.bucket), Number(t.n)]),
+    (data.value.trend||[]).map((t: any) => [Number(t.bucket), Number(t.n)]),
   )
   return Array.from({ length: 12 }, (_, i) => {
     const bucket = end - (11 - i) * 300
@@ -65,7 +67,7 @@ const trend = computed(() => ({
     type: 'category',
     data: buckets.value.map((t: any) =>
       new Date(t.bucket * 1000).toLocaleTimeString('zh-CN', {
-        hour: '2-digit',
+        timeZone:'Asia/Shanghai',hourCycle:'h23',hour: '2-digit',
         minute: '2-digit',
       }),
     ),
@@ -81,8 +83,8 @@ const trend = computed(() => ({
     {
       type: 'line',
       smooth: true,
-      areaStyle: { color: '#21586a' },
-      lineStyle: { color: '#76dacf' },
+      areaStyle: { color: '#344d95' },
+      lineStyle: { color: '#82afff' },
       data: buckets.value.map((x: any) => x.n),
     },
   ],
@@ -90,10 +92,10 @@ const trend = computed(() => ({
 const donut = computed(() => ({
   tooltip: { trigger: 'item' },
   legend: { bottom: 0, textStyle: { color: '#bcdae3' } },
-  color: ['#66d5cd', '#4586ac', '#e9af66'],
+  color: ['#83aaff', '#777bdb', '#e9af66'],
   series: [
     {
-      type: 'pie',
+      type: 'pie',stillShowZeroSum:false,
       radius: ['45%', '72%'],
       center: ['50%', '42%'],
       label: { show: false },
@@ -137,7 +139,7 @@ async function toggleFull() {
     <div class="screenstatus">
       <span v-if="freshness!=='数据正常'" role="alert">{{ freshness }} · </span><Connection /> {{ status }} ·
       {{
-        last ? '最近同步 ' + new Date(last).toLocaleTimeString() : '等待数据'
+        last ? '最近同步 ' + clock.format(last) : '等待数据'
       }}
       <button v-if="focus" @click="select(focus)">{{ focus }} ×</button>
     </div>
@@ -171,7 +173,7 @@ async function toggleFull() {
               :style="{ width: (v / (rank[0]?.[1] || 1)) * 100 + '%' }" /></span
           ><b>{{ v }}</b>
         </button>
-        <p v-if="!rank.length">暂无报名数据</p>
+        <p v-if="!rank.length">{{last?'暂无报名数据':'等待报名数据'}}</p>
         <h3 class="tw-list-heading">{{focus?"本场馆活动":"按活动找场馆"}}</h3>
         <div class="tw-locations"><button v-for="e in visible" :key="e.id" @click="focus===e.place?router.push('/events?id='+e.id):select(e.place)">
           <b>{{e.title}}</b><small>{{e.place}}</small></button></div>
@@ -182,22 +184,38 @@ async function toggleFull() {
       </section>
       <section class="darkpanel">
         <h2>参与状态占比</h2>
-        <Chart :option="donut" />
+        <Chart v-if="total('booked')||total('arrived')||total('waiting')" :option="donut" />
+        <p v-else class="void ring">{{last?'暂无参与数据':'等待参与数据'}}</p>
       </section>
       <section class="darkpanel trend">
         <h2>全校签到趋势 <small>近一小时 · 每五分钟</small></h2>
-        <Chart :option="trend" />
+        <Chart v-if="buckets.some(b=>b.n>0)" :option="trend" />
+        <p v-else class="void">{{last?'近一小时暂无签到记录':'等待签到数据'}}</p>
       </section>
       <section class="darkpanel stream">
         <h2>最新签到</h2>
         <div class="feed">
           <p v-for="x in recent" :key="x.place + x.at_time">
-            <time>{{ new Date(x.at_time * 1000).toLocaleTimeString() }}</time
+            <time>{{ clock.format(x.at_time * 1000) }}</time
             ><b>{{ x.place }}</b> {{ x.n }} 人签到
           </p>
-          <p v-if="!recent.length">暂无签到记录</p>
+          <p v-if="!recent.length">{{last?'暂无签到记录':'等待签到数据'}}</p>
         </div>
       </section>
     </div>
   </div>
 </template>
+
+<style scoped>
+.void{min-height:145px;display:grid;place-items:center;position:relative;color:#c8d8ef;font-size:14px}
+.ring:before{content:'';position:absolute;border:1px dashed #587095;border-radius:50%;width:136px;height:136px}
+.screen .map :deep(.geoview:not(.illustrated) svg.space){background:#101d36}
+.screen .map :deep(.geoview:not(.illustrated) path[fill="#cbdcc7"]){fill:#223858;stroke:#506994}
+.screen .map :deep(.geoview:not(.illustrated) path[fill="#93c6a8"]){fill:#28515b}
+.screen .map :deep(.geoview:not(.illustrated) path[stroke="#fffdf3"]){stroke:#607697}
+.screen .map :deep(.geoview:not(.illustrated) .footprint){stroke:#7588ab;fill:#485f86}
+.screen .map :deep(.geoview .footprint[fill="#e68743"]){fill:#e68743!important}
+.screen .map :deep(.geoview polyline){stroke:#89c7ff}
+.screen .map :deep(.geoview .plate){stroke:#98b6ed;stroke-width:1}
+.screen .map :deep(.geoview .place-note){background:#243552;color:#ecf2fb}
+</style>
