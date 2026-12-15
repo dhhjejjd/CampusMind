@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>一次追问，怎样改变一堂课？ · 现场复核</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1060px;background:#f8f6ef;color:#282639;padding:4vw;font:16px/1.7 system-ui,'Microsoft YaHei',sans-serif}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header,footer{padding:16px 0;border-block:1px solid #bcb6ac;font-size:14px}h1{font-size:clamp(25px,4vw,42px);line-height:1.3;margin:.8em 0 .3em;letter-spacing:-.02em}h2{font-size:21px}nav{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 0}button{font:inherit;color:inherit;background:transparent;border:1px solid #aaa7b4;border-radius:8px;padding:9px 14px;cursor:pointer}button[aria-pressed=true],button:hover{color:white;background:#493583;border-color:#493583}button:focus-visible{outline:3px solid #b54e25;outline-offset:3px}article{background:white;padding:clamp(16px,3vw,32px);border-radius:16px;margin:16px 0 30px}strong{color:#583797}output{display:block;margin:20px 0;font-size:18px}label{display:block}input{width:68px;font:inherit;padding:5px;border:1px solid #817d89;border-radius:6px}input[type=checkbox]{width:18px;height:18px;accent-color:#493583}small{color:#575466}p{max-width:46em}meter{width:100%;height:20px}summary{cursor:pointer;font-weight:bold}code{overflow-wrap:anywhere}footer{margin-top:24px}
+</style>
+<header><b>知行校园　／　学习互助</b><span>离线推演　·　206　·　合成示例</span></header>
+<h1>一次追问，怎样改变一堂课？</h1><p>有同学说“两节课挨得太近”。先确认是上课时间重叠，还是走不到下一间教室。再看有限的辅导时间可以怎样安排。</p>
+<nav aria-label="复核步骤"><button aria-pressed="true">01　问清困难</button><button aria-pressed="false">02　安排互助</button><button aria-pressed="false">03　独立复测</button></nav>
+<article><h2>第一节 15:00 下课，第二节几点开始？</h2>
+<div class="row"><label>开课距 15:00 <input id="gap" type="number" value="0" min="-30" max="60"> 分钟</label><label>步行 <input type="number" id="walk" value="12" min="0" max="60"> 分钟</label></div>
+<output id="answer" aria-live="polite"></output><small>负数表示提前。按半开时间区间判断，步行时间由演示者指定，未读取位置或实时路况。</small></article>
+<article hidden><h2>六人举手，第二间教室临时关闭怎么办？</h2>
+<label><input type="checkbox" id="room" checked> B 场可用</label><label><input type="checkbox" id="agree" checked> 两位同学都同意 15 分钟线上短讲，取消勾选表示一人撤回</label>
+<output id="plan" aria-live="polite"></output><meter min="0" max="6" id="covered"></meter><p id="extra"></p>
+<small>只回放第 202 批六人固定案例。A 场最多四人，每场 60 分钟，两场各至少三人。没有新增授权或改变任何真实预约。</small></article>
+<article hidden><h2>听过讲解，还能独立做对吗？</h2>
+<p>保持 12 分钟步行时间不变，第二节改为 15:11 开始。请选择最准确的解释。</p>
+<div class="row" id="choices"><button>时间重叠</button><button>转场差一分钟</button><button>刚好赶上</button></div>
+<output id="why" aria-live="polite">先独立选择，再查看解释。</output><small>这里是临时练习。正式复测使用服务器时钟，满 20 小时开放，到 28 小时截止。练习不计入试点。</small></article>
+<details><summary>如何核对现场结果</summary><p>在隔离服务运行 <code>python lab/mix196.py</code> 复查场地与授权变化。运行 <code>python lab/study203.py</code> 核对签到、听过、自评、作答和申诉的不同记录。此页不运行云模型、不请求业务接口、不保存回答。</p></details>
+<footer><span>赛题二　·　AI 融入日常</span><button id="reset">重置演示</button></footer>
+<script>
+const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('nav button')]
+function show(i){tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));document.querySelectorAll('article').forEach((a,j)=>a.hidden=j!==i)}
+tabs.forEach((b,i)=>b.onclick=()=>show(i))
+function paint(){
+ const d=$('gap').valueAsNumber,w=$('walk').valueAsNumber
+ $('answer').textContent=![d,w].every(Number.isInteger)||!$('gap').validity.valid||!$('walk').validity.valid?'请填写范围内的整数分钟。':d<0?'时间重叠 '+(-d)+' 分钟。先调整时段。':d<w?'上课时间不重叠，转场还差 '+(w-d)+' 分钟。':d===w?'刚好赶上，没有缓冲时间。':'有 '+(d-w)+' 分钟缓冲。'
+ const room=$('room').checked,online=$('agree').checked
+ $('plan').textContent=room?(online?'预算 120 分钟。用 75 分钟安排四人线下、两人线上。':'预算 120 分钟。保留两场线下各三人，不替撤回者报名。'):'预算只剩 60 分钟。A 场可覆盖四人，另两人等待。'
+ $('covered').value=room?6:4
+ $('extra').textContent=room?'同等预算覆盖 6 / 6 人。':('如另加 15 分钟，预计共覆盖 '+(online?6:5)+' 人。额外用时单独列出。')
+}
+document.querySelectorAll('input').forEach(el=>el.oninput=paint)
+const choices=[...$('choices').children]
+choices.forEach((b,i)=>b.onclick=()=>{choices.forEach(c=>c.disabled=true);$('why').textContent=(i===1?'答对了。':'再看转场。')+'两节课相隔 11 分钟，步行需要 12 分钟。'})
+$('reset').onclick=()=>{document.querySelectorAll('input').forEach(el=>{el.value=el.defaultValue;el.checked=el.defaultChecked});choices.forEach(c=>c.disabled=false);$('why').textContent='先独立选择，再查看解释。';paint();show(0)}
+paint()
+</script></html>

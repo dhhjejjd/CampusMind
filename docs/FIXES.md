@@ -31,6 +31,7 @@
 |同秒反复投稿可能使有效授权排到历史记录后面|[保留学生撤回入口](FIX203-hint.md)|src/main/java/campus/StudyReview.java|lab/study203.py|
 |预试人数不足以说明学习收益|[预试与对照分开](FIX204-pretest.md)|lab/pilot204.py|lab/test_pilot204.py|
 |列表非空时新推荐被解释成单场余位查询|[列表追问与新推荐分开](FIX205-voice.md)|ui/src/Chat.vue|lab/voice_live183.py|
+|测试文件名与流水线入口不一致时纠错索引检查失败|[在暂存版本内预检](FIX206-index.md)|lab/preflight206.py|lab/preflight206.py|
 
 ## 合并前
 
