@@ -9,6 +9,34 @@ export default defineConfig(({ command }) => ({
   root,
   base: command === 'build' ? '/ui-dist/' : '/',
   plugins: [
+    {
+      // Load route-only controls synchronously with their page and styles.
+      // Legacy Options API controls remain registered globally in main.ts.
+      name: 'campus-route-controls',
+      enforce: 'pre',
+      transform(source,id) {
+        if(!id.endsWith('.vue')||!source.includes('<el-'))return
+        const lazy = new Set('alert checkbox-group collapse collapse-item date-picker dropdown dropdown-item dropdown-menu form form-item input-number tab-pane tabs tag divider option progress radio-button radio-group result select step steps switch table table-column'.split(' '))
+        const tags = Array.from(new Set(Array.from(source.matchAll(/<el-([\w-]+)(?=\s|\/?>)/g),m=>m[1])))
+          .filter(t=>lazy.has(t))
+        if(!tags.length)return
+        if(id.endsWith('/services/CampusPlan.vue') && tags.every(t=>t==='date-picker') && source.includes('ElDatePicker,ElTimePicker}'))return
+        const names=tags.map(t=>'El'+t.split('-').map(k=>k.charAt(0).toUpperCase()+k.slice(1)).join(''))
+        const inject=["import { "+names.join(',')+" } from 'element-plus'",
+          ...tags.map(t=>"import 'element-plus/es/components/"+t+"/style/css'")].join('\n')
+        const setup=/<script\s+setup[^>]*>/
+        if (!setup.test(source))this.error('Register non-setup Element controls in main.ts: '+id)
+        return source.replace(setup,m=>m+'\n'+inject+'\n')
+      }
+    },
+    {
+      name: 'responsive-artwork',
+      enforce: 'pre',
+      transform(source,id) {
+        if(!id.endsWith('/shore.css')&&!id.endsWith('/PersonalCard.vue'))return
+        return source.replace(/\.\/(guide|bay)\.webp/g,'./$1-217.webp')
+      }
+    },
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     {
       name: 'war-entry',
@@ -39,6 +67,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks: {
+          framework: ['vue', 'pinia', 'vue-router'],
           charts: [
             'echarts/core',
             'echarts/charts',

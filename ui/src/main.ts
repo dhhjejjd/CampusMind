@@ -1,48 +1,33 @@
-import { createApp } from 'vue'
+import { createApp, defineAsyncComponent } from 'vue'
 import { createPinia } from 'pinia'
 import {
   ElBadge,
-  ElAlert,
-  ElCheckboxGroup,
-  ElCollapse,
-  ElCollapseItem,
-  ElDatePicker,
-  ElDropdown,
-  ElDropdownItem,
-  ElDropdownMenu,
-  ElForm,
-  ElFormItem,
-  ElInputNumber,
-  ElTabPane,
-  ElTabs,
-  ElTag,
   ElLoading,
 
   ElButton,
   ElCheckbox,
   ElDialog,
-  ElDivider,
   ElDrawer,
   ElEmpty,
   ElIcon,
   ElInput,
-  ElOption,
-  ElPagination,
-  ElProgress,
-  ElRadioButton,
-  ElRadioGroup,
-  ElResult,
-  ElSelect,
   ElSkeleton,
-  ElStep,
-  ElSteps,
-  ElSwitch,
-  ElTable,
-  ElTableColumn,
   ElConfigProvider,
 } from 'element-plus'
 
-import 'element-plus/dist/index.css'
+import 'element-plus/es/components/badge/style/css'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/checkbox/style/css'
+import 'element-plus/es/components/config-provider/style/css'
+import 'element-plus/es/components/dialog/style/css'
+import 'element-plus/es/components/drawer/style/css'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/icon/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/skeleton/style/css'
+import 'element-plus/es/components/loading/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import App from './App.vue'
 import { router } from './router'
@@ -54,43 +39,16 @@ document.documentElement.classList.toggle(
 const app = createApp(App).use(createPinia()).use(router)
 for (const component of [
   ElBadge,
-  ElAlert,
-  ElCheckboxGroup,
-  ElCollapse,
-  ElCollapseItem,
-  ElDatePicker,
-  ElDropdown,
-  ElDropdownItem,
-  ElDropdownMenu,
-  ElForm,
-  ElFormItem,
-  ElInputNumber,
-  ElTabPane,
-  ElTabs,
-  ElTag,
   ElLoading,
 
   ElButton,
   ElCheckbox,
   ElDialog,
-  ElDivider,
   ElDrawer,
   ElEmpty,
   ElIcon,
   ElInput,
-  ElOption,
-  ElPagination,
-  ElProgress,
-  ElRadioButton,
-  ElRadioGroup,
-  ElResult,
-  ElSelect,
   ElSkeleton,
-  ElStep,
-  ElSteps,
-  ElSwitch,
-  ElTable,
-  ElTableColumn,
   ElConfigProvider,
 ])
   app.use(component)
@@ -99,4 +57,12 @@ import './shore.css'
 import './access.css'
 import './theme.css'
 document.documentElement.classList.toggle('no-guide',localStorage.getItem('zx-guide')==='off')
+// Pagination pulls in Select and Popper. Load it only on lists with multiple pages.
+app.component('ElPagination', defineAsyncComponent(async () => {
+  const [pagination] = await Promise.all([
+    import('element-plus/es/components/pagination/index.mjs'),
+    import('element-plus/es/components/pagination/style/css'),
+  ])
+  return pagination.ElPagination
+}))
 app.mount('#app')

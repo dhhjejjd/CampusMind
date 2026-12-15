@@ -3,8 +3,8 @@ import {sessionHeaders} from './http'
 import {useCampus} from './store'
 import {computed,ref,watch} from 'vue'
 import {topic} from './places'
-import first from './activities.webp'
-import second from './scenes.webp'
+// Resolve filenames at build time. The browser requests only the visible topic.
+const tiles = import.meta.glob<string>('./topics217/*.webp',{query:'?url',import:'default',eager:true})
 const props=defineProps<{id:number;version?:string;wide?:boolean}>()
 const s=useCampus()
 const title=computed(()=>s.events.find(e=>e.id===props.id)?.title||'')
@@ -77,9 +77,7 @@ watch(
   <circle cx="310" cy="105" r="29" stroke="#fafafa" stroke-width="15" fill="none"/><circle cx="310" cy="105" r="29" stroke="#fa774c" stroke-width="16" stroke-dasharray="22.78 22.78" fill="none"/>
  </g>
 </svg>
-<span v-else class="event-cover print-cover" :class="{wide}" aria-hidden="true">
- <img :src="idx<6?first:second" alt="" decoding="async" loading="lazy" :style="{left:idx%2?'-101%':'-1%',top:-(Math.floor(idx%6/2)*101+1)+'%'}"/>
- </span>
+<img v-else-if="tiles['./topics217/'+idx+'.webp']" :src="tiles['./topics217/'+idx+'.webp']" class="event-cover print-cover" :class="{wide}" alt="" decoding="async" loading="lazy"/>
 </template>
 <style scoped>
 .event-cover {
@@ -102,6 +100,4 @@ watch(
     width: 80px;
   }
 }
-.event-cover.print-cover{position:relative;overflow:hidden;aspect-ratio:2.25;isolation:isolate}
-.print-cover img{position:absolute;width:202%;height:303%;max-width:none;max-height:none;pointer-events:none}
 </style>

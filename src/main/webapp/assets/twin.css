@@ -5,7 +5,7 @@
 .tw-filter{padding:2px 12px;font-size:12px}.tw-filter summary{cursor:pointer}.tw-filter label{display:inline-grid;gap:3px;margin:4px 8px 4px 0}.tw-filter input{max-width:190px;padding:4px;border:1px solid #bac9c6;border-radius:4px}
 
 .td-twin .tw-flat{container-type:size;background:#e6eee9;overflow:hidden}
-.tw-sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100cqw,141.34cqh);aspect-ratio:80/56.6;background:url('/assets/tangdao-guide.jpg') 72.9167% 35.9057% / 182.5% 182.42% no-repeat}
+.tw-sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100cqw,141.34cqh);aspect-ratio:80/56.6;background:url('/assets/tangdao-guide-217.webp') 72.9167% 35.9057% / 182.5% 182.42% no-repeat}
 .tw-google,.tw-google iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .tw-links:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px}
 .tw-links a{color:inherit;text-decoration:underline;font-weight:600}
