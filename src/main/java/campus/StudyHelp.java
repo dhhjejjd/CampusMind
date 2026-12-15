@@ -1,0 +1,150 @@
+package campus;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.util.*;
+import jakarta.servlet.http.*;
+import org.springframework.web.bind.annotation.*;
+import static campus.Api.*;
+import static campus.Workflow.*;
+
+/** Student-owned requests. Never store input text, diagnoses, or personal calendars. */
+@RestController
+final class StudyHelp {
+    static final Set<String> TOPICS = Set.of("boundary","containment","travel","literature","other");
+    private static final String FIELDS = "id,topic,channel,created,expires";
+    private static boolean ready;
+
+    static synchronized void schema(Connection c,HttpServletRequest r) throws Exception {
+        if (!LOCAL || ready) return;
+        try(var in=r.getServletContext().getResourceAsStream("/WEB-INF/study-help.sql")){
+            String ddl=new String(in.readAllBytes(),StandardCharsets.UTF_8);
+            for(String statement:ddl.split(";"))if(!statement.isBlank())change(c,statement);
+        }
+        ready=true;
+    }
+    // The local profile creates optional tables lazily. Never run DDL during account closure.
+    static void erase(Connection c,String uid) throws Exception {
+        try (var tables=c.getMetaData().getTables(c.getCatalog(),null,"study_request",null)) {
+            if(!tables.next())return;
+        }
+        change(c,"DELETE FROM study_replay WHERE request_id IN (SELECT id FROM study_request WHERE student=?)",uid);
+        change(c,"DELETE FROM study_request WHERE student=?",uid);
+    }
+    static final class Changed extends RuntimeException {
+        Changed(String message){super(message);}
+    }
+    static void fields(HttpServletRequest r,String... names){
+        require(r.getParameterMap().keySet().equals(Set.of(names))
+                && r.getParameterMap().values().stream().allMatch(v->v.length==1),"请检查提交内容");
+    }
+    static Identity.User student(Connection c,HttpServletRequest r) throws Exception {
+        var u=Identity.identify(c,r);
+        allow(u.role().equals("student") && u.scope().isEmpty() && u.uid().equals(u.effective())
+                && r.getHeader("X-Campus-Grant")==null);
+        return u;
+    }
+    static String uuid(HttpServletRequest r,String key){
+        String id=field(r,key,36);
+        require(id.equalsIgnoreCase(UUID.fromString(id).toString()),"请重新打开页面");
+        return id.toLowerCase(Locale.ROOT);
+    }
+
+    @RequestMapping("/compat/study-help")
+    void handle(HttpServletRequest r,HttpServletResponse out) throws IOException {
+        out.setHeader("Cache-Control","private, no-store");
+        r.setCharacterEncoding("UTF-8");
+        r.setAttribute("trace",UUID.randomUUID().toString());
+        try{
+            require(r.getQueryString()==null,"请使用表单提交");
+            boolean read="GET".equals(r.getMethod());
+            if(!read && !"POST".equals(r.getMethod())){out.setStatus(405);return;}
+            String action=read?"list":field(r,"action",16);
+            require(read||!"list".equals(action),"请刷新后再试");
+            Object result;
+            String prompt=null;
+            Identity.User caller;
+            try(var c=db("primary")){
+                c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+                var user=student(c,r);
+                caller=user;
+                schema(c,r);
+                c.setAutoCommit(false);
+                try{
+                    if("diagnose".equals(action)){
+                        fields(r,"action","text","consent");
+                        require("1".equals(r.getParameter("consent")),"需要同意本次分析");
+                        prompt=field(r,"text",500);
+                        Identity.limit(c,"study-diagnosis:"+user.uid());
+                        allow(user.equals(student(c,r)));
+                        result=null;
+                    } else if (read){
+                        fields(r);
+                        long at=now();
+                        result=Map.of("now",at,"items",rows(c,"SELECT "+FIELDS+" FROM study_request WHERE student=? AND active_key IS NOT NULL AND expires>? ORDER BY created DESC,id",user.uid(),at));
+                    } else {
+                        // Serialize requests per student, including distinct ids for the same topic.
+                        rows(c,"SELECT uid FROM identities WHERE uid=? FOR UPDATE",user.uid());
+                        allow(user.equals(student(c,r)));
+                        result=write(c,r,user,action);
+                    }
+                    c.commit();
+                }catch(Exception e){c.rollback();throw e;}
+            }
+            // Never hold a connection or transaction open during the provider call.
+            if(prompt!=null){
+                result=HelpDiagnosis.analyze(prompt,true);
+                try(var fresh=db("primary")){allow(caller.equals(student(fresh,r)));}
+            }
+            output(out,result);
+        }catch(Changed ex){out.setStatus(409);output(out,Map.of("error",ex.getMessage()));}
+        catch(java.sql.SQLIntegrityConstraintViolationException ex){out.setStatus(409);output(out,Map.of("error","状态已变化，请刷新后重试"));}
+        catch(IllegalArgumentException ex){out.setStatus(400);output(out,Map.of("error","请核对选项和授权，移除个人信息后再试"));}
+        catch(SecurityException ex){out.setStatus(403);output(out,Map.of("error","请使用本人学生账号"));}
+        catch(Exception ex){
+            log.error("study help {} failed: {}",r.getAttribute("trace"),ex.getClass().getSimpleName());
+            out.setStatus(500);output(out,Map.of("error","暂时无法确认结果，请重新查看我的求助"));
+        }
+    }
+
+    private static Object write(Connection c,HttpServletRequest r,Identity.User u,String action)throws Exception{
+        String uid=u.uid(),id=uuid(r,"id");
+        long at=now();
+        if("withdraw".equals(action)){
+            fields(r,"action","id");
+            var mine=rows(c,"SELECT active_key FROM study_request WHERE id=? AND student=? FOR UPDATE",id,uid);
+            allow(!mine.isEmpty());
+            if(mine.get(0).get("active_key")!=null){
+                change(c,"UPDATE study_request SET active_key=NULL,withdrawn=? WHERE id=?",at,id);
+                Identity.audit(c,r,u,"study.withdraw",id,"ok","已撤回");
+            }
+            return Map.of("ok",true);
+        }
+        fields(r,"action","id","topic","channel","consent");
+        String topic=field(r,"topic",32), channel=field(r,"channel",12);
+        require("request".equals(action) && TOPICS.contains(topic) && Set.of("group","peer").contains(channel)
+                && "1".equals(r.getParameter("consent")),"请核对求助方式");
+        String key=Identity.sha(uid+":"+topic), command=Identity.sha(uid+":"+id);
+        var prior=rows(c,"SELECT "+FIELDS+",active_key FROM study_request WHERE student=? AND id=(SELECT request_id FROM study_replay WHERE request_key=?)",uid,command);
+        if(!prior.isEmpty()){
+            var row=prior.get(0);
+            if(!key.equals(row.remove("active_key"))||number(row,"expires")<=at||!channel.equals(row.get("channel")))
+                throw new Changed("原求助已改变或失效，请重新确认");
+            return row;
+        }
+        change(c,"UPDATE study_request SET active_key=NULL WHERE active_key=? AND expires<=?",key,at);
+        var current=rows(c,"SELECT "+FIELDS+" FROM study_request WHERE active_key=?",key);
+        if(!current.isEmpty()){
+            if(!channel.equals(current.get(0).get("channel")))throw new Changed("同一问题已有求助，换方式前请撤回");
+            id=current.get(0).get("id").toString();
+        }else{
+            change(c,"INSERT INTO study_request(id,student,topic,channel,created,expires,active_key) VALUES(?,?,?,?,?,?,?)",
+                    id,uid,topic,channel,at,at+7*86400,key);
+            Identity.audit(c,r,u,"study.request",id,"ok","已登记");
+        }
+        // Bind even a redundant submit to its original result. A late replay must never reopen it.
+        change(c,"INSERT INTO study_replay(request_key,request_id) VALUES(?,?)",command,id);
+        return rows(c,"SELECT "+FIELDS+" FROM study_request WHERE student=? AND id=?",uid,id).get(0);
+    }
+}

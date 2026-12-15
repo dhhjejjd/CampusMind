@@ -1,0 +1,285 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+import { BookOpen, ChevronRight, Clock3, Lightbulb, LockKeyhole, MessageCircleQuestion, Sparkles, UsersRound } from 'lucide-vue-next'
+import Dictation from './Dictation.vue'
+import ImageReader from './ImageReader.vue'
+import { form, sessionHeaders } from './http'
+import { useCampus } from './store'
+
+defineProps<{example?:string}>()
+const s=useCampus()
+const owner=computed(()=>s.role==='student'&&!sessionStorage.getItem('zx-grant')?s.user:'')
+const topics={
+  boundary:['时间边界','首尾相接算重叠吗？','把上课的结束时刻画成空心点，把值班的开始时刻画成实心点。15 点整被哪一段占用？'],
+  containment:['包含关系','一段落在另一段里','从较短的一段里挑一分钟。它也在长的那段里吗？再试试只比较两个起点会漏掉什么。'],
+  travel:['转场时间','下课后能赶到吗？','用下一场的开始时间减去上一场的结束时间，再和你估计的步行、等车及入场用时比较。地点未定时，先核对地点。'],
+  literature:['文献检索','怎么组合关键词？','把同义词用 OR 连起来并加上括号，再用 AND 连接另一个必须出现的主题。试着只改一个条件，比较结果。'],
+  other:['其他','还说不清','写下最后一个你能解释的步骤。下一步用了什么新条件？先用一个最小的例子试试看。'],
+}
+const channels={peer:'找人讲 15 分钟',group:'有小班时告诉我'}
+type Topic=keyof typeof topics
+type Channel=keyof typeof channels
+type Item={id:string;topic:Topic;channel:Channel;created:number;expires:number}
+type Diagnosis={mode:'cloud'|'manual';topic:Topic;question:string;evidence:string}
+const visible=ref(false), page=ref<'draft'|'review'|'mine'>('draft')
+const text=ref(''), topic=ref<Topic>(), hint=ref(false), suggestion=ref<Diagnosis>()
+const items=ref<Item[]>([]), removal=ref(''), pending=ref<Pick<Item,'id'|'topic'|'channel'>>()
+const busy=ref(false), note=ref(''), saved=ref(false)
+let controller:AbortController|undefined
+
+function clearDraft(){
+  text.value=''
+  topic.value=undefined
+  suggestion.value=undefined
+  hint.value=false
+  pending.value=undefined
+}
+function reset(){
+  controller?.abort()
+  controller=undefined
+  busy.value=false
+  saved.value=false
+  clearDraft()
+  items.value=[]
+  removal.value=note.value=''
+  visible.value=false
+}
+onDeactivated(reset)
+onBeforeUnmount(reset)
+watch(owner,reset,{flush:'sync'})
+watch(text,()=>{choose()},{flush:'sync'})
+
+function open(){
+  window.dispatchEvent(new Event('zx-stop-mic'))
+  window.dispatchEvent(new Event('zx-stop-audio'))
+  page.value='draft'
+  note.value= saved.value?'已恢复本页草稿。':''
+  saved.value=false
+  visible.value=true
+}
+function stash(){
+  suggestion.value=undefined
+  note.value=''
+  saved.value=true
+  visible.value=false
+}
+
+// Only this drawer can read the draft. Never send it through chat, or attach it to a request.
+async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void){
+  if(!owner.value||busy.value)return
+  const task=controller=new AbortController()
+  const alarm=window.setTimeout(()=>task.abort(),20000)
+  busy.value=true
+  note.value=''
+  try{
+    const headers=await sessionHeaders()
+    if(controller!==task||task.signal.aborted)throw Error()
+    const response=await fetch('/study-help.jsp',{
+      method:body?'POST':'GET',headers,body:body?form(body):undefined,
+      cache:'no-store',signal:task.signal
+    })
+    if(!response.ok)throw response.status
+    const data=await response.json()
+    if(controller===task)done(data)
+  }catch(code){
+    if(controller!==task)return
+    note.value=body?.action==='diagnose'?'云端暂不可用，请直接选择疑点。':
+      code===409?'记录已变化或已选了另一种方式。请先核对我的求助，换方式前需撤回原记录。':
+      code===401||code===403?'当前身份无法操作，请重新登录学生本人账号。':
+      body?'未能确认结果，请先查看我的求助。':'暂时无法读取，请联网后刷新。'
+  }finally{
+    clearTimeout(alarm)
+    if(controller===task){busy.value=false;controller=undefined}
+  }
+}
+function diagnose(){
+  if(!text.value.trim())return
+  suggestion.value=undefined
+  choose()
+  void call<Diagnosis>({action:'diagnose',text:text.value.trim(),consent:1},data=>{
+    if(data.mode==='cloud'&&Object.hasOwn(topics,data.topic))suggestion.value=data
+    else note.value=data.mode==='manual'&&data.question?data.question:'暂时无法判断，请直接选择疑点。'
+  })
+}
+function choose(value?:Topic){
+  topic.value=value
+  hint.value=false
+  suggestion.value=undefined
+  note.value=''
+  if(pending.value?.topic!==value)pending.value=undefined
+}
+function requestId(){
+  if(typeof crypto.randomUUID==='function')return crypto.randomUUID()
+  const bytes=crypto.getRandomValues(new Uint8Array(16))
+  bytes[6]=(bytes[6]&15)|64
+  bytes[8]=(bytes[8]&63)|128
+  return Array.from(bytes,(byte,i)=>([4,6,8,10].includes(i)?'-':'')+byte.toString(16).padStart(2,'0')).join('')
+}
+function review(channel:Channel){
+  if(!topic.value||busy.value)return
+  if(pending.value?.channel!==channel||pending.value.topic!==topic.value){
+    pending.value={id:requestId(),topic:topic.value,channel}
+  }
+  note.value=''
+  page.value='review'
+}
+function mine(message=''){
+  page.value='mine'
+  removal.value=''
+  items.value=[]
+  void call<{items:Item[]}>(undefined,data=>{
+    items.value=data.items
+    note.value=message
+  })
+}
+async function submit(){
+  if(!pending.value||page.value!=='review'||busy.value)return
+  let confirmed=false
+  await call<Item>({action:'request',...pending.value,consent:1},()=>{
+    confirmed=true
+    clearDraft()
+  })
+  if(confirmed&&visible.value)mine('已登记。同一疑点只保留一条有效求助。')
+}
+function withdraw(id:string){
+  if(removal.value!==id||busy.value)return
+  void call<{ok:boolean}>({action:'withdraw',id},data=>{
+    if(!data.ok)throw Error()
+    items.value=items.value.filter(item=>item.id!==id)
+    if(pending.value?.id===id)pending.value=undefined
+    removal.value=''
+    note.value='已撤回求助。'
+  })
+}
+function expires(seconds:number){
+  return new Date(seconds*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
+}
+</script>
+<template>
+  <button type="button" v-if="owner" data-testid="help-open" class="help-entry" @click="open">
+    <MessageCircleQuestion :size="17"/>哪一步没想通<span v-if="saved"> · 草稿</span>
+  </button>
+  <el-drawer title="哪一步没想通" size="min(100vw, 510px)" v-model="visible" append-to-body destroy-on-close
+    :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" @close="!saved&&reset()">
+    <section v-if="visible" class="desk" data-testid="help-desk" :aria-busy="busy">
+      <nav>
+        <button :aria-pressed="page!=='mine'" :disabled="busy" @click="page='draft';note=''">私密草稿</button>
+        <button :aria-pressed="page==='mine'" data-testid="help-mine" :disabled="busy" @click="mine()">我的求助</button>
+      </nav>
+      <template v-if="page==='draft'">
+        <p class="muted"><LockKeyhole :size="15"/> 独立于小知会话。可以直接选疑点，也可以先写下问题。</p>
+        <div class="editor">
+          <textarea v-model="text" data-testid="help-text" maxlength="500" rows="3" :disabled="busy"
+            autocomplete="off" spellcheck="false" aria-label="我的疑问" placeholder="例如，14 点到 15 点上课，15 点值班，这两段时间算冲突吗？"/>
+          <div class="row">
+            <button v-if="example&&!text" class="link" :disabled="busy" @click="text=example"><BookOpen :size="15"/>带入练习题干</button>
+            <ImageReader v-if="!busy" v-model="text" :limit="500"/>
+            <small>{{text.length}} / 500</small>
+          </div>
+        </div>
+        <Dictation v-model="text" :limit="500" :disabled="busy"/>
+        <div class="row consent">
+          <small>仅本次将上方文字发给云端模型。请先删去姓名、联系方式和敏感内容。</small>
+          <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose"><Sparkles :size="16"/>{{busy?'分析中…':'同意并分析一次'}}</button>
+        </div>
+        <aside v-if="suggestion" role="status">
+          <b>小知建议 · {{topics[suggestion.topic][0]}}</b>
+          <p v-if="suggestion.evidence&&text.includes(suggestion.evidence)">“{{suggestion.evidence}}”</p>
+          <p>{{suggestion.question}}</p>
+          <div class="row">
+            <button class="primary" data-testid="help-accept" :disabled="busy" @click="choose(suggestion.topic)">采用建议</button>
+            <button data-testid="help-reject" :disabled="busy" @click="choose()">都不是，我自己选</button>
+          </div>
+        </aside>
+        <p v-if="note" role="status">{{note}}</p>
+        <h3>{{suggestion?'或改选其他疑点':'哪一项最接近你的问题？'}}</h3>
+        <div class="choices">
+          <button v-for="(info,key) in topics" :key="key" :data-testid="'help-topic-'+key"
+            :aria-pressed="topic===key" :disabled="busy" @click="choose(key)">
+            <strong>{{info[0]}}</strong><small>{{info[1]}}</small>
+          </button>
+        </div>
+        <template v-if="topic">
+          <h3>想怎么解决？</h3>
+          <button class="option" data-testid="help-hint" :aria-expanded="hint" @click="hint=!hint"><Lightbulb :size="18"/>给我一点提示<small>仅本页</small></button>
+          <aside v-if="hint" role="status">
+            <div class="axis" v-if="topic==='boundary'" aria-label="上课到十五点结束，值班从十五点开始"><span>14:00 上课 ○</span><b>15:00</b><span>● 值班 16:00</span></div>
+            {{topics[topic][2]}}
+          </aside>
+          <button class="option" v-for="(name,channel) in channels" :key="channel" :data-testid="'help-'+channel" @click="review(channel)">
+            <component :is="channel==='peer'?Clock3:UsersRound" :size="18"/>{{name}}<ChevronRight :size="16"/>
+          </button>
+        </template>
+        <footer>
+          <div class="row">
+            <button :disabled="busy||(!text&&!topic)" @click="stash">暂存本页</button>
+            <button class="link" :disabled="busy" data-testid="help-cancel" @click="reset">取消并清空</button>
+          </div>
+          <small>暂存仅在当前页面有效。刷新或退出后清空，联网后需自行提交。</small>
+        </footer>
+      </template>
+      <template v-else-if="page==='review'&&pending">
+        <h3>确认私密求助</h3>
+        <aside>
+          <b>{{topics[pending.topic][0]}}</b>
+          <p>{{channels[pending.channel]}}</p>
+          <small>仅登记本人的疑点类别和所选方式，不附上原题、答案或对话。有效期 7 天，可提前撤回。</small>
+        </aside>
+        <p>目前只登记意向，暂不安排辅导或发送通知。同一疑点只登记一次，重复提交不延长有效期。</p>
+        <p role="status" v-if="note">{{note}}</p>
+        <div class="row">
+          <button class="primary" data-testid="help-confirm" :disabled="busy" @click="submit">{{busy?'正在确认…':'同意并确认求助'}}</button>
+          <button :disabled="busy" data-testid="help-cancel" @click="page='draft';note=''">取消，返回草稿</button>
+        </div>
+      </template>
+      <div v-else data-testid="help-items">
+        <div class="row"><h3>有效求助</h3><button class="link" :disabled="busy" @click="mine()">刷新</button></div>
+        <p role="status">{{busy?'正在核对…':note}}</p>
+        <p v-if="!busy&&!note&&!items.length">暂无有效求助。</p>
+        <article v-for="item in items" :key="item.id">
+          <strong>{{topics[item.topic][0]}} · {{channels[item.channel]}}</strong>
+          <p>意向已登记 · {{expires(item.expires)}} 到期（北京时间）</p>
+          <div class="row" v-if="removal===item.id">
+            <button data-testid="help-withdraw-confirm" :disabled="busy" @click="withdraw(item.id)">确认撤回</button>
+            <button class="link" :disabled="busy" @click="removal=''">保留求助</button>
+          </div>
+          <button v-else data-testid="help-withdraw" :disabled="busy" @click="removal=item.id;note=''">撤回求助</button>
+        </article>
+        <small>仅显示本人的有效记录。当前只登记意向，尚未安排讲解或启用通知。</small>
+      </div>
+    </section>
+  </el-drawer>
+</template>
+<style scoped>
+.help-entry,.desk button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;border:1px solid var(--line);padding:8px 12px;min-height:40px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;line-height:1.45;cursor:pointer}
+.help-entry{min-height:34px;padding:5px 10px;font-weight:600;color:var(--el-color-primary);background:var(--soft)}
+.desk{color:var(--ink);font-size:15px;line-height:1.65;overflow-wrap:anywhere;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+.desk nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.desk nav{border-radius:12px;background:var(--soft);padding:4px}
+.desk nav button{flex:1;border:none;background:transparent}
+.desk nav button[aria-pressed=true]{background:var(--surface);color:var(--el-color-primary);font-weight:700;box-shadow:0 1px 4px #14294216}
+.desk small,.muted{font-size:13px;color:var(--muted)}
+.desk svg{vertical-align:middle;color:var(--el-color-primary);flex:none}
+.desk p{margin:10px 0}
+.desk h3{font-size:16px;margin:18px 0 10px}
+.desk .editor{border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:12px 12px 4px}
+.editor:focus-within{outline:2px solid var(--el-color-primary)}
+.editor textarea{display:block;border:none;outline:none;resize:vertical;font:inherit;color:inherit;font-size:16px;width:100%;background:transparent;padding:0}
+.desk .link{color:var(--el-color-primary);background:none;border:none;padding:5px}
+.desk button:disabled{opacity:.6;cursor:default}
+.desk button:enabled:hover,.choices button[aria-pressed=true]{border-color:var(--el-color-primary);color:var(--el-color-primary)}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.choices button{align-items:flex-start;text-align:left;flex-direction:column;gap:2px;min-height:62px}
+.choices button:last-child{grid-column:1/-1;flex-direction:row;align-items:center;min-height:42px;justify-content:flex-start;gap:12px}
+.choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--el-color-primary);background:var(--soft)}
+.desk .primary,.desk .primary:enabled:hover{color:white;background:#11676c;border-color:#11676c}
+.desk .option{display:flex;width:100%;justify-content:flex-start;margin:7px 0;gap:10px;min-height:46px}
+.option>:last-child,.editor small,.row h3+button{margin-left:auto}
+.consent small{flex:1 1 185px}
+.desk aside,.desk article{padding:14px;border-radius:14px;background:var(--soft);margin:12px 0}
+.axis{display:flex;text-align:center;align-items:center;gap:4px;margin:4px 0 12px;font-size:13px}
+.axis span{flex:1;color:white;background:#11676c;border-radius:8px 0 0 8px;padding:6px 2px}
+.axis span:last-child{border-radius:0 8px 8px 0;background:#4256a1}
+.desk footer{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.desk footer small{display:block;margin-top:8px}
+</style>

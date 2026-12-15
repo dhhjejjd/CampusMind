@@ -151,7 +151,7 @@ def isolated(browser=False):
             x=s.getsockname()[1]
             if x not in BLOCKED and x not in ports:ports.append(x)
     port,rmi,svc=ports
-    env={k:v for k,v in os.environ.items() if not k.upper().startswith(("CAMPUS_","DEEPSEEK","OPENAI","OLLAMA","DIFY","CM_"))}
+    env={k:v for k,v in os.environ.items() if not k.upper().startswith(("CAMPUS_","AI_","DASHSCOPE","DEEPSEEK","OPENAI","OLLAMA","DIFY","CM_"))}
     env.update(CAMPUS_SECRET_DIR=str(ROOT/"work"/("unconfigured-"+uuid.uuid4().hex)),CAMPUS_ATTENDANCE_ENV="synthetic175",PYTHONDONTWRITEBYTECODE="1")
     with tempfile.TemporaryDirectory(prefix="cm175-") as tmp:
         cmd=[sys.executable,"-B","local_run.py","--tomcat",str(tomcat),"--h2",str(h2),"--data",tmp,

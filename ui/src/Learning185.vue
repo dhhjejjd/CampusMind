@@ -4,6 +4,7 @@ import {useCampus} from './store'
 import {useRouter} from 'vue-router'
 import {BookOpen,ArrowRight,ChevronRight,Check,Compass} from 'lucide-vue-next'
 import {lessons,workshops} from './learning185'
+import HelpDesk from './HelpDesk.vue'
 import {meterLookup} from './agentJourney'
 import type {Geo} from './geo'
 import {shanghai} from './places'
@@ -70,6 +71,7 @@ function go(path:string){visible.value=false;void router.push(path)}
    </template>
    <div v-else class="explain" role="status">{{helped?'借助提示完成了两道练习。':'两题都在第一次答对了。'}}{{lesson.apply}}<button class="again" @click="pick(topic)">重新练习</button></div>
    <div class="tools">
+    <HelpDesk :example="question.prompt"/>
     <button @click="ask" :disabled="draftBusy">请小知出题</button><button @click="go('/knowledge')">打开我的资料</button>
    </div>
    <small>{{draftBusy?'请先处理首页输入框里的草稿。':'小知的提问会先放到首页，确认后再发送。'}}作答只保留在当前页面。</small>

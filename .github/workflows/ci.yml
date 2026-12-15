@@ -78,6 +78,7 @@ jobs:
           curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$CAMPUS_ANDROID_TOOLS/json.jar"
           python -B lab/rounds190.py
           python -B lab/wishes191.py
+          python -B lab/help192.py
           python -B lab/notice_ui186.py
           python -B lab/entry183.py
           python -B lab/profile183.py

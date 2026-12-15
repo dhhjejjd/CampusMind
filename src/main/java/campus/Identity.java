@@ -213,6 +213,7 @@ final class Identity {
                     int id=(int)number(t,"event_id");var e=event(c,id);releaseMembership(c,id,u.uid,true);change(c,"DELETE FROM tickets WHERE event_id=? AND student=?",id,u.uid);fill(c,e);change(c,"INSERT INTO outbox(event_id,action) VALUES(?,'account_closed')",id);
                 }
                 String alias="anon-"+UUID.randomUUID().toString().replace("-","").substring(0,24);
+                StudyHelp.erase(c,u.uid);
                 change(c,"DELETE FROM attendance_challenge WHERE issuer=?",u.uid);
                 change(c,"UPDATE attendance_receipt SET student=? WHERE student=?",alias,u.uid);
                 change(c,"UPDATE attendance_correction SET student=? WHERE student=?",alias,u.uid);

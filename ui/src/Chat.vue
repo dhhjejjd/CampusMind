@@ -11,6 +11,7 @@ import type { CalendarSlot } from './calendarImport'
 import {parsePreciseIntent,type PreciseIntent} from './preciseIntent'
 import {restoreCalendar,writeCalendar} from './calendarMemory'
 import ImageReader from './ImageReader.vue'
+import HelpDesk from './HelpDesk.vue'
 import Dictation from './Dictation.vue'
 import {useSpeech,voiceName} from './speech'
 import { ref, shallowRef, computed, onActivated, onDeactivated, watch } from 'vue'
@@ -1112,6 +1113,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         v-model.lazy="scope"
         placeholder="资料范围"
       /><el-button v-else-if="mode==='regular'" :disabled="busy||loading||acting" @click="archive=true">历史对话</el-button>
+      <HelpDesk v-if="calendarOwner&&mode==='regular'&&!graph" :key="calendarOwner"/>
       <el-drawer v-model="archive" title="历史对话" direction="ltr" size="min(420px,94vw)">
         <el-input v-model="term" clearable maxlength="80" placeholder="搜索标题、问题或回答" />
         <p role="status">{{searching?'正在搜索…':searchError||(term.trim()?'最近匹配 · 最多 50 条':'全部对话 · 置顶优先')}}</p>
