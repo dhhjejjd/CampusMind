@@ -36,8 +36,15 @@ final class VenueDirectory {
         }
         return Map.of("id",id);
     }
-    static Map<String,Object> authorized(Connection c,int id,String who)throws SQLException{
-        var e=event(c,id);allow(who.equals(e.get("owner"))||Accounts.role(who).equals("admin"));
+    // EventQueries holds a repeatable-read, read-only transaction. MySQL rejects
+    // FOR UPDATE there. Only the two view paths use this snapshot.
+    private static Map<String,Object> snapshot(Connection c,int id)throws SQLException{
+        var events=rows(c,"SELECT * FROM events WHERE id=?",id);
+        require(!events.isEmpty(),"场次不存在");
+        return events.get(0);
+    }
+    private static Map<String,Object> authorized(Map<String,Object> e,String who){
+        allow(who.equals(e.get("owner"))||Accounts.role(who).equals("admin"));
         require("live".equals(e.get("phase")) && number(e,"ends")>now(),"仅支持已发布且未结束的活动");return e;
     }
     static List<String> reasons(Connection c,Map<String,Object> e,Map<String,Object> v,String needs)throws SQLException{
@@ -57,7 +64,7 @@ final class VenueDirectory {
         require(number(found.get(0),"seats")>=capacity,"核定容量低于活动开放容量");
     }
     static Object compare(Connection c,HttpServletRequest req,int id,String who)throws SQLException{
-        var e=authorized(c,id,who);var list=rows(c,"SELECT * FROM campus_venues ORDER BY name");
+        var e=authorized(snapshot(c,id),who);var list=rows(c,"SELECT * FROM campus_venues ORDER BY name");
         for(var v:list)v.put("reasons",reasons(c,e,v,text(req,"needs")));return list;
     }
     static long affected(Connection c,int id)throws SQLException{
@@ -67,7 +74,7 @@ final class VenueDirectory {
         var list=rows(c,"SELECT * FROM campus_venues WHERE id=?",id);require(!list.isEmpty(),"场馆不存在");return list.get(0);
     }
     static Object preview(Connection c,HttpServletRequest req,int id,String who)throws SQLException{
-        scheduleLock(c);var e=authorized(c,id,who);allow(who.equals(e.get("owner")));
+        scheduleLock(c);var e=authorized(event(c,id),who);allow(who.equals(e.get("owner")));
         var v=venue(c,field(req,"venue",36));
         // A legacy preview has neither version. Never accept a partial simulation snapshot.
         if(req.getParameter("revision")!=null || req.getParameter("venueVersion")!=null){
@@ -91,7 +98,7 @@ final class VenueDirectory {
         int id=(int)number(e,"id");require(affected(c,id)==number(p,"affected") && occupied(c,id)==number(p,"held"),"受影响人数已变化，请重新预览");
     }
     static void submit(Connection c,HttpServletRequest req,String who,int id)throws SQLException{
-        scheduleLock(c);var e=authorized(c,id,who);allow(who.equals(e.get("owner")));
+        scheduleLock(c);var e=authorized(event(c,id),who);allow(who.equals(e.get("owner")));
         submit(c,who,id,e,field(req,"preview",36));
     }
     static void submit(Connection c,String who,int id,Map<String,Object> e,String preview)throws SQLException{
@@ -107,7 +114,7 @@ final class VenueDirectory {
         change(c,"UPDATE move_previews SET batch=? WHERE id=?",batch,p.get("id"));
     }
     static Object roster(Connection c,int id,String batch,String who)throws SQLException{
-        var e=event(c,id);allow(who.equals(e.get("owner"))||Accounts.role(who).equals("admin"));
+        var e=snapshot(c,id);allow(who.equals(e.get("owner"))||Accounts.role(who).equals("admin"));
         return rows(c,"SELECT r.student,n.seen,n.is_read,n.ack,CASE WHEN t.id IS NULL THEN 0 ELSE 1 END enrolled,CASE WHEN t.id IS NOT NULL AND n.ack=0 AND r.reminder_id IS NULL THEN 1 ELSE 0 END remindable FROM change_receipts r JOIN notices n ON n.id=r.notice_id LEFT JOIN tickets t ON t.event_id=n.event_id AND t.student=r.student WHERE n.event_id=? AND r.batch=? ORDER BY r.student",id,batch);
     }
 }

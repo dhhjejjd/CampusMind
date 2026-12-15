@@ -146,6 +146,18 @@ def validate(sql):
             text = re.sub(r"CREATE TABLE IF NOT EXISTS (\w+)\s*\([^;]+;", lambda m: "" if m[1] in absent else m[0], text)
         sql(text, charset="latin1")
         directory(db)
+        if db == "campus":
+            start = "USE campus; START TRANSACTION READ ONLY; "
+            try:
+                sql(start + "SELECT * FROM events WHERE id=1 FOR UPDATE;")
+            except RuntimeError as error:
+                if "1792" not in str(error):
+                    raise
+            else:
+                raise AssertionError("MySQL unexpectedly allowed a locking read")
+            if sql(start + "SELECT id FROM events WHERE id=1; COMMIT;") != "1":
+                raise AssertionError("Read-only event snapshot unavailable")
+            print("PASS MySQL read-only snapshot and locking read negative control")
         print("PASS", db, "UTF-8 bootstrap: all ten venues, event titles and venue lookup")
         if old:
             missing = required - set(sql(f"SHOW TABLES FROM {db}").split())

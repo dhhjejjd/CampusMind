@@ -7,7 +7,7 @@ def scenario(base,run,create,publish,post,state,api,denied):
     initial=next(e["place"] for e in state("club")["events"] if e["id"]==event)
     def tool(name,**args):
         result=bridge(base,"club",[(name,args)])[0]
-        assert not result.get("isError"),result
+        assert not result.get("isError"),f"venue tool failed: {name}"
         return json.loads(result["content"][0]["text"])
     def save(label,seats=20,equipment="投影,无障碍入口",availability="open",**extra):
         return post("venueSave","admin",name=run+"-"+label,seats=seats,equipment=equipment,availability=availability,directions="请走南入口",**extra)["id"]
