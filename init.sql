@@ -222,3 +222,11 @@ CREATE TABLE IF NOT EXISTS peer_line (
  choice_no INT NOT NULL, at_time BIGINT NOT NULL, ordinal_no INT NOT NULL,
  UNIQUE(booking,ordinal_no)
 );
+CREATE TABLE IF NOT EXISTS demand_consent (
+ request_id CHAR(36) PRIMARY KEY, consent_at BIGINT NOT NULL,
+ FOREIGN KEY(request_id) REFERENCES study_request(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS demand_class (
+ event_id INT PRIMARY KEY, topic VARCHAR(32) NOT NULL, reviewed CHAR(64) NOT NULL,
+ created BIGINT NOT NULL, FOREIGN KEY(event_id) REFERENCES events(id), INDEX ix_demand_class(topic)
+);

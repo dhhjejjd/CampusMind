@@ -4,9 +4,10 @@ import {ElMessage} from 'element-plus'
 import {roundRequestId,campusSeconds} from '../rounds'
 import WishTimeCheck from './WishTimeCheck.vue'
 import WishPlanner from './WishPlanner.vue'
+import DemandDesk from '../DemandDesk.vue'
 import WbDialog from './WorkbenchDialog.vue'
 export default {
-components:{WbDialog,WishTimeCheck,WishPlanner},
+components:{WbDialog,WishTimeCheck,WishPlanner,DemandDesk},
  props:['auth','role','uid','events','visible'],emits:['refresh','open','prepare','join','manage'],
  data(){return {clock:0,syncPoint:0,tick:null,wishPage:1,query:'',items:[],following:[],links:[],candidates:{},busy:false,error:'',form:{title:'',kind:'工作坊',minimum_count:5,maximum_count:20},notes:{},filter:"all",composing:false,loaded:false,reportNotes:{}}},
  mounted(){this.tick=setInterval(()=>this.clock=performance.now(),1000)},
@@ -53,7 +54,7 @@ components:{WbDialog,WishTimeCheck,WishPlanner},
 }
 </script>
 <template>
-<section class="panel"><div class="wish-head"><h2>活动提案</h2><button v-if="role==='student'" @click="composing=!composing">{{composing?'收起表单':'提出活动建议'}}</button></div><div><p role="alert" v-if="error">{{error}}</p>
+<section class="panel"><div class="wish-head"><h2>活动提案</h2><DemandDesk v-if="role==='club'||role==='admin'"/><button v-if="role==='student'" @click="composing=!composing">{{composing?'收起表单':'提出活动建议'}}</button></div><div><p role="alert" v-if="error">{{error}}</p>
  <el-drawer v-if="role==='student'" v-model="composing" title="提出活动建议" size="min(520px,100vw)"><form class="wish-form" @submit.prevent="propose"><h3>新活动建议</h3><p v-if="form.kind==='同伴练习'">请核对公开主题、人数和两个可选时间。提交后其他同学可见，投票不等于报名。</p><label>主题 <input required maxlength="160" v-model="form.title"></label> <label>形式 <input required v-model="form.kind"></label>
  <label>最少人数 <input type="number" min="1" required v-model="form.minimum_count"></label><label>最多人数 <input type="number" min="1" max="5000" required v-model="form.maximum_count"></label>
  <label v-for="(label,k) in {slot_a:'第一候选时间',slot_b:'第二候选时间',cutoff:'投票截止'}">{{label}} <input type="datetime-local" required v-model="form[k]"></label><button :disabled="busy">公开提交提案</button></form></el-drawer>

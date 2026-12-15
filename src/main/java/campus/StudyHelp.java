@@ -119,6 +119,7 @@ final class StudyHelp {
             var mine=rows(c,"SELECT active_key FROM study_request WHERE id=? AND student=? FOR UPDATE",id,uid);
             allow(!mine.isEmpty());
             if(mine.get(0).get("active_key")!=null){
+                change(c,"DELETE FROM demand_consent WHERE request_id=?",id);
                 PeerStudy.cancelDemand(c,id,PeerStudy.serverTime(c));
                 change(c,"UPDATE study_request SET active_key=NULL,withdrawn=? WHERE id=?",at,id);
                 Identity.audit(c,r,u,"study.withdraw",id,"ok","已撤回");

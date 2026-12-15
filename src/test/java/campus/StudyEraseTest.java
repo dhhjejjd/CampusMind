@@ -9,6 +9,7 @@ class StudyEraseTest {
     @Test void noDdlAndOnlyDeleteOneStudentsHistory() throws Exception {
         try(var c=DriverManager.getConnection("jdbc:h2:mem:erase192;MODE=MySQL;DATABASE_TO_LOWER=TRUE")){
             StudyHelp.erase(c,"alice");
+            Api.change(c,"CREATE TABLE events(id INT PRIMARY KEY)");
             for(String ddl:Files.readString(Path.of("src/main/webapp/WEB-INF/study-help.sql")).split(";"))
                 if(!ddl.isBlank())Api.change(c,ddl);
             Api.change(c,"CREATE TABLE calendar_lock(id INT PRIMARY KEY)");

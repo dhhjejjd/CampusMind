@@ -20,6 +20,7 @@
 |重复登记与撤回后的延迟请求可能恢复需求|[求助隔离与旧请求](FIX192-help.md)|src/main/java/campus/StudyHelp.java|lab/help192.py|
 |多端同时确认、撤权和历史状态可能互相干扰|[跨端预约与到期](FIX193-peer.md)|src/main/java/campus/PeerStudy.java|lab/peer193.py|
 |可预测的复测种子或重复提交可能污染首答|[独立测验与预设反馈](FIX194-study.md)|src/main/java/campus/StudyLab.java|lab/study194.py|
+|登记等小班不代表允许汇总|[报名意愿与统计授权分开](FIX195-demand.md)|src/main/java/campus/Demand.java|lab/demand195.py|
 
 ## 合并前
 

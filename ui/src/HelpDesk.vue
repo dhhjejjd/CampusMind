@@ -4,13 +4,14 @@ import { BookOpen, ChevronRight, Clock3, Lightbulb, LockKeyhole, MessageCircleQu
 import Dictation from './Dictation.vue'
 import ImageReader from './ImageReader.vue'
 import PeerDesk, {requestId, topics} from './PeerDesk.vue'
+import DemandDesk from './DemandDesk.vue'
 import { form, sessionHeaders } from './http'
 import { useCampus } from './store'
 
 defineProps<{example?:string}>()
 const s=useCampus()
 const owner=computed(()=>s.role==='student'&&!sessionStorage.getItem('zx-grant')?s.user:'')
-const channels={peer:'找人讲 15 分钟',group:'有小班时告诉我'}
+const channels={peer:'找人讲 15 分钟',group:'关注小班进展'}
 type Topic=keyof typeof topics
 type Channel=keyof typeof channels
 type Item={id:string;topic:Topic;channel:Channel;created:number;expires:number}
@@ -119,6 +120,12 @@ function mine(message=''){
     note.value=message
   })
 }
+function prepareGroup(value:Topic){
+  if(text.value||topic.value||busy.value)return
+  choose(value)
+  page.value='draft'
+  note.value='已选「'+topics[value][0]+'」。可以改选，原求助不变。请自行选择是否登记。'
+}
 async function submit(){
   if(!pending.value||page.value!=='review'||busy.value)return
   let confirmed=false
@@ -212,7 +219,7 @@ function expires(seconds:number){
           <p>{{channels[pending.channel]}}</p>
           <small>仅登记本人的疑点类别和所选方式，不附上原题、答案或对话。有效期 7 天，可提前撤回。</small>
         </aside>
-        <p>{{pending.channel==='peer'?'登记后可选择同主题的线上时段，需你再次确认才会预约。':'小班目前只登记意向，暂不发送通知。'}}同一疑点只登记一次，重复提交不延长有效期。</p>
+        <p>{{pending.channel==='peer'?'登记后可选择同主题的线上时段，需你再次确认才会预约。':'登记后可在本页查看匹配的公开活动。参与小班统计需要另行同意。'}}同一疑点只登记一次，重复提交不延长有效期。</p>
         <p role="status" v-if="note">{{note}}</p>
         <div class="row">
           <button class="primary" data-testid="help-confirm" :disabled="busy" @click="submit">{{busy?'正在确认…':'同意并确认求助'}}</button>
@@ -227,14 +234,17 @@ function expires(seconds:number){
         <article v-for="item in items" :key="item.id">
           <strong>{{topics[item.topic][0]}} · {{channels[item.channel]}}</strong>
           <p>意向已登记 · {{expires(item.expires)}} 到期（北京时间）</p>
+          <DemandDesk v-if="item.channel==='group'&&removal!==item.id" :rid="item.id" :topic="item.topic" :can-suggest="!text&&!topic"
+            @resolved="mine('已标为我会了，这条求助和统计授权已结束。')" @suggest="prepareGroup" @navigate="reset"/>
           <div class="row" v-if="removal===item.id">
+            <small v-if="item.channel==='group'">撤回会同时结束这条求助的统计授权，不影响已有报名。</small>
             <small v-if="item.channel==='peer'">撤回会同时取消这条求助下尚未结束的暂留和已确认预约。</small>
             <button data-testid="help-withdraw-confirm" :disabled="busy" @click="withdraw(item.id)">确认撤回</button>
             <button class="link" :disabled="busy" @click="removal=''">保留求助</button>
           </div>
           <button v-else data-testid="help-withdraw" :disabled="busy" @click="removal=item.id;note=''">撤回求助</button>
         </article>
-        <small>仅显示本人的有效求助。可在「15 分钟互助」中核对预约。小班暂不发送通知。</small>
+        <small>仅显示本人的有效求助。可在「15 分钟互助」中核对预约。小班进展请回到本页查看，不另发通知。</small>
       </div>
     </section>
   </el-drawer>

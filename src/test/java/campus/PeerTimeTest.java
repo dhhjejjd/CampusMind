@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PeerTimeTest {
     @Test void revokeOnlyActiveRecords() throws Exception {
         try(var c=java.sql.DriverManager.getConnection("jdbc:h2:mem:peer193;MODE=MySQL;DATABASE_TO_LOWER=TRUE")){
+            Api.change(c,"CREATE TABLE events(id INT PRIMARY KEY)");
             for(String ddl:java.nio.file.Files.readString(java.nio.file.Path.of("src/main/webapp/WEB-INF/study-help.sql")).split(";"))
                 if(!ddl.isBlank())Api.change(c,ddl);
             Api.change(c,"INSERT INTO peer_skill VALUES('topic','a','travel','approved',1,NULL)");
