@@ -44,7 +44,7 @@ export function today180(snapshot:Reviewed,events:EventRow[],tickets:Ticket[],mo
   }
   if(offerUntil)hint=dueAt(offerUntil)+' 前确认'
   return [{id,event,live,old,changed,closed,expired,move,held,status,hint,offerUntil,inconsistent,
-    wallet:!!ticket,reasons:[...new Set(reasons)],transfer:''}]
+    wallet:!!ticket,reasons:[...new Set(reasons)],transfer:'',departureChange:''}]
  }).sort((a,b)=>a.event.starts-b.event.starts||a.id-b.id)
  const active=rows.filter(r=>!r.closed&&!r.expired)
  const invitations=active.filter(r=>r.offerUntil).sort((a,b)=>a.offerUntil-b.offerUntil)
@@ -72,6 +72,25 @@ export function today180(snapshot:Reviewed,events:EventRow[],tickets:Ticket[],mo
   const leave=e.starts-seconds-buffer*60
   r.transfer='若从'+from.place+'出发，建议最晚 '+dueAt(leave)+' 离开（'+
     (meters?'步行约 '+Math.ceil(seconds/60)+' 分钟，':'同场馆，')+'预留 '+buffer+' 分钟）'
+  // Compare like for like: one departure point, the current route policy and buffer.
+  // This is a conditional estimate, never a claim about the student's location.
+  if(r.old && r.old.place!==e.place && r.old.starts===e.starts && !prev?.changed){
+   const oldMeters=from.place===r.old.place?0:distance?.(from.place,r.old.place)
+   if(oldMeters!=null && Number.isFinite(oldMeters) && oldMeters>=0){
+    const extra=seconds-Math.ceil(oldMeters/1.2)
+    const missing=from.ends-leave
+    if(missing>0){
+     r.departureChange='若等上一场结束再走，按预留时间还差 '+Math.ceil(missing/60)+' 分钟。请核对两场安排。'
+    }else if(now>leave){
+     r.departureChange='如果还在'+from.place+'，已过建议出发时间。请核对路线。'
+    }else if(extra>0){
+     r.departureChange='换场后，建议比原计划提前 '+Math.ceil(extra/60)+' 分钟出发。'
+    }else{
+     const saved=Math.floor(-extra/60)
+     r.departureChange=saved?'换场后，从同一起点预计少走 '+saved+' 分钟。':'换场后，从同一起点无需提前出发。'
+    }
+   }
+  }
   if(from.ends>leave&&!r.reasons.some(x=>x.includes('步行与缓冲不足')))r.reasons.push('上一场结束后转场时间不足')
   else if(now>leave)r.reasons.push('已过建议出发时间，请核对路线')
  }

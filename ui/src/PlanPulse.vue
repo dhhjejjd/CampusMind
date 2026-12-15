@@ -18,6 +18,7 @@ const stale=computed(()=>error.value||!s.synced||outdated(now.value,plan.value?.
 const measured=computed(()=>geo.value&&meterLookup(geo.value,plan.value?.avoidSteps))
 const today=computed(()=>today180(plan.value??{revision:0,eligible:false,saved:[]},s.events,s.tickets,s.moves,now.value,measured.value))
 const first=computed(()=>today.value.focus)
+const warning=computed(()=>first.value?.reasons.find(note=>!first.value?.departureChange || note!=='地点已调整'))
 const valid=computed(()=>!stale.value&&!first.value?.inconsistent)
 const label=computed(()=>{
  const r=first.value
@@ -108,8 +109,9 @@ onBeforeUnmount(stop)
     <h1>{{first.event.title}}</h1>
     <p class="place"><MapPin :size="15"/>{{first.event.place}} {{first.live?.room_name||''}} · {{valid?first.status:'状态待核对'}}</p>
     <p v-if="valid&&first.hint&&!first.offerUntil">{{first.hint}}</p>
+    <p v-if="valid&&first.departureChange" class="departure-change">{{first.departureChange}}</p>
     <p v-if="valid&&first.transfer" class="transfer"><Route :size="16"/>{{first.transfer}}</p>
-    <p v-if="!stale&&first.reasons.length" class="warn"><AlertTriangle :size="15"/>{{first.reasons[0]}}</p>
+    <p v-if="!stale&&warning" class="warn"><AlertTriangle :size="15"/>{{warning}}</p>
     <p v-if="valid&&first.changed&&first.old" class="before">原计划 · {{shanghai(first.old.starts)}} · {{first.old.place}}</p>
    </div>
    <div v-if="valid" class="actions">
@@ -145,6 +147,7 @@ onBeforeUnmount(stop)
       <p v-if="row.changed&&!stale">调整后 · {{shanghai(row.event.starts)}} 至 {{shanghai(row.event.ends)}} · {{row.event.place}}</p>
       <template v-if="!stale">
        <p v-if="row.hint&&!row.inconsistent">{{row.hint}}</p>
+       <p v-if="row.departureChange" class="departure-change">{{row.departureChange}}</p>
        <p v-if="row.transfer">{{row.transfer}}</p>
        <p class="warn" v-for="reason in row.reasons" :key="reason">{{reason}}</p>
        <router-link v-if="row.move" to="/notices">核对场地通知</router-link>
@@ -158,6 +161,7 @@ onBeforeUnmount(stop)
  </section>
 </template>
 <style scoped>
+.plan-pulse .departure-change{font-weight:650;line-height:1.6;color:var(--amber);margin:6px 0}
 .plan-pulse{
  --accent:var(--el-color-primary,#305fcc);--paper:#f0f5ff;--amber:#914710;--sand:#fff5e3;
  container-type:inline-size;background:var(--surface);border:1px solid var(--line);

@@ -41,6 +41,7 @@ jobs:
           node lab/venue_ui181.mjs
           python -B competition/replay182/test_audit.py -v
           node competition/planner/verify.cjs
+          python -B competition/check184.py
           node competition/planner/build.mjs
           python -B competition/bundle182.py
           python -B competition/rebuild182.py
