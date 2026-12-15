@@ -10,6 +10,7 @@ const url=process.env.CAMPUS_UI_URL,accounts=JSON.parse(fs.readFileSync(process.
  p.on('response',async r=>{if(r.status()>=400)console.error(user,new URL(r.url()).pathname,r.status())})
  p.on('pageerror',err=>console.error(user,err.message))
  await p.goto(url)
+ assert.equal(await p.evaluate(()=>document.characterSet),'UTF-8','workbench document encoding')
  await p.getByPlaceholder('输入校园账号').fill(user)
  await p.getByPlaceholder('输入密码').fill(accounts[user])
  await button(p,'登录').click()

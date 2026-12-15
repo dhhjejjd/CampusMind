@@ -24,7 +24,11 @@ export default defineConfig(({ command }) => ({
         const build=readFileSync(resolve(root,'release.properties'),'utf8').trim()
         if(!ui||!/^build=[\w.-]+$/.test(build))throw Error('Invalid UI release entry')
         mkdirSync(resolve(web,'WEB-INF'),{recursive:true})
-        writeFileSync(resolve(web,'index.html'),entry)
+        // The servlet container can advertise a legacy charset. The UTF-8 BOM
+        // also protects classic scripts that inherit the document encoding.
+        const html='\uFEFF'+entry.replace(/^\uFEFF/,'')
+        writeFileSync(resolve(web,'ui-dist/index.html'),html)
+        writeFileSync(resolve(web,'index.html'),html)
         writeFileSync(resolve(web,'WEB-INF/release.properties'),build+'\nui='+ui+'\n')
       },
     },
