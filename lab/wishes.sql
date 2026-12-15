@@ -5,3 +5,10 @@ CREATE TABLE IF NOT EXISTS wish_note (id BIGINT PRIMARY KEY AUTO_INCREMENT,wish_
 CREATE TABLE IF NOT EXISTS wish_follow(wish_id CHAR(36) NOT NULL, student VARCHAR(64) NOT NULL, PRIMARY KEY(wish_id,student), FOREIGN KEY(wish_id) REFERENCES campus_wish(id));
 
 CREATE TABLE IF NOT EXISTS personal_plan(student VARCHAR(64) PRIMARY KEY,revision INT NOT NULL,payload TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS wish_split (
+ wish_id CHAR(36) PRIMARY KEY, second_event_id INT NOT NULL UNIQUE,
+ snapshot_hash CHAR(64) NOT NULL, selected_place VARCHAR(120) NOT NULL,
+ FOREIGN KEY(wish_id) REFERENCES campus_wish(id),
+ FOREIGN KEY(second_event_id) REFERENCES events(id)
+);

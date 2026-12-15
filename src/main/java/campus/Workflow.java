@@ -69,15 +69,20 @@ final class Workflow {
     }
     fill(c,e);change(c,"INSERT INTO outbox(event_id,action) VALUES(?,'offer_expired')",id);
   }
+  // Caller holds the calendar lock. Both a regular activity and a split use the same validation and gate.
+  static int createDraft(Connection c,String who,String title,String place,long cap,long start,long end,long deadline,long seconds)throws Exception{
+      allow(club(who));
+      validate(cap,deadline,start,end,seconds);VenueDirectory.validateCapacity(c,place,cap);conflict(c,0,place,start,end);
+      try(var p=c.prepareStatement("INSERT INTO events(title,place,capacity,owner,gate_user,starts,ends,deadline,offer_seconds) VALUES(?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
+        Object[] vals={title,place,cap,who,rows(c,"SELECT gate_id FROM club_gates WHERE club_id=?",who).stream().findFirst().orElseThrow(()->new IllegalArgumentException("社团尚未配置签到工作台")).get("gate_id"),start,end,deadline,seconds};for(int i=0;i<vals.length;i++)p.setObject(i+1,vals[i]);p.executeUpdate();
+        try(var keys=p.getGeneratedKeys()){keys.next();return keys.getInt(1);}
+      }
+    }
   static int apply(Connection c,HttpServletRequest r,String op,String who,int id)throws Exception{
     if(Set.of("/create","/edit","/approve","/submit","/move","/end","/withdraw").contains(op))scheduleLock(c);
     if(op.equals("/create")){
       allow(club(who));long cap=param(r,"capacity",30),start=param(r,"starts",now()+3600),end=param(r,"ends",start+3600),deadline=param(r,"deadline",start),seconds=param(r,"offer_seconds",0);
-      String place=field(r,"place",120);validate(cap,deadline,start,end,seconds);VenueDirectory.validateCapacity(c,place,cap);conflict(c,0,place,start,end);
-      try(var p=c.prepareStatement("INSERT INTO events(title,place,capacity,owner,gate_user,starts,ends,deadline,offer_seconds) VALUES(?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
-        Object[] vals={field(r,"title",160),place,cap,who,rows(c,"SELECT gate_id FROM club_gates WHERE club_id=?",who).stream().findFirst().orElseThrow(()->new IllegalArgumentException("社团尚未配置签到工作台")).get("gate_id"),start,end,deadline,seconds};for(int i=0;i<vals.length;i++)p.setObject(i+1,vals[i]);p.executeUpdate();
-        try(var keys=p.getGeneratedKeys()){keys.next();return keys.getInt(1);}
-      }
+      return createDraft(c,who,field(r,"title",160),field(r,"place",120),cap,start,end,deadline,seconds);
     }
     var e=event(c,id);String phase=e.get("phase").toString();boolean owner=who.equals(e.get("owner")),admin=Accounts.role(who).equals("admin");
     TicketActions selection=null;

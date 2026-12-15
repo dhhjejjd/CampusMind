@@ -3,3 +3,10 @@ CREATE TABLE IF NOT EXISTS wish_vote (wish_id CHAR(36) NOT NULL,student VARCHAR(
 CREATE TABLE IF NOT EXISTS wish_note (id BIGINT PRIMARY KEY AUTO_INCREMENT,wish_id CHAR(36) NOT NULL,actor VARCHAR(64) NOT NULL,kind VARCHAR(12) NOT NULL,body VARCHAR(500) NOT NULL,created_at BIGINT NOT NULL,FOREIGN KEY(wish_id) REFERENCES campus_wish(id));
 
 CREATE TABLE IF NOT EXISTS wish_follow(wish_id CHAR(36) NOT NULL, student VARCHAR(64) NOT NULL, PRIMARY KEY(wish_id,student), FOREIGN KEY(wish_id) REFERENCES campus_wish(id));
+
+CREATE TABLE IF NOT EXISTS wish_split (
+ wish_id CHAR(36) PRIMARY KEY, second_event_id INT NOT NULL UNIQUE,
+ snapshot_hash CHAR(64) NOT NULL, selected_place VARCHAR(120) NOT NULL,
+ FOREIGN KEY(wish_id) REFERENCES campus_wish(id),
+ FOREIGN KEY(second_event_id) REFERENCES events(id)
+);

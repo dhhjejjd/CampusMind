@@ -177,3 +177,10 @@ CREATE TABLE IF NOT EXISTS round_receipt (
  PRIMARY KEY(plan_id,ticket_id),
  FOREIGN KEY(plan_id,ticket_id) REFERENCES round_member(plan_id,ticket_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS wish_split (
+ wish_id CHAR(36) PRIMARY KEY, second_event_id INT NOT NULL UNIQUE,
+ snapshot_hash CHAR(64) NOT NULL, selected_place VARCHAR(120) NOT NULL,
+ FOREIGN KEY(wish_id) REFERENCES campus_wish(id),
+ FOREIGN KEY(second_event_id) REFERENCES events(id)
+);
