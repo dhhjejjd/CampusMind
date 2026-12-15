@@ -19,6 +19,7 @@
 |同一人双选会高估到场意向，第二场冲突易遗留草稿|[共学拼场](FIX191-wishes.md)|src/main/java/campus/WishPlanning.java|lab/wishes191.py|
 |重复登记与撤回后的延迟请求可能恢复需求|[求助隔离与旧请求](FIX192-help.md)|src/main/java/campus/StudyHelp.java|lab/help192.py|
 |多端同时确认、撤权和历史状态可能互相干扰|[跨端预约与到期](FIX193-peer.md)|src/main/java/campus/PeerStudy.java|lab/peer193.py|
+|可预测的复测种子或重复提交可能污染首答|[独立测验与预设反馈](FIX194-study.md)|src/main/java/campus/StudyLab.java|lab/study194.py|
 
 ## 合并前
 

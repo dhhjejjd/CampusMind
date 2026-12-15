@@ -210,3 +210,15 @@ CREATE TABLE IF NOT EXISTS peer_booking (
  state VARCHAR(16) NOT NULL, expires BIGINT NOT NULL, created BIGINT NOT NULL,
  FOREIGN KEY(slot) REFERENCES peer_slot(id), INDEX ix_booking(slot,state,expires), INDEX ix_learner(learner,state)
 );
+CREATE TABLE IF NOT EXISTS study_probe (
+ id CHAR(36) PRIMARY KEY, student VARCHAR(64) NOT NULL, context_id VARCHAR(48) NOT NULL,
+ topic VARCHAR(32) NOT NULL, edition INT NOT NULL, created BIGINT NOT NULL,
+ initial_seed CHAR(36) NOT NULL, follow_seed CHAR(36) NOT NULL,
+ first_at BIGINT, first_a INT, first_b INT, next_at BIGINT, next_a INT, next_b INT,
+ UNIQUE(student,context_id)
+);
+CREATE TABLE IF NOT EXISTS peer_line (
+ id CHAR(36) PRIMARY KEY, booking CHAR(36) NOT NULL, speaker VARCHAR(12) NOT NULL,
+ choice_no INT NOT NULL, at_time BIGINT NOT NULL, ordinal_no INT NOT NULL,
+ UNIQUE(booking,ordinal_no)
+);

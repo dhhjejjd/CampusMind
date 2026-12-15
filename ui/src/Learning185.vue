@@ -5,6 +5,7 @@ import {useRouter} from 'vue-router'
 import {BookOpen,ArrowRight,ChevronRight,Check,Compass} from 'lucide-vue-next'
 import {lessons,workshops} from './learning185'
 import HelpDesk from './HelpDesk.vue'
+import StudyLab from './StudyLab.vue'
 import {meterLookup} from './agentJourney'
 import type {Geo} from './geo'
 import {shanghai} from './places'
@@ -13,6 +14,7 @@ const props=defineProps<{now:number;draftBusy:boolean}>()
 const emit=defineEmits<{draft:[text:string]}>()
 const visible=ref(false),topic=ref(0),step=ref(0),answer=ref(-1),done=ref(false),helped=ref(false)
 const busy=ref(false),error=ref(false),geo=shallowRef<Geo>()
+const testing=ref(false)
 const lesson=computed(()=>lessons[topic.value])
 const question=computed(()=>lesson.value.steps[step.value])
 const right=computed(()=>answer.value===question.value.correct)
@@ -21,7 +23,7 @@ const stale=computed(()=>error.value||!s.updated||Math.abs(props.now-s.updated/1
 const options=computed(()=>visible.value&&!busy.value&&!stale.value&&distance.value?
  workshops(topic.value,s.events,s.tickets,props.now,distance.value):[])
 let request:AbortController|undefined
-function cancel(){request?.abort();visible.value=false}
+function cancel(){request?.abort();visible.value=testing.value=false}
 onDeactivated(cancel)
 onBeforeUnmount(cancel)
 async function refresh(){
@@ -58,7 +60,7 @@ function go(path:string){visible.value=false;void router.push(path)}
  <button class="learn-entry" type="button" @click="open">
   <BookOpen :size="19"/><strong>学习与实践</strong><span>{{done?'回看练习':step?'继续第二题':'两道题，找到一次实践机会'}}</span><ArrowRight :size="17"/>
  </button>
- <el-drawer v-model="visible" size="min(100vw, 490px)" title="学习与实践" @close="request?.abort()" append-to-body>
+ <el-drawer v-model="visible" size="min(100vw, 490px)" title="学习与实践" @close="cancel" append-to-body>
   <div class="lesson">
    <div class="topics"><button v-for="(unit,i) in lessons" :key="unit.name" :aria-pressed="i===topic" @click="i!==topic&&pick(i)">{{unit.name}}</button></div>
    <p class="eyebrow">示例练习　·　{{done?'已完成':step?'02 / 02　换个情境':'01 / 02　想一想'}}</p>
@@ -71,10 +73,11 @@ function go(path:string){visible.value=false;void router.push(path)}
    </template>
    <div v-else class="explain" role="status">{{helped?'借助提示完成了两道练习。':'两题都在第一次答对了。'}}{{lesson.apply}}<button class="again" @click="pick(topic)">重新练习</button></div>
    <div class="tools">
+    <button v-if="topic<2" data-testid="study-open" @click="testing=true">独立检测与次日复测</button>
     <HelpDesk :example="question.prompt"/>
     <button @click="ask" :disabled="draftBusy">请小知出题</button><button @click="go('/knowledge')">打开我的资料</button>
    </div>
-   <small>{{draftBusy?'请先处理首页输入框里的草稿。':'小知的提问会先放到首页，确认后再发送。'}}作答只保留在当前页面。</small>
+   <small>{{draftBusy?'请先处理首页输入框里的草稿。':'小知的提问会先放到首页，确认后再发送。'}}示例练习只保留在本页，独立检测会记录首答。</small>
    <hr/>
    <h3><Compass :size="18"/>接下来可以去哪儿</h3>
    <p v-if="busy">正在核对活动和票夹…</p>
@@ -90,6 +93,7 @@ function go(path:string){visible.value=false;void router.push(path)}
    <small>先看草稿，只有你确认提交才会公开主题。不会附上作答、个人安排或资料。</small>
   </div>
  </el-drawer>
+ <StudyLab v-if="visible&&testing" :topic="topic===1?'literature':step?'containment':'boundary'" @close="testing=false"/>
 </template>
 <style scoped>
 .learn-entry,.lesson button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent;text-align:left}

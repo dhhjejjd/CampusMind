@@ -80,6 +80,7 @@ jobs:
           python -B lab/wishes191.py
           python -B lab/help192.py
           python -B lab/peer193.py
+          python -B lab/study194.py
           python -B lab/notice_ui186.py
           python -B lab/entry183.py
           python -B lab/profile183.py

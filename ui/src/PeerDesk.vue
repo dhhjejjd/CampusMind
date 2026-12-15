@@ -1,18 +1,6 @@
 <script lang="ts">
-export const topics={
-  boundary:['时间边界','首尾相接算重叠吗？','把上课的结束时刻画成空心点，把值班的开始时刻画成实心点。15 点整被哪一段占用？'],
-  containment:['包含关系','一段落在另一段里','从较短的一段里挑一分钟。它也在长的那段里吗？再试试只比较两个起点会漏掉什么。'],
-  travel:['转场时间','下课后能赶到吗？','用下一场的开始时间减去上一场的结束时间，再和你估计的步行、等车及入场用时比较。地点未定时，先核对地点。'],
-  literature:['文献检索','怎么组合关键词？','把同义词用 OR 连起来并加上括号，再用 AND 连接另一个必须出现的主题。试着只改一个条件，比较结果。'],
-  other:['其他','还说不清','写下最后一个你能解释的步骤。下一步用了什么新条件？先用一个最小的例子试试看。'],
-}
-export function requestId(){
-  if(typeof crypto.randomUUID==='function')return crypto.randomUUID()
-  const bytes=crypto.getRandomValues(new Uint8Array(16))
-  bytes[6]=(bytes[6]&15)|64
-  bytes[8]=(bytes[8]&63)|128
-  return Array.from(bytes,(byte,i)=>([4,6,8,10].includes(i)?'-':'')+byte.toString(16).padStart(2,'0')).join('')
-}
+import StudyLab, { topics, requestId } from './StudyLab.vue'
+export { topics, requestId }
 </script>
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount, onDeactivated, watch } from 'vue'
@@ -37,6 +25,7 @@ const owner=computed(()=>!sessionStorage.getItem('zx-grant')&&(s.role==='student
 const visible=ref(false),pane=ref<Pane>('slots'),busy=ref(false),note=ref('')
 const data=ref<Snapshot>(),now=ref(0),topic=ref<Topic>('boundary'),start=ref(''),capacity=ref(1)
 const pending=ref<{command:Command;message:string}>()
+const study=ref<Booking>()
 const mine=computed(()=>data.value?.slots.filter(x=>x.mine)??[])
 const matches=computed(()=>data.value?.slots.filter(x=>!x.mine&&x.starts>now.value)??[])
 const skill=computed(()=>data.value?.skills.find(x=>x.topic===topic.value&&x.state!=='revoked'))
@@ -58,6 +47,7 @@ let controller:AbortController|undefined,timer=0,checkedAt=0
 // Keep the original key across a lost POST response, even if the drawer is reopened.
 const retryKeys=new Map<string,string>()
 function dispose(){
+  study.value=undefined
   clearInterval(timer)
   document.removeEventListener('visibilitychange',resume)
   controller?.abort()
@@ -142,10 +132,12 @@ async function update(command?:Command,key?:string){
     if(controller!==task)return
     checkedAt=performance.now()
     data.value=snapshot
+    if(study.value&&!snapshot.bookings.some(b=>b.id===study.value?.id&&['accepted','ended'].includes(b.state)))study.value=undefined
     now.value=snapshot.now
     if(posted)note.value='已更新，请以当前记录为准。'
   }catch(code){
     if(controller!==task)return
+    if(code===401||code===403)study.value=undefined
     data.value=undefined
     if(key&&(code===400||code===403||code===409))retryKeys.delete(key)
     note.value=code===401?'登录已过期，请重新登录。':
@@ -222,12 +214,16 @@ async function update(command?:Command,key?:string){
                   <button data-testid="peer-decline" :disabled="busy||b.expires<=now" @click="update({action:'decline',id:b.id})">拒绝并释放</button>
                 </div>
               </template>
-              <button v-else data-testid="peer-cancel" :disabled="busy||b.starts+900<=now" @click="ask('cancel',b.id,'取消 '+span(b.starts)+' 的「'+topics[b.topic][0]+'」预约？双方的预约状态都会更新。')">取消预约</button>
+              <div v-else class="actions">
+                <button class="primary" data-testid="study-booking" :disabled="busy" @click="study=b">{{b.mentor?'讲解卡与白板':'进入互助'}}</button>
+                <button data-testid="peer-cancel" :disabled="busy||b.starts+900<=now" @click="ask('cancel',b.id,'取消 '+span(b.starts)+' 的「'+topics[b.topic][0]+'」预约？双方的预约状态都会更新。')">取消预约</button>
+              </div>
             </article>
             <h3 v-if="history.length">过往记录</h3>
             <article v-for="b in history" :key="b.id" data-testid="peer-history">
               <div class="row"><strong>{{topics[b.topic][0]}} · {{b.mentor?'我讲解':'我求助'}}</strong><small>{{labels[b.state]}}</small></div>
               <small>{{span(b.starts)}}</small>
+              <button v-if="b.state==='ended'" data-testid="study-booking" :disabled="busy" @click="study=b">{{b.mentor||b.topic==='other'?'回看白板':'白板与独立检测'}}</button>
             </article>
           </template>
           <template v-else>
@@ -262,11 +258,12 @@ async function update(command?:Command,key?:string){
               <button data-testid="peer-close" :disabled="busy" @click="ask('close',x.id,'关闭 '+span(x.starts)+' 的「'+topics[x.topic][0]+'」时段？所有关联的未结束预约都会取消。')">关闭时段</button>
             </article>
           </template>
-          <footer>只展示主题、时段与预约状态，双方互不显示姓名和账号。请使用校方允许的线上渠道，本页不提供通话或聊天。</footer>
+          <footer>双方互不显示姓名和账号。约定时段内可用白板发送预设短句，语音通话请使用校方允许的线上渠道。</footer>
         </template>
       </template>
     </section>
   </el-drawer>
+  <StudyLab v-if="visible&&study&&!admin" :booking="study.id" :topic="study.topic" :mentor="study.mentor" @close="study=undefined;update()"/>
 </template>
 <style scoped>
 .peer{font-size:15px;color:var(--ink);line-height:1.65;overflow-wrap:anywhere;padding-bottom:calc(20px + env(safe-area-inset-bottom))}

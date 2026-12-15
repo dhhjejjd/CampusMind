@@ -29,6 +29,7 @@ final class StudyHelp {
         try (var tables=c.getMetaData().getTables(c.getCatalog(),null,"study_request",null)) {
             if(!tables.next())return;
         }
+        StudyLab.erase(c,uid);
         PeerStudy.erase(c,uid);
         change(c,"DELETE FROM study_replay WHERE request_id IN (SELECT id FROM study_request WHERE student=?)",uid);
         change(c,"DELETE FROM study_request WHERE student=?",uid);

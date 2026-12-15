@@ -1,0 +1,66 @@
+// Student-only study cards, in the disposable service only.
+const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require('node:assert/strict')
+async function main(){
+ const port=Number(process.env.CAMPUS_FIXTURE_PORT),vault=process.env.CAMPUS_UI_ACCOUNTS
+ assert.ok(port>1024&&port<65536&&![18080,18081,18082,18088,18880].includes(port))
+ assert.match(vault,/[/\\]cm175-[\w-]+[/\\]private-accounts\.json$/)
+ const origin='http://127.0.0.1:'+port,out=process.env.OUT||'work/study194'
+ fs.mkdirSync(out,{recursive:true})
+ const b=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
+ const accounts=JSON.parse(fs.readFileSync(vault)), errors=[]
+ try{
+  const p=await b.newPage({serviceWorkers:'block',viewport:{width:390,height:900}})
+  p.setDefaultTimeout(9500)
+  p.on('pageerror',e=>errors.push(e.name))
+  await p.goto(origin+'/#/login')
+  await p.getByPlaceholder('输入校园账号').fill('s001')
+  await p.getByPlaceholder('输入密码',{exact:true}).fill(accounts.s001)
+  await p.getByRole('button',{name:'登录',exact:true}).click()
+  await p.waitForURL('**/#/home')
+  const el=k=>p.locator('[data-testid="study-'+k+'"]:visible')
+  const click=k=>el(k).click()
+  async function shot(name){
+   await p.waitForTimeout(350)
+   assert.ok(await el('lab').evaluate(e=>e.scrollWidth<=e.clientWidth+2 && document.documentElement.scrollWidth<=innerWidth+2))
+   await p.screenshot({path:out+'/'+name+'.png',animations:'disabled'})
+  }
+  await p.goto(origin+'/#/buddies')
+  async function room(){
+   await p.getByTestId('peer-open').click()
+   await p.getByTestId('peer-bookings').click()
+   await click('booking')
+  }
+  await room()
+  await el('finish').waitFor()
+  await click('say-0')
+  await el('lines').getByText('我想先自己试一下',{exact:false}).waitFor()
+  await shot('board')
+  await click('finish')
+  await click('option-0-0')
+  assert.ok(await el('submit').isDisabled())
+  await click('refresh')
+  await click('option-1-0')
+  assert.ok(await el('submit').isEnabled())
+  await shot('probe')
+  await click('submit')
+  await el('result').waitFor()
+  const score=await el('result').textContent()
+  assert.equal(await el('submit').count(),0)
+  await shot('result')
+  await p.reload()
+  await room()
+  await el('result').waitFor()
+  assert.equal(await el('result').textContent(),score)
+  await p.goto(origin+'/#/home')
+  await p.reload()
+  await p.setViewportSize({width:320,height:860})
+  await p.locator('.learn-entry').click()
+  await click('open')
+  await click('topic-literature')
+  await el('option-0-0').waitFor()
+  await shot('solo')
+  assert.deepEqual(errors,[])
+  console.log('PASS 390/320, student reply, first choices survive refresh, reload locked result, independent literature')
+ }finally{await b.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})
