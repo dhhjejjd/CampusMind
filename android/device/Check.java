@@ -6,6 +6,7 @@ import android.os.*;
 import android.view.*;
 import android.widget.*;
 import java.util.concurrent.atomic.AtomicReference;
+import org.json.*;
 
 /** Offline instrumentation. No account input, service access or stored screenshots. */
 public final class Check extends Instrumentation {
@@ -31,6 +32,33 @@ public final class Check extends Instrumentation {
   runOnMainSync(()->{try{check.run();}catch(Throwable e){error.set(e);}});
   if(error.get()!=null)throw new AssertionError(error.get());
   waitForIdleSync();
+ }
+ // Instrument the actual card with in-memory fixture data and no session or socket.
+ private void card(){
+  try{
+   Class<?> main=activity.getClass();
+   ClassLoader cl=main.getClassLoader();
+   String pkg=main.getPackage().getName()+".";
+   Class<?> service=cl.loadClass(pkg+"PlanApi"),snapshot=cl.loadClass(pkg+"PlanApi$Snapshot"),today=cl.loadClass(pkg+"Today");
+   JSONObject event=new JSONObject().put("id",1).put("title","模拟影像课").put("place","体育馆")
+    .put("revision",1).put("starts",5000).put("ends",6000).put("public_catalog",1).put("phase","live");
+   JSONObject plan=new JSONObject().put("revision",2).put("eligible",true).put("gap",15)
+    .put("saved",new JSONArray().put(event)).put("avoidSteps",true).put("reviewedAt",1000)
+    .put("liveVersions",new JSONObject().put("1",1))
+    .put("risks",new JSONObject().put("1",new JSONArray().put("跨馆路线待核实")));
+   JSONObject state=new JSONObject().put("events",new JSONArray().put(event)).put("mine",new JSONArray()).put("updated",1000000);
+   java.lang.reflect.Constructor<?> snap=snapshot.getDeclaredConstructor(service,JSONObject.class,JSONObject.class);
+   java.lang.reflect.Constructor<?> view=today.getDeclaredConstructor(snapshot);
+   snap.setAccessible(true);view.setAccessible(true);
+   java.lang.reflect.Field value=main.getDeclaredField("today");
+   value.setAccessible(true);
+   value.set(activity,view.newInstance(snap.newInstance(null,plan,state)));
+   java.lang.reflect.Method page=main.getDeclaredMethod("page",String.class),render=main.getDeclaredMethod("nextCard");
+   page.setAccessible(true);render.setAccessible(true);page.invoke(activity,"校园今天");render.invoke(activity);
+   expect(item("下一场")!=null&&item("模拟影像课")!=null&&item("仅计划 · 未报名")!=null);
+   expect(item("跨馆路线待核实")!=null&&item("我的计划")!=null&&item("票夹与签到")!=null&&item("重新同步")!=null);
+   expect(item("确认参加")==null&&item("确认移除")==null);
+  }catch(Exception failure){throw new AssertionError(failure);}
  }
  @Override public void onCreate(Bundle params){super.onCreate(params);start();}
  @Override public void onStart(){
@@ -59,7 +87,9 @@ public final class Check extends Instrumentation {
     expect(item("登录").performClick());
     expect(item("你好，欢迎回来")!=null);
    });
-   out.putString("status","PASS login, registration, return, empty form, secure window");
+   stage="today card";
+   ui(this::card);
+   out.putString("status","PASS login, registration, return, empty form, secure window, synthetic next card");
    result=Activity.RESULT_OK;
   }catch(Throwable t){out.putString("status","FAILED "+stage+" "+t.getClass().getSimpleName());}
   finally{if(activity!=null)runOnMainSync(activity::finish);finish(result,out);}

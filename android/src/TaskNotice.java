@@ -38,7 +38,10 @@ final class TaskNotice {
     private Api api;
     private boolean foreground, enabled, awaiting;
     private volatile long generation;
-    private String tap;
+    private static final int PLAN_ID = 18003;
+    private static final String PLAN_ACTION = "app.campusmind.mobile.REVIEW_PLAN";
+    private final Today.Rounds reviewed = new Today.Rounds();
+    private String tap, planTap;
     private Button toggle;
     private TextView status;
     private String detail = "";
@@ -48,6 +51,7 @@ final class TaskNotice {
         this.executor = executor;
         manager = a.getSystemService(NotificationManager.class);
         cancel();
+        cancelPlan();
     }
 
     void bind(Api api) {
@@ -61,6 +65,7 @@ final class TaskNotice {
         toggle = null;
         status = null;
         rounds.clear();
+        reviewed.reset();
     }
 
     private void cancel() {
@@ -73,6 +78,7 @@ final class TaskNotice {
         generation++;
         handler.removeCallbacks(poll);
         cancel();
+        cancelPlan();
         detail = explanation;
         render();
     }
@@ -128,16 +134,16 @@ final class TaskNotice {
     private void render() {
         if (toggle == null) return;
         toggle.setEnabled(api != null && !awaiting && manager != null);
-        toggle.setText(enabled ? "关闭待办通知" : awaiting ? "等待通知权限" : "本次登录开启待办通知");
+        toggle.setText(enabled ? "关闭个人通知" : awaiting ? "等待通知权限" : "本次登录开启个人通知");
         status.setText((detail.isEmpty() ? "" : detail + "\n")
-            + "仅在前台每 30 秒及返回时检查。通知隐藏待办正文。点此查看系统通知设置。");
+            + "前台每 30 秒查待办。学生首页每分钟及返回时查行程。通知隐藏内容。点此查看系统通知设置。");
     }
 
     void permission(int request) {
         if (request != REQUEST || !awaiting || api == null) return;
         awaiting = false;
         if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED) enable();
-        else stop("未获通知权限，仍可在应用内查看待办。");
+        else stop("未获通知权限，仍可在应用内查看待办与计划。");
     }
 
     private void enable() {
@@ -188,6 +194,43 @@ final class TaskNotice {
         } catch (RejectedExecutionException closed) {
             stop("待办检查已停止。");
         }
+    }
+
+    private void cancelPlan() {
+        planTap = null;
+        if (manager != null) manager.cancel(PLAN_ID);
+    }
+
+    void plan(Today view) {
+        if (!foreground || !enabled || api == null) return;
+        try {
+            if (!allowed()) { stop("通知权限已关闭，仍可在应用内核对计划。"); return; }
+            if (!view.snapshot.reviewComplete) return;
+            if (reviewed.changed(view)) {
+                planTap = UUID.randomUUID().toString();
+                Intent intent = new Intent(activity, activity.getClass()).setAction(PLAN_ACTION)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra("tap", planTap);
+                PendingIntent pi = PendingIntent.getActivity(activity, PLAN_ID, intent,
+                    PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+                manager.notify(PLAN_ID, new Notification.Builder(activity, CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                    .setContentTitle("CampusMind")
+                    .setContentText("个人安排有更新，点按核对。")
+                    .setVisibility(Notification.VISIBILITY_SECRET)
+                    .setTimeoutAfter(15 * 60_000L).setAutoCancel(true).setContentIntent(pi).build());
+            }
+            reviewed.accept(view);
+        } catch (RuntimeException unavailable) {
+            stop("无法显示通知，可在首页核对计划。");
+        }
+    }
+
+    boolean acceptPlan(Intent intent) {
+        if (api == null || !enabled || planTap == null || intent == null
+                || !PLAN_ACTION.equals(intent.getAction()) || !planTap.equals(intent.getStringExtra("tap"))) return false;
+        cancelPlan();
+        return true;
     }
 
     private void publish() {

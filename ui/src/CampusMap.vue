@@ -2,9 +2,9 @@
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch} from 'vue'
 import {walk,type Geo,type XY} from './geo'
 import type {EventRow} from './store'
-const p=defineProps<{events:EventRow[],focus:string}>()
+const p=defineProps<{events:EventRow[],focus:string,initialThree?:boolean,initialAvoid?:boolean}>()
 const emit=defineEmits<{select:[name:string],open:[id:number]}>()
-const geo=shallowRef<Geo>(),host=ref<HTMLElement>(),three=ref(false),fail=ref(''),from=ref('北门'),dest=ref(''),avoid=ref(false)
+const geo=shallowRef<Geo>(),host=ref<HTMLElement>(),three=ref(!!p.initialThree),fail=ref(''),from=ref('北门'),dest=ref(''),avoid=ref(!!p.initialAvoid)
 const route=computed(()=>geo.value&&walk(geo.value,from.value,dest.value,avoid.value))
 const navigation=ref<HTMLDetailsElement>()
 function beginRoute(){

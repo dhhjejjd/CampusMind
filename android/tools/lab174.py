@@ -71,7 +71,7 @@ def checks(vault,data,choice):
   run(['javac','--release','17','-encoding','UTF-8','-cp',cp,'-d',data,*['android/src/'+p+'.java' for p in sources],'android/tools/'+test+'.java'])
   run(['java','-cp',cp,'app.campusmind.mobile.'+test,*args],env=dict(env,**extra))
  if choice in ('all','attendance'):
-  j('AttendanceProbe',['Api','QrCodec','GateProtocol'],[vault,first,second])
+  j('AttendanceProbe',['Api','QrCodec','GateProtocol','PlanApi','TicketAction'],[vault,first,second])
  if choice in ('all','library'):
   student=json.loads(vault.read_text('utf8'))
   j('LibraryProbe',['Api','LibraryApi'],['--isolated'],{'CM_USER':'s001','CM_PASSWORD':student['s001'],'CM_BASE':'http://127.0.0.1:'+first,'CM_SECOND_USER':'s002','CM_SECOND_PASSWORD':student['s002']})

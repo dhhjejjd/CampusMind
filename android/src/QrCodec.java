@@ -39,7 +39,18 @@ final class QrCodec {
         }
         LuminanceSource input = new PlanarYUVLuminanceSource(pixels,width,height,0,0,width,height,false);
         try {
-            String value = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(input))).getText();
+            BinaryBitmap bitmap=new BinaryBitmap(new HybridBinarizer(input));
+            QRCodeReader reader=new QRCodeReader();
+            String value;
+            try {
+                value=reader.decode(bitmap).getText();
+            } catch (ReaderException missed) {
+                // A straight-on, isolated symbol can defeat finder-pattern detection.
+                // Sample the module grid directly. Keep the caller's token checks.
+                EnumMap<DecodeHintType,Object> hints=new EnumMap<>(DecodeHintType.class);
+                hints.put(DecodeHintType.PURE_BARCODE,Boolean.TRUE);
+                value=reader.decode(bitmap,hints).getText();
+            }
             return value != null && !value.isEmpty() && value.length()<=2048 ? value : null;
         } catch (ReaderException invalid) {
             return null;

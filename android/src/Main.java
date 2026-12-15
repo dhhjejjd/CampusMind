@@ -22,29 +22,131 @@ public class Main extends Activity {
  private boolean inLibrary;
  private PlanPage plan;
  private AlertDialog ticketConfirm;
+ private Today today;
+ private String syncError="";
+ private boolean foreground,reading;
+ private volatile int readSerial;
+ private final Handler ticker=new Handler(Looper.getMainLooper());
+ private final Runnable reread=this::readToday;
+ private TextView syncStatus;
+ private boolean isStudent(){
+  return api!=null&&me!=null&&"student".equals(me.optString("role"))&&me.optString("user").equals(me.optString("effective"));
+ }
+ private void stopReading(){
+  readSerial++;reading=false;
+  ticker.removeCallbacks(reread);
+  syncStatus=null;
+ }
+ private void readToday(){
+  ticker.removeCallbacks(reread);
+  if(!foreground||!isStudent()||tab!=0||detail||syncStatus==null)return;
+  if(working){ticker.postDelayed(reread,1000L);return;}
+  if(reading)return;
+  reading=true;
+  final int revision=++readSerial;
+  final LinearLayout target=col;
+  final Api current=api;
+  final PlanApi plans=new PlanApi(current,me.optString("user"));
+  syncStatus.setText("正在核对网页计划与票夹…");
+  io.execute(()->{
+   if(revision!=readSerial)return;
+   Today result=null;
+   boolean sessionChanged=false;
+   try {result=new Today(plans.read());}
+   catch(SecurityException denied){sessionChanged=true;}
+   catch(Exception offline){/* Show last good observation, never replay a write. */}
+   final Today update=result;
+   final boolean denied=sessionChanged;
+   runOnUiThread(()->{
+    if(isDestroyed()||isFinishing()||current!=api||target!=col||revision!=readSerial||!foreground)return;
+    reading=false;
+    if(denied){login(false);note("身份已改变，请重新登录核对。");return;}
+    if(working){ticker.postDelayed(reread,1000L);return;}
+    if(update==null||!update.supersedes(today)){
+     syncError=today==null?"本轮未能读取行程，请检查网络后重试。":"本轮同步未完成 · 显示上次记录，请检查网络后重试。";
+     syncStatus.setText(syncError);syncStatus.setTextColor(0xff924012);
+     ticker.postDelayed(reread,60000L);
+     return;
+    }
+    boolean changed=today!=null&&today.snapshot.revision!=update.snapshot.revision;
+    today=update;state=update.snapshot.state;syncError="";
+    notice.plan(update);
+    int y=((ScrollView)root.getChildAt(0)).getScrollY();
+    home(false);
+    if(changed)syncStatus.setText("计划已同步至第 "+today.snapshot.revision+" 版");
+    ScrollView scroll=(ScrollView)root.getChildAt(0);
+    scroll.post(()->scroll.scrollTo(0,y));
+   });
+  });
+ }
+ private void nextCard(){
+  TextView heading=text("下一场",14,BRAND);
+  heading.setTypeface(Typeface.DEFAULT_BOLD);
+  if(today!=null&&today.next!=null){
+   JSONObject e=today.next;
+   TextView title=text(e.optString("title"),24,INK);
+   title.setMaxLines(3);
+   text(stamp(e.optLong("starts"))+"   /   "+e.optString("place"),16,INK);
+   text((e.optLong("starts")<=today.snapshot.now?"进行中 · ":"")+today.status,16,BRAND);
+   button("核对场次与地点",()->{
+    if(reading||!syncError.isEmpty()){note("请先等候同步完成");readToday();return;}
+    show(e);
+   });
+  }else text(today==null?"同步后可查看最近的行程":"暂无待出发的计划或正式席位",18,INK);
+  if(today!=null){
+   String issue=today.warning();
+   if(!issue.isEmpty())text(issue,16,0xff924012);
+   text("上次同步 · "+stamp(today.snapshot.now)+" 北京时间  /  第 "+today.snapshot.revision+" 版",13,GRAY);
+  }
+  syncStatus=text(syncError.isEmpty()?"网页变更会在这里同步":syncError,14,syncError.isEmpty()?GRAY:0xff924012);
+  syncStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+  LinearLayout full=col,actions=new LinearLayout(this);
+  full.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+  col=actions;
+  Button schedule=button("我的计划",this::openPlan);
+  Button wallet=button("票夹与签到",()->{tab=3;home();refresh();});
+  col=full;
+  for(Button b:new Button[]{schedule,wallet}){
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+   lp.setMargins(b==wallet?dp(4):0,dp(6),b==schedule?dp(4):0,dp(4));b.setLayoutParams(lp);
+  }
+  Button retry=button("重新同步",this::readToday);
+  retry.setTextColor(BRAND);
+  retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeaf9));
+ }
+ private void openPlan(){
+  if(!isStudent())return;
+  detail=true;
+  plan=new PlanPage(this,api,me.optString("user"),this::home,fresh->state=fresh);
+  plan.open();
+ }
  private void closeTicket(){if(ticketConfirm!=null){ticketConfirm.dismiss();ticketConfirm=null;}}
  private void planLink(){
   if(!"student".equals(me.optString("role"))||!me.optString("user").equals(me.optString("effective")))return;
-  button("我的计划",()->{
-   detail=true;
-   plan=new PlanPage(this,api,me.optString("user"),this::home,fresh->state=fresh);
-   plan.open();
-  });
+  button("我的计划",this::openPlan);
  }
  private String chatDraft="";
  private void leavePass(){if(passPage!=null){passPage.close();passPage=null;}}
  @Override protected void onPause(){
+  foreground=false;reading=false;readSerial++;ticker.removeCallbacks(reread);
   closeTicket();
   if(passPage!=null)passPage.pause();
   if(plan!=null)plan.close();
   notice.pause();super.onPause();
  }
  @Override protected void onResume(){
-  super.onResume();notice.resume();if(passPage!=null)passPage.resume();
+  super.onResume();foreground=true;notice.resume();
+  if(passPage!=null){passPage.resume();return;}
+  if(isStudent()&&!inLibrary){
+   if(!detail&&tab==0)readToday();
+   else if(!working&&plan!=null)plan.open();
+   else if(!working&&!detail&&tab==3)refresh();
+  }
  }
  @Override protected void onNewIntent(Intent i){
   super.onNewIntent(i);
-  if(notice.accept(i)&&api!=null&&!working&&passPage==null&&!inLibrary){tab=3;reminders();}
+  if(!working&&passPage==null&&!inLibrary&&isStudent()&&notice.acceptPlan(i)){tab=0;home();return;}
+  if(api!=null&&!working&&passPage==null&&!inLibrary&&notice.accept(i)){if(plan!=null)plan.close();plan=null;tab=3;reminders();}
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
   super.onActivityResult(requestCode,resultCode,data);
@@ -74,8 +176,9 @@ public class Main extends Activity {
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){closeTicket();if(plan!=null)plan.close();leavePass();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
+  stopReading();
   closeTicket();
   if(plan!=null)plan.close();
   root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffaf8f3);
@@ -123,6 +226,7 @@ public class Main extends Activity {
   });
  }
  private void login(boolean registration){
+  today=null;syncError="";
   leavePass();if(plan!=null)plan.close();plan=null;notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
   page(registration?"创建校园账号":"你好，欢迎回来");
   text("连接你信任的校园服务。仅在本次使用中保留登录状态。",15,GRAY);
@@ -162,7 +266,8 @@ public class Main extends Activity {
   return "";
  }
  private void refresh(){job(()->{JSONObject data=api.get("/api/state");return ()->{state=data;home();};});}
- private void home(){
+ private void home(){home(true);}
+ private void home(boolean update){
   leavePass();if(plan!=null)plan.close();plan=null;inLibrary=false;
   detail=false;
   boolean gate="gate".equals(me.optString("role"));
@@ -193,6 +298,13 @@ public class Main extends Activity {
    return;
   }
   if(tab==2){chat();return;}
+  if(isStudent()&&tab==0){
+   nextCard();
+   Button library=button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
+   library.setTextColor(BRAND);library.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+   if(foreground)ticker.postDelayed(reread,update?0L:60000L);
+   text("近期活动",20,INK);
+  }else{
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
   button("刷新",this::refresh);
   if(tab==0||tab==3)planLink();
@@ -202,6 +314,7 @@ public class Main extends Activity {
    text("近期活动",20,INK);
   }
   if(tab==3)button("查看个人提醒",this::reminders);
+  }
   List<JSONObject> events=new ArrayList<>();JSONArray all=state.optJSONArray("events");
   if(all!=null)for(int i=0;i<all.length();i++){
    JSONObject e=all.optJSONObject(i);

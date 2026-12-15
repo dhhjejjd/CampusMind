@@ -74,6 +74,22 @@ public class AttendanceProbe {
   var host=as("club2",a,3);var gate=as("gate2",b,3);
   var one=as("s001",a,3);var two=as("s002",b,3);
   var other=as("s001",b,3);var boss=as("club",b,4);var worker=as("gate",a,4);var holder=as("s002",b,4);
+  // The same confirmed ticket crosses two independent logins before both scans.
+  long version=0;
+  for(Object item:one.api.get("/api/state").getJSONArray("events")){
+   JSONObject row=(JSONObject)item;
+   if(row.getInt("id")==3)version=row.getLong("revision");
+  }
+  check(version>0);
+  long ticketId=ticket(one.api,3).getLong("ticket_id");
+  PlanApi plan=new PlanApi(other.api,"s001");
+  check(plan.read().items.isEmpty());
+  one.api.post(PlanApi.PATH,"revision","0","ids","3","versions",""+version);
+  var savedPlan=plan.read();
+  check(savedPlan.revision==1&&savedPlan.items.containsKey(3));
+  denied(()->other.api.post(PlanApi.PATH,"revision","0","ids","","versions",""));
+  check(ticket(other.api,3).getLong("ticket_id")==ticketId);
+  System.out.println("PASS Web save, peer Android plan and ticket readback, stale clear refused");
   long start=host.status().getLong("serverTime")+3;
   cfg(host,"personal",start);
   JSONObject waiting=one.issue(one.status());
@@ -117,6 +133,8 @@ public class AttendanceProbe {
   var board=new Api(base(b)).get("/api/board");int total=-1;
   for(Object obj:board.getJSONArray("events")){JSONObject row=(JSONObject)obj;if(row.optInt("id")==3)total=row.getInt("arrived");}
   check(total==2&&!board.toString().contains(code));
+  check(plan.read().revision==1&&ticket(other.api,3).getLong("ticket_id")==ticketId);
+  System.out.println("PASS same ticket and plan revision after concurrent check-in across nodes");
   System.out.println("PASS purpose switch, gate authorization, concurrent public check-in (1 new + 1 duplicate), two students, receipt and board=2");
   JSONObject saved=one.status();cfg(host,"closed",start);
   denied(()->one.verify(saved,code));

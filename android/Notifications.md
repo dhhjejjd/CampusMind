@@ -1,8 +1,14 @@
-# 个人待办通知
+# 个人通知
+
+## 0.6 新增行程变化
+
+学生本人登录后，首页每 60 秒及返回前台时读取一次最新计划和票夹，计划页回到前台时重新读取。正在使用相机、处理私库、编辑对话时不启动首页轮询。用户手动启用本次登录的个人通知后，首页的完整核对结果可以触发行程提醒。相同风险去重，首次看到无风险安排时静默。新版本、改址、新增冲突或通勤不可达提示仅带通用文字。点击后重新读取，不会代为报名或确认。通勤数据缺失时只提示手动核对。
+
+系统通知只在已获得权限的会话中发送。拒绝权限仍可查看首页、计划、票夹。关闭开关或退出后取消当前两种提醒。行程提示默认 15 分钟后过期，待办提示默认 30 分钟后过期。两者用不同通知编号和独立的一次性点击标识，普通锁屏设置为不显示。系统是否实际显示仍需真机验证。
 
 ## 使用范围
 
-本次登录默认关闭。点按“本次登录开启待办通知”后，Android 13 及以上请求系统通知权限。Android 8.0 及以上使用独立的“个人待办”渠道。拒绝权限或关闭该渠道时仍可手动查看待办。再次启用前可点击开关下方的说明进入系统设置。系统允许通知后，仍需用户在本次登录主动打开开关。
+本次登录默认关闭。点按“本次登录开启个人通知”后，Android 13 及以上请求系统通知权限。Android 8.0 及以上使用独立的“个人待办”渠道。拒绝权限或关闭该渠道时仍可手动查看待办。再次启用前可点击开关下方的说明进入系统设置。系统允许通知后，仍需用户在本次登录主动打开开关。
 
 开启后，应用在前台完成一次检查，间隔 30 秒再检查；从后台返回会立即重新请求。此前已经到期且尚未完成的待办会汇总提示。应用进入后台时暂停，离线、系统休眠或登录失效都可能延迟通知。没有后台常驻服务、外部推送、闹钟或锁屏准点送达保证。
 
@@ -22,7 +28,7 @@
 $lib = $env:CAMPUS_ANDROID_TOOLS
 $out = Join-Path $env:TEMP ("cm-notice-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $out | Out-Null
-javac --release 17 -proc:none -encoding UTF-8 -cp "$lib/android.jar" -d $out src/Api.java src/TaskNotice.java tools/NoticeProbe.java
+javac --release 17 -proc:none -encoding UTF-8 -cp "$lib/android.jar" -d $out src/Api.java src/PlanApi.java src/TicketAction.java src/Today.java src/TaskNotice.java tools/NoticeProbe.java
 if ($LASTEXITCODE) { throw "compile failed" }
 java -cp "$out;$lib/json.jar" app.campusmind.mobile.NoticeProbe
 ~~~

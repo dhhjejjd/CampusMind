@@ -3,7 +3,7 @@ import PlanPulse from './PlanPulse.vue'
 import TodoPanel from './TodoPanel.vue'
 const personalDesk=!sessionStorage.getItem('zx-grant')
 import RoleDesk from "./RoleDesk.vue"
-import SeatInvite from "./SeatInvite.vue"
+
 import {selected} from './applications'
 import {LayoutGrid} from 'lucide-vue-next'
 import Itinerary from './Itinerary.vue'
@@ -216,6 +216,7 @@ function deskRoute(id: number) {
    <p>{{desk[3]}}</p></div>
    <el-button type="primary" @click="router.push(desk[1])">{{desk[0]}} <el-icon><ArrowRight/></el-icon></el-button>
   </section>
+  <PlanPulse v-else-if="personalDesk" :key="s.user" :now="now" @review="reviewSaved"/>
   <section v-else class="hero focus13 campus-welcome">
     <span v-if="s.role==='student'" class="shore-guide" aria-hidden="true"></span>
     <div>
@@ -228,7 +229,7 @@ function deskRoute(id: number) {
       ></el-button>
     </div>
   </section>
-  <SeatInvite v-if="s.role==='student'" :now="now"/>
+
   <form class="home-ask" v-if="s.role==='student'" @submit.prevent="submitHome">
    <ChatDotRound style="width:22px"/><input v-model="homeText" maxlength="600" :disabled="sending" placeholder="问小知，或说“帮我排行程”" aria-label="给小知发消息"/>
    <el-button v-if="homeText.trim()" native-type="submit" :loading="sending" type="primary">发送</el-button>
@@ -236,7 +237,7 @@ function deskRoute(id: number) {
   </form>
   <button v-else class="home-ask"  @click="launch"><ChatDotRound style="width:22px"/>问小知 · {{s.role==='student'?'查行程、安排活动':'查询工作与待办'}}<span>开始对话 →</span></button>
   <p v-if="homeHint">{{homeHint}}</p>
-  <PlanPulse v-if="personalDesk&&s.role==='student'" :key="s.user" :now="now" @review="reviewSaved"/>
+
   <div :class="{ homegrid: !staff }">
     <section v-if="!staff" class="panel">
       <div class="panelhead">

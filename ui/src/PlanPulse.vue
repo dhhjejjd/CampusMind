@@ -1,116 +1,230 @@
 <script setup lang="ts">
 import {computed,ref,shallowRef,onActivated,onDeactivated,onMounted,onBeforeUnmount,watch} from 'vue'
-import {CalendarClock,RefreshCw,ChevronRight} from 'lucide-vue-next'
+import {RefreshCw,MapPin,ChevronRight,Ticket,AlertTriangle,Clock3,Route,ChevronDown} from 'lucide-vue-next'
+import {useRoute,useRouter} from 'vue-router'
 import {useCampus} from './store'
 import {http} from './http'
-import {assess,type PlanSnapshot,type Duty} from './planReview'
+import {meterLookup} from './agentJourney'
+import type {Geo} from './geo'
+import {dayAt,dueAt,outdated,today180,type Reviewed} from './today180'
 import {shanghai} from './places'
-import {useRoute} from 'vue-router'
-const s=useCampus(),route=useRoute()
+const s=useCampus(),route=useRoute(),router=useRouter()
 const props=defineProps<{now:number}>()
 const emit=defineEmits<{review:[]}>()
-const plan=shallowRef<PlanSnapshot>(),shifts=shallowRef<Duty[]>([])
-const busy=ref(false),error=ref(false),expanded=ref(false)
-const rows=computed(()=>{
- const snapshot=plan.value
- if(!snapshot||!s.synced)return []
- const now=Math.max(props.now,(s.synced+performance.now())/1000)
- return assess(snapshot,s.events,s.tickets,shifts.value,now,snapshot.gap??15).map(row=>{
-  const server=snapshot.risks?.[row.old.id]
-  const stale=snapshot.liveVersions?.[row.old.id] !== (row.live?.phase==='live'?row.live.revision:0)
-  const reasons=stale||!server?['场次状态待重新同步']:server
-  if(row.live&&row.live.ends<=now)return {...row,reasons:['已结束']}
-  return {...row,reasons}
- })
+const plan=shallowRef<Reviewed>(),geo=shallowRef<Geo>()
+const busy=ref(false),error=ref(false),expanded=ref(false),clock=ref(0)
+const now=computed(()=>s.synced?(s.synced+clock.value)/1000:props.now)
+const stale=computed(()=>error.value||!s.synced||outdated(now.value,plan.value?.reviewedAt,s.updated))
+const measured=computed(()=>geo.value&&meterLookup(geo.value,plan.value?.avoidSteps))
+const today=computed(()=>today180(plan.value??{revision:0,eligible:false,saved:[]},s.events,s.tickets,s.moves,now.value,measured.value))
+const first=computed(()=>today.value.focus)
+const valid=computed(()=>!stale.value&&!first.value?.inconsistent)
+const label=computed(()=>{
+ const r=first.value
+ if(!r)return '唐岛湾校区'
+ if(!valid.value)return '上次同步 · 待核对'
+ if(!r.held)return r.offerUntil?'候补邀请':r.wallet?'票夹动态':'计划提醒'
+ if(r.event.starts<=now.value)return '正在进行'
+ return dayAt(r.event.starts)===dayAt(now.value)?'今日下一场':'下一场预约'
 })
-const flagged=computed(()=>rows.value.filter(x=>x.reasons.length))
-const first=computed(()=>flagged.value[0]??rows.value[0])
-let serial=0,timer=0,active=false
+function detail(id:number,wallet:boolean){
+ return {path:'/events',query:{id:String(id),...(wallet?{wallet:'1'}:{})}}
+}
+const hasPin=computed(()=>geo.value?.pois.some(p=>p.name===first.value?.event.place&&!!p.anchor))
+let serial=0,timer=0,ticker=0,active=false
 let abort:AbortController|undefined
+function tick(){clock.value=performance.now()}
+function cancel(){serial++;abort?.abort();busy.value=false}
 async function refresh(){
  if(!active||route.path!=='/home'||document.hidden||s.role!=='student'||!s.user||sessionStorage.getItem('zx-grant'))return
- const id=++serial,user=s.user
- abort?.abort()
+ cancel()
+ const id=serial,user=s.user
  const task=abort=new AbortController()
  busy.value=true
+ if(!geo.value)void fetch('/assets/upc-geo.json',{signal:task.signal}).then(async res=>{
+  if(!res.ok)return
+  const data=await res.json()
+  if(id===serial&&Array.isArray(data.pois)&&Array.isArray(data.roads)&&data.points)geo.value=data
+ }).catch(()=>{})
  try{
-  const {data}=await http.get<PlanSnapshot>('/compat/personal-plan?review=1',{signal:task.signal})
+  const [{data}]=await Promise.all([http.get<Reviewed>('/compat/personal-plan?review=1',{signal:task.signal}),s.load(true)])
   if(id!==serial||s.user!==user)return
-  if(data.saved.length){
-   const [r]=await Promise.all([http.get<Duty[]>('/compat/shifts',{signal:task.signal}),
-    s.load(true)])
-   if(id!==serial||s.user!==user)return
-   shifts.value=r.data
-  }
   if(plan.value?.revision!==data.revision)expanded.value=false
   plan.value=data
+  tick()
   error.value=false
  }catch{if(id===serial)error.value=true}
  finally{if(id===serial)busy.value=false}
 }
+function offline(){cancel();error.value=true}
+function resume(){
+ tick()
+ if(document.hidden){offline();return}
+ if(!busy.value)void refresh()
+}
 function start(){
  if(active)return
  active=true
- window.addEventListener('focus',refresh)
+ window.addEventListener('focus',resume)
+ window.addEventListener('online',resume)
+ window.addEventListener('offline',offline)
  window.addEventListener('zx-plan-changed',refresh)
- document.addEventListener('visibilitychange',refresh)
- timer=window.setInterval(refresh,60000)
+ document.addEventListener('visibilitychange',resume)
+ timer=window.setInterval(()=>{if(!busy.value)void refresh()},60000)
+ ticker=window.setInterval(tick,1000)
  void refresh()
 }
 function stop(){
  active=false
- serial++
- abort?.abort()
+ cancel()
+ error.value=true
  window.clearInterval(timer)
- window.removeEventListener('focus',refresh)
+ window.clearInterval(ticker)
+ window.removeEventListener('focus',resume)
+ window.removeEventListener('online',resume)
+ window.removeEventListener('offline',offline)
  window.removeEventListener('zx-plan-changed',refresh)
- document.removeEventListener('visibilitychange',refresh)
+ document.removeEventListener('visibilitychange',resume)
 }
-watch(()=>s.user,()=>{plan.value=undefined;shifts.value=[];expanded.value=false;void refresh()})
+watch(()=>[s.user,s.role],()=>{cancel();plan.value=undefined;expanded.value=false;void refresh()})
 onMounted(start)
 onActivated(start)
 onDeactivated(stop)
 onBeforeUnmount(stop)
 </script>
 <template>
- <section v-if="error||first" class="plan-pulse" aria-label="个人计划动态">
-  <div class="pulse-summary">
-   <CalendarClock :size="22" aria-hidden="true"/>
-   <div class="brief" aria-live="polite">
-    <strong v-if="error">个人计划暂未同步</strong>
-    <template v-else-if="first">
-     <strong>{{flagged.length?flagged.length+' 场需要核对':'已保存 '+rows.length+' 场'}} · {{first.old.title}}</strong>
-     <span>{{first.reasons[0]||first.note}} · {{shanghai(first.old.starts)}} · {{first.old.place}}{{first.reasons.length?'（保存时）':''}}</span>
-    </template>
+ <section class="plan-pulse" aria-label="个人计划动态">
+  <header>
+   <strong>{{label}}</strong>
+   <button class="sync" :disabled="busy" aria-label="同步个人计划" @click="refresh">
+    <RefreshCw :size="15" aria-hidden="true"/>{{busy?'同步中':stale?'重试同步':'同步'}}
+   </button>
+   <small v-if="plan?.reviewedAt">最近核对 {{dueAt(plan.reviewedAt)}}</small>
+  </header>
+  <p v-if="stale&&(!busy||plan)" role="status" class="notice">行程暂未同步，票务、地点和时间可能已变。请联网后重新同步。</p>
+  <div v-if="first" class="pulse-summary">
+   <div class="time"><strong>{{dueAt(first.event.starts).slice(-8,-3)}}</strong><span>{{dueAt(first.event.starts).split(' ')[0]}} 开始</span></div>
+   <div class="center">
+    <h1>{{first.event.title}}</h1>
+    <p class="place"><MapPin :size="15"/>{{first.event.place}} {{first.live?.room_name||''}} · {{valid?first.status:'状态待核对'}}</p>
+    <p v-if="valid&&first.hint&&!first.offerUntil">{{first.hint}}</p>
+    <p v-if="valid&&first.transfer" class="transfer"><Route :size="16"/>{{first.transfer}}</p>
+    <p v-if="!stale&&first.reasons.length" class="warn"><AlertTriangle :size="15"/>{{first.reasons[0]}}</p>
+    <p v-if="valid&&first.changed&&first.old" class="before">原计划 · {{shanghai(first.old.starts)}} · {{first.old.place}}</p>
    </div>
-   <button class="sync" :disabled="busy" aria-label="同步个人计划" @click="refresh"><RefreshCw :size="16" />同步</button>
-   <template v-if="!error">
-    <button :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起':'看计划'}}</button>
-    <button class="review" :disabled="busy" @click="emit('review')">小知帮我重排<ChevronRight :size="15"/></button>
-   </template>
+   <div v-if="valid" class="actions">
+    <router-link v-if="!first.offerUntil" class="primary" :to="detail(first.id,first.wallet)">{{first.held?'查看电子票':first.wallet?'查看候补':'核对报名条件'}}<ChevronRight :size="16"/></router-link>
+    <router-link v-if="hasPin" :to="{path:'/map',query:{venue:first.event.place,view:'3d',avoid:plan?.avoidSteps?'1':'0'}}">3D 校园地图</router-link>
+    <router-link v-if="first.move" to="/notices">核对新地点</router-link>
+   </div>
   </div>
-  <div v-if="expanded&&!error" class="details">
-   <div v-for="row in rows" :key="row.old.id">
-    <b>{{row.old.title}}{{plan?.lockedIds?.includes(row.old.id)?' · 已锁定':''}}</b>
-    <span>{{shanghai(row.old.starts)}} · {{row.old.place}} · {{row.reasons.join('，')||row.note}}</span>
-    <router-link v-if="row.live?.phase==='live'" :to="'/events?id='+row.old.id">核对详情</router-link>
-   </div>
-   <small>转场缓冲 {{plan?.gap}} 分钟{{plan?.avoidSteps?' · 避开台阶':''}} · 第 {{plan?.revision}} 版 · {{rows.length}} 场。保存不会占座，报名情况以票夹为准。</small>
+  <div v-else class="empty"><h1>{{busy?'正在核对行程':stale?'稍后再试':today.flagged.length?'有计划需要核对':'今天，想去哪儿？'}}</h1>
+   <router-link to="/events">浏览活动 <ChevronRight :size="16"/></router-link>
+  </div>
+  <div v-if="!stale&&today.invitations.length" class="seat-invite">
+   <button v-for="row in today.invitations" :key="row.id" :disabled="row.inconsistent" @click="router.push(detail(row.id,true))">
+    <Clock3 :size="16"/>候补邀请 · <b>{{row.event.title}}</b><span>{{row.inconsistent?'需重新同步':row.hint}}</span><ChevronRight :size="16"/>
+   </button>
+  </div>
+  <footer>
+   <button @click="router.push('/events?wallet=1')"><Ticket :size="16"/>我的票夹</button>
+   <router-link to="/schedule">我的日程</router-link>
+   <button v-if="today.rows.length" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起':'看计划'}}<ChevronDown :size="15"/></button>
+   <strong v-if="!stale&&today.flagged.length" class="flag">{{today.flagged.length}} 场需要核对</strong>
+   <button v-if="!stale&&plan?.saved.length" class="review" :disabled="busy" @click="emit('review')">小知帮我重排<ChevronRight :size="15"/></button>
+  </footer>
+  <div v-if="expanded" class="details">
+   <small v-if="plan?.saved.length">第 {{plan.revision}} 版 · 已保存 {{plan.saved.length}} 场 · 缓冲 {{plan.gap??15}} 分钟{{plan.avoidSteps?' · 避开台阶':''}}。保存计划不占座。个人日历冲突请在小知对话中核对。</small>
+   <ol>
+    <li v-for="row in today.rows" :key="row.id">
+     <time>{{shanghai(row.event.starts)}}</time>
+     <div>
+      <b>{{row.event.title}}{{plan?.lockedIds?.includes(row.id)?' · 已锁定':''}}</b>
+      <p>{{row.event.place}} · {{stale||row.inconsistent?'待同步':row.status}}</p>
+      <p v-if="row.changed&&row.old" class="before">原计划 · {{row.old.title}} · {{shanghai(row.old.starts)}} 至 {{shanghai(row.old.ends)}} · {{row.old.place}}</p>
+      <p v-if="row.changed&&!stale">调整后 · {{shanghai(row.event.starts)}} 至 {{shanghai(row.event.ends)}} · {{row.event.place}}</p>
+      <template v-if="!stale">
+       <p v-if="row.hint&&!row.inconsistent">{{row.hint}}</p>
+       <p v-if="row.transfer">{{row.transfer}}</p>
+       <p class="warn" v-for="reason in row.reasons" :key="reason">{{reason}}</p>
+       <router-link v-if="row.move" to="/notices">核对场地通知</router-link>
+      </template>
+     </div>
+     <router-link v-if="!stale&&!row.inconsistent&&row.live" :to="detail(row.id,row.wallet)">核对详情</router-link>
+    </li>
+   </ol>
+   <small>时间按北京时间显示。步行估算按校区路网和 1.2 米/秒计算，起点取已报名的上一场，不使用实时定位。尚未确认的行程请自行核对转场。</small>
   </div>
  </section>
 </template>
 <style scoped>
-.plan-pulse{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:0 0 18px}
-.pulse-summary,.details div,button{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.pulse-summary>svg,.details a{color:var(--el-color-primary)}
-.brief{display:grid;gap:4px;flex:1 1 240px;overflow-wrap:anywhere}
-.brief span,.details span,small{font-size:13px;color:var(--muted);line-height:1.55}
-button{font:inherit;font-size:14px;padding:7px 10px;cursor:pointer;gap:5px;border:none;border-radius:9px;color:inherit;background:var(--el-fill-color-light)}
-button.review{color:var(--el-color-primary);background:var(--el-color-primary-light-9);font-weight:600}
-button:disabled{cursor:wait;opacity:.65}
-button:hover{box-shadow:inset 0 0 0 1px var(--el-color-primary)}
-.details{margin-top:16px;font-size:14px;overflow-wrap:anywhere}
-.details div{border-top:1px solid var(--line);padding:10px 0}
-.details span{flex:auto}
-@media(max-width:600px){.plan-pulse{padding:12px}.brief{flex-basis:100%}.pulse-summary>svg{display:none}.pulse-summary{gap:6px}button{font-size:13px;padding:7px}}
+.plan-pulse{
+ --accent:var(--el-color-primary,#305fcc);--paper:#f0f5ff;--amber:#914710;--sand:#fff5e3;
+ container-type:inline-size;background:var(--surface);border:1px solid var(--line);
+ border-radius:19px;padding:12px clamp(12px,2vw,26px) 10px;margin:0 0 16px;
+ overflow-wrap:anywhere;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums;
+ box-shadow:0 6px 20px #25467408
+}
+.dark .plan-pulse{--paper:#212f48;--amber:#ffce90;--sand:#3d3023}
+.plan-pulse *{box-sizing:border-box;min-width:0}
+.plan-pulse :deep(svg){flex:none}
+header,footer,.empty,.place,.seat-invite button,.transfer,.warn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header strong{color:var(--accent);font-size:15px;letter-spacing:.05em;margin-right:auto}
+header small{order:1}
+header .sync{order:2;font-size:13px}
+small,.place,.before,time{color:var(--muted);font-size:13px}
+p{margin:4px 0}
+a,button{display:inline-flex;justify-content:center;align-items:center;gap:5px;font:inherit;color:var(--accent);
+ text-decoration:none;border:0;min-height:40px;max-width:100%;cursor:pointer;padding:5px 10px;border-radius:10px;background:none}
+a:hover,button:hover{background:var(--paper)}
+button:disabled{opacity:.62;cursor:wait}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pulse-summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:20px;padding:14px 0 22px}
+.time{display:grid;text-align:center;color:var(--accent);background:var(--paper);border-radius:14px;padding:14px 20px;gap:1px;font-size:13px}
+.time strong{font-size:32px;letter-spacing:-.045em;line-height:1.25}
+h1{font-size:clamp(20px,2.1vw,26px);line-height:1.35;letter-spacing:.01em;margin:0 0 5px}
+.place{font-size:14px}
+.transfer{margin-top:8px}
+.transfer,.warn{flex-wrap:nowrap;align-items:flex-start}
+.transfer svg,.warn svg{margin-top:3px}
+.actions{display:grid;gap:2px;margin:0}
+.actions a{min-height:42px}
+.actions .primary{color:white;background:#305fcc;font-weight:600;padding-inline:16px}
+.actions .primary:hover{background:#204ba8}
+.warn,.flag,.notice{color:var(--amber)}
+.notice,.seat-invite{background:var(--sand);border-radius:12px;padding:10px 14px;margin:4px 0 12px}
+.seat-invite{padding:4px}
+.seat-invite button{width:100%;justify-content:flex-start;color:var(--amber);text-align:left;min-height:44px}
+.seat-invite button:hover{background:#d38f3015}
+.seat-invite button span{margin-left:auto}
+.empty{justify-content:space-between;padding:12px 0 18px}
+footer{padding-top:9px;border-top:1px solid var(--line)}
+footer>a,footer button{color:inherit}
+footer .review{color:var(--accent);font-weight:600;margin-left:auto;background:var(--paper)}
+.details{margin-top:12px}
+ol{list-style:none;margin:14px 0 0;padding:0 0 0 5px}
+li{display:grid;grid-template-columns:98px 1fr auto;gap:10px;position:relative;
+ padding:0 0 17px 20px;border-left:1px solid var(--line);align-items:start}
+li:last-child{border-color:transparent}
+li::before{content:"";position:absolute;width:7px;height:7px;background:var(--surface);border:2px solid var(--accent);border-radius:50%;left:-6px;top:5px}
+li p{font-size:13px;margin:3px 0}
+@container (max-width:640px){
+ .pulse-summary{grid-template-columns:auto 1fr;gap:13px;align-items:start}
+ .time{padding:10px;font-size:12px}
+ .time strong{font-size:24px}
+ .actions{display:flex;flex-wrap:wrap;grid-column:1/-1;gap:6px}
+ footer{gap:2px}
+ footer button,footer a{padding:4px 8px;min-height:44px}
+ li{grid-template-columns:1fr;gap:2px}
+ li a{justify-self:start;padding:0 4px}
+ .seat-invite button span{margin-left:0}
+}
+@container (max-width:390px){
+ header small{order:3;flex-basis:100%}
+ .pulse-summary{grid-template-columns:1fr;gap:9px;padding-block:10px}
+ .time{display:flex;align-items:center;gap:8px;justify-self:start;padding:5px 10px}
+ .time strong{font-size:20px}
+ .flag{padding-inline:6px}
+ footer .review{margin-left:0}
+}
 </style>

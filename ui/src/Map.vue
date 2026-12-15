@@ -41,7 +41,7 @@ async function plan(){
  </aside>
  <section>
   <div class="line"><h2>{{focus||'唐岛湾校区'}}</h2><button v-if="view?.canRoute" @click="plan">规划步行路线</button></div>
-  <CampusMap v-if="active" ref="view" :focus="focus" :events="events" @select="select" @open="router.push('/events?id='+$event)"/>
+  <CampusMap v-if="active" ref="view" :initial-three="r.query.view==='3d'" :initial-avoid="r.query.avoid==='1'" :focus="focus" :events="events" @select="select" @open="router.push('/events?id='+$event)"/>
  </section>
 </div>
 </template>
