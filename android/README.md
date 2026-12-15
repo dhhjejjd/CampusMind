@@ -1,6 +1,6 @@
-# CampusMind Android 0.6　内部验证包
+# CampusMind Android 0.7　内部验证包
 
-沿用第 177 批个人计划与票夹协议。第 180 批新增首页行程接续，见 Acceptance180.md。Android Java Views、Camera2、系统文档选择器和本地 ZXing。仅声明网络、相机、通知权限，摄像头为可选硬件。最低 API 26，目标与编译参考 API 34。使用内部签名，未进行应用商店或参赛匿名放行。
+本版从「日程」票夹或活动详情进入「工位分轮与回执」，见 [验收说明](Acceptance190.md)。需要 Web 189-cloud 或兼容服务，原票和签到流程保持不变。沿用第 177 批个人计划与票夹协议。第 180 批新增首页行程接续，见 Acceptance180.md。Android Java Views、Camera2、系统文档选择器和本地 ZXing。仅声明网络、相机、通知权限，摄像头为可选硬件。最低 API 26，目标与编译参考 API 34。使用内部签名，未进行应用商店或参赛匿名放行。
 
 ## 连接与操作
 
@@ -30,6 +30,10 @@ adb shell am start -n app.campusmind.mobile/.Main
 
 应用提交 preserve=1、当前计划版本和保留场次原始版本。旧服务不支持原样保留时禁用移除。冲突后重新读取，网络异常不会重放写请求。确认窗口在应用转入后台时关闭，返回后请刷新再操作。登录和计划仅在进程内使用。服务端已有的报名或电子票可返回日程查看。
 
+## 工位分轮
+
+已报名或已签到的学生在日程或详情页点击「工位分轮与回执」。每人仅答复自己的意愿。确认后核对轮次、原签到窗口、工位和回执，按原票进入签到。页面显示「分轮安排已失效」时请重新核对票夹。原生客户端支持工位分轮，以下场地变更回执仍走网页流程。
+
 ## 改址与退票
 
 「日程」和详情显示待回执的新地点。请在网页端核实并确认，手机端移除计划不会替你确认改址。已写入系统日历的旧地点需要手动更新。
@@ -47,7 +51,7 @@ python android/tools/device_build.py
 python android/tools/check174.py --apk-only
 ~~~
 
-上述 --apk-only 检查运行合成 JVM 回归、验签以及 Manifest 与 DEX 检查，不连接日常预览。重跑本次计划联调请在完整后端工程根目录执行 python android/tools/lab176.py，需已有 target/ROOT.war、Tomcat、H2 和 psutil，无需云端模型。它会在两个随机回环端口启动临时 Tomcat，共享临时 H2，用合成账号测试。Android 源码压缩包不包含后端或数据库。详见 Acceptance177.md。打包工具为 python android/tools/pack177.py，默认写入 android/dist177。
+上述 --apk-only 检查运行合成 JVM 回归、验签以及 Manifest 与 DEX 检查，不连接日常预览。重跑本次计划联调请在完整后端工程根目录执行 python android/tools/lab176.py，需已有 target/ROOT.war、Tomcat、H2 和 psutil，无需云端模型。它会在两个随机回环端口启动临时 Tomcat，共享临时 H2，用合成账号测试。Android 源码压缩包不包含后端或数据库。详见 Acceptance177.md。第 190 批工位回执复测用 python -B lab/rounds190.py，需在完整工程中执行。打包工具为 python android/tools/pack190.py，默认写入 android/dist190。
 
 第 174 批旧版回归另行执行。全部后端联调需在原工程根运行下列命令，具备 target/ROOT.war、数据库建表脚本、Tomcat 10.1.34、H2 2.2.224、Python psutil 和安装了 ai-service 所需依赖的解释器。自定义路径通过 CM_TOMCAT、CM_H2、CM_LIBRARY_PYTHON 设置。测试脚本使用临时库、随机回环端口、合成账号，完成后关闭自建进程。不要对日常预览手动执行测试写操作。
 

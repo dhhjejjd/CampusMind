@@ -15,6 +15,7 @@
 |工位减少时无法判断应征求哪些组的同意|[工位预演](FIX187-rehearsal.md)|ui/src/Rehearsal.vue|lab/rehearsal187.py|
 |候补进出后旧征询可能恢复，队伍也可能被再次邀请|[逐人征询](FIX188-consent.md)|src/main/java/campus/RoundService.java|lab/rounds188.py|
 |确认响应丢失或新增票退出后旧回执可能复活|[确认和回执](FIX189-confirm.md)|src/main/java/campus/RoundConfirmation.java|lab/rounds189.py|
+|离开页面后可能继续答复或沿用换场前的旧地点|[安卓接续](FIX190-mobile.md)|android/src/RoundApi.java|lab/rounds190.py|
 
 ## 合并前
 

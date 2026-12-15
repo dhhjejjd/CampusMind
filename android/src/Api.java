@@ -6,6 +6,7 @@ import org.json.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class Api {
+ private static final String FORM="application/x-www-form-urlencoded;charset=UTF-8";
  final String base;
  volatile String token="";
  Api(String address)throws Exception{
@@ -17,15 +18,23 @@ final class Api {
  }
  JSONObject get(String path)throws Exception{return request(false,path);}
  JSONObject post(String path,String... kv)throws Exception{return request(true,path,kv);}
+ synchronized JSONObject postJson(String path,JSONObject body,java.util.function.BooleanSupplier current)throws Exception{
+  renewIfDue();
+  if(!current.getAsBoolean())throw new InterruptedIOException();
+  return exchange("application/json;charset=UTF-8",path,body.toString().getBytes(UTF_8),current);
+ }
  long refreshAt;
  synchronized JSONObject request(boolean post,String path,String... kv)throws Exception{
   // Serial refresh before dispatch. Never replay a write after an unknown outcome.
   if(!path.equals("/api/auth/logout")&&!path.equals("/api/auth/refresh"))renewIfDue();
-  return exchange(post,path,kv);
+  if(!post)return exchange(null,path,null);
+  StringJoiner j=new StringJoiner("&");
+  for(int i=0;i<kv.length;i+=2)j.add(kv[i]+"="+URLEncoder.encode(kv[i+1],"UTF-8"));
+  return exchange(FORM,path,j.toString().getBytes(UTF_8));
  }
  synchronized void renewIfDue()throws Exception{
   if(!token.isEmpty()&&System.nanoTime()>=refreshAt){
-   token=exchange(true,"/api/auth/refresh").getString("token");
+   token=exchange(FORM,"/api/auth/refresh",new byte[0]).getString("token");
    refreshAt=System.nanoTime()+180_000_000_000L;
   }
  }
@@ -33,18 +42,23 @@ final class Api {
   final int status;
   Rejected(int status,String message){super(message);this.status=status;}
  }
- private JSONObject exchange(boolean post,String path,String... kv)throws Exception{
+ private JSONObject exchange(String contentType,String path,byte[] body)throws Exception{
+  return exchange(contentType,path,body,()->true);
+ }
+ private JSONObject exchange(String contentType,String path,byte[] body,java.util.function.BooleanSupplier current)throws Exception{
+  boolean post=contentType!=null;
   HttpURLConnection h=(HttpURLConnection)new URL(base+path).openConnection();
   try{
-   h.setConnectTimeout(7000);h.setReadTimeout(path.startsWith("/api/attendance/")?6500:65000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
+   h.setConnectTimeout(7000);h.setReadTimeout(path.startsWith("/api/attendance/")?6500:path.startsWith("/api/rounds")?10000:65000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
    if(!token.isEmpty())h.setRequestProperty("Authorization","Bearer "+token);
    if(post){
-    StringJoiner j=new StringJoiner("&");
-    for(int i=0;i<kv.length;i+=2)j.add(kv[i]+"="+URLEncoder.encode(kv[i+1],"UTF-8"));
-    byte[] b=j.toString().getBytes(UTF_8);
-    h.setRequestMethod("POST");h.setRequestProperty("Content-Type","application/x-www-form-urlencoded;charset=UTF-8");
-    h.setFixedLengthStreamingMode(b.length);h.setDoOutput(true);
-    try(OutputStream out=h.getOutputStream()){out.write(b);}
+    h.setRequestMethod("POST");h.setRequestProperty("Content-Type",contentType);
+    h.setFixedLengthStreamingMode(body.length);h.setDoOutput(true);
+    try(OutputStream out=h.getOutputStream()){
+     // Connection establishment can outlive the current page. Check again before writing the decision.
+     if(!current.getAsBoolean())throw new InterruptedIOException();
+     out.write(body);
+    }
    }
    int status=h.getResponseCode();
    if(status==401||status==403)throw new SecurityException();

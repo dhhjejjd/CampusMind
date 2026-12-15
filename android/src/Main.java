@@ -19,6 +19,7 @@ public class Main extends Activity {
  LinearLayout col;
  private TaskNotice notice;
  private EntryPass passPage;
+ private RoundPage rounds;
  private boolean inLibrary;
  private PlanPage plan;
  private AlertDialog ticketConfirm;
@@ -127,16 +128,47 @@ public class Main extends Activity {
  }
  private String chatDraft="";
  private void leavePass(){if(passPage!=null){passPage.close();passPage=null;}}
+ private void leaveRounds(){if(rounds!=null){rounds.close();rounds=null;}}
+ private void openCurrentTicket(int id){
+  final RoundPage source=rounds;
+  final Api expected=api;
+  if(source==null||!foreground||!isStudent())return;
+  job(()->{
+   JSONObject data=expected.get("/api/state");
+   JSONObject current=TicketAction.find(data,"events","id",id);
+   return ()->{
+    if(source!=rounds||expected!=api||!isStudent()||!foreground)return;
+    state=data;
+    leaveRounds();
+    if(current!=null&&("已报名".equals(ticket(current))||"已签到".equals(ticket(current))))entry(current,false);
+    else {tab=3;home();note("原票状态已变化，请核对最新日程。");}
+   };
+  });
+ }
+ private void roundLink(JSONObject event){
+  if(!isStudent()||event.optLong("ends")<=state.optLong("updated")/1000)return;
+  Button link=button("工位分轮与回执",()->{
+   if(!foreground||!isStudent()||rounds!=null)return;
+   detail=true;
+   rounds=new RoundPage(this,api,me.optString("user"),io,event,
+     ()->openCurrentTicket(event.optInt("id")),
+     ()->{tab=3;home();refresh();},
+     ()->{login(false);note("身份已变化，请重新登录核对。");});
+  });
+  link.setTextColor(BRAND);link.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeaf9));
+ }
  @Override protected void onPause(){
   foreground=false;reading=false;readSerial++;ticker.removeCallbacks(reread);
   closeTicket();
   if(passPage!=null)passPage.pause();
+  if(rounds!=null)rounds.pause();
   if(plan!=null)plan.close();
   notice.pause();super.onPause();
  }
  @Override protected void onResume(){
   super.onResume();foreground=true;notice.resume();
   if(passPage!=null){passPage.resume();return;}
+  if(rounds!=null){rounds.resume();return;}
   if(isStudent()&&!inLibrary){
    if(!detail&&tab==0)readToday();
    else if(!working&&plan!=null)plan.open();
@@ -146,7 +178,11 @@ public class Main extends Activity {
  @Override protected void onNewIntent(Intent i){
   super.onNewIntent(i);
   if(!working&&passPage==null&&!inLibrary&&isStudent()&&notice.acceptPlan(i)){tab=0;home();return;}
-  if(api!=null&&!working&&passPage==null&&!inLibrary&&notice.accept(i)){if(plan!=null)plan.close();plan=null;tab=3;reminders();}
+  if(api!=null&&!working&&passPage==null&&!inLibrary&&notice.accept(i)){
+   if(plan!=null)plan.close();plan=null;tab=3;
+   if(rounds!=null)home();
+   reminders();
+  }
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
   super.onActivityResult(requestCode,resultCode,data);
@@ -176,8 +212,9 @@ public class Main extends Activity {
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
+  leaveRounds();
   stopReading();
   closeTicket();
   if(plan!=null)plan.close();
@@ -336,8 +373,10 @@ public class Main extends Activity {
    if(tab==3){
     if(!gate&&!TicketAction.moveNotice(state,e).isEmpty())text("场地已调整 · 待回执",15,0xff924012);
     if(gate)button("核验与入口统计",()->entry(e,true));
-    else if("已报名".equals(ticket(e))||"已签到".equals(ticket(e)))
+    else if("已报名".equals(ticket(e))||"已签到".equals(ticket(e))){
      button("已签到".equals(ticket(e))?"查看回执":"电子票与签到",()->entry(e,false));
+     roundLink(e);
+    }
    }
    if(tab==0&&events.indexOf(e)==2)break;
   }
@@ -430,7 +469,10 @@ public class Main extends Activity {
    JSONObject t=TicketAction.find(state,"mine","event_id",e.optInt("id"));
    if(t!=null){
     String st=t.optString("state");
-    if("in".equals(st)||"booked".equals(st))button("in".equals(st)?"查看回执":"电子票与签到",()->entry(e,false));
+    if("in".equals(st)||"booked".equals(st)){
+     button("in".equals(st)?"查看回执":"电子票与签到",()->entry(e,false));
+     roundLink(e);
+    }
     if("offered".equals(st)){
      text("候补确认截止 "+stamp(t.optLong("expires")),16,BRAND);
      String reason=TicketAction.blocked(e,t,state.optLong("updated")/1000,true);
