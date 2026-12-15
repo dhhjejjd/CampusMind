@@ -46,8 +46,26 @@ for(const width of [1366,390]){
 
  await p.locator('.space').waitFor()
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
- const boxes=await p.locator('.space g[role=button] rect').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON()))
- assert.equal(boxes.length,13)
+ const labels=p.locator('.space g[role=button]')
+ await labels.first().waitFor()
+ await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+ // Each caption has a transparent 44px touch target and a smaller visual plate.
+ const boxes=await labels.evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON()))
+ const pois=JSON.parse(fs.readFileSync('src/main/webapp/assets/upc-geo.json','utf8')).pois
+ const names=await labels.evaluateAll(all=>all.map(e=>e.getAttribute('aria-label')))
+ assert.equal(pois.length,13)
+ assert.equal(new Set(names).size,boxes.length)
+ assert(names.every(name=>pois.some(poi=>poi.name===name)))
+ assert(boxes.every(b=>b.height>=43.9))
+ if(width===1366)assert.equal(boxes.length,13)
+ else assert.ok(boxes.length>=10,'mobile map lost too many labels')
+ const selector=p.getByLabel('定位到校园地点',{exact:true})
+ assert.deepEqual((await selector.locator('option').allTextContents()).slice(1).sort(),pois.map(poi=>poi.name).sort())
+ for(const poi of pois.filter(poi=>!names.includes(poi.name))){
+  await selector.selectOption({label:poi.name})
+  await p.locator('.space').getByRole('button',{name:poi.name,exact:true}).waitFor()
+ }
+ await p.getByRole('button',{name:'复位',exact:true}).click()
  for(const [i,a] of boxes.entries())for(const b of boxes.slice(i+1))assert.ok(a.left>=b.right||a.right<=b.left||a.bottom<=b.top||a.top>=b.bottom)
  await p.screenshot({path:out+'/overview-'+width+'.png'})
  const name=width===1366?'文理楼':'五人制足球场',seats=width===1366?24:10
