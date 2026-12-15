@@ -28,6 +28,7 @@
 |同主题重开后旧页面可能误占新名额|[绑定求助编号](FIX200-request.md)|src/main/java/campus/PeerStudy.java|lab/mobile200.py|
 |单个建议容易掩盖歧义，资料引用可能进入草稿|[反问与资料分离](FIX201-contrast.md)|ui/src/HelpReference.vue|lab/demo199.py|
 |时间可行掩码不能替代线上授权|[授权与可行时间分别计数](FIX202-budget.md)|src/main/java/campus/WishMix.java|lab/mix196.py|
+|同秒反复投稿可能使有效授权排到历史记录后面|[保留学生撤回入口](FIX203-hint.md)|src/main/java/campus/StudyReview.java|lab/study203.py|
 
 ## 合并前
 

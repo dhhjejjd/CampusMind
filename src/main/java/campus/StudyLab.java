@@ -12,7 +12,7 @@ import static campus.StudyHelp.*;
 /** Two independent first attempts, separated by a fixed delay. Guided prompts contain no test items. */
 @RestController
 final class StudyLab {
-    static final int OPEN=20*3600, CLOSE=28*3600, EDITION=1;
+    static final int OPEN=20*3600, CLOSE=28*3600, EDITION=2;
     static String stage(Long first, Long next, long at){
         if(first==null)return "ready";
         if(next!=null)return "complete";
@@ -25,8 +25,20 @@ final class StudyLab {
         try(var tables=c.getMetaData().getTables(c.getCatalog(),null,"study_probe",null)){
             if(!tables.next())return;
         }
+        for(String table:List.of("study_receipt","study_hint")){
+            try(var tables=c.getMetaData().getTables(c.getCatalog(),null,table,null)){
+                if(tables.next())change(c,"DELETE FROM "+table+" WHERE student=?",uid);
+            }
+        }
         change(c,"DELETE FROM study_probe WHERE student=?",uid);
         change(c,"DELETE FROM peer_line WHERE booking IN (SELECT b.id FROM peer_booking b JOIN peer_slot s ON b.slot=s.id JOIN peer_skill k ON s.skill=k.id WHERE k.mentor=? OR b.learner=?)",uid,uid);
+    }
+
+    private static Identity.User actor(Connection c,HttpServletRequest r,String action)throws Exception{
+        if(!StudyReview.STAFF.contains(action))return student(c,r);
+        var u=Identity.identify(c,r);
+        allow(u.role().equals("admin")&&u.uid().equals(u.effective())&&u.scope().isEmpty()&&r.getHeader("X-Campus-Grant")==null);
+        return u;
     }
 
     @PostMapping("/compat/study-lab")
@@ -37,19 +49,23 @@ final class StudyLab {
         try(var c=db("primary")){
             require(r.getQueryString()==null,"不支持链接提交");
             c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
-            var user=student(c,r);
+            String action=field(r,"action",12);
+            var user=actor(c,r,action);
             schema(c,r);
             c.setAutoCommit(false);
             Object result;
             try{
                 String uid=user.uid();
                 rows(c,"SELECT uid FROM identities WHERE uid=? FOR UPDATE",uid);
-                allow(user.equals(student(c,r)));
-                result=snapshot(c,r,user);
+                allow(user.equals(actor(c,r,action)));
+                if(StudyReview.STAFF.contains(action))result=StudyReview.review(c,r,user,action);
+                else if(StudyReview.HINTS.contains(action))result=StudyReview.hints(c,r,uid,action);
+                else result=snapshot(c,r,user);
                 c.commit();
             }catch(Exception e){c.rollback();throw e;}
             output(out,result);
         }catch(Changed ex){error(out,409,ex.getMessage());}
+        catch(java.sql.SQLIntegrityConstraintViolationException ex){error(out,409,"状态已变化，请刷新");}
         catch(SecurityException ex){error(out,403,"当前没有查看权限");}
         catch(IllegalArgumentException ex){error(out,400,"请核对练习和选项");}
         catch(Exception ex){log.error("study lab {} {}",r.getAttribute("trace"),ex.getClass().getSimpleName());error(out,500,"暂时无法核对结果，请刷新");}
@@ -62,12 +78,18 @@ final class StudyLab {
         String uid=user.uid(),action=field(r,"action",12);
         boolean solo=r.getParameter("booking")==null;
         String scope=solo?"topic":"booking";
+        boolean details=Set.of("receipt","checkin","appeal").contains(action);
+        var names=new ArrayList<>(List.of("action",scope));
+        if(!details&&"1".equals(r.getParameter("details"))){names.add("details");details=true;}
         switch(action){
-            case "say" -> fields(r,"action",scope,"id","choice");
-            case "answer" -> fields(r,"action",scope,"id","round","a","b");
-            case "read","finish" -> fields(r,"action",scope);
+            case "say" -> names.addAll(List.of("id","choice"));
+            case "answer" -> names.addAll(List.of("id","round","a","b"));
+            case "receipt" -> names.addAll(List.of("heard","self"));
+            case "appeal" -> names.addAll(List.of("id","round","index","reason"));
+            case "checkin","read","finish" -> {}
             default -> throw new IllegalArgumentException();
         }
+        fields(r,names.toArray(String[]::new));
         String topic,context;
         boolean mentor=false;
         long starts=0;
@@ -117,21 +139,29 @@ final class StudyLab {
             messages.add(Map.of("side",who,"text",(who.equals("mentor")?prompts:REPLIES).get((int)number(m,"choice_no")),"at",number(m,"at_time")));
         }
         result.put("lines",messages);
+        if(mentor)allow(!Set.of("checkin","receipt","appeal").contains(action));
+        Map<String,Object> receipt=null;
+        if(details&&!mentor){
+            receipt=StudyReview.receipt(c,r,uid,context,action,window,
+                messages.stream().anyMatch(line->"mentor".equals(line.get("side"))));
+            result.put("receipt",receipt);
+        }
         if(mentor||topic.equals("other")){
-            allow(!Set.of("finish","answer").contains(action));return result;
+            allow(!Set.of("finish","answer","appeal").contains(action));return result;
         }
         if(action.equals("finish"))check(!solo&&window.equals("open"),"请在互助时段内确认");
         boolean create=solo||window.equals("ended")||action.equals("finish");
         var found=rows(c,"SELECT * FROM study_probe WHERE student=? AND context_id=? FOR UPDATE",uid,context);
         if(found.isEmpty()){
-            check(!action.equals("answer"),"请先读取本人的练习");
+            check(!Set.of("answer","appeal").contains(action),"请先读取本人的练习");
             if(!create)return result;
             String id=UUID.randomUUID().toString();
             change(c,"INSERT INTO study_probe(id,student,context_id,topic,edition,created,initial_seed,follow_seed) VALUES(?,?,?,?,?,?,?,?)",id,uid,context,topic,EDITION,at,UUID.randomUUID().toString(),UUID.randomUUID().toString());
             found=rows(c,"SELECT * FROM study_probe WHERE id=?",id);
         }
         var probe=found.get(0);
-        check(number(probe,"edition")==EDITION,"本次题版已停用");
+        check(number(probe,"edition")==EDITION||number(probe,"edition")==1,"本次题版已停用");
+        if(action.equals("appeal"))StudyReview.appeal(c,r,probe,at);
         if(action.equals("answer")){
             allow(probe.get("id").equals(uuid(r,"id")));
             long round=param(r,"round",-1),a=param(r,"a",-1),b=param(r,"b",-1);
@@ -150,12 +180,19 @@ final class StudyLab {
             }
         }
         var test=view(probe,at);
+        if(details){
+            receipt.put("solved",test.get("firstScore"));
+            test.put("appeals",StudyReview.appeals(c,probe.get("id")));
+            test.put("changes","complete".equals(test.get("stage"))?StudyPair.changes(probe):List.of());
+        }
         result.put("options",List.of());
         if("ready".equals(test.get("stage")))result.put("lines",List.of());
         result.put("test",test);
         return result;
     }
-    private static List<StudyBank.Item> bank(Map<String,Object> row,int round){
+    static List<StudyBank.Item> bank(Map<String,Object> row,int round){
+        if(row.containsKey("edition")&&number(row,"edition")==2)
+            return StudyPair.questions(row,round);
         return StudyBank.questions(row.get("topic").toString(),row.get(round==1?"initial_seed":"follow_seed").toString(),round);
     }
     private static Long time(Map<String,Object> row,String key){return row.get(key)==null?null:number(row,key);}

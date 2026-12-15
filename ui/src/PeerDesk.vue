@@ -8,6 +8,7 @@ import { Clock3, RefreshCw, ShieldCheck } from 'lucide-vue-next'
 import { useCampus } from './store'
 import { sessionHeaders, form } from './http'
 import { shanghai } from './places'
+import StudyHints from './StudyHints.vue'
 
 type Topic=keyof typeof topics
 type Skill={id:string;topic:Topic;state:'pending'|'approved'|'revoked';student?:string}
@@ -185,6 +186,7 @@ async function update(command?:Command,key?:string){
         </div>
         <p role="status" v-if="busy||note">{{busy?'正在核对…':note}}</p>
         <template v-if="data&&admin">
+          <StudyHints :labels="topics"/>
           <p class="intro">请先在线下核对申请人身份和该主题的试讲表现，再核准讲解资格。</p>
           <p v-if="!data.skills.length">暂无申请。</p>
           <article v-for="a in data.skills" :key="a.id" data-testid="peer-skill">
@@ -258,6 +260,7 @@ async function update(command?:Command,key?:string){
               <p v-if="data.skills.some(a=>a.topic===topic)">此前的资格已撤销。</p>
               <button class="primary" data-testid="peer-apply" :disabled="busy" @click="create({action:'apply',topic})">申请讲解「{{topics[topic][0]}}」</button>
             </template>
+            <StudyHints :key="topic" :topic="topic" :labels="topics"/>
             <h3>我开放的时段</h3>
             <p v-if="!mine.length">尚未开放时段。</p>
             <article v-for="x in mine" :key="x.id" data-testid="peer-mine">

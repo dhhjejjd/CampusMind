@@ -2,6 +2,7 @@ name: campus-delivery
 on:
   push:
     branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -93,6 +94,7 @@ jobs:
           python -B lab/help192.py
           python -B lab/peer193.py
           python -B lab/study194.py
+          python -B lab/study203.py
           python -B lab/demand195.py
           python -B lab/mix196.py
           python -B lab/mobile197.py

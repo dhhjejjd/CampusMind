@@ -230,6 +230,22 @@ CREATE TABLE IF NOT EXISTS demand_class (
  event_id INT PRIMARY KEY, topic VARCHAR(32) NOT NULL, reviewed CHAR(64) NOT NULL,
  created BIGINT NOT NULL, FOREIGN KEY(event_id) REFERENCES events(id), INDEX ix_demand_class(topic)
 );
+CREATE TABLE IF NOT EXISTS study_receipt (
+ booking CHAR(36) PRIMARY KEY, student VARCHAR(64) NOT NULL, checked_at BIGINT,
+ heard INT, assessment VARCHAR(12), replied_at BIGINT, INDEX ix_receipt_student(student)
+);
+CREATE TABLE IF NOT EXISTS study_appeal (
+ id CHAR(36) PRIMARY KEY, probe_id CHAR(36) NOT NULL, round_no INT NOT NULL, item_no INT NOT NULL,
+ reason VARCHAR(16) NOT NULL, state VARCHAR(16) NOT NULL, created BIGINT NOT NULL, resolved BIGINT,
+ UNIQUE(probe_id,round_no,item_no), FOREIGN KEY(probe_id) REFERENCES study_probe(id) ON DELETE CASCADE,
+ INDEX ix_appeal_queue(state,created)
+);
+CREATE TABLE IF NOT EXISTS study_hint (
+ id CHAR(36) PRIMARY KEY, review_id CHAR(36) NOT NULL UNIQUE, student VARCHAR(64) NOT NULL,
+ topic VARCHAR(32) NOT NULL, choice_no INT NOT NULL,
+ state VARCHAR(16) NOT NULL, authorized BIGINT NOT NULL, reviewed BIGINT, withdrawn BIGINT,
+ active_key CHAR(64) UNIQUE, INDEX ix_hint_queue(state,authorized), INDEX ix_hint_author(student,topic)
+);
 
 CREATE TABLE IF NOT EXISTS wish_online (
  wish_id CHAR(36) NOT NULL, student VARCHAR(64) NOT NULL, willing INT NOT NULL, revision BIGINT NOT NULL,

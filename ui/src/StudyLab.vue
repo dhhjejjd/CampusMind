@@ -20,19 +20,26 @@ import { RefreshCw, Lightbulb, BookOpenCheck, MessageCircle } from 'lucide-vue-n
 import { useCampus } from './store'
 import { form, sessionHeaders } from './http'
 import { shanghai } from './places'
+import StudyHints from './StudyHints.vue'
 
 type Topic=keyof typeof topics
+const reasons={ambiguous:'题干有歧义',wrong:'参考答案有误',unclear:'解析不清'}
+const states={pending:'待复核',confirmed:'已确认问题',dismissed:'复核后未采纳'}
+type Appeal={round:number;index:number;reason:keyof typeof reasons;state:keyof typeof states}
+type Receipt={present:boolean;heard:boolean;canHear:boolean;self:'none'|'clear'|'unsure';solved:number|null}
 type Test={
   id:string;round:1|2;stage:'ready'|'answered'|'waiting'|'complete'|'missed'
   opens:number;closes:number;firstScore?:number
   questions?:{prompt:string;options:string[]}[]
   result?:{answers:number[];correct:number[];why:string[];score:number}
+  appeals?:Appeal[];changes?:string[]
 }
 type Room={
   now:number;topic:Topic;mentor:boolean;window:'before'|'open'|'ended'|'solo';starts:number
   prompts?:string[];options:string[];lines:{side:'mentor'|'student';text:string;at:number}[];test?:Test
+  receipt?:Receipt
 }
-type Action='read'|'say'|'finish'|'answer'|'apply'
+type Action='read'|'say'|'finish'|'answer'|'apply'|'checkin'|'receipt'|'appeal'
 const props=defineProps<{topic:Topic;booking?:string;mentor?:boolean}>()
 const emit=defineEmits<{close:[]}>()
 const s=useCampus()
@@ -40,6 +47,27 @@ const owner=computed(()=>s.role==='student'&&!sessionStorage.getItem('zx-grant')
 const topic=ref(props.topic),visible=ref(true),busy=ref(false),note=ref(''),blocked=ref(false)
 const room=ref<Room>(),choices=ref([-1,-1]),applied=ref(false),hidden=ref(document.hidden)
 const test=computed(()=>props.mentor||room.value?.mentor?undefined:room.value?.test)
+const receipt=computed(()=>!props.mentor&&!room.value?.mentor&&props.booking?room.value?.receipt:undefined)
+const editing=ref<{heard?:boolean;self:Receipt['self']}>()
+const concern=ref<{id:string;round:number;index:number;reason:keyof typeof reasons|''}>()
+function appealFor(index:number){
+  return test.value?.appeals?.find(a=>a.round===test.value?.round&&a.index===index)
+}
+function report(){
+  const a=concern.value,t=test.value
+  if(!a||!a.reason||a.id!==t?.id||a.round!==t.round||!t.result||appealFor(a.index))return
+  void request('appeal',{...a})
+}
+function editReceipt(){
+  const r=receipt.value
+  if(!r)return
+  editing.value={heard:r.self==='none'?undefined:r.heard,self:r.self}
+}
+function saveReceipt(){
+  const draft=editing.value,r=receipt.value
+  if(!draft||!r||draft.self==='none'||(r.canHear&&draft.heard===undefined))return
+  void request('receipt',{heard:r.canHear&&draft.heard?1:0,self:draft.self})
+}
 const canSend=computed(()=>room.value?.window==='open'&&!test.value&&!busy.value)
 const complete=computed(()=>test.value?.stage==='complete')
 const board=computed(()=>room.value?.lines.slice(-12)??[])
@@ -54,6 +82,7 @@ function clear(){
   controller?.abort()
   controller=undefined
   room.value=undefined
+  editing.value=concern.value=undefined
   choices.value=[-1,-1]
   note.value=''
   busy.value=applied.value=blocked.value=false
@@ -128,8 +157,9 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
     if(!owner.value||headers['X-Campus-Grant'])throw 403
     const apply=action==='apply'
     const context=props.booking&&!apply?{booking:props.booking}:{topic:topic.value}
+    const detail=['read','finish','answer','say'].includes(action)?{details:1}:{}
     const r=await fetch(apply?'/peer-study.jsp':'/study-lab.jsp',{
-      method:'POST',headers,cache:'no-store',signal:task.signal,body:form({action,...context,...fields})
+      method:'POST',headers,cache:'no-store',signal:task.signal,body:form({action,...context,...detail,...fields})
     })
     if(!r.ok)throw r.status
     const result=await r.json()
@@ -141,6 +171,10 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
     }else{
       const next:Room=result
       if(next.topic!==topic.value||next.mentor!==!!props.mentor)throw 403
+      if(action==='receipt'){editing.value=undefined;note.value='已更新本次自评。'}
+      if(action==='checkin')note.value='已记录本人签到。'
+      if(action==='appeal'){concern.value=undefined;note.value='已提交复核，请在本题下查看进度。'}
+      if(next.test?.id!==test.value?.id||next.test?.round!==test.value?.round)concern.value=undefined
       if(next.test?.id!==test.value?.id||next.test?.round!==test.value?.round||next.test?.stage!=='ready'){
         choices.value=[-1,-1]
       }
@@ -153,6 +187,7 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
     if(controller!==task)return
     if(code===401||code===403){
       room.value=undefined
+      editing.value=concern.value=undefined
       choices.value=[-1,-1]
       replay.clear()
       note.value='当前账号无法访问，请核对本人身份和预约状态。'
@@ -184,6 +219,38 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
       </nav>
       <p v-if="note||busy" role="status">{{busy?'正在核对…':note}}</p>
       <template v-if="room&&!blocked">
+        <section v-if="receipt&&(room.window==='open'||room.window==='ended')" class="record" data-testid="study-receipt">
+          <div class="row">
+            <strong>本次学习记录</strong>
+            <button class="link" v-if="room.window==='open'&&!receipt.present" data-testid="study-checkin" :disabled="busy" @click="request('checkin')">本人签到</button>
+            <small v-else>{{receipt.present?'本人已签到':'未签到'}}</small>
+          </div>
+          <p>讲解 · {{receipt.heard?'已听到':receipt.self==='none'?'未反馈':'未听到'}}　自评 · {{receipt.self==='clear'?'想通了':receipt.self==='unsure'?'仍有疑问':'未填写'}}</p>
+          <div class="row">
+            <small>{{receipt.solved==null?'尚无即测结果':'即测答对 '+receipt.solved+' / 2 题'}}</small>
+            <button v-if="!editing" data-testid="study-edit-receipt" :disabled="busy" @click="editReceipt">{{receipt.self==='none'?'填写自评':'修改自评'}}</button>
+          </div>
+          <template v-if="editing">
+            <small>自愿填写。签到、个人感受与答题结果分别记录。</small>
+            <template v-if="receipt.canHear">
+              <p>你听到或读到讲解了吗？</p>
+              <div class="row">
+                <button data-testid="study-heard" :disabled="busy" :aria-pressed="editing.heard===true" @click="editing.heard=true">已听到</button>
+                <button data-testid="study-not-heard" :disabled="busy" :aria-pressed="editing.heard===false" @click="editing.heard=false">未听到</button>
+              </div>
+            </template>
+            <small v-else>白板上还没有讲解，将记录为未听到。</small>
+            <p>你觉得这一步想通了吗？</p>
+            <div class="row">
+              <button data-testid="study-clear" :disabled="busy" :aria-pressed="editing.self==='clear'" @click="editing.self='clear'">想通了</button>
+              <button data-testid="study-unsure" :disabled="busy" :aria-pressed="editing.self==='unsure'" @click="editing.self='unsure'">仍有疑问</button>
+            </div>
+            <div class="row">
+              <button data-testid="study-save-receipt" :disabled="busy||editing.self==='none'||(receipt.canHear&&editing.heard===undefined)" @click="saveReceipt">保存自评</button>
+              <button class="link" :disabled="busy" @click="editing=undefined">取消</button>
+            </div>
+          </template>
+        </section>
         <template v-if="booking&&test?.stage!=='ready'">
           <small>{{shanghai(room.starts)}} 起 · 北京时间 · 15 分钟</small>
           <p v-if="room.window==='before'">还没到约定时间。开始后可在白板上互发预设短句。</p>
@@ -211,7 +278,7 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
             <button class="phrase" v-for="(item,i) in room.options" :key="i" :data-testid="'study-say-'+i" :disabled="!canSend" @click="send(i)">{{item}}</button>
             <template v-if="topic!=='other'">
               <p><small>准备好后再开始。进入检测后请独立作答，不再发送白板反馈。</small></p>
-              <button class="primary" data-testid="study-finish" :disabled="busy" @click="request('finish')">我已听完，独立试试</button>
+              <button class="primary" data-testid="study-finish" :disabled="busy" @click="request('finish')">结束白板，独立试试</button>
             </template>
           </template>
           <p v-if="!mentor&&topic==='other'">目前提供时间判断和文献检索两类检测，本主题暂无对应题目。</p>
@@ -240,9 +307,31 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
               <p>你的首答　{{q.options[test.result.answers[i]]}}</p>
               <p v-if="test.result.answers[i]!==test.result.correct[i]">参考答案　{{q.options[test.result.correct[i]]}}</p>
               <div class="notice">{{test.result.why[i]}}</div>
+              <p v-if="complete&&test.changes?.[i]" data-testid="study-change"><strong>这次变在哪里？</strong>{{test.changes[i]}}</p>
+              <small v-if="appealFor(i)" :data-testid="'study-appealed-'+i">
+                {{reasons[appealFor(i)!.reason]}} · {{states[appealFor(i)!.state]}}
+              </small>
+              <div v-else-if="concern?.index===i" class="appeal">
+                <small>每题可提交一次，仅发送题号和原因。首答保持不变。</small>
+                <select aria-label="复核原因" v-model="concern.reason" data-testid="study-reason" :disabled="busy">
+                  <option value="" disabled>请选择原因</option>
+                  <option v-for="(label,key) in reasons" :key="key" :value="key">{{label}}</option>
+                </select>
+                <div class="row">
+                  <button data-testid="study-submit-appeal" :disabled="busy||!concern.reason" @click="report">确认提交复核</button>
+                  <button class="link" :disabled="busy" @click="concern=undefined">取消</button>
+                </div>
+              </div>
+              <button v-else class="link" :data-testid="'study-appeal-'+i" :disabled="busy" @click="concern={id:test.id,round:test.round,index:i,reason:''}">对这道题有疑问？</button>
             </template>
           </article>
           <button class="primary" v-if="test.stage==='ready'" data-testid="study-submit" :disabled="busy||!selectionComplete" @click="answer">提交两题并锁定首答</button>
+          <div v-if="test.appeals?.some(a=>a.round!==test?.round)" class="notice">
+            <small v-for="a in test.appeals.filter(a=>a.round!==test?.round)" :key="a.round+'-'+a.index">
+              即测第 {{a.index+1}} 题 · {{reasons[a.reason]}} · {{states[a.state]}}
+            </small>
+          </div>
+          <StudyHints v-if="test.result&&test.stage!=='ready'" :key="topic" :topic="topic" :labels="topics"/>
           <aside v-if="complete">
             <h3>也想试着讲这一步？</h3>
             <p>试讲完全自愿。申请后，校方可查看你的账号和主题，线下核对试讲后再审核资格。</p>
@@ -280,4 +369,9 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
 .board .mine{text-align:right}
 .board .mine p{background:#11676c;color:white;border-radius:12px 0 12px 12px}
 .lab aside h3{margin:0}
+.record{margin:10px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
+.record .row,.appeal .row{flex-wrap:wrap;gap:6px;margin:5px 0}
+.record .row button{padding:7px 9px}
+.record p{margin:5px 0}
+.appeal select{font:inherit;padding:8px;margin:8px 0;width:100%;background:var(--surface);color:inherit;border-radius:10px;border:1px solid var(--line)}
 </style>
