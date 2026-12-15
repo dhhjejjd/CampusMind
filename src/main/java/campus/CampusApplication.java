@@ -8,6 +8,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @SpringBootApplication
 public class CampusApplication extends SpringBootServletInitializer implements WebMvcConfigurer {
+    // External Tomcat may otherwise parse a form before Spring's filters run.
+    @Override public void onStartup(jakarta.servlet.ServletContext context)
+            throws jakarta.servlet.ServletException {
+        context.setRequestCharacterEncoding("UTF-8");
+        context.setResponseCharacterEncoding("UTF-8");
+        super.onStartup(context);
+    }
+
     @Override protected SpringApplicationBuilder configure(SpringApplicationBuilder builder) {
         return builder.sources(CampusApplication.class);
     }

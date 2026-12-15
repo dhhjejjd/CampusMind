@@ -37,8 +37,8 @@ def disposable(base):
             ], text=True).strip()
             client = ["docker", "exec", "-i", container, "mysql", "--no-defaults", "--protocol=socket"]
 
-        def sql(stmt):
-            cmd = [*client, "-uroot", "--batch", "--skip-column-names", "--default-character-set=utf8mb4"]
+        def sql(stmt, charset="utf8mb4"):
+            cmd = [*client, "-uroot", "--batch", "--skip-column-names", "--default-character-set=" + charset]
             result = sp.run(cmd, input=stmt.encode(), cwd=temp, capture_output=True, timeout=90)
             if result.returncode:
                 raise RuntimeError(result.stderr.decode(errors="replace")[-600:])
@@ -108,6 +108,34 @@ def validate(sql):
           SELECT * FROM assistant_alert ORDER BY owner_uid;
           SELECT * FROM study_request ORDER BY id;""")
 
+    # Compare exact bytes as well as SQL equality. A non-empty directory may still
+    # be unreadable to the Java validation query when both seed and DDL share mojibake.
+    venues = {
+        "gym": "体育馆", "field": "田径场", "library": "图书馆总馆", "east": "图书馆东馆",
+        "halls": "讲堂群", "south": "南教楼", "artsci": "文理楼", "yifu": "逸夫实验楼",
+        "pool": "游泳馆", "futsal": "五人制足球场",
+    }
+
+    def directory(db):
+        actual = sql(f"USE {db}; SELECT id, HEX(name) FROM campus_venues ORDER BY id")
+        expected_bytes = {f"tdw-{key}": value.encode().hex().upper() for key, value in venues.items()}
+        if dict(row.split("\t") for row in actual.splitlines()) != expected_bytes:
+            raise ValueError("UTF-8 venue names differ from the reference catalog")
+        result = sql(f"""USE {db};
+            SELECT seats,availability FROM campus_venues WHERE name='南教楼';
+            SELECT COUNT(*) FROM events e LEFT JOIN campus_venues v ON BINARY e.place=BINARY v.name WHERE v.id IS NULL;
+            SELECT title FROM events WHERE id=1;""")
+        if result.splitlines() != ["180\topen", "0", "天文科普讲座"]:
+            raise ValueError("Chinese venue lookup or seed event mismatch")
+
+    # Reproduce a legacy client without affecting the fixture databases.
+    probe = sql("SELECT HEX('南教楼')", charset="latin1")
+    reference_hex = sql("SET NAMES utf8mb4; SELECT HEX(CONVERT('南教楼' USING utf8mb4))", charset="latin1")
+    corrupted = sql("SELECT HEX(CONVERT('南教楼' USING utf8mb4))", charset="latin1")
+    if probe != reference_hex or reference_hex != "南教楼".encode().hex().upper() or corrupted == reference_hex:
+        raise ValueError("Legacy charset control failed")
+    print("PASS legacy-client control and UTF-8 override")
+
     reference = None
     for db in ("campus", "previous", "interrupted"):
         # Reconstruct an older subset without modifying any existing database.
@@ -116,7 +144,9 @@ def validate(sql):
         if old:
             absent = required - {"assistant_alert", "study_request"}
             text = re.sub(r"CREATE TABLE IF NOT EXISTS (\w+)\s*\([^;]+;", lambda m: "" if m[1] in absent else m[0], text)
-        sql(text)
+        sql(text, charset="latin1")
+        directory(db)
+        print("PASS", db, "UTF-8 bootstrap: all ten venues, event titles and venue lookup")
         if old:
             missing = required - set(sql(f"SHOW TABLES FROM {db}").split())
             if missing != absent:
@@ -142,6 +172,7 @@ def validate(sql):
             names = set(sql(f"SHOW TABLES FROM {db}").split())
             if names != expected or snapshot(db) != before:
                 raise ValueError(f"Schema or records changed unexpectedly {names ^ expected}")
+            directory(db)
             current = signature(db)
             if reference is None:
                 reference = current

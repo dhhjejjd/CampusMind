@@ -52,8 +52,15 @@ def create(label,offer=0,venue=None):
     return post("create","club",title=run+"-"+label,place=venue or venues.get(label,"体育馆"),starts=start,ends=start+1800,deadline=start,capacity=1,offer_seconds=offer)["id"]
 def publish(id):post("submit","club",id);post("approve","admin",id)
 def setup():
-    wait(lambda:state()["mode"],30);ctx["mode"]=state()["mode"]
+    wait(lambda:state()["mode"],30)
+    board=state()
+    ctx["mode"]=board["mode"]
+    required={"体育馆","田径场","讲堂群","南教楼","图书馆总馆","图书馆东馆"}
+    assert required.issubset({v["name"] for v in board["venues"]}),"missing UTF-8 venue entries at public board"
+
     ctx["id"]=create("main");ctx["timed"]=create("timed",3);ctx["other"]=create("other")
+    for field,place in [("id","南教楼"),("timed","田径场"),("other","讲堂群")]:
+        assert event(ctx[field],"club")["place"]==place, "UTF-8 event form did not round-trip"
     return ctx["mode"]
 def auth():
     id=ctx["id"];assert all(x["id"]!=id for x in state()["events"])
