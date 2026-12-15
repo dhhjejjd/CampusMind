@@ -3,6 +3,10 @@ import {command as appCommand} from './applications'
 import AssistantAlerts from './AssistantAlerts.vue'
 const alertsPanel=ref<InstanceType<typeof AssistantAlerts>>()
 import ChatMarkdown from './ChatMarkdown.vue'
+import CalendarImport from './CalendarImport.vue'
+import type { CalendarSlot } from './calendarImport'
+import {parsePreciseIntent,type PreciseIntent} from './preciseIntent'
+import {restoreCalendar,writeCalendar} from './calendarMemory'
 import ImageReader from './ImageReader.vue'
 import Dictation from './Dictation.vue'
 import {useSpeech} from './speech'
@@ -420,6 +424,32 @@ const requestPlan=ref<Constraints>()
 const excluded=ref<number[]>([]),locked=ref<number[]>([]),busySlots=ref<BusySlot[]>([])
 const schedule=ref<HTMLElement>(),choice=ref(0),via=ref('')
 const avoidSteps=ref(false)
+const calendarOpen=ref(false),rememberSlots=ref(false)
+const slots=ref<CalendarSlot[]>([])
+const exact=ref<PreciseIntent>()
+const calendarOwner=computed(()=>s.role==='student'&&s.user&&!sessionStorage.getItem('zx-grant')?s.user:'')
+watch(calendarOwner,owner=>{
+ calendarOpen.value=false
+ exact.value=undefined
+ const restored=restoreCalendar(owner)
+ slots.value=restored??[]
+ rememberSlots.value=!!restored
+},{immediate:true,flush:'sync'})
+function rememberCalendar(){
+ if(!writeCalendar(calendarOwner.value,slots.value,rememberSlots.value)){
+  rememberSlots.value=false
+  ElMessage.warning('浏览器未能更新本标签页的日历记忆，请核对存储权限')
+ }
+}
+function setCalendar(rows:CalendarSlot[]){
+ slots.value=rows
+ rememberCalendar()
+ choice.value=0
+}
+function clearExact(){
+ exact.value=undefined
+ status.value='已清除精确起止条件。日历和票夹仍参与核对。'
+}
 const network=shallowRef<import('./geo').Geo>()
 const distance=computed(()=>network.value?meterLookup(network.value,avoidSteps.value):undefined)
 async function roads(signal?:AbortSignal){
@@ -433,19 +463,19 @@ async function roads(signal?:AbortSignal){
 }
 const priorPlan=shallowRef<PlanSnapshot>()
 const duties=shallowRef<Duty[]>([])
-const patchPlan=computed(()=>localPatch(priorPlan.value,picks.value,s.events,s.tickets,at.value,requestPlan.value,excluded.value,locked.value))
+const patchPlan=computed(()=>localPatch(priorPlan.value,picks.value,s.events,s.tickets,at.value,requestPlan.value,excluded.value,locked.value,exact.value))
 const comparison=computed(()=>priorPlan.value?changes(priorPlan.value.saved,patchPlan.value.rows):undefined)
 const priorIssues=computed(()=>priorPlan.value&&requestPlan.value?
  assess(priorPlan.value,s.events,s.tickets,duties.value,at.value,requestPlan.value.gap,distance.value).filter(row=>row.reasons.length):[])
 const solutions=computed(()=>requestPlan.value&&distance.value?
  candidates(s.events,s.tickets,at.value,requestPlan.value,busySlots.value,excluded.value,locked.value,
-  prefs.value.paused?'':prefs.value.interest,distance.value,priorPlan.value?.saved.map(x=>x.id),duties.value):undefined)
+  prefs.value.paused?'':prefs.value.interest,distance.value,priorPlan.value?.saved.map(x=>x.id),duties.value,{slots:slots.value,intent:exact.value}):undefined)
 const pickedRoute=computed(()=>solutions.value?.routes[choice.value])
 const picks=computed(()=>pickedRoute.value?.rows.filter(x=>!x.fixed).map(x=>s.events.find(e=>e.id===x.id)!)??[])
 watch(()=>solutions.value?.routes.map(r=>r.rows.map(x=>x.id).join()).join('|'),()=>choice.value=0,{flush:'sync'})
 watch([tid,mode,focusId,()=>s.user],()=>{requestPlan.value=undefined})
 watch(()=>s.user,()=>{avoidSteps.value=false;savedPlan.value=[];planVisible.value=false})
-watch(requestPlan,v=>{if(!v){priorPlan.value=undefined;duties.value=[];excluded.value=[];locked.value=[];busySlots.value=[];choice.value=0;via.value=''}},{flush:'sync'})
+watch(requestPlan,v=>{if(!v){exact.value=undefined;priorPlan.value=undefined;duties.value=[];excluded.value=[];locked.value=[];busySlots.value=[];choice.value=0;via.value=''}},{flush:'sync'})
 function pinStop(id:number){
  locked.value=locked.value.includes(id)?locked.value.filter(x=>x!==id):[...locked.value,id]
 }
@@ -458,7 +488,7 @@ async function personalPlan(write=false){
  if(savingPlan.value||s.role!=='student')return
  const user=s.user,thread=tid.value,base=priorPlan.value,delta=patchPlan.value
  const items=delta.rows.map(e=>({...e}))
- const policy=()=>JSON.stringify([locked.value,avoidSteps.value,requestPlan.value,excluded.value,patchPlan.value.preserveIds])
+ const policy=()=>JSON.stringify([locked.value,avoidSteps.value,exact.value,slots.value,requestPlan.value,excluded.value,patchPlan.value.preserveIds])
  const seenPolicy=policy()
  if(write&&delta.error)return ElMessage.warning(delta.error)
  if(write&&!items.length)return
@@ -524,16 +554,21 @@ function exportPlan(){
  lines.push('END:VCALENDAR','')
  download(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}),'校园行程建议.ics')
 }
-async function arrange(text:string,manual=false,revisit=false){
+async function arrange(text:string,manual=false,revisit=false,precise?:PreciseIntent){
  if(busy.value||loading.value||acting.value||savingPlan.value||s.role!=='student')return
- const slot=manualBlock(text)
+ if(!precise&&exact.value&&!revisit&&!manualBlock(text)){
+  const edit=parsePreciseIntent(text,at.value,exact.value)
+  if(edit.kind==='plan')precise=edit.intent
+  else {status.value=edit.kind==='clarify'?edit.question:'请先清除精确时段，再更换普通筛选条件。';return}
+ }
+ const slot=precise?undefined:manualBlock(text)
  const restart=revisit||!!slot&&(!requestPlan.value||text.includes('之前的'))
  if(sessionStorage.getItem('zx-grant')){status.value='请切回本人学生账号规划行程。';return}
- if(!slot&&/有课|课程表|课表|没空|有事/.test(text)){
+ if(!precise&&!slot&&/有课|课程表|课表|没空|有事/.test(text)){
   status.value='未接入教务课表。请一次添加一个忙碌时段，例如“周五下午有课”。';return
  }
  const serial=++sequence,session=tid.value,uid=s.user,config=cloud.value
- const online=!restart&&!slot&&!manual&&cloudConsent.value&&config?.configured
+ const online=!precise&&!restart&&!slot&&!manual&&cloudConsent.value&&config?.configured
  const task=ctrl=new AbortController()
  const revoke=watch(cloudConsent,v=>{if(online&&!v)task.abort()},{flush:'sync'})
  const current=()=>serial===sequence&&!task.signal.aborted&&session===tid.value&&uid===s.user&&(!online||cloudConsent.value)
@@ -544,7 +579,9 @@ async function arrange(text:string,manual=false,revisit=false){
  try{
   const base=(!restart&&requestPlan.value)||initial(prefs.value.paused?15:prefs.value.gap)
   let next=base
-  if(!restart&&!slot){
+  if(precise){
+   next={...base,day:precise.day,theme:precise.theme??base.theme,period:'',gap:precise.gap??base.gap}
+  }else if(!restart&&!slot){
    let patch=explicit(text)
    if(online&&config){
     const {data}=await http.post(chatApi.value,form({action:'journey',q:text,thread:session||crypto.randomUUID(),
@@ -578,9 +615,13 @@ async function arrange(text:string,manual=false,revisit=false){
     next={...next,gap:snapshot.data.gap??next.gap}
    }
   }
+  if(precise){
+   exact.value=precise
+   avoidSteps.value=precise.avoidSteps
+  }
   duties.value=assignments.data
   if(slot&&!busySlots.value.some(b=>b.day===slot.day&&b.period===slot.period))busySlots.value.push(slot)
-  via.value=online?config!.model+' 解析条件':revisit?'根据已保存计划重排':slot?'手动避开忙碌时段':'规则筛选'
+  via.value=precise?'本机核对精确时段':online?config!.model+' 解析条件':revisit?'根据已保存计划重排':slot?'手动避开忙碌时段':'规则筛选'
   choice.value=0
   requestPlan.value=next
   if(!manual&&q.value.trim()===text)q.value=''
@@ -662,7 +703,7 @@ async function arrangeList(gap:number){
   const all=[...rows,...s.events.filter(x=>!ids.includes(x.id)&&s.tickets.some(t=>t.event_id===x.id))]
   const lookup=await roads()
   if(serial!==sequence||!rescue.value)return
-  const routes=candidates(all,s.tickets,now,initial(gap),[],[],[],prefs.value.paused?'':prefs.value.interest,lookup)
+  const routes=candidates(all,s.tickets,now,initial(gap),[],[],[],prefs.value.paused?'':prefs.value.interest,lookup,[],duties.value,{slots:slots.value,intent:exact.value})
   const selected=all.filter(x=>routes.routes[0]?.rows.some(e=>!e.fixed&&e.id===x.id))
   const notes=new Map<number,string>()
   for(const e of rows){
@@ -809,6 +850,14 @@ async function send() {
   if(s.role==='student'&&mode.value==='regular'&&!focusId.value&&!combined&&!/记住|^忘掉|待办|订阅/.test(input)){
     if(/^(?:请|帮我|请帮我)?(?:重新安排|重排|检查并重排|重新规划)(?:已保存的|之前的|我的|原来的)?(?:行程|计划)[。！]?$/.test(input)){
      await arrange(input,false,true);return
+    }
+    const parsed=parsePreciseIntent(input,at.value,exact.value?{...exact.value,avoidSteps:avoidSteps.value}:undefined)
+    if(parsed.kind==='clarify'){status.value=parsed.question;ElMessage.info(parsed.question);return}
+    if(parsed.kind==='plan'){
+     if(!/台阶|楼梯/.test(input))parsed.intent.avoidSteps=avoidSteps.value
+     await arrange(input,true,false,parsed.intent)
+     if(exact.value===parsed.intent||exact.value&&via.value==='本机核对精确时段')q.value=''
+     return
     }
     const switchTo=input.match(/^(?:换成|换到|选择|看看|选)?第([一二三123])个?方案[。！]?$/)
     if(requestPlan.value&&switchTo){
@@ -1252,6 +1301,13 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           <small>{{via}} · 校园系统核对余位与步行路线</small>
           <p>{{days[requestPlan.day]}} · {{requestPlan.period||'全天'}} · {{requestPlan.theme||'不限主题'}}{{requestPlan.avoid?'，排除'+requestPlan.avoid:''}} · 间隔 {{requestPlan.gap}} 分钟</p>
           <p v-if="!prefs.paused&&prefs.interest&&!requestPlan.theme">优先安排{{prefs.interest}}活动。</p>
+          <div v-if="exact" class="window-line" aria-label="精确时段">
+            <strong>可用时间 · 北京时间</strong>
+            <span v-if="exact.departAt">{{shanghai(exact.departAt)}} {{exact.from||''}}出发</span>
+            <span v-if="exact.arriveBy">{{shanghai(exact.arriveBy)}} 前{{exact.to?'到'+exact.to:'结束'}}</span>
+            <el-button link :disabled="busy||savingPlan" @click="clearExact">清除精确时段</el-button>
+          </div>
+          <small v-if="slots.length">已核对 {{slots.length}} 条本机日程。无场馆的时段只核对时间。</small>
           <label><input type="checkbox" :disabled="busy||savingPlan" v-model="avoidSteps"> 避开已标注台阶</label>
           <small v-if="avoidSteps">路径中断时不安排连续转场。入口及现场通行条件仍需核实。</small>
           <div class="plan-diff" v-if="priorPlan&&comparison">
@@ -1370,6 +1426,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         </div>
         <div class="ask-tools">
           <button type="button" :aria-expanded="toolsOpen" @click="toolsOpen=!toolsOpen"><Paperclip :size="15"/>图片与资料<ChevronDown :size="14"/></button>
+          <button v-if="calendarOwner&&mode==='regular'&&!focusId" type="button" :disabled="busy||savingPlan" @click="calendarOpen=true">我的日历{{slots.length?' · '+slots.length:''}}</button>
           <span v-if="unavailable" class="degraded">自由问答暂不可用</span>
           <Dictation :key="mode+scope+tid" v-model="q" :limit="mode==='regular'?600:1200" :disabled="busy||loading||acting"/>
         </div>
@@ -1397,6 +1454,12 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
       </form></div></template
     >
   </section>
+  <el-dialog v-if="calendarOwner" v-model="calendarOpen" append-to-body title="日历与空闲时间" width="min(640px,94vw)" destroy-on-close>
+    <CalendarImport :key="calendarOwner" :slots="slots" @change="setCalendar"/>
+    <label><input type="checkbox" v-model="rememberSlots" @change="rememberCalendar">刷新后在本标签页保留忙碌时段，退出账号时清除</label>
+    <p>只用于小知当前行程建议，不会上传到云模型或同步到手机。</p>
+    <template #footer><el-button type="primary" @click="calendarOpen=false">完成核对</el-button></template>
+  </el-dialog>
   <el-dialog :model-value="!!sources" @close="sources = null" title="引用依据"
     ><template v-if="sources"
       ><h3>{{ sources.heading || sources.document }}</h3>
@@ -1415,6 +1478,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 .assistant-heading :deep(.el-button){margin-left:0}
 .assistant-shell .itinerary-chat{max-width:920px;margin-inline:auto}
 .route-options .route-titles{font-weight:600;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.window-line{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:12px 0;border-block:1px solid var(--line);margin:12px 0;font-size:14px}
 .route-options button{min-width:0}
 @media(max-width:720px){
  .assistant-heading.pagetitle{gap:5px;margin-bottom:10px}

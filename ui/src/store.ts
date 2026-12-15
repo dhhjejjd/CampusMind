@@ -64,6 +64,7 @@ export const useCampus = defineStore('campus', () => {
     initial = undefined
     setToken('')
     sessionStorage.removeItem('zx:activity-filter')
+    sessionStorage.removeItem('zx:private-calendar:v1')
     sessionStorage.removeItem('zx-grant')
     sessionStorage.removeItem('zx-work-focus')
   }

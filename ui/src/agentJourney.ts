@@ -1,3 +1,4 @@
+import {conflict,type WindowRules} from './timeWindow'
 import { accepted,mandatory,overlaps,type Duty } from './planReview'
 import { journeys, newDeparture, type Distance, type Stop } from './journey'
 import { walk, type Geo } from './geo'
@@ -80,7 +81,7 @@ function matches(e:EventRow,theme:string){
  return tag===theme||e.title.includes(theme)||(theme==='运动'&&tag==='羽毛球')
 }
 export function candidates(events:EventRow[],tickets:{event_id:number,state:string,expires?:number}[],now:number,
- filters:Constraints,blocked:BusySlot[],excluded:number[],locked:number[],interest:string,distance:Distance,preferred:number[]=[],shifts:Duty[]=[]){
+ filters:Constraints,blocked:BusySlot[],excluded:number[],locked:number[],interest:string,distance:Distance,preferred:number[]=[],shifts:Duty[]=[],rules?:WindowRules){
  const duties=accepted(shifts)
  const [start,end]=dayRange(filters.day,now)
  const mine=new Map(tickets.map(t=>[t.event_id,t]))
@@ -100,11 +101,15 @@ export function candidates(events:EventRow[],tickets:{event_id:number,state:stri
   if(fixed){
    if(e.starts<end+4*3600&&e.ends>start-4*3600){
     stops.push({...e,fixed:true})
-    if(blocks.some(([a,b])=>e.starts<b&&e.ends>a))conflicts.push(e.title)
+    if(blocks.some(([a,b])=>e.starts<b&&e.ends>a)||rules&&conflict(e,{slots:rules.slots},distance,filters.gap))conflicts.push(e.title)
    }
    continue
   }
   if(t||Number(e.public_catalog)===0||e.starts<=now||e.starts<start||e.starts>=end)continue
+  if(rules){
+   const reason=conflict(e,rules,distance,filters.gap)
+   if(reason){skip(reason);continue}
+  }
   const retained=preferred.includes(e.id)
   const hour=Math.floor((e.starts+28800)/3600)%24
   if(!retained&&filters.period&&filters.period!==(hour<12?'上午':hour<18?'下午':'晚上')){skip('时段不符');continue}

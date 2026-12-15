@@ -1,9 +1,10 @@
 import { mandatory, sameStop, type SavedStop, type PlanSnapshot, type Ticket } from './planReview'
 import type { EventRow } from './store'
+import type {PreciseIntent} from './preciseIntent'
 import { dayRange, type Constraints } from './agentJourney'
 
 // Never interpret a date filter, a held ticket or a temporarily hidden event as a deletion.
-export function localPatch(snapshot:PlanSnapshot|undefined,picks:SavedStop[],events:EventRow[],tickets:Ticket[],now:number,scope:Constraints|undefined,skipped:number[],locks:number[]){
+export function localPatch(snapshot:PlanSnapshot|undefined,picks:SavedStop[],events:EventRow[],tickets:Ticket[],now:number,scope:Constraints|undefined,skipped:number[],locks:number[],intent?:PreciseIntent){
  const saved=snapshot?.saved??[]
  const selected=new Map<number,SavedStop>(picks.map(e=>[e.id,e]))
  const current=new Map(events.map(e=>[e.id,e]))
@@ -20,7 +21,7 @@ export function localPatch(snapshot:PlanSnapshot|undefined,picks:SavedStop[],eve
    selected.delete(prev.id)
    continue
   }
-  const outside=!live||live.phase!=='live'||live.starts<start||live.starts>=end||live.starts<=now
+  const outside=!live||live.phase!=='live'||live.starts<start||live.starts>=end||live.starts<=now||live.starts<(intent?.departAt??0)||live.ends>(intent?.arriveBy??Infinity)
   if(!skipped.includes(prev.id)&&(outside||held.has(prev.id)||locks.includes(prev.id)||!sameStop(prev,live!))){
    preserveIds.push(prev.id)
    rows.push(prev)
