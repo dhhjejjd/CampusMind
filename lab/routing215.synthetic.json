@@ -1,0 +1,7090 @@
+{
+  "summary": {
+    "cases": "1fac54f7b441c2f5c4d71fe649ae4f265a16ca07106514351a3861e3f8e8fcfc",
+    "war": "589c35db0592bc0f2cfb1296542282da098bc36d1e390de8211d704ff3e3a29b",
+    "scope": "SYNTHETIC_ONLY",
+    "model": "deepseek-v4-pro",
+    "rules": {
+      "n": 300,
+      "correct": 90,
+      "wrong": 10,
+      "manual": 200,
+      "correctRate": 0.3,
+      "wrongRate": 0.03333333333333333,
+      "manualRate": 0.6666666666666666,
+      "unnecessary": 0.0,
+      "p50ms": 0.6071,
+      "p95ms": 2.231901,
+      "modes": {
+        "manual": 200,
+        "rule": 100
+      }
+    },
+    "ai": {
+      "n": 300,
+      "correct": 120,
+      "wrong": 20,
+      "manual": 160,
+      "correctRate": 0.4,
+      "wrongRate": 0.06666666666666667,
+      "manualRate": 0.5333333333333333,
+      "unnecessary": 0.0,
+      "p50ms": 1194.529,
+      "p95ms": 1850.2249,
+      "modes": {
+        "cloud": 140,
+        "manual": 160
+      }
+    },
+    "invoice": null,
+    "paired": {
+      "wins": [
+        6,
+        7,
+        9,
+        11,
+        20,
+        21,
+        25,
+        26,
+        28,
+        30,
+        32,
+        33,
+        34,
+        47,
+        50,
+        52,
+        53,
+        54,
+        62,
+        64,
+        65,
+        68,
+        72,
+        73,
+        75,
+        94,
+        96,
+        97,
+        100,
+        101,
+        107,
+        110,
+        111,
+        112,
+        113,
+        116,
+        121,
+        125,
+        127,
+        136,
+        137,
+        143,
+        146,
+        148,
+        157,
+        159,
+        164,
+        166,
+        167,
+        168,
+        171,
+        172,
+        174,
+        176,
+        185,
+        188,
+        192,
+        193,
+        195,
+        196,
+        198,
+        200,
+        202,
+        212,
+        214,
+        219,
+        220,
+        221,
+        222,
+        223,
+        232,
+        233,
+        246
+      ],
+      "losses": [
+        2,
+        13,
+        24,
+        56,
+        61,
+        69,
+        83,
+        92,
+        103,
+        108,
+        120,
+        129,
+        130,
+        131,
+        132,
+        140,
+        141,
+        145,
+        147,
+        151,
+        155,
+        170,
+        182,
+        189,
+        207,
+        213,
+        239,
+        241,
+        242,
+        245,
+        251,
+        254,
+        256,
+        258,
+        259,
+        271,
+        274,
+        286,
+        289,
+        290,
+        294,
+        295,
+        296
+      ],
+      "newErrors": [
+        0,
+        2,
+        23,
+        48,
+        57,
+        61,
+        108,
+        114,
+        124,
+        130,
+        132,
+        140,
+        239,
+        241,
+        245
+      ]
+    },
+    "verifiedModelOutputs": 140,
+    "requests": 300,
+    "status": {
+      "200": 300
+    },
+    "inputTokens": 89950,
+    "outputTokens": 16819,
+    "peakUpperCNY": 1.263663
+  },
+  "detail": [
+    {
+      "index": 0,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1897101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 2710385500,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 48
+      }
+    },
+    {
+      "index": 1,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 2923299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1014749700,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 38
+      }
+    },
+    {
+      "index": 2,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 1168100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1177308299,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 45
+      }
+    },
+    {
+      "index": 3,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 493799,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1614282800,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 36
+      }
+    },
+    {
+      "index": 4,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 605300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1373395399,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 43
+      }
+    },
+    {
+      "index": 5,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 516100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1037983399,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 26
+      }
+    },
+    {
+      "index": 6,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 495900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1231923700,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 36
+      }
+    },
+    {
+      "index": 7,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 594200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1300736999,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 36
+      }
+    },
+    {
+      "index": 8,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 895600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1145108800,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 26
+      }
+    },
+    {
+      "index": 9,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 856901,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1234967900,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 40
+      }
+    },
+    {
+      "index": 10,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 348499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1178111400,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 26
+      }
+    },
+    {
+      "index": 11,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 353600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1047562100,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 36
+      }
+    },
+    {
+      "index": 12,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 2551999,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1384223599,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 48
+      }
+    },
+    {
+      "index": 13,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1031499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1630993500,
+        "sent": 1,
+        "status": 200,
+        "ip": 310,
+        "op": 51
+      }
+    },
+    {
+      "index": 14,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 378999,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1010173299,
+        "sent": 1,
+        "status": 200,
+        "ip": 291,
+        "op": 26
+      }
+    },
+    {
+      "index": 15,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 602700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 947769100,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 32
+      }
+    },
+    {
+      "index": 16,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 658900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1011076199,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 26
+      }
+    },
+    {
+      "index": 17,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 517499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1208113401,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 40
+      }
+    },
+    {
+      "index": 18,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 623700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1137463100,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 31
+      }
+    },
+    {
+      "index": 19,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1106600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 791147100,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 26
+      }
+    },
+    {
+      "index": 20,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 591699,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1131397400,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 36
+      }
+    },
+    {
+      "index": 21,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 456900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1137214099,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 39
+      }
+    },
+    {
+      "index": 22,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 455999,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1157250699,
+        "sent": 1,
+        "status": 200,
+        "ip": 295,
+        "op": 26
+      }
+    },
+    {
+      "index": 23,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 678801,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1009714399,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 41
+      }
+    },
+    {
+      "index": 24,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1071001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1196615800,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 35
+      }
+    },
+    {
+      "index": 25,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 596300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1174229900,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 36
+      }
+    },
+    {
+      "index": 26,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1325499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1106055101,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 34
+      }
+    },
+    {
+      "index": 27,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 495400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1037918800,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 26
+      }
+    },
+    {
+      "index": 28,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 636700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1151764000,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 36
+      }
+    },
+    {
+      "index": 29,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 920300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1088742800,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 32
+      }
+    },
+    {
+      "index": 30,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 804001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1363952600,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 46
+      }
+    },
+    {
+      "index": 31,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 415500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1072515700,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 26
+      }
+    },
+    {
+      "index": 32,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 439500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1321301801,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 46
+      }
+    },
+    {
+      "index": 33,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 394500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1014799999,
+        "sent": 1,
+        "status": 200,
+        "ip": 295,
+        "op": 34
+      }
+    },
+    {
+      "index": 34,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 318200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 713752000,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 36
+      }
+    },
+    {
+      "index": 35,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1296000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1256450000,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 45
+      }
+    },
+    {
+      "index": 36,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 321300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1529556100,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 33
+      }
+    },
+    {
+      "index": 37,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 666000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 663277500,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 26
+      }
+    },
+    {
+      "index": 38,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 587600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1097039399,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 54
+      }
+    },
+    {
+      "index": 39,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 354201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1101329101,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 26
+      }
+    },
+    {
+      "index": 40,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 466500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1196540501,
+        "sent": 1,
+        "status": 200,
+        "ip": 309,
+        "op": 48
+      }
+    },
+    {
+      "index": 41,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 439600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1114673800,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 43
+      }
+    },
+    {
+      "index": 42,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 392000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1248084200,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 59
+      }
+    },
+    {
+      "index": 43,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 378100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 979387400,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 26
+      }
+    },
+    {
+      "index": 44,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 297600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1051822500,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 26
+      }
+    },
+    {
+      "index": 45,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 303399,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 882968501,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 30
+      }
+    },
+    {
+      "index": 46,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 362600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 826494501,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 26
+      }
+    },
+    {
+      "index": 47,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 539200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1131217801,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 44
+      }
+    },
+    {
+      "index": 48,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 684501,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1136849399,
+        "sent": 1,
+        "status": 200,
+        "ip": 306,
+        "op": 41
+      }
+    },
+    {
+      "index": 49,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 187300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 959823500,
+        "sent": 1,
+        "status": 200,
+        "ip": 290,
+        "op": 26
+      }
+    },
+    {
+      "index": 50,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 5164901,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 3045598900,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 42
+      }
+    },
+    {
+      "index": 51,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 2268400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1333775699,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 40
+      }
+    },
+    {
+      "index": 52,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1003000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1156228200,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 38
+      }
+    },
+    {
+      "index": 53,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 667000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1267039800,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 46
+      }
+    },
+    {
+      "index": 54,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1031800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1297666500,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 43
+      }
+    },
+    {
+      "index": 55,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1121299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 894205300,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 32
+      }
+    },
+    {
+      "index": 56,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 647200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1719168701,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 143
+      }
+    },
+    {
+      "index": 57,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 858800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1229001700,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 55
+      }
+    },
+    {
+      "index": 58,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 2178600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1043183000,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 40
+      }
+    },
+    {
+      "index": 59,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 871199,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1219300000,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 33
+      }
+    },
+    {
+      "index": 60,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 613399,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1201596900,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 49
+      }
+    },
+    {
+      "index": 61,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 631200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1171030699,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 45
+      }
+    },
+    {
+      "index": 62,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 529800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1173044801,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 36
+      }
+    },
+    {
+      "index": 63,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 889100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1139202300,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 39
+      }
+    },
+    {
+      "index": 64,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 683100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1055983200,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 36
+      }
+    },
+    {
+      "index": 65,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 657400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1347247999,
+        "sent": 1,
+        "status": 200,
+        "ip": 306,
+        "op": 40
+      }
+    },
+    {
+      "index": 66,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 635500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1351845099,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 32
+      }
+    },
+    {
+      "index": 67,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 2553799,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1380921600,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 59
+      }
+    },
+    {
+      "index": 68,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 889299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1289277400,
+        "sent": 1,
+        "status": 200,
+        "ip": 309,
+        "op": 46
+      }
+    },
+    {
+      "index": 69,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 1163901,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1101008900,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 33
+      }
+    },
+    {
+      "index": 70,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 621801,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1077237700,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 26
+      }
+    },
+    {
+      "index": 71,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 962800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1059783900,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 37
+      }
+    },
+    {
+      "index": 72,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 681300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 974204901,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 46
+      }
+    },
+    {
+      "index": 73,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 2231901,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1212544000,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 46
+      }
+    },
+    {
+      "index": 74,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 451399,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1268476800,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 26
+      }
+    },
+    {
+      "index": 75,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 972799,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1297003900,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 46
+      }
+    },
+    {
+      "index": 76,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 409599,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1067805000,
+        "sent": 1,
+        "status": 200,
+        "ip": 291,
+        "op": 26
+      }
+    },
+    {
+      "index": 77,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 518900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1263060300,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 39
+      }
+    },
+    {
+      "index": 78,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 2029299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1299013301,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 59
+      }
+    },
+    {
+      "index": 79,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 823499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1101181699,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 26
+      }
+    },
+    {
+      "index": 80,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 536100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1051359699,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 32
+      }
+    },
+    {
+      "index": 81,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 374001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1420116301,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 33
+      }
+    },
+    {
+      "index": 82,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 634301,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1152828700,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 35
+      }
+    },
+    {
+      "index": 83,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 335800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1149425000,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 35
+      }
+    },
+    {
+      "index": 84,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 1013800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1424136100,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 45
+      }
+    },
+    {
+      "index": 85,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 660901,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1181421999,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 43
+      }
+    },
+    {
+      "index": 86,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 327501,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 941313000,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 26
+      }
+    },
+    {
+      "index": 87,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 488101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1127634100,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 38
+      }
+    },
+    {
+      "index": 88,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 243700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1115735599,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 26
+      }
+    },
+    {
+      "index": 89,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 345100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1304002801,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 39
+      }
+    },
+    {
+      "index": 90,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 375400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1114548400,
+        "sent": 1,
+        "status": 200,
+        "ip": 309,
+        "op": 61
+      }
+    },
+    {
+      "index": 91,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 397101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1133451700,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 44
+      }
+    },
+    {
+      "index": 92,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 700600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1184520401,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 35
+      }
+    },
+    {
+      "index": 93,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 326600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1016572000,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 44
+      }
+    },
+    {
+      "index": 94,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 428200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1168553001,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 48
+      }
+    },
+    {
+      "index": 95,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 426699,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1311539900,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 61
+      }
+    },
+    {
+      "index": 96,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 237200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1143858800,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 36
+      }
+    },
+    {
+      "index": 97,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 227201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 856143101,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 36
+      }
+    },
+    {
+      "index": 98,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 528500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1125528099,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 43
+      }
+    },
+    {
+      "index": 99,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 496199,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1194529000,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 54
+      }
+    },
+    {
+      "index": 100,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 3006100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 3122827801,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 37
+      }
+    },
+    {
+      "index": 101,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1242300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1373662000,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 50
+      }
+    },
+    {
+      "index": 102,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 5363000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1290690401,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 54
+      }
+    },
+    {
+      "index": 103,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 650500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1352352501,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 26
+      }
+    },
+    {
+      "index": 104,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 738201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1304235100,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 36
+      }
+    },
+    {
+      "index": 105,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 3060401,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1455400400,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 49
+      }
+    },
+    {
+      "index": 106,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 542400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1028883300,
+        "sent": 1,
+        "status": 200,
+        "ip": 291,
+        "op": 26
+      }
+    },
+    {
+      "index": 107,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 676500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1203749699,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 39
+      }
+    },
+    {
+      "index": 108,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 758201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 939097100,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 45
+      }
+    },
+    {
+      "index": 109,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 918101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1132832399,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 41
+      }
+    },
+    {
+      "index": 110,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 750300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1207205300,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 36
+      }
+    },
+    {
+      "index": 111,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 511900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1439704600,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 46
+      }
+    },
+    {
+      "index": 112,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 405299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1119092100,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 42
+      }
+    },
+    {
+      "index": 113,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 838700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 684099900,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 40
+      }
+    },
+    {
+      "index": 114,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 503500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1285889300,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 46
+      }
+    },
+    {
+      "index": 115,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 380200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1162513201,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 26
+      }
+    },
+    {
+      "index": 116,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 534799,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1381402899,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 48
+      }
+    },
+    {
+      "index": 117,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 722400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1463465201,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 42
+      }
+    },
+    {
+      "index": 118,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 360601,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1187973900,
+        "sent": 1,
+        "status": 200,
+        "ip": 289,
+        "op": 26
+      }
+    },
+    {
+      "index": 119,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 536801,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 890320000,
+        "sent": 1,
+        "status": 200,
+        "ip": 290,
+        "op": 26
+      }
+    },
+    {
+      "index": 120,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 953000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 838895700,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 33
+      }
+    },
+    {
+      "index": 121,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 607100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 967786699,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 46
+      }
+    },
+    {
+      "index": 122,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 410000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 984078700,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 32
+      }
+    },
+    {
+      "index": 123,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 546800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1059537800,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 32
+      }
+    },
+    {
+      "index": 124,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 622499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1160466001,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 42
+      }
+    },
+    {
+      "index": 125,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 626301,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1222674201,
+        "sent": 1,
+        "status": 200,
+        "ip": 307,
+        "op": 46
+      }
+    },
+    {
+      "index": 126,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1053600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1439545499,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 49
+      }
+    },
+    {
+      "index": 127,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 501000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1283114801,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 46
+      }
+    },
+    {
+      "index": 128,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 477700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1056425200,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 26
+      }
+    },
+    {
+      "index": 129,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 447499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1110018600,
+        "sent": 1,
+        "status": 200,
+        "ip": 295,
+        "op": 33
+      }
+    },
+    {
+      "index": 130,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 970201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1138732300,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 42
+      }
+    },
+    {
+      "index": 131,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 604800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 987433300,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 33
+      }
+    },
+    {
+      "index": 132,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 383000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1134563000,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 42
+      }
+    },
+    {
+      "index": 133,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 684200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 930752201,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 45
+      }
+    },
+    {
+      "index": 134,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 644700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 993909300,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 26
+      }
+    },
+    {
+      "index": 135,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 464500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1088064800,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 32
+      }
+    },
+    {
+      "index": 136,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 451500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1367983101,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 50
+      }
+    },
+    {
+      "index": 137,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 836100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1155189600,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 48
+      }
+    },
+    {
+      "index": 138,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 652100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1532556400,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 45
+      }
+    },
+    {
+      "index": 139,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 644000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1040744900,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 32
+      }
+    },
+    {
+      "index": 140,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 459900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 660001001,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 38
+      }
+    },
+    {
+      "index": 141,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 529500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1276053600,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 31
+      }
+    },
+    {
+      "index": 142,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 413800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1276025501,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 48
+      }
+    },
+    {
+      "index": 143,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 286000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1177477300,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 46
+      }
+    },
+    {
+      "index": 144,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 261800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 843063500,
+        "sent": 1,
+        "status": 200,
+        "ip": 307,
+        "op": 41
+      }
+    },
+    {
+      "index": 145,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 283499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1069431999,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 33
+      }
+    },
+    {
+      "index": 146,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 826701,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1342863600,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 46
+      }
+    },
+    {
+      "index": 147,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1115200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1167102700,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 41
+      }
+    },
+    {
+      "index": 148,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 634601,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1304818899,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 40
+      }
+    },
+    {
+      "index": 149,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 284299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1034407301,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 37
+      }
+    },
+    {
+      "index": 150,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 14734001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 3667922799,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 44
+      }
+    },
+    {
+      "index": 151,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 4903000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 845471900,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 32
+      }
+    },
+    {
+      "index": 152,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1408400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1099704900,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 32
+      }
+    },
+    {
+      "index": 153,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 698699,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1466016601,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 32
+      }
+    },
+    {
+      "index": 154,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1363000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1495021099,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 42
+      }
+    },
+    {
+      "index": 155,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 821500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1317446401,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 31
+      }
+    },
+    {
+      "index": 156,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 814200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1095350700,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 26
+      }
+    },
+    {
+      "index": 157,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 744801,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1376076300,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 34
+      }
+    },
+    {
+      "index": 158,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 760300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1524415100,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 39
+      }
+    },
+    {
+      "index": 159,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1290101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1306232300,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 42
+      }
+    },
+    {
+      "index": 160,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 770900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 979106801,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 26
+      }
+    },
+    {
+      "index": 161,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 791100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1279404900,
+        "sent": 1,
+        "status": 200,
+        "ip": 290,
+        "op": 26
+      }
+    },
+    {
+      "index": 162,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 787001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1229394800,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 49
+      }
+    },
+    {
+      "index": 163,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 667000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 912093500,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 26
+      }
+    },
+    {
+      "index": 164,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 755599,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1112602599,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 40
+      }
+    },
+    {
+      "index": 165,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 486500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1051978300,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 30
+      }
+    },
+    {
+      "index": 166,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 585100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1081041200,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 42
+      }
+    },
+    {
+      "index": 167,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 525800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1162566500,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 39
+      }
+    },
+    {
+      "index": 168,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 686700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1105779200,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 34
+      }
+    },
+    {
+      "index": 169,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 673300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1184155200,
+        "sent": 1,
+        "status": 200,
+        "ip": 306,
+        "op": 39
+      }
+    },
+    {
+      "index": 170,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1422001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1133256501,
+        "sent": 1,
+        "status": 200,
+        "ip": 307,
+        "op": 46
+      }
+    },
+    {
+      "index": 171,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 770700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1130620800,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 39
+      }
+    },
+    {
+      "index": 172,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 612000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1040379900,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 41
+      }
+    },
+    {
+      "index": 173,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 721600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1117113100,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 36
+      }
+    },
+    {
+      "index": 174,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 608200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 748047300,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 39
+      }
+    },
+    {
+      "index": 175,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 441700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1027282099,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 26
+      }
+    },
+    {
+      "index": 176,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 861299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1011542301,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 41
+      }
+    },
+    {
+      "index": 177,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 845001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 891613800,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 26
+      }
+    },
+    {
+      "index": 178,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 484400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 934609400,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 26
+      }
+    },
+    {
+      "index": 179,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1047099,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 947062400,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 44
+      }
+    },
+    {
+      "index": 180,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 325800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1329920200,
+        "sent": 1,
+        "status": 200,
+        "ip": 291,
+        "op": 26
+      }
+    },
+    {
+      "index": 181,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 1362500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 714731200,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 42
+      }
+    },
+    {
+      "index": 182,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1265500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1159544800,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 44
+      }
+    },
+    {
+      "index": 183,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 376600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1446451300,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 26
+      }
+    },
+    {
+      "index": 184,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1384500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1192980501,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 39
+      }
+    },
+    {
+      "index": 185,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 803100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1247598100,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 42
+      }
+    },
+    {
+      "index": 186,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 988201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1235353999,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 42
+      }
+    },
+    {
+      "index": 187,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 496201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1144731500,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 39
+      }
+    },
+    {
+      "index": 188,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 306800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1106578500,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 42
+      }
+    },
+    {
+      "index": 189,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 569000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 934522199,
+        "sent": 1,
+        "status": 200,
+        "ip": 309,
+        "op": 46
+      }
+    },
+    {
+      "index": 190,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 422500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1180584600,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 39
+      }
+    },
+    {
+      "index": 191,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 317000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1787194300,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 43
+      }
+    },
+    {
+      "index": 192,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 292301,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1147541600,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 37
+      }
+    },
+    {
+      "index": 193,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 455000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1242916201,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 41
+      }
+    },
+    {
+      "index": 194,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 353201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1442748700,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 42
+      }
+    },
+    {
+      "index": 195,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 272400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1280301900,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 44
+      }
+    },
+    {
+      "index": 196,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 270001,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1096054700,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 41
+      }
+    },
+    {
+      "index": 197,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 267999,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1240895600,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 39
+      }
+    },
+    {
+      "index": 198,
+      "family": "travel-0",
+      "gold": "travel",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 517600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1186374201,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 42
+      }
+    },
+    {
+      "index": 199,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 352899,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 939598200,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 26
+      }
+    },
+    {
+      "index": 200,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 2286800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 3096425201,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 41
+      }
+    },
+    {
+      "index": 201,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 5480599,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1441566299,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 51
+      }
+    },
+    {
+      "index": 202,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1150800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1170820200,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 56
+      }
+    },
+    {
+      "index": 203,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 425901,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1371090000,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 26
+      }
+    },
+    {
+      "index": 204,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 582800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1251201601,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 26
+      }
+    },
+    {
+      "index": 205,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1151701,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 964253200,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 26
+      }
+    },
+    {
+      "index": 206,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 606500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1038075099,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 26
+      }
+    },
+    {
+      "index": 207,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 496400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1304158400,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 31
+      }
+    },
+    {
+      "index": 208,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1012101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1559389900,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 61
+      }
+    },
+    {
+      "index": 209,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 470301,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1151742200,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 36
+      }
+    },
+    {
+      "index": 210,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 481099,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1247627700,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 35
+      }
+    },
+    {
+      "index": 211,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 494301,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1307126801,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 40
+      }
+    },
+    {
+      "index": 212,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 454900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1165383400,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 41
+      }
+    },
+    {
+      "index": 213,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 578500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1043885801,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 43
+      }
+    },
+    {
+      "index": 214,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 370100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1129764201,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 36
+      }
+    },
+    {
+      "index": 215,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 457000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 725691000,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 26
+      }
+    },
+    {
+      "index": 216,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 643300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1083650101,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 39
+      }
+    },
+    {
+      "index": 217,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1030900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1516339401,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 26
+      }
+    },
+    {
+      "index": 218,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 329401,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1341813701,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 26
+      }
+    },
+    {
+      "index": 219,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1370300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "and",
+        "mode": "cloud",
+        "ns": 1168841400,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 37
+      }
+    },
+    {
+      "index": 220,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 739899,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1565082300,
+        "sent": 1,
+        "status": 200,
+        "ip": 309,
+        "op": 48
+      }
+    },
+    {
+      "index": 221,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 634800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1222371900,
+        "sent": 1,
+        "status": 200,
+        "ip": 306,
+        "op": 56
+      }
+    },
+    {
+      "index": 222,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 707600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 981067800,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 53
+      }
+    },
+    {
+      "index": 223,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 758200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1121247299,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 56
+      }
+    },
+    {
+      "index": 224,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 464899,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1151198800,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 26
+      }
+    },
+    {
+      "index": 225,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 3687900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1365855699,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 42
+      }
+    },
+    {
+      "index": 226,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 800400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1386086801,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 45
+      }
+    },
+    {
+      "index": 227,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 651299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1522709200,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 44
+      }
+    },
+    {
+      "index": 228,
+      "family": "other-3",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 516100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 602606199,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 26
+      }
+    },
+    {
+      "index": 229,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 479100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 853964299,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 26
+      }
+    },
+    {
+      "index": 230,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 270500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1032159899,
+        "sent": 1,
+        "status": 200,
+        "ip": 288,
+        "op": 26
+      }
+    },
+    {
+      "index": 231,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 825000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 991580399,
+        "sent": 1,
+        "status": 200,
+        "ip": 295,
+        "op": 26
+      }
+    },
+    {
+      "index": 232,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 954101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1066543399,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 38
+      }
+    },
+    {
+      "index": 233,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 637699,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "containment",
+        "mode": "cloud",
+        "ns": 1230712200,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 46
+      }
+    },
+    {
+      "index": 234,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 414700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1203806599,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 32
+      }
+    },
+    {
+      "index": 235,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 421801,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1302787999,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 52
+      }
+    },
+    {
+      "index": 236,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 241800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1034566500,
+        "sent": 1,
+        "status": 200,
+        "ip": 295,
+        "op": 26
+      }
+    },
+    {
+      "index": 237,
+      "family": "or-0",
+      "gold": "or",
+      "a": {
+        "pick": "or",
+        "mode": "rule",
+        "ns": 1244000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 1186847800,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 40
+      }
+    },
+    {
+      "index": 238,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 608100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 726304801,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 32
+      }
+    },
+    {
+      "index": 239,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 499900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1343636601,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 46
+      }
+    },
+    {
+      "index": 240,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 495000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1611748299,
+        "sent": 1,
+        "status": 200,
+        "ip": 306,
+        "op": 57
+      }
+    },
+    {
+      "index": 241,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 655400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 1146315600,
+        "sent": 1,
+        "status": 200,
+        "ip": 306,
+        "op": 46
+      }
+    },
+    {
+      "index": 242,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 846100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1256448500,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 41
+      }
+    },
+    {
+      "index": 243,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 706100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1200700401,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 43
+      }
+    },
+    {
+      "index": 244,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 213000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1152892001,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 26
+      }
+    },
+    {
+      "index": 245,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 734400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "boundary",
+        "mode": "cloud",
+        "ns": 905490201,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 46
+      }
+    },
+    {
+      "index": 246,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 370400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "or",
+        "mode": "cloud",
+        "ns": 714952601,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 42
+      }
+    },
+    {
+      "index": 247,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 408100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1271918900,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 51
+      }
+    },
+    {
+      "index": 248,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 234700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 828493600,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 32
+      }
+    },
+    {
+      "index": 249,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 397200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "travel",
+        "mode": "cloud",
+        "ns": 1382136400,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 43
+      }
+    },
+    {
+      "index": 250,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 2156201,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 3512112201,
+        "sent": 1,
+        "status": 200,
+        "ip": 310,
+        "op": 168
+      }
+    },
+    {
+      "index": 251,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 2970700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1434302001,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 143
+      }
+    },
+    {
+      "index": 252,
+      "family": "and-2",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 4162599,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1778379300,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 143
+      }
+    },
+    {
+      "index": 253,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 553300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 2214688800,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 143
+      }
+    },
+    {
+      "index": 254,
+      "family": "boundary-0",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1292900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1751393100,
+        "sent": 1,
+        "status": 200,
+        "ip": 309,
+        "op": 143
+      }
+    },
+    {
+      "index": 255,
+      "family": "and-3",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1055200,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1395544600,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 143
+      }
+    },
+    {
+      "index": 256,
+      "family": "containment-3",
+      "gold": "containment",
+      "a": {
+        "pick": "containment",
+        "mode": "rule",
+        "ns": 874899,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1621271900,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 143
+      }
+    },
+    {
+      "index": 257,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 839000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1850224900,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 143
+      }
+    },
+    {
+      "index": 258,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 1219300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1960783201,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 143
+      }
+    },
+    {
+      "index": 259,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 759300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1639657100,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 143
+      }
+    },
+    {
+      "index": 260,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 349501,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1840244799,
+        "sent": 1,
+        "status": 200,
+        "ip": 291,
+        "op": 143
+      }
+    },
+    {
+      "index": 261,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 493701,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1733774301,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 143
+      }
+    },
+    {
+      "index": 262,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 718400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 2083032399,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 263,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 606800,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1866189800,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 143
+      }
+    },
+    {
+      "index": 264,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 581600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1534795801,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 265,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 580000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1471773700,
+        "sent": 1,
+        "status": 200,
+        "ip": 299,
+        "op": 143
+      }
+    },
+    {
+      "index": 266,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 567101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1555997801,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 267,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 580600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1626983800,
+        "sent": 1,
+        "status": 200,
+        "ip": 305,
+        "op": 143
+      }
+    },
+    {
+      "index": 268,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 729900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1698684200,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 117
+      }
+    },
+    {
+      "index": 269,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1249499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1692577900,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 143
+      }
+    },
+    {
+      "index": 270,
+      "family": "boundary-3",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 697300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1700046300,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 143
+      }
+    },
+    {
+      "index": 271,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 755499,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1397634600,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 143
+      }
+    },
+    {
+      "index": 272,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 558100,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1742256300,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 143
+      }
+    },
+    {
+      "index": 273,
+      "family": "or-4",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1055501,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1748450700,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 143
+      }
+    },
+    {
+      "index": 274,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 1122099,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1713729200,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 275,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 529400,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1909627599,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 168
+      }
+    },
+    {
+      "index": 276,
+      "family": "other-4",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 434700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1894514700,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 143
+      }
+    },
+    {
+      "index": 277,
+      "family": "travel-1",
+      "gold": "travel",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 671299,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1695401700,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 278,
+      "family": "or-1",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 581500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1738959900,
+        "sent": 1,
+        "status": 200,
+        "ip": 294,
+        "op": 143
+      }
+    },
+    {
+      "index": 279,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 851300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1744214900,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 143
+      }
+    },
+    {
+      "index": 280,
+      "family": "containment-2",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 388700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1785567200,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 281,
+      "family": "other-1",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 578999,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1910856101,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 143
+      }
+    },
+    {
+      "index": 282,
+      "family": "or-2",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 717600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1760341299,
+        "sent": 1,
+        "status": 200,
+        "ip": 298,
+        "op": 143
+      }
+    },
+    {
+      "index": 283,
+      "family": "or-3",
+      "gold": "or",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 239500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1684150001,
+        "sent": 1,
+        "status": 200,
+        "ip": 293,
+        "op": 143
+      }
+    },
+    {
+      "index": 284,
+      "family": "other-0",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 294701,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1705075300,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 143
+      }
+    },
+    {
+      "index": 285,
+      "family": "containment-1",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 547899,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1695384399,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 118
+      }
+    },
+    {
+      "index": 286,
+      "family": "travel-3",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 414600,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1729358100,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 287,
+      "family": "containment-4",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 423501,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1596092600,
+        "sent": 1,
+        "status": 200,
+        "ip": 308,
+        "op": 143
+      }
+    },
+    {
+      "index": 288,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 345801,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1798534101,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 168
+      }
+    },
+    {
+      "index": 289,
+      "family": "boundary-1",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 365500,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1773997101,
+        "sent": 1,
+        "status": 200,
+        "ip": 301,
+        "op": 143
+      }
+    },
+    {
+      "index": 290,
+      "family": "and-0",
+      "gold": "and",
+      "a": {
+        "pick": "and",
+        "mode": "rule",
+        "ns": 1093999,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1934979799,
+        "sent": 1,
+        "status": 200,
+        "ip": 296,
+        "op": 143
+      }
+    },
+    {
+      "index": 291,
+      "family": "and-4",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1252900,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1785446000,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 143
+      }
+    },
+    {
+      "index": 292,
+      "family": "other-2",
+      "gold": "other",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1036101,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1793697800,
+        "sent": 1,
+        "status": 200,
+        "ip": 292,
+        "op": 143
+      }
+    },
+    {
+      "index": 293,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 492000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1968391400,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 143
+      }
+    },
+    {
+      "index": 294,
+      "family": "boundary-4",
+      "gold": "boundary",
+      "a": {
+        "pick": "boundary",
+        "mode": "rule",
+        "ns": 336799,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1618023600,
+        "sent": 1,
+        "status": 200,
+        "ip": 304,
+        "op": 143
+      }
+    },
+    {
+      "index": 295,
+      "family": "travel-2",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 274000,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1675735699,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 143
+      }
+    },
+    {
+      "index": 296,
+      "family": "travel-4",
+      "gold": "travel",
+      "a": {
+        "pick": "travel",
+        "mode": "rule",
+        "ns": 284099,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1814073900,
+        "sent": 1,
+        "status": 200,
+        "ip": 302,
+        "op": 117
+      }
+    },
+    {
+      "index": 297,
+      "family": "containment-0",
+      "gold": "containment",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 196099,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1391354100,
+        "sent": 1,
+        "status": 200,
+        "ip": 297,
+        "op": 143
+      }
+    },
+    {
+      "index": 298,
+      "family": "and-1",
+      "gold": "and",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 274300,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1684207400,
+        "sent": 1,
+        "status": 200,
+        "ip": 300,
+        "op": 143
+      }
+    },
+    {
+      "index": 299,
+      "family": "boundary-2",
+      "gold": "boundary",
+      "a": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 276700,
+        "sent": 0,
+        "status": 0,
+        "ip": 0,
+        "op": 0
+      },
+      "b": {
+        "pick": "other",
+        "mode": "manual",
+        "ns": 1803540301,
+        "sent": 1,
+        "status": 200,
+        "ip": 303,
+        "op": 143
+      }
+    }
+  ]
+}
