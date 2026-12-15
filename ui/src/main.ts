@@ -97,5 +97,6 @@ for (const component of [
 import './experience.css'
 import './shore.css'
 import './access.css'
+import './theme.css'
 document.documentElement.classList.toggle('no-guide',localStorage.getItem('zx-guide')==='off')
 app.mount('#app')

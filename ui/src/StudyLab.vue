@@ -349,7 +349,7 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
 .lab button{font:inherit;font-size:14px;line-height:1.55;padding:9px 12px;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:12px;min-height:42px;text-align:left}
 .lab button:enabled:hover,.lab button[aria-pressed=true]{border-color:var(--el-color-primary);color:var(--el-color-primary)}
 .lab button[aria-pressed=true]{background:var(--soft);box-shadow:inset 0 0 0 1px var(--el-color-primary)}
-.lab .primary,.lab .primary:enabled:hover{width:100%;justify-content:center;background:#11676c;color:#fff;min-height:47px}
+.lab .primary,.lab .primary:enabled:hover{width:100%;justify-content:center;background:var(--action);color:#fff;min-height:47px}
 .lab .link{border:none;background:transparent;color:var(--el-color-primary)}
 .lab button:disabled{opacity:.55;cursor:default}
 .lab nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:4px 0 18px}
@@ -367,7 +367,7 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
 .lab .score strong{font-size:19px;color:var(--el-color-primary)}
 .board p{display:inline-block;text-align:left;background:var(--surface);border-radius:0 12px 12px;padding:9px 12px;margin:4px 0 10px}
 .board .mine{text-align:right}
-.board .mine p{background:#11676c;color:white;border-radius:12px 0 12px 12px}
+.board .mine p{background:var(--action);color:white;border-radius:12px 0 12px 12px}
 .lab aside h3{margin:0}
 .record{margin:10px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
 .record .row,.appeal .row{flex-wrap:wrap;gap:6px;margin:5px 0}

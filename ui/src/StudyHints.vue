@@ -141,12 +141,12 @@ button:disabled{opacity:.55;cursor:default}
 .line,label{display:flex;align-items:center;gap:8px}
 .line{flex-wrap:wrap;justify-content:space-between}
 label{font-size:14px;margin:12px 0;min-height:40px}
-input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:#11676c}
+input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--action)}
 small{display:block;margin:8px 0;color:var(--muted)}
 .tile{background:var(--soft);padding:12px;border-radius:12px;margin:10px 0}
 p{white-space:pre-line;margin:8px 0}
 .primary,.choice{width:100%}
-.primary{background:#11676c;color:white;text-align:center}
+.primary{background:var(--action);color:white;text-align:center}
 .choice{margin:4px 0;color:var(--ink)}
 .choice[aria-pressed=true]{border-color:var(--el-color-primary);background:var(--soft);color:var(--el-color-primary)}
 </style>

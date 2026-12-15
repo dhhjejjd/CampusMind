@@ -320,7 +320,7 @@ function expires(seconds:number){
 .choices button{align-items:flex-start;text-align:left;flex-direction:column;gap:2px;min-height:62px}
 .choices button:last-child{grid-column:1/-1;flex-direction:row;align-items:center;min-height:42px;justify-content:flex-start;gap:12px}
 .choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--el-color-primary);background:var(--soft)}
-.desk .primary,.desk .primary:enabled:hover{color:white;background:#11676c;border-color:#11676c}
+.desk .primary,.desk .primary:enabled:hover{color:white;background:var(--action);border-color:var(--action)}
 .desk .option{display:flex;width:100%;justify-content:flex-start;margin:7px 0;gap:10px;min-height:46px}
 .option>:last-child,.editor small,.row h3+button{margin-left:auto}
 .consent .row{margin-top:6px}
@@ -332,7 +332,7 @@ function expires(seconds:number){
 .variant button:disabled{opacity:1}
 .desk aside,.desk article{padding:14px;border-radius:14px;background:var(--soft);margin:12px 0}
 .axis{display:flex;text-align:center;align-items:center;gap:4px;margin:4px 0 12px;font-size:13px}
-.axis span{flex:1;color:white;background:#11676c;border-radius:8px 0 0 8px;padding:6px 2px}
+.axis span{flex:1;color:white;background:var(--action);border-radius:8px 0 0 8px;padding:6px 2px}
 .axis span:last-child{border-radius:0 8px 8px 0;background:#4256a1}
 .desk footer{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .desk footer small{display:block;margin-top:8px}

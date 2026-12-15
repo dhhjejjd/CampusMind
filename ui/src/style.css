@@ -1,26 +1,6 @@
 * {
   box-sizing: border-box;
 }
-html {
-  --el-color-primary: #116f77;
-  --bg: #f4f6f7;
-  --surface: #fff;
-  --ink: #152e3b;
-  --muted: #58717c;
-  --line: #d9e2e5;
-  --soft: #edf4f4;
-  color-scheme: light;
-}
-html.dark {
-  --el-color-primary: #5bbab9;
-  --bg: #11212a;
-  --surface: #192e38;
-  --ink: #e1edef;
-  --muted: #9aafb8;
-  --line: #36505c;
-  --soft: #203e48;
-  color-scheme: dark;
-}
 body {
   margin: 0;
   background: var(--bg);
@@ -45,7 +25,7 @@ button {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid #46afbe;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 a {
@@ -939,12 +919,8 @@ blockquote {
   color: white;
 }
 
-html:root {
-  --el-color-primary: #126c78;
-}
-.dark:root {
-  --el-color-primary: #66c1bd;
-}
+
+
 .attendance-dialog {
   border: 1px solid var(--line);
   border-radius: 16px;

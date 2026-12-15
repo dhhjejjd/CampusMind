@@ -1,5 +1,3 @@
-html:root{--bg:#f4f5fa;--ink:#1c243e;--line:#dde1ee;--muted:#596581;--soft:#edf0ff;--el-color-primary:#4855bf;--el-color-primary-light-3:#6672d3;--el-color-primary-light-9:var(--soft);--el-color-primary-dark-2:#353f9a}
-html.dark:root{--bg:#101423;--ink:#eef1ff;--line:#36415b;--surface:#1a2034;--muted:#b5bed7;--soft:#283454;--el-color-primary:#a9b9ff}
 .rail nav .el-icon svg{fill:none;stroke-width:1.8}
 .rail nav button.selected{background:#4955bb;color:white;box-shadow:0 4px 12px #303d9d24}
 .rail nav button{transition:background .16s;border-radius:10px}
@@ -8,7 +6,7 @@ html.dark:root{--bg:#101423;--ink:#eef1ff;--line:#36415b;--surface:#1a2034;--mut
 .event-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .event-links .el-button{margin:0;gap:5px}
 .event-links svg{margin-right:5px}
-.el-button:focus-visible,.rail button:focus-visible{outline:3px solid var(--el-color-primary);outline-offset:2px}
+.el-button:focus-visible,.rail button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
 .identity-option{font-size:14px;color:var(--muted);line-height:1.65}
 .identity-option summary{cursor:pointer}

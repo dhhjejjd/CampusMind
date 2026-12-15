@@ -1,0 +1,35 @@
+/* Global semantic tokens. Component-specific layout stays with the component. */
+html:root{
+ --bg:#f6f8fc;--surface:#fff;--ink:#202b45;--muted:#52617d;--line:#dce3ef;--soft:#eaf0ff;
+ --action:#315bd6;--sea:var(--action);--sun:#ef9668;--focus:#315bd6;
+ --el-color-primary:var(--action);--el-color-primary-dark-2:#2445ad;--el-color-primary-light-3:#5275e0;
+ --el-color-primary-light-9:var(--soft);--el-border-radius-base:9px;
+ --radius-input:9px;--radius-panel:16px;--radius-small:8px;
+ --elevation:0 3px 16px #172c5709;
+ color-scheme:light
+}
+html.dark:root{
+ --bg:#101726;--surface:#1a2437;--ink:#eff3fc;--muted:#b9c8e0;--line:#354663;--soft:#233555;
+ --focus:#afcaff;--el-color-primary:#a7c2ff;--el-color-primary-dark-2:#c5d7ff;--el-color-primary-light-3:#8bb1ff;
+ color-scheme:dark
+}
+body :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.shell .panel{border-radius:var(--radius-panel);box-shadow:var(--elevation)}
+.shell .business :is(button,select,input:not([type=checkbox],[type=radio],[type=range]),textarea),
+.shell .content .el-button:not(.is-circle,.is-link){border-radius:var(--radius-input);min-height:44px}
+.business .security-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.business .security-controls strong{flex-basis:100%}
+.business .security-controls dialog{width:min(460px,94vw);background:var(--surface);color:var(--ink)}
+.password-change{display:grid;gap:14px}
+.password-change strong{color:var(--el-color-danger)}
+.password-change label:not(:has(input[type=checkbox])){display:grid;gap:6px}
+.password-change input:not([type=checkbox]){width:100%}
+.authform .switcher button,.authform .switcher button.active{border:0}
+.authform .switcher button.active{color:var(--el-color-primary)}
+.authform button.is-link{color:var(--el-color-primary)}
+@media(prefers-contrast:more){html:root{--muted:var(--ink);--line:currentColor}}
+
+html.dark .el-button--primary:not(.is-link,.is-text,.is-plain){
+ --el-button-text-color:#fff;--el-button-bg-color:var(--action);--el-button-border-color:var(--action);
+ --el-button-hover-bg-color:#214bb8;--el-button-hover-border-color:#214bb8;--el-button-hover-text-color:white
+}

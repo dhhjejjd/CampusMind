@@ -160,7 +160,7 @@ async function preview(){
 .mix .controls{margin:12px 0}
 .mix .controls select{flex:1 1 175px;min-width:0}
 .mix .controls select,.mix .controls button{min-height:42px;font-size:14px;margin:0}
-.mix button.run{background:#11676c;border:1px solid #11676c;color:white;justify-content:center}
+.mix button.run{background:var(--action);border:1px solid var(--action);color:white;justify-content:center}
 .heading{justify-content:space-between;font-size:14px;margin:16px 0 10px}
 .heading strong{background:#ffedc0;color:#774709;border-radius:8px;padding:4px 9px}
 .comparison{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}

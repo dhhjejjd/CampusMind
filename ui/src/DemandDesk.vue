@@ -232,7 +232,7 @@ async function run(action:Action='read'){
 .demand button{font-size:14px;text-align:left}
 .demand button:enabled:hover{border-color:var(--el-color-primary)}
 .demand button:disabled{opacity:.55;cursor:default}
-.demand .primary{background:#11676c;color:#fff;justify-content:center;width:100%}
+.demand .primary{background:var(--action);color:#fff;justify-content:center;width:100%}
 .demand .link{color:var(--el-color-primary);border:none;background:none;padding:6px 0}
 .demand small{display:block;font-size:13px;color:var(--muted)}
 .demand b,.demand svg{color:var(--el-color-primary);flex:none}

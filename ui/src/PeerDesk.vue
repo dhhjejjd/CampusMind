@@ -287,7 +287,7 @@ async function update(command?:Command,key?:string){
 .peer button{font-size:14px;justify-content:center}
 .peer button:enabled:hover{border-color:var(--el-color-primary)}
 .peer button:disabled{opacity:.55;cursor:default}
-.peer .primary{background:#11676c;color:#fff}
+.peer .primary{background:var(--action);color:#fff}
 .peer .link{border:none;padding:4px 0;color:var(--el-color-primary);background:none}
 .peer p{margin:8px 0 12px}
 .peer small,.peer footer{font-size:13px;color:var(--muted)}
