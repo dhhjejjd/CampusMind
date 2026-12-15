@@ -30,7 +30,7 @@
 |时间可行掩码不能替代线上授权|[授权与可行时间分别计数](FIX202-budget.md)|src/main/java/campus/WishMix.java|lab/mix196.py|
 |同秒反复投稿可能使有效授权排到历史记录后面|[保留学生撤回入口](FIX203-hint.md)|src/main/java/campus/StudyReview.java|lab/study203.py|
 |预试人数不足以说明学习收益|[预试与对照分开](FIX204-pretest.md)|lab/pilot204.py|lab/test_pilot204.py|
-|列表非空时新推荐被解释成单场余位查询|[列表追问与新推荐分开](FIX205-voice.md)|ui/src/Chat.vue|lab/voice_live183.cjs|
+|列表非空时新推荐被解释成单场余位查询|[列表追问与新推荐分开](FIX205-voice.md)|ui/src/Chat.vue|lab/voice_live183.py|
 
 ## 合并前
 
