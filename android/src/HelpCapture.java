@@ -29,6 +29,7 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
  private Runnable resumeAction;
  private HelpCropCamera camera;
  private AlertDialog prompt;
+ private HelpOcr recognition;
  private CancellationSignal loading;
 
  HelpCapture(Main host,LinearLayout container,EditText text,TextView status){
@@ -40,17 +41,19 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
   button(row,"拍照",this::camera);
   button(row,"选图",()->launch(PICK));
   button(row,"语音",this::speak);
-  hint(container,"图片仅作本机参考，不识字、不上传。请对照图片手动改写问题。");
+  hint(container,"图片留在本机。可手动转述，也可提取简体中文和英文印刷文字。");
   editor=new LinearLayout(host);editor.setOrientation(LinearLayout.VERTICAL);
   editor.setVisibility(View.GONE);container.addView(editor);
   picture=new Picture();
   editor.addView(picture,new LinearLayout.LayoutParams(-1,dp(234)));
-  hint(editor,"在图内拖出方框，再选裁切或遮挡。修改不可撤销，离开或转入后台清除图片。");
+  hint(editor,"拖出方框可只识别框内文字，未框选则识别整图。请先遮挡隐私。裁切与遮挡不可撤销，离开或转入后台会清除图片。");
   LinearLayout actions=new LinearLayout(host);editor.addView(actions);
   button(actions,"裁切",()->picture.edit(0));
   button(actions,"遮挡",()->picture.edit(1));
   button(actions,"转向",()->picture.edit(2));
   button(actions,"移除",()->{clearImage();say("已移除参考图。");});
+  LinearLayout local=new LinearLayout(host);editor.addView(local);
+  button(local,"在本机提取文字",this::recognize);
   host.getApplication().registerActivityLifecycleCallbacks(this);
  }
  private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
@@ -63,7 +66,7 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
   b.setTextColor(0xff513ca1);b.setPadding(0,0,0,0);b.setMinHeight(dp(48));
   b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeaf9));
   b.setOnClickListener(v->{
-   if(!valid()||!active||waiting!=0||camera!=null||!text.isEnabled())return;
+   if(!valid()||!active||waiting!=0||camera!=null||prompt!=null||!text.isEnabled())return;
    if(loading!=null){say("正在读取图片，请稍等。");return;}
    click.run();
   });
@@ -78,6 +81,64 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
  private void whenActive(Runnable action){
   if(!valid())return;
   if(active)action.run();else resumeAction=action;
+ }
+
+ private void stopOcr(){
+  if(recognition==null)return;
+  HelpOcr job=recognition;recognition=null;
+  job.cancel();
+  say("已停止提取，原草稿未改动。");
+ }
+ private void recognize(){
+  final Bitmap image=picture.image;
+  final int[] region=picture.selection;
+  if(image==null||recognition!=null)return;
+  final HelpOcr job=recognition=new HelpOcr();
+  final AlertDialog progress=prompt=new AlertDialog.Builder(host)
+   .setTitle(region==null?"正在本机识别整图":"正在本机识别框内文字")
+   .setMessage("图片不会上传。首次使用需准备本机模型。")
+   .setNegativeButton("取消",(d,w)->stopOcr()).create();
+  progress.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  progress.setOnCancelListener(d->stopOcr());
+  progress.setOnDismissListener(d->{if(prompt==progress)prompt=null;});
+  progress.show();
+  io.execute(()->{
+   String words=job.read(host.getApplicationContext(),image,region);
+   host.runOnUiThread(()->{
+    if(job!=recognition)return;
+    recognition=null;
+    progress.dismiss();
+    if(!valid()||!active||picture.image!=image)return;
+    if(words.isEmpty()){
+     say("没有提取到文字。请框选清晰的印刷文字、调整方向，或对照图片手动输入。");
+     return;
+    }
+    review(words);
+   });
+  });
+ }
+ private void review(String words){
+  EditText result=new EditText(host);
+  result.setMinLines(2);result.setMaxLines(6);
+  result.setSaveEnabled(false);
+  result.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+  result.setImeOptions(result.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+  result.setText(words);
+  int room=Math.max(0,500-text.length()-(text.length()==0?0:1));
+  AlertDialog dialog=prompt=new AlertDialog.Builder(host).setTitle("核对提取的文字")
+   .setMessage("请改正错字并删去个人信息。可追加 "+room+" 字，插入后不会自动发送。")
+   .setView(result).setNegativeButton("放弃",null).setPositiveButton("插入草稿",null).create();
+  dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  dialog.setOnDismissListener(d->{result.setText("");if(prompt==dialog)prompt=null;});
+  dialog.show();
+  dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   if(!active||!valid()||prompt!=dialog||!text.isEnabled())return;
+   String next=HelpOcrText.append(text.getText().toString(),result.getText().toString());
+   if(next==null){result.setError("请输入文字，并确保合并后不超过 500 字。");return;}
+   text.setText(next);text.setSelection(text.length());
+   dialog.dismiss();
+   say("已插入草稿。请再次核对文字，再决定是否分析。");
+  });
  }
 
  private void speak(){
@@ -189,6 +250,7 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
   say("已打开本机参考图，请框选需要的部分。");
  }
  private void clearImage(){
+  stopOcr();
   if(loading!=null){loading.cancel();loading=null;}
   picture.set(null);editor.setVisibility(View.GONE);
  }
@@ -281,7 +343,7 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
  }
  @Override public void onActivityPaused(Activity a){
   if(a!=host||closed)return;
-  active=false;stopCamera();
+  active=false;stopCamera();stopOcr();
   if(prompt!=null)prompt.dismiss();
   if(loading!=null)clearImage();
  }

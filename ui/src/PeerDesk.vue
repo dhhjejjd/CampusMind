@@ -11,12 +11,12 @@ import { shanghai } from './places'
 
 type Topic=keyof typeof topics
 type Skill={id:string;topic:Topic;state:'pending'|'approved'|'revoked';student?:string}
-type Slot={id:string;topic:Topic;starts:number;capacity:number;available:number;mine:boolean}
+type Slot={rid?:string;id:string;topic:Topic;starts:number;capacity:number;available:number;mine:boolean}
 type Booking={id:string;slot:string;topic:Topic;starts:number;expires:number;mentor:boolean;state:keyof typeof labels}
 type Snapshot={now:number;skills:Skill[];slots:Slot[];bookings:Booking[]}
 type Pane='slots'|'bookings'|'mentor'
 type Action='apply'|'approve'|'revoke'|'offer'|'close'|'hold'|'accept'|'decline'|'cancel'
-type Command={action:Action;id:string;topic?:Topic;slot?:string;starts?:number;capacity?:number}
+type Command={action:Action;id:string;topic?:Topic;slot?:string;rid?:string;starts?:number;capacity?:number}
 const labels={held:'待确认',accepted:'已确认',declined:'已拒绝',cancelled:'已取消',expired:'已过期',ended:'已结束'}
 const skillLabels={pending:'待校方审核',approved:'已核准',revoked:'已撤销'}
 const tabs={slots:'可约时段',bookings:'我的预约',mentor:'我来讲解'}
@@ -129,6 +129,14 @@ async function update(command?:Command,key?:string){
     const r=await fetch('/peer-study.jsp',options)
     if(!r.ok)throw r.status
     const snapshot:Snapshot=await r.json()
+    if(!admin.value&&snapshot.slots.some(x=>!x.mine)){
+      const demand=await fetch('/study-help.jsp',options)
+      if(!demand.ok)throw demand.status
+      const requests:{id:string;channel:string;topic:Topic;expires:number}[]=(await demand.json()).items
+      for(const slot of snapshot.slots)if(!slot.mine){
+        slot.rid=requests.find(d=>d.channel==='peer'&&d.topic===slot.topic&&d.expires>slot.starts)?.id
+      }
+    }
     if(controller!==task)return
     checkedAt=performance.now()
     data.value=snapshot
@@ -197,7 +205,7 @@ async function update(command?:Command,key?:string){
             <article v-for="x in matches" :key="x.id" data-testid="peer-slot">
               <div class="row"><strong>{{topics[x.topic][0]}}</strong><b>余 {{x.available}} / {{x.capacity}} 席</b></div>
               <p>{{span(x.starts)}}</p>
-              <button class="primary" data-testid="peer-hold" :disabled="busy||x.available<1||alreadyBooked(x)" @click="create({action:'hold',slot:x.id})">
+              <button class="primary" data-testid="peer-hold" :disabled="busy||!x.rid||x.available<1||alreadyBooked(x)" @click="create({action:'hold',slot:x.id,rid:x.rid})">
                 {{alreadyBooked(x)?'该疑点已有预约':x.available?'暂留一席':'已满'}}
               </button>
             </article>

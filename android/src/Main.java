@@ -21,6 +21,8 @@ public class Main extends Activity {
  private EntryPass passPage;
  private RoundPage rounds;
  private PeerPage peers;
+ private int awaitingPeer;
+ private Button peerReminder;
  private HelpPage help;
  private boolean inLibrary;
  private PlanPage plan;
@@ -50,14 +52,28 @@ public class Main extends Activity {
   final LinearLayout target=col;
   final Api current=api;
   final PlanApi plans=new PlanApi(current,me.optString("user"));
+  final PeerApi appointments=new PeerApi(current,me.optString("user"));
   syncStatus.setText("正在核对网页计划与票夹…");
   io.execute(()->{
    if(revision!=readSerial)return;
    Today result=null;
    boolean sessionChanged=false;
-   try {result=new Today(plans.read());}
+   int holds=0;
+   if(revision==readSerial)try{
+    PeerApi.Snapshot peer=appointments.appointments();
+    for(PeerApi.Booking b:peer.bookings.values())
+     if(!b.mentor&&"held".equals(b.state)&&b.expires>peer.now)holds++;
+   }catch(SecurityException denied){sessionChanged=true;}
+    catch(Exception unavailable){holds=-1;}
+   final int reminders=holds;
+   if(!sessionChanged)runOnUiThread(()->{
+    if(isDestroyed()||isFinishing()||current!=api||target!=col||revision!=readSerial||!foreground)return;
+    awaitingPeer=reminders;
+    showReminder();
+   });
+   if(!sessionChanged&&revision==readSerial)try {result=new Today(plans.read());}
    catch(SecurityException denied){sessionChanged=true;}
-   catch(Exception offline){/* Show last good observation, never replay a write. */}
+   catch(Exception offline){/* Keep appointment status independent of itinerary availability. */}
    final Today update=result;
    final boolean denied=sessionChanged;
    runOnUiThread(()->{
@@ -72,7 +88,7 @@ public class Main extends Activity {
      return;
     }
     boolean changed=today!=null&&today.snapshot.revision!=update.snapshot.revision;
-    today=update;state=update.snapshot.state;syncError="";
+    awaitingPeer=reminders;today=update;state=update.snapshot.state;syncError="";
     notice.plan(update);
     int y=((ScrollView)root.getChildAt(0)).getScrollY();
     home(false);
@@ -152,6 +168,11 @@ public class Main extends Activity {
     else show(item);
    };
   });
+ }
+ private void showReminder(){
+  if(peerReminder==null)return;
+  peerReminder.setVisibility(awaitingPeer==0?View.GONE:View.VISIBLE);
+  peerReminder.setText(awaitingPeer>0?"上次同步 · "+awaitingPeer+" 条预约待核对":"预约暂未同步，点此核对");
  }
  private void openPeers(){
   if(!foreground||!isStudent()||peers!=null)return;
@@ -301,7 +322,7 @@ public class Main extends Activity {
   });
  }
  private void login(boolean registration){
-  today=null;syncError="";
+  awaitingPeer=0;today=null;syncError="";
   leavePass();if(plan!=null)plan.close();plan=null;notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
   page(registration?"创建校园账号":"你好，欢迎回来");
   text("连接你信任的校园服务。仅在本次使用中保留登录状态。",15,GRAY);
@@ -374,8 +395,10 @@ public class Main extends Activity {
   }
   if(tab==2){chat();return;}
   if(isStudent()&&tab==0){
-   nextCard();
+   peerReminder=button("核对预约",this::openPeers);
+   showReminder();
    button("学习求助与进展",this::openHelp);
+   nextCard();
    Button library=button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
    library.setTextColor(BRAND);library.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
    if(foreground)ticker.postDelayed(reread,update?0L:60000L);

@@ -191,12 +191,15 @@ final class PeerStudy {
         }
     }
     private static void hold(Connection c,HttpServletRequest r,String uid,String id,long at)throws Exception{
-        fields(r,"action","id","slot");
+        boolean bound=r.getParameterMap().containsKey("rid");
+        if(bound)fields(r,"action","id","slot","rid");else fields(r,"action","id","slot");
+        String rid=bound?uuid(r,"rid"):null;
         String slot=uuid(r,"slot");
-        var prior=rows(c,"SELECT learner,slot,state,expires FROM peer_booking WHERE id=?",id);
+        var prior=rows(c,"SELECT learner,slot,state,expires,demand FROM peer_booking WHERE id=?",id);
         if(!prior.isEmpty()){
             var p=prior.get(0);
             allow(uid.equals(p.get("learner")));
+            check(!bound||rid.equals(p.get("demand")),"原求助已变化，请重新选择");
             check(slot.equals(p.get("slot"))&&("accepted".equals(p.get("state"))||("held".equals(p.get("state"))&&number(p,"expires")>at)),"原预约已变化");
             return;
         }
@@ -208,6 +211,7 @@ final class PeerStudy {
         var d=rows(c,"SELECT id FROM study_request WHERE student=? AND active_key IS NOT NULL AND channel='peer' AND topic=? AND expires>?",uid,s.get("topic"),starts);
         allow(!d.isEmpty());
         Object demand=d.get(0).get("id");
+        check(!bound||rid.equals(demand),"原求助已变化，请重新选择");
         check(rows(c,"SELECT b.id"+SESSION+"WHERE b.demand=? AND s.starts>? AND "+LIVE,demand,at-LENGTH,at).isEmpty(),"此求助已有预约");
         noConflict(c,uid,starts,at);
         check(rows(c,"SELECT b.id FROM peer_booking b WHERE b.slot=? AND "+LIVE,slot,at).size()<number(s,"capacity"),"最后一个名额已被预留");

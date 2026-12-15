@@ -2,6 +2,17 @@
 from contextlib import contextmanager
 import argparse, os, pathlib, shutil, socket, subprocess, tempfile, time, urllib.request, zipfile
 
+def auxiliary_port(args):
+    # Tomcat and RMI start later. Do not reassign their requested ports to H2 or the library.
+    reserved = {args.port, args.rmi_port, args.rmi_service_port}
+    for _ in range(32):
+        with socket.socket() as candidate:
+            candidate.bind(("127.0.0.1", 0))
+            port = candidate.getsockname()[1]
+            if port not in reserved:
+                return port
+    raise RuntimeError("No distinct local port available")
+
 @contextmanager
 def shared_database(args, h2, data, jdbc):
     if args.native:
@@ -10,9 +21,7 @@ def shared_database(args, h2, data, jdbc):
     if args.shared_h2_port:
         yield f"jdbc:h2:tcp://127.0.0.1:{args.shared_h2_port}/./campus;MODE=MySQL;DATABASE_TO_LOWER=TRUE"
         return
-    with socket.socket() as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        port = candidate.getsockname()[1]
+    port = auxiliary_port(args)
     cmd = [args.java, "-Dh2.bindAddress=127.0.0.1", "-cp", str(h2),
            "org.h2.tools.Server", "-tcp", "-tcpPort", str(port), "-baseDir", str(data)]
     server = subprocess.Popen(cmd)
@@ -109,9 +118,7 @@ def main():
             env=dict(os.environ)
             library=None
             if not args.native and not env.get("CAMPUS_AI_URL") and env.get("CAMPUS_LIBRARY_PYTHON"):
-                with socket.socket() as sock:
-                    sock.bind(("127.0.0.1",0))
-                    port=sock.getsockname()[1]
+                port=auxiliary_port(args)
                 library=subprocess.Popen([env["CAMPUS_LIBRARY_PYTHON"],"-m","uvicorn","app:app","--host","127.0.0.1","--port",str(port),"--no-access-log"],
                     cwd=root/"ai-service",env=dict(env,DATA_DIR=str(data/"library"),IDENTITY_URL=f"http://127.0.0.1:{args.port}/api/auth/me",CAMPUS_LIBRARY_MODE="portable"))
                 env["CAMPUS_AI_URL"]=f"http://127.0.0.1:{port}"

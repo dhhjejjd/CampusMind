@@ -38,7 +38,8 @@ final class HelpPage {
   text=new EditText(h);text.setMinLines(2);text.setMaxLines(5);text.setHint("例如，两节课首尾相接，为什么不算冲突？");
   text.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
   text.setSaveEnabled(false);h.col.addView(text);
-  TextView feedback=h.text("照片只供自己对照，请将问题写成一句话。",14,GRAY);
+  status=h.text("",15,BRAND);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+  TextView feedback=h.text("可拍照提取文字，也可直接输入。先核对内容，再选择下一步。",14,GRAY);
   capture=new HelpCapture(h,h.col,text,feedback);
   PeerPage.secondary(h.button("帮我理清问题",this::diagnose));
   question=h.text("自己确认疑点后再选择求助方式。",16,INK);
@@ -57,7 +58,6 @@ final class HelpPage {
   });
   h.button("找人讲 15 分钟",()->create("peer"));
   PeerPage.secondary(h.button("等小班答疑",()->create("group")));
-  status=h.text("",15,BRAND);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
   h.text("我的进展",20,INK);
   PeerPage.secondary(h.button("核对最新进展",this::read));
   records=new LinearLayout(h);records.setOrientation(LinearLayout.VERTICAL);h.col.addView(records);
@@ -70,7 +70,8 @@ final class HelpPage {
   return LABELS[4];
  }
  private void confirm(String title,String body,Runnable action){
-  if(busy||!visible||closed||dialog!=null)return;
+  if(busy){host.note("正在核对进展，请稍候再试。");return;}
+  if(!visible||closed||dialog!=null)return;
   long token=epoch;
   dialog=new AlertDialog.Builder(host).setTitle(title).setMessage(body).setNegativeButton("返回修改",null)
    .setPositiveButton("确认",(d,i)->{if(epoch==token)action.run();}).create();
@@ -134,7 +135,7 @@ final class HelpPage {
   if("other".equals(topic)){question.setText("请先选一个具体问题，也可以补充描述后请小知分析。");return;}
   String key=topic+"-"+channel;
   boolean peer=channel.equals("peer");
-  confirm(label(topic), (peer?"登记短讲意向后，请在网页伙伴页选时间，回到这里确认预约。":"登记小班意向后，可单独选择是否参与人数统计。")+
+  confirm(label(topic), (peer?"登记后可在本机选择时段，暂留后再接受或拒绝预约。":"登记小班意向后，可单独选择是否参与人数统计。")+
    "\n仅提交疑点类别和求助方式。七天内可撤回，不自动报名。",()->{
     if(!key.equals(pendingKey)){pendingKey=key;pendingId=UUID.randomUUID().toString();}
     String id=pendingId;

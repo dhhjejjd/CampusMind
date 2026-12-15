@@ -34,7 +34,7 @@ final class PeerPage {
   this.host=host;this.io=io;this.denied=denied;
   service=new PeerApi(api,uid);
   host.page("15 分钟互助");
-  intro=host.text("在网页端「伙伴」预留时段。确认后可进入学习室，结束后可从原预约复测。时间均为北京时间。",15,GRAY);
+  intro=host.text("为已提交的同伴求助选择时段，暂留后还需接受预约。确认后可进入学习室，结束后可从原预约复测。时间均为北京时间。",15,GRAY);
   status=host.text("",15,BRAND);
   status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
   refresh=secondary(host.button("刷新我的预约",poll));
@@ -55,19 +55,23 @@ final class PeerPage {
   return fmt.format(new Date(seconds*1000L));
  }
  static String range(PeerApi.Booking b){
-  String from=at(b.starts),to=at(b.starts+900);
+  return range(b.starts);
+ }
+ static String range(long starts){
+  String from=at(starts),to=at(starts+900);
   return from+" – "+(from.regionMatches(0,to,0,10)?to.substring(11):to);
  }
  static String title(PeerApi.Booking b){
-  String topic;
-  switch(b.topic){
-   case "boundary":topic="首尾相接";break;
-   case "containment":topic="时段包含";break;
-   case "travel":topic="转场时间";break;
-   case "literature":topic="文献检索";break;
-   default:topic="其他问题";
+  return (b.mentor?"我来讲解":"我要求助")+" · "+topic(b.topic);
+ }
+ static String topic(String key){
+  switch(key){
+   case "boundary":return "首尾相接";
+   case "containment":return "时段包含";
+   case "travel":return "转场时间";
+   case "literature":return "文献检索";
+   default:return "其他问题";
   }
-  return (b.mentor?"我来讲解":"我要求助")+" · "+topic;
  }
  private static String label(PeerApi.Booking b){
   switch(b.state){
@@ -125,10 +129,17 @@ final class PeerPage {
   return active&&!busy&&displayed!=null&&displayed.bookings.get(b.id)==b&&
     SystemClock.elapsedRealtime()<until&&b.permits(action);
  }
+ private boolean valid(PeerApi.Offer offer){
+  return active&&!busy&&displayed!=null&&displayed.offers.get(offer.id)==offer&&
+   SystemClock.elapsedRealtime()<until&&offer.blocked.isEmpty();
+ }
  private void load(PeerApi.Booking row,String action){
+  load(row,action,null);
+ }
+ private void load(PeerApi.Booking row,String action,PeerApi.Offer offer){
   if(!active||busy||prompt!=null||room!=null)return;
-  boolean submit=row!=null;
-  if(submit&&!valid(row,action))return;
+  boolean submit=row!=null||offer!=null;
+  if(row!=null&&!valid(row,action)||offer!=null&&!valid(offer))return;
   final long serial=++epoch,cutoff=until,start=SystemClock.elapsedRealtime();
   busy=true;refresh.setEnabled(false);
   ui.removeCallbacks(poll);
@@ -137,8 +148,9 @@ final class PeerPage {
   io.execute(()->{
    if(serial!=epoch)return;
    try{
-    PeerApi.Snapshot result=submit?service.respond(row,action,
-      ()->serial==epoch&&SystemClock.elapsedRealtime()<cutoff):service.read();
+    java.util.function.BooleanSupplier current=()->serial==epoch&&SystemClock.elapsedRealtime()<cutoff;
+    PeerApi.Snapshot result=offer!=null?service.hold(offer,current):
+      row!=null?service.respond(row,action,current):service.read();
     ui.post(()->finish(serial,start,result,submit,null));
    }catch(Exception error){
     ui.post(()->finish(serial,start,null,submit,error));
@@ -151,7 +163,7 @@ final class PeerPage {
   if(error instanceof SecurityException){denied.run();return;}
   if(error!=null||data==null||SystemClock.elapsedRealtime()-start>=25000L){
    boolean conflict=error instanceof Api.Rejected&&((Api.Rejected)error).status==409;
-   status.setText(conflict?"预约或日程已有变化，请核对最新安排。":
+   status.setText(conflict?"求助、名额或日程已有变化，将重新核对。":
      submit?"结果尚未确认。将重新查询，不会重复提交。":"暂时无法同步。请检查网络后刷新。");
    ui.postDelayed(poll,submit?3000L:30000L);return;
   }
@@ -160,16 +172,23 @@ final class PeerPage {
   for(PeerApi.Booking b:data.bookings.values()){
    if(b.deadline()>0)until=Math.min(until,start+(b.deadline()-data.now)*1000L-999);
   }
+  for(PeerApi.Offer offer:data.offers.values())
+   until=Math.min(until,start+(offer.starts-data.now)*1000L-999);
   long remaining=until-SystemClock.elapsedRealtime();
   if(remaining<=0){expire();return;}
-  status.setText(data.bookings.isEmpty()?"暂无互助预约":"已同步 · "+at(data.now));
+  status.setText("已同步 · "+at(data.now));
   LinearLayout parent=host.col;
   host.col=list;
   try{
-   // Pending answers first, then scheduled meetings and recent history.
+   // Keep time-sensitive decisions above offers. Past receipts stay accessible below.
    ArrayList<PeerApi.Booking> rows=new ArrayList<>(data.bookings.values());
    rows.sort(Comparator.comparingInt(b->b.permits("accept")?0:b.deadline()>0?1:2));
+   boolean shown=false;
    for(PeerApi.Booking b:rows){
+    if(!shown&&b.deadline()==0){
+     PeerOfferRows.render(host,data,this::reserve);shown=true;
+     host.text("近期记录",20,INK);
+    }
     host.text(title(b),20,INK);
     host.text(range(b),16,INK);
     host.text(label(b)+"  ·  预约尾号 "+b.id.substring(28),15,b.deadline()>0?BRAND:GRAY);
@@ -180,23 +199,39 @@ final class PeerPage {
      secondary(host.button("拒绝预约",()->ask(b,"decline")));
     }else if(b.permits("cancel"))secondary(host.button("取消预约",()->ask(b,"cancel")));
    }
+   if(!shown)PeerOfferRows.render(host,data,this::reserve);
   }finally{host.col=parent;}
-  if(submit)host.note("已读取最新预约，请核对状态。");
+  if(submit){
+   ((View)host.col.getParent()).scrollTo(0,0);
+   host.note("已读取最新预约，请核对状态。");
+  }
   ui.postDelayed(expire,remaining);
   if(remaining>15000L)ui.postDelayed(poll,12000L);
+ }
+ private void reserve(PeerApi.Offer offer){
+  if(prompt!=null)return;
+  if(!valid(offer)){host.note("正在核对时段，请稍后再试。");return;}
+  confirm("暂留这个时段？",topic(offer.topic)+" · 线上互助\n"+range(offer.starts)+"（北京时间）\n"+
+    "时段尾号 "+offer.id.substring(28)+" · 剩余 "+offer.available+" 席\n"+
+    "最多保留 2 分钟，最迟在开始时释放。暂留后请在截止前接受或拒绝预约。",
+    "确认暂留",()->load(null,null,offer));
  }
  private void ask(PeerApi.Booking b,String action){
   if(prompt!=null)return;
   if(!valid(b,action)){host.note("正在核对预约，请稍后再试。");return;}
   String verb="accept".equals(action)?"接受":"decline".equals(action)?"拒绝":"取消";
   String effect="accept".equals(action)?"确认后请预留这 15 分钟。":"这条预约将作废，原活动和电子票不变。";
+  confirm(verb+"这条预约？",title(b)+"\n"+range(b)+"（北京时间）\n"+label(b)+"\n预约尾号 "+b.id.substring(28)+"\n"+effect,
+    "确认"+verb,()->load(b,action));
+ }
+ private void confirm(String title,String message,String button,Runnable submit){
   ui.removeCallbacks(poll);
-  prompt=new AlertDialog.Builder(host).setTitle(verb+"这条预约？")
-    .setMessage(title(b)+"\n"+range(b)+"（北京时间）\n"+label(b)+"\n预约尾号 "+b.id.substring(28)+"\n"+effect)
+  prompt=new AlertDialog.Builder(host).setTitle(title)
+    .setMessage(message)
     .setNegativeButton("返回",null)
-    .setPositiveButton("确认"+verb,(d,w)->{
-     if(prompt!=d||!valid(b,action))return;
-     prompt=null;load(b,action);
+    .setPositiveButton(button,(d,w)->{
+     if(prompt!=d)return;
+     prompt=null;submit.run();
     }).create();
   prompt.setOnDismissListener(d->{if(prompt==d){prompt=null;ui.post(poll);}});
   prompt.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

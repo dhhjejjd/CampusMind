@@ -1,6 +1,7 @@
 name: campus-delivery
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -22,7 +23,16 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v4
         with: {node-version: '22', cache: npm}
-      - run: npm ci && node lab/twin-routing.mjs && npm run build && mvn -B package
+      - run: npm ci && node lab/twin-routing.mjs && npm run build
+      - name: Package application with bounded Central retries
+        shell: bash
+        run: |
+          for delay in 0 15 45; do
+            sleep "$delay"
+            if mvn -U -B package 2>&1 | tee "$RUNNER_TEMP/campus-build.log"; then exit 0; fi
+            grep -Eq 'HTTP Status: (429|5[0-9][0-9])|status code: (429|5[0-9][0-9])' "$RUNNER_TEMP/campus-build.log" || exit 1
+          done
+          exit 1
       - name: CampusMind synthetic planning and isolated demo checks
         run: |
           export CAMPUS_BROWSER="$(command -v google-chrome)"
@@ -84,6 +94,7 @@ jobs:
           python -B lab/demand195.py
           python -B lab/mix196.py
           python -B lab/mobile197.py
+          python -B lab/mobile200.py
           python -B -m unittest discover -s lab -p test_pilot198.py
           python -B lab/pilot198.py self-check
           python -B lab/replay198.py
