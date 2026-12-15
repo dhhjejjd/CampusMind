@@ -20,16 +20,23 @@ final class Api {
  long refreshAt;
  synchronized JSONObject request(boolean post,String path,String... kv)throws Exception{
   // Serial refresh before dispatch. Never replay a write after an unknown outcome.
-  if(!token.isEmpty()&&!path.equals("/api/auth/logout")&&System.nanoTime()>=refreshAt){
+  if(!path.equals("/api/auth/logout")&&!path.equals("/api/auth/refresh"))renewIfDue();
+  return exchange(post,path,kv);
+ }
+ synchronized void renewIfDue()throws Exception{
+  if(!token.isEmpty()&&System.nanoTime()>=refreshAt){
    token=exchange(true,"/api/auth/refresh").getString("token");
    refreshAt=System.nanoTime()+180_000_000_000L;
   }
-  return exchange(post,path,kv);
+ }
+ static final class Rejected extends IOException{
+  final int status;
+  Rejected(int status,String message){super(message);this.status=status;}
  }
  private JSONObject exchange(boolean post,String path,String... kv)throws Exception{
   HttpURLConnection h=(HttpURLConnection)new URL(base+path).openConnection();
   try{
-   h.setConnectTimeout(7000);h.setReadTimeout(65000);h.setUseCaches(false);h.setInstanceFollowRedirects(false);
+   h.setConnectTimeout(7000);h.setReadTimeout(path.startsWith("/api/attendance/")?6500:65000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
    if(!token.isEmpty())h.setRequestProperty("Authorization","Bearer "+token);
    if(post){
     StringJoiner j=new StringJoiner("&");
@@ -41,6 +48,14 @@ final class Api {
    }
    int status=h.getResponseCode();
    if(status==401||status==403)throw new SecurityException();
+   if(status>=400&&status<500){
+    String error="";
+    try(BufferedReader err=new BufferedReader(new InputStreamReader(h.getErrorStream(),UTF_8))){
+     String line=err.readLine();
+     if(line!=null&&line.length()<1024)error=new JSONObject(line).optString("error");
+    }catch(Exception ignored){}
+    throw new Rejected(status,error);
+   }
    if(status!=200)throw new IOException();
    try(BufferedReader in=new BufferedReader(new InputStreamReader(h.getInputStream(),UTF_8))){
     StringBuilder b=new StringBuilder();String line;

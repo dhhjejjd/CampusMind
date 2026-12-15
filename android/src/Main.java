@@ -15,7 +15,38 @@ import org.json.*;
 
 public class Main extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();
- private LinearLayout root,col;
+ private LinearLayout root;
+ LinearLayout col;
+ private TaskNotice notice;
+ private EntryPass passPage;
+ private boolean inLibrary;
+ private String chatDraft="";
+ private void leavePass(){if(passPage!=null){passPage.close();passPage=null;}}
+ @Override protected void onPause(){
+  if(passPage!=null)passPage.pause();
+  notice.pause();super.onPause();
+ }
+ @Override protected void onResume(){
+  super.onResume();notice.resume();if(passPage!=null)passPage.resume();
+ }
+ @Override protected void onNewIntent(Intent i){
+  super.onNewIntent(i);
+  if(notice.accept(i)&&api!=null&&!working&&passPage==null&&!inLibrary){tab=3;reminders();}
+ }
+ @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+  super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode==Library.PICK&&resultCode==RESULT_OK&&data!=null&&api!=null&&inLibrary)
+   Library.picked(this,api,data,this::home);
+ }
+ @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){
+  super.onRequestPermissionsResult(c,p,r);notice.permission(c);
+  if(c==EntryPass.CAMERA&&passPage!=null)passPage.permission(r.length>0&&r[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
+ }
+ private void entry(JSONObject event,boolean worker){
+  leavePass();detail=true;
+  passPage=new EntryPass(this,api,io,event,worker,()->{leavePass();home();refresh();});
+ }
+
  private Api api;
  private JSONObject state,me;
  private int tab;
@@ -25,44 +56,51 @@ public class Main extends Activity {
  private static final int INK=0xff232136,BRAND=0xff513ca1,GRAY=0xff575567;
  private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
  public void onCreate(Bundle b){
-  super.onCreate(b);
+  super.onCreate(b);notice=new TaskNotice(this,io);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){io.shutdownNow();super.onDestroy();}
- private void page(String title){
+ public void onDestroy(){leavePass();notice.reset();io.shutdownNow();super.onDestroy();}
+ void page(String title){
   root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffaf8f3);
   ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   col=new LinearLayout(this);col.setOrientation(1);col.setPadding(dp(20),dp(24),dp(20),dp(20));scroll.addView(col);
   setContentView(root);
-  text("C A M P U S   /   M I N D",13,BRAND);
+  TextView brand=text("CampusMind",15,BRAND);
+  brand.setTypeface(Typeface.DEFAULT_BOLD);
+  Drawable logo=getApplicationInfo().loadIcon(getPackageManager());logo.setBounds(0,0,dp(27),dp(27));
+  brand.setCompoundDrawables(logo,null,null,null);brand.setCompoundDrawablePadding(dp(10));
   text(title,28,INK);
  }
- private TextView text(String msg,int size,int color){
+ TextView text(String msg,int size,int color){
   TextView t=new TextView(this);t.setText(msg);t.setTextSize(size);t.setTextColor(color);
   t.setPadding(0,dp(8),0,dp(8));t.setLineSpacing(dp(3),1);
   if(size>=20)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
   col.addView(t);return t;
  }
- private Button button(String msg,Runnable f){
+ Button button(String msg,Runnable f){
   Button b=new Button(this);b.setAllCaps(false);b.setText(msg);b.setTextColor(Color.WHITE);b.setTextSize(16);
-  b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(BRAND));b.setMinHeight(dp(56));
+  b.setMinHeight(dp(52));b.setPadding(dp(14),dp(10),dp(14),dp(10));
+  GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(14));bg.setColor(BRAND);
+  b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x44ffffff),bg,null));
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);lp.bottomMargin=dp(4);b.setLayoutParams(lp);
   b.setOnClickListener(v->{if(!working)f.run();});col.addView(b);return b;
  }
- private EditText field(String label,boolean secret){
+ EditText field(String label,boolean secret){
   EditText e=new EditText(this);e.setHint(label);e.setTextColor(INK);e.setHintTextColor(GRAY);e.setSingleLine();e.setMinHeight(dp(54));
   if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-  e.setSaveEnabled(false);col.addView(e);return e;
+  e.setSaveEnabled(false);if(secret)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);col.addView(e);return e;
  }
- private void note(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
+ void note(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
  interface Job{Runnable run()throws Exception;}
- private void job(Job j){
+ void job(Job j){
   if(working)return;working=true;
   ProgressBar bar=new ProgressBar(this);root.addView(bar,0,new LinearLayout.LayoutParams(-1,dp(32)));
   io.execute(()->{
    Runnable next;
    try{next=j.run();}
+   catch(Api.Rejected ex){next=()->note(ex.status==429?"操作过于频繁，请稍后再试":"操作未获通过，请刷新核对当前状态。");}
    catch(SecurityException ex){next=()->note("请核对登录身份和操作权限，登录过期请重新登录。");}
    catch(Exception ex){next=()->note("请求未确认，请检查服务地址和网络。涉及报名请先刷新日程核对。");}
    Runnable done=next;
@@ -70,7 +108,7 @@ public class Main extends Activity {
   });
  }
  private void login(boolean registration){
-  state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
+  leavePass();notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
   page(registration?"创建校园账号":"你好，欢迎回来");
   text("连接你信任的校园服务。仅在本次使用中保留登录状态。",15,GRAY);
   EditText server=field("HTTPS 服务地址",false);
@@ -85,63 +123,91 @@ public class Main extends Activity {
    job(()->{
     if(registration){
      String code=(i.isEmpty()?a.post("/api/auth/register","user",u,"password",p):a.post("/api/auth/register","user",u,"password",p,"invite",i)).getString("recovery");
-     return ()->{login(false);new AlertDialog.Builder(this).setTitle("注册完成，请安全保存恢复凭证").setMessage(code).setCancelable(false).setPositiveButton("已保存",null).show();};
+     return ()->{login(false);AlertDialog safe=new AlertDialog.Builder(this).setTitle("注册完成，请安全保存恢复凭证").setMessage(code).setCancelable(false).setPositiveButton("已保存",null).create();safe.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);safe.show();};
     }
     a.login(u,p);
     JSONObject who=a.get("/api/auth/me"),data=a.get("/api/state");
-    return ()->{api=a;me=who;state=data;home();};
+    return ()->{api=a;me=who;state=data;notice.bind(api);home();};
    });
   });
   button(registration?"返回登录":"注册新账号",()->login(!registration));
   text("调试连接可使用 USB 端口转发。请勿输入第三方服务密钥。",13,GRAY);
  }
- private String stamp(long seconds){
+ String stamp(long seconds){
   SimpleDateFormat f=new SimpleDateFormat("M月d日 HH:mm",Locale.CHINA);f.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));return f.format(new Date(seconds*1000));
  }
  private String ticket(JSONObject e){
   JSONArray mine=state.optJSONArray("mine");
   if(mine!=null)for(int i=0;i<mine.length();i++){
    JSONObject t=mine.optJSONObject(i);
-   if(t.optInt("event_id")==e.optInt("id"))switch(t.optString("state")){
-    case "booked":return "已报名";case "offered":return "候补待确认";case "waiting":return "候补中";case "in":return "已签到";
+   if(t!=null&&t.optInt("event_id")==e.optInt("id"))switch(t.optString("state")){
+    case "booked":return "已报名";case "offered":return t.optLong("expires")<=state.optLong("updated")/1000?"候补已过期":"候补待确认";case "waiting":return "候补中";case "in":return "已签到";
    }
   }
   return "";
  }
  private void refresh(){job(()->{JSONObject data=api.get("/api/state");return ()->{state=data;home();};});}
  private void home(){
+  leavePass();inLibrary=false;
   detail=false;
-  String[] labels={"首页","发现","小知","日程","我的"};
-  page(new String[]{"校园今天","发现活动","问问小知","我的日程","个人中心"}[tab]);
+  boolean gate="gate".equals(me.optString("role"));
+  String[] labels={"首页","发现","小知",gate?"核验":"日程","我的"};
+  page(new String[]{gate?"现场工作台":"校园今天","发现活动","问问小知",gate?"我的核验场次":"日程与电子票","个人中心"}[tab]);
   LinearLayout nav=new LinearLayout(this);
   for(int n=0;n<5;n++){
    int index=n;Button b=new Button(this);b.setText(labels[n]);b.setTextSize(14);b.setTextColor(n==tab?Color.WHITE:INK);
    b.setPadding(0,0,0,0);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(n==tab?BRAND:Color.WHITE));
-   b.setOnClickListener(v->{if(!working){tab=index;home();}});
-   nav.addView(b,new LinearLayout.LayoutParams(0,dp(60),1));
+   b.setOnClickListener(v->{if(!working){tab=index;home();if(index==3)refresh();}});
+   b.setSelected(n==tab);b.setContentDescription(labels[n]+(n==tab?"，当前页面":""));
+   b.setTypeface(n==tab?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);b.setMinHeight(dp(58));
+   nav.addView(b,new LinearLayout.LayoutParams(0,-2,1));
   }
   root.addView(nav);
   if(tab==4){
-   text(me.optJSONObject("profile").optString("display_name"),21,INK);
+   JSONObject profile=me.optJSONObject("profile");
+   text(profile==null?"我的账号":profile.optString("display_name","我的账号"),21,INK);
+   if("student".equals(me.optString("role"))){
+    button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
+    button("我的电子票",()->{tab=3;home();refresh();});
+   }
+   button("我的提醒",this::reminders);
+   notice.controls(col);
    text("账号信息与日程仅在内存中使用。退出将清除本机登录信息。",15,GRAY);
    button("退出登录",()->job(()->{try{api.post("/api/auth/logout");}catch(Exception ex){return ()->{login(false);note("已退出本机，服务端未确认注销");};}return ()->login(false);}));
    return;
   }
   if(tab==2){chat();return;}
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
-  button("刷新",this::refresh);if(tab==3)button("查看个人提醒",this::reminders);
+  button("刷新",this::refresh);
+  if(tab==0) {
+   button(gate?"我的核验场次":"日程与电子票",()->{tab=3;home();refresh();});
+   if("student".equals(me.optString("role")))button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
+   text("近期活动",20,INK);
+  }
+  if(tab==3)button("查看个人提醒",this::reminders);
   List<JSONObject> events=new ArrayList<>();JSONArray all=state.optJSONArray("events");
   if(all!=null)for(int i=0;i<all.length();i++){
    JSONObject e=all.optJSONObject(i);
-   if(e.optInt("public_catalog",1)==0||!"live".equals(e.optString("phase"))||e.optLong("ends")<=state.optLong("updated")/1000)continue;
-   if(tab==3&&ticket(e).isEmpty())continue;
+   if(!"live".equals(e.optString("phase")))continue;
+   if(tab==3){
+    if(gate?!e.optBoolean("can_checkin"):ticket(e).isEmpty())continue;
+    if(gate&&e.optLong("ends")<=state.optLong("updated")/1000)continue;
+   }else if(e.optInt("public_catalog",1)==0||e.optLong("ends")<=state.optLong("updated")/1000)continue;
    events.add(e);
   }
   events.sort(Comparator.comparingLong(e->e.optLong("starts")));
-  if(events.isEmpty())text(tab==3?"暂无即将参加的活动":"暂无开放活动",17,GRAY);
+  if(events.isEmpty())text(tab==3?(gate?"暂无授权核验场次":"暂无有效票或候补记录"):"暂无开放活动",17,GRAY);
   for(JSONObject e:events){
+   View rule=new View(this);rule.setBackgroundColor(0xffdedad4);
+   LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,dp(1));
+   divider.topMargin=dp(16);divider.bottomMargin=dp(4);col.addView(rule,divider);
    text(stamp(e.optLong("starts"))+"   /   "+e.optString("place")+"  "+ticket(e),14,GRAY);
    TextView card=text(e.optString("title")+"   ›",18,INK);card.setMinHeight(dp(54));card.setOnClickListener(v->{if(!working)show(e);});
+   if(tab==3){
+    if(gate)button("核验与入口统计",()->entry(e,true));
+    else if("已报名".equals(ticket(e))||"已签到".equals(ticket(e)))
+     button("已签到".equals(ticket(e))?"查看回执":"电子票与签到",()->entry(e,false));
+   }
    if(tab==0&&events.indexOf(e)==2)break;
   }
  }
@@ -179,7 +245,7 @@ public class Main extends Activity {
    JSONObject data=api.get("/todo.jsp");
    JSONArray tasks=data.getJSONArray("tasks");long now=data.getLong("now");
    return ()->{
-    detail=true;page("我的提醒");
+    detail=true;page("我的提醒");notice.controls(col);
     if(tasks.length()==0)text("暂时没有个人提醒",16,GRAY);
     for(int i=0;i<tasks.length();i++){
      JSONObject t=tasks.optJSONObject(i);
@@ -189,6 +255,28 @@ public class Main extends Activity {
     button("刷新提醒",this::reminders);button("返回日程",this::home);
    };
   });
+ }
+ private JSONObject myTicket(JSONObject data,JSONObject event){
+  JSONArray rows=data.optJSONArray("mine");
+  for(int i=0;rows!=null&&i<rows.length();i++){
+   JSONObject t=rows.optJSONObject(i);
+   if(t!=null&&t.optInt("event_id")==event.optInt("id"))return t;
+  }
+  return null;
+ }
+ private void manage(JSONObject e,JSONObject original,boolean accept){
+  String label=accept?"确认候补席位":"取消参与";
+  new AlertDialog.Builder(this).setTitle(label+"？").setMessage(e.optString("title")+(accept?"":"\n取消后名额可能立即递补给他人。"))
+   .setNegativeButton("返回",null).setPositiveButton(label,(d,w)->job(()->{
+    JSONObject data=api.get("/api/state"),t=myTicket(data,e);
+    if(t==null||t.optLong("ticket_id")<=0||t.optLong("ticket_id")!=original.optLong("ticket_id")||
+       !t.optString("state").equals(original.optString("state"))||
+       ("offered".equals(t.optString("state"))&&(t.optLong("expires")!=original.optLong("expires")||t.optLong("expires")<=data.optLong("updated")/1000)))
+     return ()->{state=data;home();note("席位有变化，请重新核对");};
+    api.post(accept?"/api/confirm":"/api/cancel","id",e.optString("id"),"ticketId",t.optString("ticket_id"));
+    JSONObject updated=api.get("/api/state");
+    return ()->{state=updated;tab=3;home();note(label+"已处理，请核对最新日程");};
+   })).show();
  }
  private void show(JSONObject e){
   detail=true;page(e.optString("title"));
@@ -200,6 +288,19 @@ public class Main extends Activity {
     api.post("/api/join","id",e.optString("id"));
     JSONObject updated=api.get("/api/state");return ()->{state=updated;tab=3;home();};
    })).show());
+  if("student".equals(me.optString("role"))){
+   JSONObject t=myTicket(state,e);
+   if(t!=null){
+    String st=t.optString("state");
+    if("in".equals(st)||"booked".equals(st))button("in".equals(st)?"查看回执":"电子票与签到",()->entry(e,false));
+    if("offered".equals(st)){
+     text("候补确认截止 "+stamp(t.optLong("expires")),16,BRAND);
+     if(t.optLong("expires")>state.optLong("updated")/1000)button("确认候补席位",()->manage(e,t,true));
+    }
+    if(Arrays.asList("waiting","offered","booked").contains(st)&&e.optLong("starts")>state.optLong("updated")/1000)
+     button("取消参与",()->manage(e,t,false)).setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff873526));
+   }
+  }else if("gate".equals(me.optString("role"))&&e.optBoolean("can_checkin"))button("核验与入口统计",()->entry(e,true));
   button("添加到系统日历",()->calendar(e));
   button("返回",this::home);
  }
@@ -208,6 +309,12 @@ public class Main extends Activity {
   text("校园咨询 · 涉及报名请在活动详情中确认。",15,GRAY);
   for(String line:conversation)text(line,16,INK);
   EditText input=field("问活动、地点或个人日程",false);
+  input.setText(chatDraft);
+  input.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int i,int n,int a){}
+   public void onTextChanged(CharSequence s,int i,int b,int n){chatDraft=s.toString();}
+   public void afterTextChanged(android.text.Editable s){}
+  });
   button("发送",()->{
    String q=input.getText().toString().trim();if(q.isEmpty()||q.length()>600){note("问题限 1 至 600 字");return;}
    job(()->{
@@ -216,10 +323,10 @@ public class Main extends Activity {
     if(!cfg.optBoolean("configured"))return ()->note("云端助手尚未配置");
     return ()->new AlertDialog.Builder(this).setTitle("授权本次云端问答").setMessage("问题、最近五轮对话与相关校园查询结果将发送至 "+model+"，请勿提供敏感信息。").setNegativeButton("取消",null).setPositiveButton("同意发送",(d,w)->job(()->{
      JSONObject result=api.post("/student-chat.jsp","cloudConsent",model,"q",q,"thread",thread,"revision",revision,"requestId",UUID.randomUUID().toString());
-     return ()->{revision=result.optString("seq");conversation.add("我 · "+q);conversation.add("小知 · "+result.optString("reply"));home();};
+     return ()->{chatDraft="";revision=result.optString("seq");conversation.add("我 · "+q);conversation.add("小知 · "+result.optString("reply"));home();};
     })).show();
    });
   });
  }
- @Override public void onBackPressed(){if(working)return;if(api!=null&&(detail||tab!=0)){if(!detail)tab=0;home();}else super.onBackPressed();}
+ @Override public void onBackPressed(){if(working)return;if(passPage!=null){leavePass();home();refresh();return;}if(api!=null&&(detail||tab!=0)){if(!detail)tab=0;home();}else super.onBackPressed();}
 }

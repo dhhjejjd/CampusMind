@@ -1,19 +1,56 @@
-# CampusMind Android 0.2 · 参赛工程验证包
+# CampusMind Android 0.3　内部验证包
 
-原生 Java Android Views，系统网络与 JSON API，无 WebView。最低 API 26，目标 API 34。仅申请 INTERNET。调试自签包用于内部评测，未经设备兼容性和分发审查。
+适配 Web 173-cloud 现有接口。Android Java Views、Camera2、系统文档选择器和本地 ZXing。仅声明网络、相机、通知权限，摄像头为可选硬件。最低 API 26，目标与编译参考 API 34。使用内部签名，未进行应用商店或参赛匿名放行。
 
-## 构建及运行
+## 连接与操作
 
-Windows，Python 3.10+，JDK 17 或 21。JAVA_HOME 指向 JDK。可用 CAMPUS_ANDROID_TOOLS 指向本机私有工具目录，默认 D:/CampusMindTools。该目录含本机演示签名材料，严禁分发。构建须在当前目录运行。
+仅安装 CampusMind.apk 即可。客户端需要已有校园后台。现场调试时保持电脑预览服务在线，先在本人授权的测试机启用 USB 调试，确认电脑连接授权，再从解压目录运行。多设备时对每台分别使用 adb -s 选择序列号。
 
-1. python tools/bootstrap.py 从 Google Maven 获取 aapt2 8.7.3、R8 8.7.18、apksig 8.7.3，从 Maven Central 获取 Robolectric Android 14 编译参考库及 JVM 测试用 JSON 库。校验固定 SHA256。工具库均不打入应用。
-2. python build.py 生成 CampusMind.apk 并检查 v2、v3 签名。使用独立命令行构建，未使用 Android Studio、Gradle 或 Compose。
-3. 测试机在用户同意并启用 USB 调试后执行 adb install -r CampusMind.apk 和 adb reverse tcp:18088 tcp:18088。应用默认访问 http://127.0.0.1:18088。标准模拟器可改用 http://10.0.2.2:18088，远程服务必须使用经授权 HTTPS 根地址。服务须单独启动。
-4. 用测试账号登录。浏览活动、打开详情，查看日程。报名会写入真实服务，限专用测试数据。小知仅供学生，每次发送先提示云端授权。退出账户后清空内存状态。
-5. tools/Probe.java 使用同一 Api.java，需设置 CM_USER、CM_PASSWORD 为本地专用测试账号，与 json.jar 一同在 JVM 编译执行。登录后执行会话续期，读取待办、当前身份、活动、票夹及模型配置，最后退出。
+~~~powershell
+adb devices
+adb install -r android/CampusMind.apk
+adb reverse tcp:18088 tcp:18088
+adb shell am start -n app.campusmind.mobile/.Main
+~~~
 
-## 已核验与边界
+测试机打开后用默认地址 http://127.0.0.1:18088。没有 USB 转发时该地址指向手机自身。标准模拟器可用 http://10.0.2.2:18088。其他服务须使用受信任的 HTTPS 根地址。不自动跟随重定向。会话仅在内存中保存，请勿向第三方输入账号。USB 调试结束可执行 adb reverse --remove tcp:18088。
 
-已在 Windows 编译、验签、检查 Manifest，并通过 JVM 对本地服务执行登录与只读接口联调、注销。没有真机或模拟器测试证据。安装、UI、网络切换、注册、报名和模型对话、辅助功能均待 Android 端验证。日程显示未结束的参与记录。支持调用系统日历编辑器，由本人决定保存。会话仅驻内存，网络请求按需续期，失效须重新登录。
+1. 学生打开「日程」查看票夹。已确认活动进入「电子票与签到」。个人票到时自动申请短码，公共码模式点「打开相机」，对准签到员的投屏，核对入口后再确认。此前已签到时可查看回执。
+2. 签到员从「核验」进入服务端授权场次，个人码场次核对到场人后确认，公共码场次主动开启展示。公共码可能被转发，不能单独证明本人到场。停止展示会隐藏图像，已发出的码仍受服务端原有有效期和撤销规则约束。
+3. 学生从活动详情报名或进入候补。收到邀请后核对席位与截止时间并确认，取消需二次确认。若网络中断，重新读取日程或签到记录后再决定下一步。
+4. 在「我的」进入隐私库，选择有权使用的测试文件，核对名称与服务后上传，再刷新查看索引和引文。删除前确认版本。详见 Library.md。
+5. 「我的」或「查看个人提醒」可手动开启本次登录的提醒。前台每 30 秒查询，恢复时补查，后台暂停。通知不展示标题或正文。详见 Notifications.md。
+6. 手机小知沿用学生端云端授权问答，未将其他角色的 Web 助手迁入原生界面。系统日历由本人核对保存。聊天草稿在登录期间切换页面时保留。
 
-后续补齐票码与扫码、候补确认、知识库、系统通知、导航、跨设备任务、无障碍和深色模式。匿名分发前必须同时配置匿名后端与媒体，普通业务数据不保证匿名。不得直接向评委展示个人账号资料。
+## 回归和构建
+
+Windows、JDK 17 或 21、Python 3.10+。设置 JAVA_HOME 和私有目录 CAMPUS_ANDROID_TOOLS，默认工具目录 D:/CampusMindTools。下载脚本校验哈希。首次构建生成本机测试证书，仅在私有工具目录保存。换机生成的签名无法直接覆盖原包，请使用独立测试机。私钥与账号未随包提供。
+
+~~~powershell
+python android/tools/bootstrap.py
+python android/build.py
+python android/tools/device_build.py
+python android/tools/check174.py
+~~~
+
+check174.py 运行 JVM 合成测试、验签、Manifest 与 DEX 检查并复核随附日志。全部后端联调需在原工程根运行下列命令，具备 target/ROOT.war、数据库建表脚本、Tomcat 10.1.34、H2 2.2.224、Python psutil 和安装了 ai-service 所需依赖的解释器。自定义路径通过 CM_TOMCAT、CM_H2、CM_LIBRARY_PYTHON 设置。测试脚本使用临时库、随机回环端口、合成账号，完成后关闭自建进程。不要对日常预览手动执行测试写操作。
+
+~~~powershell
+python android/tools/check174.py --fresh
+~~~
+
+### 在专用真机执行登录界面检查
+
+本步骤只在测试设备上执行。独立测试程序会启动并重置测试应用的当前界面。主 APK 与检查 APK 签名必须相同。无须填写真实身份资料。
+
+~~~powershell
+adb install -r android/CampusMind-check.apk
+adb shell am instrument -w app.campusmind.mobile.check/.Check
+~~~
+
+预计出现 PASS login, registration, return, empty form, secure window。该测试只检查冷启动、表单切换、账号输入隔离、空表单与安全窗口。摄像头识别、拍摄方向、断网、拒权、后台恢复、系统通知、日历和无障碍须单独真机验证。不要把 JVM 编译结果或预期结果当作真机测试通过。
+
+## 第三方依赖
+
+ZXing core 3.5.3 使用 Apache License 2.0，见 ZXing-LICENSE.txt。构建工具 aapt2 8.7.3、R8 8.7.18、apksig 8.7.3、Robolectric Android 14 编译参考和 org.json JVM 测试包来自 Google Maven 与 Maven Central，版本、来源及固定摘要见 tools/bootstrap.py。没有把私有配置、服务端模型密钥、账号文件和云端客户端 SDK 打入发行包。
+
