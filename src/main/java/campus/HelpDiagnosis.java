@@ -224,7 +224,28 @@ final class HelpDiagnosis {
     }
 
     static Map<String,Object> contrast(String text, boolean consent) {
-        return contrast(text,consent,source -> cloud(source,true));
+        return hybrid(text,consent,source -> cloud(source,true));
+    }
+
+    // Only deterministic interval arithmetic wins unconditionally. A keyword match is not proof.
+    static Map<String,Object> hybrid(String text, boolean consent, Model model) {
+        var local=rules(text);
+        if (!consent) return local;
+        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain();
+        if (TIMING.matcher(text).find() && SEARCH.matcher(text).find()) return abstain();
+        if ("rule".equals(local.get("mode")) && intervalKey(text)!=null
+                && !TRAVEL.matcher(text).find()) return local;
+        return contrast(text,true,model);
+    }
+
+    // Same schema and excerpt checks for production and offline paired model evaluation.
+    static Map<String,Object> verifiedPair(String text, String json) throws java.io.IOException {
+        if (!safe(text) || INSTRUCTION.matcher(text).find() || json==null || json.length()>1536)
+            return abstain();
+        var root=STRICT.readTree(json);
+        if (root==null || !root.isObject() || root.size()!=4) return abstain();
+        return pair("cloud",text,root.path("first").textValue(),root.path("second").textValue(),
+            root.path("evidence").textValue(),root.path("alternative").textValue());
     }
 
     // Only the optional model transport can leave the server. The answer to the probe stays on device.
@@ -234,11 +255,7 @@ final class HelpDiagnosis {
         try {
             Reply reply = model.classify(text);
             if (reply == null) return rules(text);
-            if (reply.json()==null || reply.json().length()>1536) return abstain();
-            var root = STRICT.readTree(reply.json());
-            if (root==null || !root.isObject() || root.size()!=4) return abstain();
-            var result = pair("cloud",text,root.path("first").textValue(),root.path("second").textValue(),
-                root.path("evidence").textValue(),root.path("alternative").textValue());
+            var result=verifiedPair(text,reply.json());
             if ("cloud".equals(result.get("mode"))) {
                 reply.onVerified().run();
                 var local=rules(text);

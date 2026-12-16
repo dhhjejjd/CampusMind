@@ -220,10 +220,10 @@ function expires(seconds:number){
         </div>
         <Dictation v-model="text" :limit="500" :disabled="busy"/>
         <div class="consent">
-          <small>只发送问题框里的文字。请先去掉个人信息。站内规则不调用云端模型，云端授权仅限这一次。</small>
+          <small>先在站内判断。只有站内线索不足、你也同意时，才会把问题框里的文字交给云端。请先去掉个人信息。</small>
           <div class="row">
             <button data-testid="help-rule" :disabled="!text.trim()||busy" @click="diagnose(false)">先在站内分析</button>
-            <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose(true)"><Sparkles :size="16"/>仅这一次用云端分析</button>
+            <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose(true)"><Sparkles :size="16"/>这次允许云端补充</button>
           </div>
         </div>
         <aside v-if="suggestion" data-testid="help-contrast" aria-live="polite">
