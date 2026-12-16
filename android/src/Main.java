@@ -517,6 +517,40 @@ public class Main extends Activity {
   ticketConfirm.setOnDismissListener(d->{if(d==ticketConfirm)ticketConfirm=null;});
   ticketConfirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);ticketConfirm.show();
  }
+ private void acknowledgeMove(JSONObject e){
+  if(working||ticketConfirm!=null||!isStudent()||!TicketAction.sameMove(state,state,e))return;
+  final Api origin=api;
+  final LinearLayout source=col;
+  final JSONObject displayed=state;
+  final int epoch=readSerial,id=e.optInt("id");
+  final long noticeId=TicketAction.find(displayed,"moveTasks","event_id",id).optLong("notice");
+  ticketConfirm=new AlertDialog.Builder(this).setTitle("确认已知晓新地点？")
+   .setMessage(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+e.optString("place")+
+    "\n将向组织者发送回执，不会签到。已添加到系统日历的地点需自行更新。")
+   .setNegativeButton("返回",null).setPositiveButton("发送回执",(dialog,which)->{
+    if(working||!foreground||dialog!=ticketConfirm||api!=origin||col!=source||readSerial!=epoch)return;
+    job(()->{
+     JSONObject fresh=origin.get("/api/state");
+     if(TicketAction.sameMove(displayed,fresh,e)){
+      try{
+       origin.postForm("/api/ack",()->readSerial==epoch,"id",String.valueOf(id),"notice",String.valueOf(noticeId));
+      }catch(SecurityException denied){throw denied;}
+      catch(Exception unknown){/* Read once after an uncertain write; do not replay it. */}
+      if(readSerial!=epoch)return ()->{};
+      fresh=origin.get("/api/state");
+     }
+     final JSONObject updated=fresh;
+     return ()->{
+      if(readSerial!=epoch||!foreground||api!=origin||col!=source)return;
+      state=updated;tab=3;home();
+      note(TicketAction.acknowledged(updated,id,noticeId)?"已核实新地点回执。":
+        "未核实回执，安排可能已变更。请查看最新场次或网页通知。");
+     };
+    });
+   }).create();
+  ticketConfirm.setOnDismissListener(dialog->{if(dialog==ticketConfirm)ticketConfirm=null;});
+  ticketConfirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);ticketConfirm.show();
+ }
  private void show(JSONObject e){
   detail=true;page(e.optString("title"));
   text(e.optString("place"),21,BRAND);text(stamp(e.optLong("starts"))+" — "+stamp(e.optLong("ends")),16,INK);
@@ -529,7 +563,14 @@ public class Main extends Activity {
    })).show());
   if("student".equals(me.optString("role"))){
    String move=TicketAction.moveNotice(state,e);
-   if(!move.isEmpty())text(move,16,0xff924012);
+   if(!move.isEmpty()){
+    text(move,16,0xff924012);
+    if(isStudent()&&TicketAction.sameMove(state,state,e)){
+     String directions=TicketAction.find(state,"moveTasks","event_id",e.optInt("id")).optString("directions");
+     if(!directions.isEmpty())text(directions,16,INK);
+     button("确认新地点",()->acknowledgeMove(e));
+    }
+   }
    JSONObject t=TicketAction.find(state,"mine","event_id",e.optInt("id"));
    if(t!=null){
     String st=t.optString("state");

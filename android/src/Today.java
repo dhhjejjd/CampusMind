@@ -39,7 +39,7 @@ final class Today {
    JSONObject t=TicketAction.find(s.state,"mine","event_id",id);
    boolean moving=!TicketAction.moveNotice(s.state,e).isEmpty();
    if(moving){
-    risks.put(id,"改址待回执 · 请在网页核对新场地");
+    risks.put(id,"改址待回执 · 请打开场次核对新场地");
     keys.add(id+"@"+e.optLong("revision")+"@move");
    }
    String kind;

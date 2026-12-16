@@ -40,7 +40,34 @@ final class TicketAction {
  static String moveNotice(JSONObject state,JSONObject event){
   JSONObject task=find(state,"moveTasks","event_id",event.optInt("id"));
   if(task==null)return "";
-  return "改址待回执 · "+event.optString("place")+"\n请在网页端的场地变更通知中核实并确认新地点。";
+  return "改址待回执 · "+event.optString("place")+"\n请核实新地点后，在手机场次详情或网页确认。";
+ }
+ static boolean sameMove(JSONObject before,JSONObject after,JSONObject event){
+  int id=event.optInt("id");
+  JSONObject displayed=find(before,"moveTasks","event_id",id);
+  JSONObject current=find(after,"moveTasks","event_id",id);
+  JSONObject live=find(after,"events","id",id);
+  if(id<=0||displayed==null||current==null||live==null||!"live".equals(live.optString("phase"))||
+     event.optLong("revision")<=0||event.optLong("revision")!=live.optLong("revision")||
+     displayed.optLong("notice")<=0||displayed.optLong("notice")!=current.optLong("notice")||
+     !displayed.optString("directions").equals(current.optString("directions")))return false;
+  for(String field:Arrays.asList("starts","place","title")){
+   String value=event.optString(field,"");
+   if(value.isEmpty()||!value.equals(displayed.optString(field))||!value.equals(current.optString(field))||
+      !value.equals(live.optString(field)))return false;
+  }
+  return true;
+ }
+ static boolean acknowledged(JSONObject latest,int id,long notice){
+  if(id<=0||notice<=0||find(latest,"moveTasks","event_id",id)!=null)return false;
+  JSONArray notices=latest.optJSONArray("notices");
+  for(int i=0;notices!=null&&i<notices.length();i++){
+   JSONObject row=notices.optJSONObject(i);
+   if(row!=null&&row.optLong("id")==notice&&row.optInt("event_id")==id)
+    return row.optInt("ack")==1||Boolean.TRUE.equals(row.opt("ack"));
+  }
+  // Only 100 recent notices are visible. Absence never proves a successful reply.
+  return false;
  }
  static String preflight(JSONObject event,JSONObject ticket,JSONObject data,boolean accept){
   int id=event.optInt("id");
