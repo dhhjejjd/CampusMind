@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed,onBeforeUnmount,onDeactivated,ref,watch} from 'vue'
+import ImageReader from './ImageReader.vue'
 import {CalendarPlus,FileUp,Undo2} from 'lucide-vue-next'
 import {MAX_ICS_BYTES,MAX_SLOTS,calendarPlaces,manualSlot,mergeSlots,parseICS,slotKey,type CalendarSlot} from './calendarImport'
 
@@ -60,6 +61,11 @@ async function readFile(event:Event){
  }catch{if(id===serial)error.value='无法读取文件，请重新选择。'}
  finally{if(id===serial)busy.value=false}
 }
+const unusedText=ref('')
+function fill(a:string,b:string,v:string){
+ if(busy.value||preview.value||editing.value)return
+ start.value=a;end.value=b;place.value=v;editing.value=true;manual()
+}
 function manual(){
  reset()
  try{stage([manualSlot(start.value,end.value,place.value)],place.value?[]:['未指定地点，通勤路线待核实。'])}
@@ -96,6 +102,7 @@ function revert(){
   <div v-if="!preview" class="actions">
    <button type="button" class="accent" :disabled="busy" @click="picker?.click()"><FileUp :size="16"/>导入日历</button>
    <button type="button" :disabled="busy" :aria-expanded="editing" @click="reset();editing=!editing"><CalendarPlus :size="16"/>{{editing?'收起填写':'手动添加'}}</button>
+   <ImageReader v-if="!busy&&!editing" calendar v-model="unusedText" :limit="0" @fill="fill"/>
    <button v-if="imported.length" type="button" :disabled="busy" @click="remove(imported)">移除导入的 {{imported.length}} 条</button>
    <button v-if="undo&&undo.after===snapshot" type="button" :disabled="busy" @click="revert"><Undo2 :size="15"/>撤回上次更改</button>
   </div>

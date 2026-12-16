@@ -5,6 +5,7 @@ import { Upload, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http, download } from './http'
 import { useCampus } from './store'
+import Review229 from './Review229.vue'
 import ImageReader from './ImageReader.vue'
 import { BookOpen, FolderLock } from 'lucide-vue-next'
 import { roundRequestId } from './rounds'
@@ -537,6 +538,7 @@ async function get(row: any) {
         <el-button @click="read">刷新列表</el-button>
         <el-button @click="preview(detail)" :disabled="previewing">重试预览</el-button>
       </div>
+      <Review229 v-if="detailOpen && detail.state==='ready'" :key="detail.id"/>
       <pre v-if="previewText" class="reader">{{previewText}}</pre></template
     ></el-drawer>
   <el-dialog v-model="noteOpen" title="新建笔记" width="min(520px,94vw)">
