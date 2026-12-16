@@ -25,6 +25,16 @@ const period=computed(()=>hour.value<6?'夜深了':hour.value<12?'上午好':hou
 const dayLabel=computed(()=>new Date(now.value*1000).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'short'}))
 const confirmed=computed(()=>today.value.rows.filter(r=>!r.closed&&!r.inconsistent&&r.held&&dayAt(r.event.starts)===dayAt(now.value)))
 const valid=computed(()=>!stale.value&&!first.value?.inconsistent)
+// Pick a single next action. Only fresh state can promote a mutation-related link.
+const priority=computed(()=>{
+ if(!valid.value)return 'refresh'
+ if(today.value.invitations.some(i=>!i.inconsistent))return 'offer'
+ if(first.value?.move)return 'move'
+ if(first.value)return 'detail'
+ if(today.value.flagged.length)return 'review'
+ return 'discover'
+})
+const urgent=computed(()=>today.value.invitations.find(i=>!i.inconsistent))
 const label=computed(()=>{
  const r=first.value
  if(!r)return '唐岛湾校区'
@@ -122,27 +132,29 @@ onBeforeUnmount(stop)
     <p v-if="valid&&first.changed&&first.old" class="before">原计划 · {{shanghai(first.old.starts)}} · {{first.old.place}}</p>
    </div>
    <div v-if="valid" class="actions">
-    <router-link v-if="!first.offerUntil" class="primary" :to="detail(first.id,first.wallet)">{{first.held?'查看电子票':first.wallet?'查看候补':'核对报名条件'}}<ChevronRight :size="16"/></router-link>
+    <router-link v-if="first.move" :class="{primary:priority==='move'}" to="/notices">核对新地点<ChevronRight :size="16"/></router-link>
+    <router-link v-if="!first.offerUntil" :class="{primary:priority==='detail'}" :to="detail(first.id,first.wallet)">{{first.held?'查看电子票':first.wallet?'查看候补':'核对报名条件'}}<ChevronRight :size="16"/></router-link>
     <router-link v-if="hasPin" :to="{path:'/map',query:{venue:first.event.place,view:'3d',avoid:plan?.avoidSteps?'1':'0'}}">3D 校园地图</router-link>
-    <router-link v-if="first.move" to="/notices">核对新地点</router-link>
    </div>
   </div>
-  <div v-else class="empty"><h1>{{busy?'正在核对行程':stale?'稍后再试':today.flagged.length?'有计划需要核对':'今天，想去哪儿？'}}</h1>
-   <router-link to="/events">浏览活动 <ChevronRight :size="16"/></router-link>
+  <div v-else class="empty">
+   <h1>{{busy?'正在核对行程':stale?'暂时无法确认安排':today.flagged.length?today.flagged.length+' 场需要核对':'今天，想去哪儿？'}}</h1>
+   <button v-if="priority==='review'" class="primary" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起':'看计划'}}<ChevronDown :size="15"/></button>
+   <router-link v-if="priority==='discover'" class="primary" to="/events">浏览活动 <ChevronRight :size="16"/></router-link>
   </div>
   <Arrival230 v-if="valid&&first?.held&&first.event.starts>now" :key="s.user+':'+first.id" :event="first.event" :now="now" :meters="measured" :gap="plan?.gap??15"/>
   <div v-if="!stale&&today.invitations.length" class="seat-invite">
-   <button v-for="row in today.invitations" :key="row.id" :disabled="row.inconsistent" @click="router.push(detail(row.id,true))">
+   <button v-for="row in today.invitations" :key="row.id" :class="{primary:priority==='offer'&&urgent?.id===row.id}" :disabled="row.inconsistent" @click="router.push(detail(row.id,true))">
     <Clock3 :size="16"/>候补邀请 · <b>{{row.event.title}}</b><span>{{row.inconsistent?'需重新同步':row.hint}}</span><ChevronRight :size="16"/>
    </button>
   </div>
   <footer>
    <button @click="router.push('/events?wallet=1')"><Ticket :size="16"/>我的票夹</button>
    <router-link to="/schedule">我的日程</router-link>
-   <button v-if="today.rows.length" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起':'看计划'}}<ChevronDown :size="15"/></button>
-   <strong v-if="!stale&&today.flagged.length" class="flag">{{today.flagged.length}} 场需要核对</strong>
+   <button v-if="today.rows.length&&priority!=='review'" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起':'看计划'}}<ChevronDown :size="15"/></button>
+   <strong v-if="!stale&&today.flagged.length&&priority!=='review'" class="flag">{{today.flagged.length}} 场需要核对</strong>
    <button v-if="!stale&&plan?.saved.length" class="review" :disabled="busy" @click="emit('review')">小知帮我重排<ChevronRight :size="15"/></button>
-   <button class="sync" :disabled="busy" aria-label="同步个人计划" @click="refresh">
+   <button class="sync" :class="{primary:priority==='refresh'&&!busy}" :disabled="busy" aria-label="同步个人计划" @click="refresh">
     <RefreshCw :size="15" aria-hidden="true"/>{{busy?'同步中':stale?'重试同步' :'刷新行程'}}
    </button>
    <small v-if="plan?.reviewedAt && stale">最近核对 {{dueAt(plan.reviewedAt)}}</small>
@@ -197,7 +209,7 @@ footer .sync{margin-inline-start:auto;font-size:14px;color:var(--muted);min-heig
 small,.place,.before,time{color:var(--muted);font-size:13px}
 p{margin:4px 0}
 a,button{display:inline-flex;justify-content:center;align-items:center;gap:5px;font:inherit;color:var(--accent);
- text-decoration:none;border:0;min-height:40px;max-width:100%;cursor:pointer;padding:5px 10px;border-radius:10px;background:none}
+ text-decoration:none;border:0;min-height:44px;max-width:100%;cursor:pointer;padding:5px 10px;border-radius:10px;background:none}
 a:hover,button:hover{background:var(--paper)}
 button:disabled{opacity:.62;cursor:wait}
 a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -210,9 +222,9 @@ h1{font-size:clamp(20px,2.1vw,26px);line-height:1.35;letter-spacing:.01em;margin
 .transfer,.warn{flex-wrap:nowrap;align-items:flex-start}
 .transfer svg,.warn svg{margin-top:3px}
 .actions{display:grid;gap:2px;margin:0}
-.actions a{min-height:42px}
-.actions .primary{color:white;background:#305fcc;font-weight:600;padding-inline:16px}
-.actions .primary:hover{background:#204ba8}
+.plan-pulse .primary{color:#fff;background:var(--action,#45439a);font-weight:600;padding-inline:16px}
+.plan-pulse .primary:hover{background:color-mix(in srgb,var(--action,#45439a),#000 10%)}
+.plan-pulse .primary span{color:inherit}
 .warn,.flag,.notice{color:var(--amber)}
 .notice,.seat-invite{background:var(--sand);border-radius:12px;padding:10px 14px;margin:4px 0 12px}
 .seat-invite{padding:4px}
@@ -222,7 +234,7 @@ h1{font-size:clamp(20px,2.1vw,26px);line-height:1.35;letter-spacing:.01em;margin
 .empty{justify-content:space-between;padding:12px 0 18px}
 footer{padding-top:9px;border-top:1px solid var(--line)}
 footer>a,footer button{color:inherit}
-footer .review{color:var(--accent);font-weight:600;margin-left:auto;background:var(--paper)}
+footer .review{font-weight:500;margin-left:auto}
 .details{margin-top:12px}
 ol{list-style:none;margin:14px 0 0;padding:0 0 0 5px}
 li{display:grid;grid-template-columns:98px 1fr auto;gap:10px;position:relative;

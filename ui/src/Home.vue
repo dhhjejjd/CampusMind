@@ -183,7 +183,7 @@ const links = computed(() => [
   ...(s.role === 'system'
     ? [{ title: '权限审计', icon: DocumentChecked, path: '/audit' }]
     : []),
-  { title: '活动助手', icon: ChatDotRound, path: '/chat' },
+  ...(s.role==='student'?[]:[{ title:'活动助手', icon:ChatDotRound, path:'/chat' }]),
   { title: '实时大屏', icon: DataAnalysis, path: '/screen' },
   { title: '活动中心', icon: Calendar, path: '/events' },
   { title: '我的隐私库', icon: FolderOpened, path: '/knowledge' },
@@ -208,7 +208,7 @@ function deskRoute(id: number) {
 }
 </script>
 <template>
-  <TodoPanel home v-if="personalDesk" :key="s.user+s.role"/>
+  <TodoPanel home v-if="personalDesk&&s.role!=='student'" :key="s.user+s.role"/>
   <RoleDesk v-if="['club','admin','gate'].includes(s.role)" :key="s.role" :rows="tasks" :now="now" :date="date" @ask="launch"/>
   <template v-else>
   <div v-if="s.role!=='student'" class="pagetitle">
@@ -236,10 +236,11 @@ function deskRoute(id: number) {
     </div>
   </section>
 
+  <TodoPanel home v-if="personalDesk&&s.role==='student'" :key="s.user+s.role"/>
   <form class="home-ask" @submit.prevent="submitHome">
-   <ChatDotRound style="width:22px"/><input v-model="homeText" maxlength="600" :disabled="sending" :placeholder="s.role==='student'?'问小知，或说“帮我排行程”':'问小知，或说“查看我的待办”'" aria-label="给小知发消息"/>
+   <ChatDotRound style="width:22px"/><input v-model="homeText" maxlength="600" :disabled="sending" :placeholder="s.role==='student'?'问小知，例如“周五还有哪些活动？”':'问小知，或说“查看我的待办”'" aria-label="给小知发消息"/>
    <el-button v-if="homeText.trim()" native-type="submit" :loading="sending" type="primary">发送</el-button>
-   <el-button v-else link type="primary" @click="launch">打开小知</el-button>
+   <el-button v-else-if="s.role!=='student'" link type="primary" @click="launch">打开小知</el-button>
   </form>
   <p v-if="homeHint">{{homeHint}}</p>
   <Learning185 v-if="personalDesk&&s.role==='student'" :key="s.user" :now="now" :draft-busy="sending||!!homeText.trim()" @draft="prepareQuestion"/>
@@ -252,7 +253,7 @@ function deskRoute(id: number) {
       </div>
       <div class="agenda-tools">
        <el-input v-model="search" clearable aria-label="筛选活动或场馆" placeholder="筛选活动或场馆" />
-       <button v-if="s.role==='student'" :aria-pressed="mine" @click="mine=!mine">我的行程</button>
+       <button v-if="s.role==='student'" :aria-pressed="mine" @click="mine=!mine">仅看已报名</button>
        <button v-if="mine||search||pickDay!==null" @click="resetFilters">重置</button>
       </div>
       <div v-if="s.role==='student'" class="week campus-week">
@@ -291,9 +292,8 @@ function deskRoute(id: number) {
     <section class="panel">
       <h2>{{s.role==='student'?'校园服务':'常用服务'}}</h2>
       <div class="shortcuts">
-        <button v-if="s.role==='student'" @click="router.push('/events?wallet=1')"><Calendar/> 我的行程 <ArrowRight/></button>
         <button @click="router.push('/apps')"><LayoutGrid/> 全部应用 <ArrowRight/></button>
-        <button v-for="a in selected(s.user,s.role).filter(a=>!links.some(p=>p.path===a.path)&&a.path!=='/events?wallet=1')" :key="a.path" @click="router.push(a.path)"><component :is="a.icon"/>{{a.name}}<ArrowRight/></button>
+        <button v-for="a in selected(s.user,s.role).filter(a=>!links.some(p=>p.path===a.path)&&a.path!=='/events?wallet=1'&&(s.role!=='student'||a.path!=='/chat'))" :key="a.path" @click="router.push(a.path)"><component :is="a.icon"/>{{a.name}}<ArrowRight/></button>
         <button v-for="p in links"  :key="p.path" @click="router.push(p.path)">
           <component :is="p.icon" />{{ p.title }}<ArrowRight />
         </button>
@@ -306,7 +306,12 @@ function deskRoute(id: number) {
 .agenda-tools{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap;align-items:center}
 .agenda-tools .el-input{flex:1 1 138px;min-width:0}
 .agenda-tools button,.more-events{font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer}
-.agenda-tools button[aria-pressed=true]{background:#494779;color:white}
+.agenda-tools button[aria-pressed=true]{background:var(--action);color:white}
+.agenda-tools button,.more-events,.shortcuts button,.home-ask :deep(.el-button),.home-ask input,.agenda-tools :deep(.el-input__inner){min-height:44px}
+.agenda-tools :deep(.el-input__wrapper){padding-block:0}
+.agenda-tools button:focus-visible,.home-ask button:focus-visible,.shortcuts button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:2px}
+.campus-week{overflow-x:auto;grid-template-columns:repeat(7,minmax(44px,1fr))}
+.campus-week button{min-width:44px;min-height:44px}
 .more-events{width:100%;margin-top:12px}
 .more-events:hover,.agenda-tools button:hover{border-color:#8078b6}
 
@@ -362,18 +367,13 @@ function deskRoute(id: number) {
       url('/assets/campus-panorama.webp');
   }
 }
-</style>
-
-<style scoped>
-
 
 .week-count{font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
 .home-ask:focus-within{outline:2px solid var(--focus);outline-offset:2px}
-.home-ask{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--surface);color:inherit;padding:14px 16px;border-radius:15px;margin:14px 0;cursor:pointer;text-align:left;font:inherit;font-size:14px}
-.home-ask input{min-width:0;flex:1;padding:8px 0;color:inherit;border:0;background:transparent;font-size:14px}.home-ask span{margin-left:auto;color:var(--el-color-primary);font-size:13px}
+.home-ask{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--surface);color:inherit;padding:4px 12px;border-radius:12px;margin:12px 0;text-align:left;font:inherit;font-size:14px}
+.home-ask input{min-width:0;flex:1;padding:0;color:inherit;border:0;background:transparent;font-size:16px}.home-ask span{margin-left:auto;color:var(--el-color-primary);font-size:13px}
 .home-ask:hover{border-color:var(--el-color-primary)}
-</style>
-<style scoped>
+
 .campus-welcome h1{font-size:clamp(24px,3vw,36px);color:white;letter-spacing:.015em;margin:9px 0 5px;line-height:1.22}
 .campus-date{font-size:14px;letter-spacing:.04em;color:#f1f6ff}
 .campus-welcome .el-button:first-of-type{color:#172848;background:#fff;border-color:white}

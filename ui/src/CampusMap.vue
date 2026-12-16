@@ -174,9 +174,10 @@ onBeforeUnmount(()=>controller.abort())
     <label>到<select v-model="dest"><option value="">选择地点</option><option v-for="v in geo.pois" :key="v.name">{{v.name}}</option></select></label>
     <label class="stairs"><input type="checkbox" v-model="avoid"/>避开已标注台阶</label>
    </div>
+   <p v-if="dest&&dest!==from" class="route-warning" data-testid="route-warning">此路线尚未实地核验。{{avoid?'仅避开地图中标注的台阶，不能保证全程无障碍。':'请核对实际入口、开放时间与临时封路。'}}</p>
    <p aria-live="polite" v-if="route">约 {{route.meters}} 米 · 步行 {{Math.ceil(route.meters/72)}} 分钟（按每分钟 72 米）</p>
-   <p aria-live="polite" v-else-if="dest">{{from===dest?'请换一个起点':'未找到连通道路，暂无法规划'}}</p>
-   <small v-if="route">仅计算附近道路节点之间的距离。起终点距对应地物约 {{geo.pois.find(v=>v.name===from)?.gap}} / {{geo.pois.find(v=>v.name===dest)?.gap}} 米。出入口与临时封路请以现场为准。</small>
+   <p aria-live="polite" v-else-if="dest">{{from===dest?'请换一个起点':'现有地图未找到连通道路，请向场馆确认通行方式'}}</p>
+   <small v-if="route">仅计算附近道路节点之间的距离。起终点距对应地物约 {{geo.pois.find(v=>v.name===from)?.gap}} / {{geo.pois.find(v=>v.name===dest)?.gap}} 米。</small>
    <p v-if="route&&endpoint?.note&&endpoint.name!==focus" class="place-note">{{endpoint.note}}</p>
    <button v-if="dest" @click="dest=''">清除路线</button>
   </details>
@@ -184,6 +185,9 @@ onBeforeUnmount(()=>controller.abort())
 </div>
 </template>
 <style scoped>
+.route-warning{font-size:14px;line-height:1.65;padding-inline-start:12px;border-inline-start:3px solid currentColor}
+details summary,.route select,.route .stairs{min-height:44px}
+.route .stairs{display:flex;align-items:center}
 .place-note{font-size:14px;line-height:1.6;padding:9px 12px;margin:8px 0;color:var(--ink);background:var(--el-fill-color-light);border-inline-start:3px solid var(--el-color-primary)}
 .geoview{font-size:14px;line-height:1.6}
 .space{display:block;width:100%;height:clamp(350px,48vh,620px);background:#e8eeef;border-radius:6px;overflow:hidden}

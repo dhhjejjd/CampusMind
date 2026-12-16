@@ -175,7 +175,7 @@ defineExpose({command,due})
 </template>
 <style scoped>
 .brief{border-bottom:1px solid var(--line);margin-bottom:14px;padding:5px 0}
-.todo .lead{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.todo .lead{min-height:44px;display:flex;align-items:center;gap:12px;width:100%;text-align:left}
 .lead span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--el-text-color-primary)}
 .day-list{max-height:42vh;overflow:auto}
 .daily-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;text-decoration:none;color:var(--el-text-color-primary);padding:11px 5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}

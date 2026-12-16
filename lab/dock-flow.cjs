@@ -11,7 +11,7 @@ await p.getByPlaceholder('输入密码',{exact:true}).fill(JSON.parse(fs.readFil
 await click('登录')
 await p.locator('.week').waitFor()
 const go=async route=>{await p.goto(process.env.CAMPUS_UI_URL+'/#/'+route)}
-await click('打开小知')
+await click('打开小知助手')
 const input=p.locator('.composer textarea')
 await input.fill('明天下午想运动')
 await click('收起小知')
