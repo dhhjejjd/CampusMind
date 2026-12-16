@@ -8,6 +8,45 @@
     <title>知行校园 · 校园工作台</title>
   </head>
   <body style="margin: 0">
+    <section id="campus-loading" lang="zh-CN" role="status" style="padding:18vh 8vw;color:#29264b;font:16px/1.8 system-ui">
+      <strong>知行校园</strong>
+      <p>正在打开…</p>
+      <a href="" hidden>重新加载</a>
+    </section>
+    <script>
+      (() => {
+        const panel = document.getElementById('campus-loading')
+        const hint = panel.querySelector('p')
+        const reload = panel.querySelector('a')
+        const key = 'campus-entry-retry'
+        let timer
+        function failed() {
+          if (!panel.isConnected || !reload.hidden) return
+          clearTimeout(timer)
+          hint.textContent = '页面暂时无法加载，请检查连接后重试。'
+          reload.hidden = false
+          reload.href = location.href
+          reload.onclick = e => {e.preventDefault(); location.reload()}
+          if (!['', '#/', '#/login'].includes(location.hash) || !navigator.onLine) return
+          try {
+            if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 60000) return
+            sessionStorage.setItem(key, String(Date.now()))
+            hint.textContent = '正在重新连接…'
+            timer = setTimeout(() => {if (panel.isConnected) location.reload()}, 1500)
+          } catch {}
+        }
+        timer = setTimeout(failed, 12000)
+        window.addEventListener('campus-entry-error', failed, {once:true})
+        window.addEventListener('error', e => {
+          if (e.target instanceof HTMLScriptElement && e.target.type === 'module') failed()
+        }, true)
+        window.addEventListener('campus-ready', () => {
+          clearTimeout(timer)
+          panel.remove()
+          try { sessionStorage.removeItem(key) } catch {}
+        }, {once:true})
+      })()
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
