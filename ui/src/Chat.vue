@@ -309,6 +309,14 @@ function reopen(id:string){
  reset()
 }
 const stages=ref<string[]>([])
+const elapsed=ref(0)
+watch(busy,(active,_,cleanup)=>{
+  elapsed.value=0
+  if(!active)return
+  const started=performance.now()
+  const timer=window.setInterval(()=>{elapsed.value=Math.floor((performance.now()-started)/1000)},1000)
+  cleanup(()=>window.clearInterval(timer))
+})
 const joint=(m:any)=>String(m.model_name||'').endsWith('校园联查')&&/^1 · /.test(m.reply)
 function blocks(reply:string){
  return reply.split(/\n(?=[2-4] · )/).map(part=>{
@@ -1045,8 +1053,15 @@ async function send() {
       },
       !regular,
     )
+    if(!ok && id===sequence)throw new TypeError('incomplete stream')
   } catch (e) {
-    if (id === sequence) {
+    if (id === sequence && !ok) {
+      if(ctrl.signal.aborted){
+        draft.value=''
+        if(!q.value)q.value=input
+        status.value='已停止。'+(q.value===input?' 输入已保留。':'')
+        return
+      }
       if(regular && (e as any)?.status===503)unavailable.value=true
       if(regular && !staffMode.value && [502,503,504].includes((e as any)?.status) && await fallback(input,id,announce)){
         draft.value=''
@@ -1436,8 +1451,13 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           </details>
           <small>可以追问“改成下午”“间隔半小时”或“周五下午有课”。</small>
         </section>
-        <div class="runlog" v-if="busy&&stages.length" aria-live="polite">
-          <span v-for="(step,k) in stages" :key="step">{{k===stages.length-1?'查询中':'已核对'}} · {{step}}</span>
+        <div class="runlog" v-if="busy" data-testid="chat-progress">
+          <strong role="status">{{draft?'正在整理回答':stages.at(-1)||'正在处理问题'}}</strong>
+          <small aria-hidden="true">已用 {{elapsed}} 秒</small>
+          <details v-if="stages.length>1"><summary>查看查询步骤</summary>
+            <ol><li v-for="(step,k) in stages" :key="k">{{step}}</li></ol>
+          </details>
+          <span v-if="elapsed>=8&&!draft" role="status">等待时间较长，可停止后重试。</span>
         </div>
         <p v-if="busy" class="bubble">{{ question }}</p>
         <p class="reply" aria-live="polite">{{ draft }}</p>
@@ -1552,7 +1572,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
   </section>
   <el-dialog v-if="calendarOwner" v-model="calendarOpen" append-to-body title="日历与空闲时间" width="min(640px,94vw)" destroy-on-close>
     <CalendarImport :key="calendarOwner" :slots="slots" @change="setCalendar"/>
-    <label><input type="checkbox" v-model="rememberSlots" @change="rememberCalendar">刷新后在本标签页保留忙碌时段，退出账号时清除</label>
+    <label><input type="checkbox" v-model="rememberSlots" @change="rememberCalendar">在本标签页保留忙碌时段，供首页核对行程，退出账号时清除</label>
     <p>只用于小知当前行程建议，不会发给云端助手或同步到手机。</p>
     <template #footer><el-button type="primary" @click="calendarOpen=false">完成核对</el-button></template>
   </el-dialog>
@@ -1665,7 +1685,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 
 .read-aloud,.voice-options{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;min-width:0;font-size:13px}
 .read-aloud{margin:3px 0 6px}
-.read-aloud button,.voice-options select{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:32px;padding:3px}
+.read-aloud button,.voice-options select{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:44px;padding:3px}
 .read-aloud button:hover,.read-aloud button[aria-expanded=true]{background:var(--el-fill-color-light)}
 .read-aloud button[role=switch] i{display:block;border-radius:16px;width:30px;height:18px;background:var(--el-text-color-secondary);padding:3px;box-sizing:border-box}
 .read-aloud button[role=switch] i:after{content:'';display:block;background:#fff;border-radius:50%;width:12px;height:12px}
@@ -1725,7 +1745,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 .archive-list button{background:transparent;color:inherit;border:1px solid transparent;border-radius:12px;padding:14px;text-align:left;display:grid;gap:6px;cursor:pointer;overflow-wrap:anywhere}
 .archive-list button:hover,.archive-list button[aria-current=true]{background:var(--el-color-primary-light-9);border-color:var(--el-color-primary-light-7)}
 .archive-list small,.runlog{color:var(--muted)}
-.runlog{display:grid;gap:4px;font-size:14px}
+.runlog{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;font-size:14px;padding:12px 14px;background:var(--soft);border-radius:12px}
+.runlog strong{color:var(--ink)}.runlog small{font-variant-numeric:tabular-nums}.runlog details,.runlog span{grid-column:1/-1}.runlog summary{cursor:pointer;line-height:44px}
 .reply.joint{white-space:normal;display:grid;gap:16px;max-width:880px}
 .joint section{border-left:3px solid var(--el-color-primary);padding-left:14px}
 .joint strong{font-size:15px}

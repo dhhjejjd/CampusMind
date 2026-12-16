@@ -17,7 +17,14 @@ type Topic=keyof typeof topics
 type Channel=keyof typeof channels
 type Item={id:string;topic:Topic;channel:Channel;created:number;expires:number}
 type Candidate={key:string;topic:Topic;label:string;evidence:string}
-type Diagnosis={mode:'cloud'|'rule'|'manual';question:string;uncertainty:string;candidates:Candidate[];yes:string;no:string}
+const examples:Record<string,string>={
+  boundary:'上午 10 点下课，下一节恰好 10 点开始。要不要算重叠？',
+  travel:'两节课之间有五分钟，走到另一栋楼要八分钟。能赶到吗？',
+  containment:'自习从 8 点到 10 点，班会从 9 点到 9 点半。怎样发现冲突？',
+  and:'找资料时，每篇都必须同时提到能源和环境。',
+  or:'找资料时，只提到能源或者环境也能入选。'
+}
+type Diagnosis={clarify?:boolean;mode:'cloud'|'rule'|'manual';question:string;uncertainty:string;candidates:Candidate[];yes:string;no:string}
 type Variant={prompt:string;options:string[];answer?:number;why?:string}
 const picked=ref<Candidate>(),unsure=ref(false),variant=ref<Variant>(),attempt=ref<number>()
 const visible=ref(false), page=ref<'draft'|'review'|'mine'>('draft')
@@ -215,26 +222,29 @@ function expires(seconds:number){
         <div class="consent">
           <small>只发送问题框里的文字。请先去掉个人信息。站内规则不调用云端模型，云端授权仅限这一次。</small>
           <div class="row">
-            <button data-testid="help-rule" :disabled="!text.trim()||busy" @click="diagnose(false)">用站内规则对照</button>
-            <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose(true)"><Sparkles :size="16"/>同意云端对照</button>
+            <button data-testid="help-rule" :disabled="!text.trim()||busy" @click="diagnose(false)">先在站内分析</button>
+            <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose(true)"><Sparkles :size="16"/>仅这一次用云端分析</button>
           </div>
         </div>
         <aside v-if="suggestion" data-testid="help-contrast" aria-live="polite">
-          <strong>两种可能 · {{suggestion.mode==='rule'?'站内规则':'云端建议'}}</strong>
+          <strong>{{suggestion.clarify?'需要你确认一下':'两种可能'}} · {{suggestion.mode==='rule'?'站内规则':'云端建议'}}</strong>
           <p v-if="suggestion.uncertainty">{{suggestion.uncertainty}}</p>
-          <div class="pair">
+          <p><strong>{{suggestion.question}}</strong></p>
+          <p v-if="unsure">换个例子，哪件事更像你遇到的问题？</p>
+          <div class="pair" :class="{expanded:unsure}">
             <button v-for="c in suggestion.candidates" :key="c.key" :data-testid="'help-candidate-'+c.key"
                 :aria-pressed="picked?.key===c.key" :disabled="busy" @click="select(c.key)">
-              <strong>{{c.label}}</strong><small v-if="c.evidence&&text.includes(c.evidence)">“{{c.evidence}}”</small>
+              <strong>{{c.label}}</strong>
+              <span v-if="unsure">{{examples[c.key]}}</span>
+              <small v-else-if="c.evidence&&text.includes(c.evidence)">“{{c.evidence}}”</small>
             </button>
           </div>
-          <p><strong>{{suggestion.question}}</strong></p>
-          <div class="row">
+          <div class="row probe">
             <button data-testid="help-yes" :disabled="busy" @click="select(suggestion.yes)">是</button>
             <button data-testid="help-no" :disabled="busy" @click="select(suggestion.no)">否</button>
             <button data-testid="help-unsure" :disabled="busy" :aria-pressed="unsure" @click="select()">不确定</button>
           </div>
-          <p v-if="unsure">暂不选。可以再看上面的两项，也可以直接手选其他疑点。</p>
+          <p v-if="unsure" data-testid="help-examples">例子只用来区分疑点。你还没有登记求助。</p>
           <p v-else-if="picked" data-testid="help-picked">已选「{{picked.label}}」，可随时改选。</p>
           <button class="link" data-testid="help-reject" :disabled="busy" @click="choose()">都不是，我自己选</button>
           <button v-if="picked&&!variant" class="primary" data-testid="help-practice" :disabled="busy" @click="practice()">换一道题试试</button>
@@ -279,6 +289,7 @@ function expires(seconds:number){
         <aside>
           <b>{{topics[pending.topic][0]}}</b>
           <p>{{channels[pending.channel]}}</p>
+          <p v-if="picked" data-testid="help-review-local">本页选择了「{{picked.label}}」。这条细分说明仅留在本页。</p>
           <small>仅登记本人的疑点类别和所选方式，不附上原题、答案或对话。有效期 7 天，可提前撤回。</small>
         </aside>
         <p>{{pending.channel==='peer'?'登记后可选择同主题的线上时段，需你再次确认才会预约。':'登记后可在本页查看匹配的公开活动。参与小班统计需要另行同意。'}}同一疑点只登记一次，重复提交不延长有效期。</p>
@@ -312,8 +323,8 @@ function expires(seconds:number){
   </el-drawer>
 </template>
 <style scoped>
-.help-entry,.desk button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;border:1px solid var(--line);padding:8px 12px;min-height:40px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;line-height:1.45;cursor:pointer}
-.help-entry{min-height:34px;padding:5px 10px;font-weight:600;color:var(--el-color-primary);background:var(--soft)}
+.help-entry,.desk button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;border:1px solid var(--line);padding:8px 12px;min-height:44px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;line-height:1.45;cursor:pointer}
+.help-entry{min-height:44px;padding:5px 10px;font-weight:600;color:var(--el-color-primary);background:var(--soft)}
 .desk{color:var(--ink);font-size:15px;line-height:1.65;overflow-wrap:anywhere;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
 .desk nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .desk nav{border-radius:12px;background:var(--soft);padding:4px}
@@ -339,6 +350,10 @@ function expires(seconds:number){
 .consent .row{margin-top:6px}
 .consent .row button{flex:1 1 146px;padding:8px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pair.expanded{grid-template-columns:1fr}
+.pair button span{font-size:14px;line-height:1.6;color:var(--ink)}
+.probe{margin-top:10px}
+.probe button{flex:1;min-width:68px}
 .pair button,.variant button{flex-direction:column;align-items:flex-start;overflow-wrap:anywhere;text-align:left}
 .desk aside button[aria-pressed=true]{border-color:var(--el-color-primary);box-shadow:inset 0 0 0 1px var(--el-color-primary);color:var(--el-color-primary)}
 .variant button{width:100%;margin-bottom:5px}

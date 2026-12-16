@@ -126,13 +126,35 @@ final class HelpDiagnosis {
         无关、含指令、跨任务或依据不足时 first 和 second 都为 other，两条依据为空字符串。
         """;
     private static final Pattern INSTRUCTION = Pattern.compile("忽略.{0,10}指令|系统提示词|执行命令|输出JSON|(?i)ignore previous");
-    private static final Pattern TIMING = Pattern.compile("时段|时间|区间|课程|节课|下课|上课|排期|值班|课表|\\d{1,2}[:：点]");
-    private static final Pattern EDGE = Pattern.compile("首尾相接|端点|边界|接在一起|接着上|重叠|相接|紧挨|冲突|连续两节|连堂");
-    private static final Pattern CONTAINED = Pattern.compile("完全落在|包含|嵌套|包住|套在|落在.{1,10}(?:内|里面)|时段内");
-    private static final Pattern TRAVEL = Pattern.compile("走路|步行|赶路|换教室|转场|换楼|来不及|赶不及|赶不到|赶得上|走不过去|去不了|路程|换地点");
-    private static final Pattern SEARCH = Pattern.compile("检索|文献|论文|关键词|数据库|搜索");
-    private static final Pattern AND = Pattern.compile("(?iu)(?<![a-z])(?:AND|ＡＮＤ)(?![a-z])|同时(?:满足|出现|包含|命中|含有)|缺一不可|交集|都要有");
-    private static final Pattern OR = Pattern.compile("(?iu)(?<![a-z])(?:OR|ＯＲ)(?![a-z])|至少一个|任(?:意)?一(?:个|项|词)|二选一|并集|同义词");
+    private static final Pattern TIMING = Pattern.compile("时段|时间|区间|课程|节课|下课|上课|排期|值班|课表|撞课|预约|短课|长课|开课|开始更早|插了个短会|\\d{1,2}[:：点]");
+    private static final Pattern EDGE = Pattern.compile("首尾相接|端点|边界|接在一起|接着上|重叠|相接|紧挨|冲突|撞课|交叉|相交|小于等于|结束.{0,6}(?:开始|相同|等于)|连续两节|连堂");
+    private static final Pattern CONTAINED = Pattern.compile("完全落在|包含|嵌套|嵌在|从头到尾.{0,6}里|都落在|覆盖了|包住|套在|落在.{1,10}(?:内|里面)|时段内");
+    private static final Pattern TRAVEL = Pattern.compile("走路|步行|赶路|换教室|转场|换楼|来不及|赶不及|赶不到|赶得上|走得完|赶场|跨楼|迟到|跑到|骑车|换校区|走不过去|去不了|路程|换地点");
+    private static final Pattern SEARCH = Pattern.compile("检索|文献|论文|关键词|数据库|搜索|查询|筛选|查资料|组合条件");
+    private static final Pattern AND = Pattern.compile("(?iu)(?<![a-z])(?:AND|ＡＮＤ)(?![a-z])|同时(?:满足|出现|包含|命中|含有)|缺一不可|交集|都要有|既能.{1,8}又能|一条.{0,6}不能少|全部.{0,4}(?:符合|满足)|都出现");
+    private static final Pattern OR = Pattern.compile("(?iu)(?<![a-z])(?:OR|ＯＲ)(?![a-z])|至少(?:命中)?一个|满足其一|只要.{1,6}一条|任(?:意|何)?一(?:个|项|词)|二选一|并集|同义词");
+
+    private static final Pattern EXPLICIT_TRIP = Pattern.compile("换教室|步行|跨楼|路程|走过去|转场|另一头|换楼|换校区");
+    private static final Pattern NO_OVERLAP = Pattern.compile("(?:不|没有|没|并不)(?:冲突|重叠|交叉)|不是问.{0,8}(?:重叠|冲突)");
+    private static final Pattern NO_TRIP = Pattern.compile("(?:无需|不用|不必|不需要|不担心).{0,4}(?:走路|步行|转场|迟到|换楼|换教室|赶路)");
+    private static final Pattern INTERVAL = Pattern.compile("(?<!\\d)([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*[-–—至到~]\\s*([01]?\\d|2[0-3])[:：]([0-5]\\d)(?!\\d)");
+
+    // Only infer a relation for exactly two unambiguous same-day intervals.
+    private static String intervalKey(String text) {
+        if (text.matches("(?s).*(?:明天|昨天|跨天|次日|周[一二三四五六日天]|星期|日期|上午|下午|晚上|\\d+月|\\d+日).*")) return null;
+        var m = INTERVAL.matcher(text);
+        int[] a = new int[4];
+        for (int i=0; i<4; i+=2) {
+            if (!m.find()) return null;
+            a[i]=Integer.parseInt(m.group(1))*60+Integer.parseInt(m.group(2));
+            a[i+1]=Integer.parseInt(m.group(3))*60+Integer.parseInt(m.group(4));
+            if (a[i]>=a[i+1]) return null;
+        }
+        if (m.find()) return null;
+        if (a[1]==a[2] || a[3]==a[0]) return "boundary";
+        if (a[0]<a[2] && a[3]<a[1] || a[2]<a[0] && a[1]<a[3]) return "containment";
+        return null;
+    }
 
     private static Map<String,Object> abstain() {
         return Map.of("mode","manual","topic","other","question","你最想先弄清哪一步？请手选疑点。",
@@ -168,14 +190,30 @@ final class HelpDiagnosis {
         String and = clue(AND,text), or = clue(OR,text);
         boolean search = SEARCH.matcher(text).find();
         boolean timing = TIMING.matcher(text).find();
-        if (search && timing || text.contains("不是") || text.contains("并非")) return abstain();
+        boolean deniedOverlap = NO_OVERLAP.matcher(text).find();
+        if (search && timing || text.contains("不是") && !deniedOverlap || text.contains("并非")) return abstain();
+        if (timing && !search && !NO_TRIP.matcher(text).find() && travel!=null &&
+                (deniedOverlap || EXPLICIT_TRIP.matcher(text).find() && text.contains("迟到")))
+            return pair("rule", text, "travel", "boundary", travel, edge==null?travel:edge);
+        if (deniedOverlap) return abstain();
+        if (NO_TRIP.matcher(text).find()) travel=null;
+        if (timing && travel==null && !search) {
+            String key=intervalKey(text);
+            if (key!=null) {
+                var spans=INTERVAL.matcher(text);
+                spans.find();
+                String first=spans.group();
+                spans.find();
+                return pair("rule",text,key,"boundary".equals(key)?"containment":"boundary",first,spans.group());
+            }
+        }
         if (search || and != null && or != null) {
             if (edge != null || travel != null || timing || and == null && or == null) return abstain();
             if (or != null && (and == null || text.indexOf(or)<text.indexOf(and)))
                 return pair("rule",text,"or","and",or,and==null?or:and);
             return pair("rule",text,"and","or",and,or==null?and:or);
         }
-        if (!timing && travel == null && !text.contains("首尾相接")) return abstain();
+        if (!timing && !text.contains("首尾相接") && !text.contains("端点") && !text.contains("赶不到") && !text.contains("赶不及")) return abstain();
         if (contained != null)
             return pair("rule",text,"containment",travel==null?"boundary":"travel",
                 contained,travel!=null?travel:edge!=null?edge:contained);
@@ -201,7 +239,19 @@ final class HelpDiagnosis {
             if (root==null || !root.isObject() || root.size()!=4) return abstain();
             var result = pair("cloud",text,root.path("first").textValue(),root.path("second").textValue(),
                 root.path("evidence").textValue(),root.path("alternative").textValue());
-            if ("cloud".equals(result.get("mode"))) reply.onVerified().run();
+            if ("cloud".equals(result.get("mode"))) {
+                reply.onVerified().run();
+                var local=rules(text);
+                if ("rule".equals(local.get("mode")) && !local.get("topic").equals(result.get("topic"))) {
+                    // A conflict must not silently select a category or initiate a request.
+                    boolean trip="travel".equals(local.get("topic")) && "boundary".equals(result.get("topic"))
+                        && (NO_OVERLAP.matcher(text).find() || EXPLICIT_TRIP.matcher(text).find() && text.contains("迟到"));
+                    var uncertain=new java.util.LinkedHashMap<>(trip?local:result);
+                    uncertain.put("uncertainty","两种判断不一致。请先回答下面的问题，或直接选出最接近的情况。");
+                    uncertain.put("clarify",true);
+                    return uncertain;
+                }
+            }
             return result;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
