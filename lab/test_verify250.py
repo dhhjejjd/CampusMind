@@ -24,6 +24,9 @@ class Reconcile(unittest.TestCase):
                     dict(restarted_peer_session=False),dict(war='a'*64)]:
             self.assertRaises(ValueError,check,{**data,**bad},0,1,h)
         self.assertRaises(ValueError,check,data,600,3,h)
+        rounds[0]['state_retries']=3
+        self.assertRaises(ValueError,check,data,0,1,h)
+        rounds[0]['state_retries']=1
         rounds[0]['seconds']=float('inf')
         self.assertRaises(ValueError,check,data,0,1,h)
         for row in rounds:

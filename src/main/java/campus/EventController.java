@@ -10,7 +10,8 @@ import static campus.Api.*;
 
 @RestController
 class EventController {
-    private final BoardReads boardReads=new BoardReads(System::nanoTime);
+    private final BoardReads boardReads=new BoardReads(BoardReads.Kind.Board,System::nanoTime);
+    private final BoardReads stateReads=new BoardReads(BoardReads.Kind.State,System::nanoTime);
     private final EventQueries queries;
     private final EventCommands commands;
     private final CampusRelay relay;
@@ -85,7 +86,9 @@ class EventController {
     @GetMapping("/api/state")
     void state(HttpServletRequest req,HttpServletResponse res)throws Exception{
         if(Identity.active.get().effective().isEmpty()){board(req,res);return;}
-        queries.state(id(req),Identity.active.get(),req,res);
+        int event=id(req);
+        var principal=Identity.active.get();
+        stateReads.read(res, () -> queries.state(event,principal,req,res));
     }
 
     @GetMapping("/api/detail")

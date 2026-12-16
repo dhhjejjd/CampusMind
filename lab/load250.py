@@ -86,10 +86,10 @@ def exercise(urls,accounts,duration,rounds,report):
                 node=target_node(i)
                 api,user,data=ops[i%10]
                 begin=time.monotonic()
-                recovery=False
+                recovery=None
                 try:
                     res=requests.request('POST' if data else 'GET',urls[node]+'/api/'+api,headers=headers.get(user),data=data,timeout=12)
-                    recovery=res.headers.get("X-Board-Retry")=="1"
+                    recovery=next((k for k in ("board","state") if res.headers.get(f"X-{k}-Retry")=="1"),None)
                     status=res.status_code
                     if data is checkin and res.ok:
                         require(res.json().get('receiptId')==original['receiptId'] and res.json()['status']=='already','second receipt')
@@ -124,7 +124,8 @@ def exercise(urls,accounts,duration,rounds,report):
                 require(sum(int(x['total']) for x in entries)==1,'wrong entrance count')
                 current=next(x for x in call('admin','state',node=i)['changes'] if x['id']==batch)
                 require(current['acknowledged']==1,'duplicate move acknowledgement')
-            result=dict(board_retries=sum(x[4] for x in samples),sampled_child_rss_mib=round(peak/1048576,1),workers=vu,round=run+1,seconds=round(elapsed,2),waves=wave,**profile(samples,elapsed))
+            result=dict(board_retries=sum(x[4]=="board" for x in samples),
+                        state_retries=sum(x[4]=="state" for x in samples),sampled_child_rss_mib=round(peak/1048576,1),workers=vu,round=run+1,seconds=round(elapsed,2),waves=wave,**profile(samples,elapsed))
             report['rounds'].append(result)
             print(json.dumps(result,sort_keys=True),flush=True)
             # Keep the failed wave visible. Complete other samples only while the

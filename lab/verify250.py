@@ -25,6 +25,8 @@ def check(record,seconds,repeats,war):
         require(len(x['nodes'])==2 and sum(v['n'] for v in x['nodes'].values())==n)
         retries=x.get('board_retries',0)
         require(type(retries) is int and 0<=retries<=n*7//10)
+        state=x.get('state_retries',0)
+        require(type(state) is int and 0<=state<=n//10)
         kinds=Counter()
         distribution=Counter()
         for key,count in x['codes'].items():

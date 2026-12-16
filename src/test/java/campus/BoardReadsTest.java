@@ -10,15 +10,16 @@ import org.springframework.transaction.CannotCreateTransactionException;
 
 class BoardReadsTest {
     private final AtomicLong clock=new AtomicLong();
-    private final BoardReads reads=new BoardReads(clock::get);
+    private final BoardReads reads=new BoardReads(BoardReads.Kind.Board,clock::get);
     private final AtomicInteger attempts=new AtomicInteger();
     private boolean committed;
+    private String header="X-Board-Retry";
     private int flags;
     private final HttpServletResponse res=(HttpServletResponse) Proxy.newProxyInstance(
         getClass().getClassLoader(), new Class<?>[]{HttpServletResponse.class}, (p,m,args)->{
             if (m.getName().equals("isCommitted")) return committed;
             if (m.getName().equals("setHeader")) {
-                assertArrayEquals(new Object[]{"X-Board-Retry","1"},args);
+                assertArrayEquals(new Object[]{header,"1"},args);
                 flags++;
                 return null;
             }
@@ -38,6 +39,20 @@ class BoardReadsTest {
         assertThrows(CannotCreateTransactionException.class,()->reads.read(res,this::failOpen));
         assertEquals(5,attempts.get());
         assertEquals(2,flags);
+    }
+    @Test void stateHasSeparateBudgetAndNoRecoveryOnInterrupt() throws Exception {
+        BoardReads state=new BoardReads(BoardReads.Kind.State,clock::get);
+        assertThrows(CannotCreateTransactionException.class,()->reads.read(res,this::failOpen));
+        header="X-State-Retry";
+        try {
+            Thread.currentThread().interrupt();
+            assertThrows(CannotCreateTransactionException.class,()->state.read(res,this::failOpen));
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally { Thread.interrupted(); }
+        assertEquals(1,flags);
+        assertThrows(CannotCreateTransactionException.class,()->state.read(res,this::failOpen));
+        assertEquals(2,flags);
+        assertEquals(5,attempts.get());
     }
     @Test void slowCommittedOrDifferentFailureDoesNotRetry() {
         assertThrows(CannotCreateTransactionException.class,()->reads.read(res,()->{
