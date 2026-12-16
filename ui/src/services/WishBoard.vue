@@ -34,7 +34,7 @@ components:{WbDialog,WishTimeCheck,WishPlanner,WishMix,DemandDesk},
   const current=this.uid
   const accepted=await ElMessageBox.confirm('「'+w.title+'」的 '+summary.slot+' 时段有 '+summary.votes+' 人表示可以参加。认领后由本社团负责筹备，其他社团不能再认领。活动需另建草稿并提交审批。','确认认领提案',{confirmButtonText:'确认认领',cancelButtonText:'暂不认领'}).catch(()=>false)
   if(!accepted||this.tick===null||this.$route?.path!=='/wishes'||this.uid!==current||this.role!=='club'||!this.visible)return
-  if(!proposalWindow(w,this.now(w))){ElMessage.warning('候选时间已过，请刷新');return}
+  if(summary.starts<=this.now(w)||!proposalWindow(w,this.now(w))){ElMessage.warning('候选时间已过，请刷新');return}
   await this.send('claim',w.id)
  },
  async reveal(id){try{await this.load();const w=this.items.find(x=>x.id===id);if(!w)throw Error('提案已不可见');this.filter='all';this.query=w.title;await this.$nextTick();this.wishPage=Math.floor(this.filtered.indexOf(w)/8)+1;await this.$nextTick();this.$el.querySelector('[data-wish="'+id+'"]')?.focus()}catch(e){this.error=e.message}},

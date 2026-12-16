@@ -27,7 +27,7 @@
           reload.hidden = false
           reload.href = location.href
           reload.onclick = e => {e.preventDefault(); location.reload()}
-          if (!['', '#/', '#/login'].includes(location.hash) || !navigator.onLine) return
+          if (location.search || !['', '#/', '#/login'].includes(location.hash) || !navigator.onLine) return
           try {
             if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 60000) return
             sessionStorage.setItem(key, String(Date.now()))

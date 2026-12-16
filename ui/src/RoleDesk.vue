@@ -25,15 +25,30 @@ function flag(e:EventRow){
 function hit(e:EventRow,key:string){
  switch(key){
  case 'all':return true
- case 'fix':case 'risk':return !!flag(e)
+ case 'fix':return e.phase==='rejected'
+ case 'risk':return !!flag(e)
  case 'soon':return e.starts>props.now&&e.starts<=props.now+259200
  case 'open':return Number(e.gate_start)<=props.now
  case 'later':return Number(e.gate_start)>props.now
  default:return e.phase===key
  }
 }
-const results=computed(()=>props.rows.filter(e=>hit(e,filter.value)&&[e.title,e.place,e.entrance,e.owner].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())))
-watch([filter,query],()=>limit.value=8)
+const order=ref('priority')
+const results=computed(()=>{
+ const terms=query.value.trim().toLowerCase().split(/\s+/)
+ const filtered=props.rows.filter(e=>{
+  const text=[e.title,e.place,e.entrance,e.owner,e.room_name].join(' ').toLowerCase()
+  return hit(e,filter.value)&&terms.every(t=>text.includes(t))
+ })
+ function priority(e:EventRow){
+  if(order.value==='time')return 0
+  if(gate)return hit(e,'open')?0:1
+  return hit(e,club?'fix':'risk')?0:1
+ }
+ const start=(e:EventRow)=>gate?Number(e.gate_start):e.starts
+ return filtered.sort((a,b)=>priority(a)-priority(b)||start(a)-start(b)||a.id-b.id)
+})
+watch([filter,query,order],()=>limit.value=8)
 const links=computed(()=>{
  const base=[
   {name:gate?'核验任务':club?'我的申请':'待我审批',path:queue,icon:ClipboardList},
@@ -79,6 +94,7 @@ function status(e:EventRow){return gate?flag(e):e.phase==='draft'?'草稿':e.pha
     <div class="row"><h2>{{club?'申请进度':gate?'值班安排':'待审申请'}}</h2>
     <button class="refresh" @click="refresh" :disabled="loading"><RefreshCw :size="14"/>{{failed?'同步失败 · 重试':loading?'同步中':sync?sync+' 更新':'刷新'}}</button></div>
     <label><Search :size="17"/><input v-model="query" type="search" :placeholder="gate?'搜索活动、场馆或入口':'搜索活动、场馆或主办账号'" aria-label="搜索工作任务"/></label>
+    <div class="task-order"><span aria-live="polite">{{results.length}} 项任务</span><select v-model="order" aria-label="任务排序"><option value="priority">{{gate?'可核验优先':club?'退回优先':'需核对优先'}}</option><option value="time">按开始时间</option></select></div>
     <el-skeleton v-if="loading&&!s.updated" :rows="4" animated/>
     <div v-else-if="!results.length" class="blank">
      <p>{{failed?'暂时无法确认任务，请重新同步。':query||filter!=='all'?'没有符合条件的任务':club?'目前没有申请，可从新建活动开始。':gate?'暂无未截止的授权场次。':'当前没有待审核的申请。'}}</p>
@@ -104,6 +120,9 @@ function status(e:EventRow){return gate?flag(e):e.phase==='draft'?'草稿':e.pha
  </div>
 </template>
 <style scoped>
+.task-order{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:14px;gap:10px;margin:6px 0}
+.task-order select{min-height:44px;border:1px solid var(--line);border-radius:var(--radius-input);padding:0 8px;font:inherit;background:var(--surface);color:var(--ink)}
+
 .new-event-actions{display:flex;flex-wrap:wrap;gap:8px}
 .new-event-actions .el-button{margin:0}
 @media(max-width:550px){.workbench header:has(.new-event-actions button:nth-child(2)){flex-direction:column;align-items:flex-start}.new-event-actions .start{padding-inline:10px}}

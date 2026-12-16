@@ -65,7 +65,7 @@ app.component('ElPagination', defineAsyncComponent(async () => {
   ])
   return pagination.ElPagination
 }))
+app.mount('#app')
 router.isReady().then(() => {
-  app.mount('#app')
   window.dispatchEvent(new Event('campus-ready'))
 }).catch(() => window.dispatchEvent(new Event('campus-entry-error')))

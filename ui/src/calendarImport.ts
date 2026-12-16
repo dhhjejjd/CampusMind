@@ -61,12 +61,12 @@ function timestamp({value,params}:Field):Stamp{
  const kind=date?'date':z||tz.endsWith('UTC')?'utc':tz?'shanghai':'local'
  return {kind,at:check.getTime()/1000-(kind==='utc'?0:zone)}
 }
-export function manualSlot(start:string,end:string,place=''):CalendarSlot{
- function localTime(v:string){
+export function localTime(v:string){
   const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d))?$/.exec(v)
   requireValid(m,'请填写完整的开始和结束时间。')
   return timestamp({value:m[1]+m[2]+m[3]+'T'+m[4]+m[5]+(m[6]||'00'),params:''}).at
  }
+export function manualSlot(start:string,end:string,place=''):CalendarSlot{
  return slot(localTime(start),localTime(end),'manual',place)
 }
 function recurrence(start:Stamp,rule:Field|undefined):number[]{

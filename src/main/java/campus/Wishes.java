@@ -55,7 +55,7 @@ public final class Wishes {
                 switch(action){
                     case "online","mix"->WishMix.act(c,r,u,w,result,action);
                     case "split"->WishPlanning.split(c,r,u,w,result);
-                    case "claim"->{allow(u.role().equals("club"));require(w.get("owner")==null,"已有社团认领");change(c,"UPDATE campus_wish SET owner=? WHERE id=?",actor,id);}
+                    case "claim"->{allow(u.role().equals("club"));require(w.get("owner")==null,"已有社团认领");require(Math.max(number(w,"slot_a"),number(w,"slot_b"))>now(),"候选时间已过，请重新征集");change(c,"UPDATE campus_wish SET owner=? WHERE id=?",actor,id);}
                     case "vote"->{allow(u.role().equals("student"));long slot=param(r,"slot_no",0);String answer=field(r,"answer",12);
                         require(now()<number(w,"cutoff")&&w.get("event_id")==null,"投票已结束");require((slot==1||slot==2)&&Set.of("yes","no","maybe").contains(answer),"投票选项无效");
                         if(slot==2 && !"yes".equals(answer))WishMix.reset(c,id,actor);
