@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import { BookOpen, ChevronRight, Clock3, Lightbulb, LockKeyhole, MessageCircleQuestion, Sparkles, UsersRound } from 'lucide-vue-next'
+import Practice248 from './Practice248.vue'
 import Dictation from './Dictation.vue'
 import ImageReader from './ImageReader.vue'
 import HelpReference from './HelpReference.vue'
@@ -257,6 +258,7 @@ function expires(seconds:number){
             </p>
           </div>
         </aside>
+        <Practice248 v-if="owner" :key="owner" :owner="owner" :concept="attempt!==undefined?picked?.key:undefined"/>
         <p v-if="note" role="status">{{note}}</p>
         <h3>{{suggestion?'或改选其他疑点':'哪一项最接近你的问题？'}}</h3>
         <div class="choices">
@@ -289,7 +291,7 @@ function expires(seconds:number){
         <aside>
           <b>{{topics[pending.topic][0]}}</b>
           <p>{{channels[pending.channel]}}</p>
-          <p v-if="picked" data-testid="help-review-local">本页选择了「{{picked.label}}」。这条细分说明仅留在本页。</p>
+          <p v-if="picked" data-testid="help-review-local">本页选择了「{{picked.label}}」。登记不发送细分说明。另行同意的本机复习可在草稿页删除。</p>
           <small>仅登记本人的疑点类别和所选方式，不附上原题、答案或对话。有效期 7 天，可提前撤回。</small>
         </aside>
         <p>{{pending.channel==='peer'?'登记后可选择同主题的线上时段，需你再次确认才会预约。':'登记后可在本页查看匹配的公开活动。参与小班统计需要另行同意。'}}同一疑点只登记一次，重复提交不延长有效期。</p>
