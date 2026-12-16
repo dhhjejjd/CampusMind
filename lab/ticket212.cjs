@@ -54,9 +54,21 @@ async function main(){
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   console.log('PASS wallet classes and 24h planning inputs',width)
  }
- await page.locator('.plan-window input').nth(1).fill('09:35')
- await page.keyboard.press('Enter')
+ // Focus mounts the spinner, which selects the hour segment. Finish that transition
+ // before selecting all, otherwise a single fill can prepend to the old value.
+ const begin=page.locator('.plan-window input').nth(1)
+ await begin.click()
+ await page.locator('.el-time-panel:visible').waitFor()
+ await begin.press('ControlOrMeta+a')
+ assert.ok(await begin.evaluate(el=>document.activeElement===el&&el.selectionStart===0&&el.selectionEnd===el.value.length))
+ await page.keyboard.insertText('09:35')
+ assert.equal(await begin.inputValue(),'09:35')
+ await begin.press('Enter')
  await page.waitForFunction(()=>view.begin==='09:35')
+ await page.locator('.el-time-panel:visible').waitFor({state:'hidden'})
+ await page.locator('.plan-window input').last().focus()
+ assert.equal(await begin.inputValue(),'09:35')
+ assert.deepEqual(await page.evaluate(()=>[view.begin,view.end]),['09:35','22:00'])
  console.log('PASS edited value preserved in HH:mm')
  }finally{await browser.close()}
 }
