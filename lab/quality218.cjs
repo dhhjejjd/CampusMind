@@ -38,6 +38,10 @@ async function run(){
    await p.setViewportSize({width,height:844})
    await p.waitForFunction(()=>document.querySelector('.rail').inert===(innerWidth<840||innerWidth>=1080))
    const drift=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
+   if(width<840)await p.waitForFunction(()=>{
+     const icon=document.querySelector('#pocket-assistant .zx-float')
+     return icon && icon.getBoundingClientRect().bottom<=document.querySelector('header.top').getBoundingClientRect().bottom+1
+   },null,{timeout:3500})
    assert(drift<2,'overflow at '+width+' by '+drift)
   }
   await p.goto(url+'/#/security')

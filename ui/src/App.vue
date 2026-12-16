@@ -273,7 +273,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
             @click="compact"
           /><span class="crumb"
             >校园空间 <small>/</small> <b>{{ section }}</b></span
-          ><button class="quickfind" aria-label="搜索校园内容" @click="search = true">
+          ><span id="pocket-assistant"></span><button class="quickfind" aria-label="搜索校园内容" @click="search = true">
             <el-icon><Search /></el-icon><span>搜索校园内容</span
             ><kbd>Ctrl K</kbd></button
           ><el-button

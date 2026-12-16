@@ -23,10 +23,11 @@ const panel=ref<HTMLElement>(),launcher=ref<HTMLButtonElement>()
 const left=ref(localStorage.getItem(key+':side')==='left')
 const top=ref(Number(localStorage.getItem(key+':y')||0))
 function clamp(v:number){return Math.max(72,Math.min(innerHeight-152,v))}
-function resize(){if(top.value)top.value=clamp(top.value)}
+const pocket=ref(innerWidth<840)
+function resize(){pocket.value=innerWidth<840;if(top.value)top.value=clamp(top.value)}
 let drag=false,x=0,y=0
 function down(e:PointerEvent){
- if(e.button!==0)return
+ if(pocket.value||e.button!==0)return
  drag=false;x=e.clientX;y=e.clientY
  launcher.value?.setPointerCapture(e.pointerId)
 }
@@ -77,9 +78,11 @@ onMounted(()=>{resize();window.addEventListener('resize',resize);window.addEvent
 onUnmounted(()=>{window.removeEventListener('resize',resize);window.removeEventListener('keydown',hot);window.removeEventListener('zx-home-send',launch);window.removeEventListener('zx-open',show);window.removeEventListener('zx-pref',prefs)})
 </script>
 <template>
-<button v-if="!visible&&!hidden&&!['/venues','/map'].includes(r.path)" ref="launcher" class="zx-float" :class="{left,'mobile-launch':!top&&['student','club','admin','gate'].includes(s.role)}" :style="top?{top:top+'px',bottom:'auto'}:{}" aria-label="打开小知助手" title="小知 · Alt + K，可拖动" @pointerdown="down" @pointermove="move" @pointerup="save" @click="if(!drag||!$event.detail)show();drag=false">
+<Teleport defer to="#pocket-assistant" :disabled="!pocket">
+<button v-if="!visible&&!hidden&&!['/venues','/map'].includes(r.path)" ref="launcher" class="zx-float" :class="{left,'mobile-launch':!top&&['student','club','admin','gate'].includes(s.role)}" :style="top?{top:top+'px',bottom:'auto'}:{}" aria-label="打开小知助手" :title="pocket?'打开小知':'小知 · Alt + K，可拖动'" @pointerdown="down" @pointermove="move" @pointerup="save" @click="if(!drag||!$event.detail)show();drag=false">
  <i v-if="!quiet&&(unread||todo?.due.length)" class="zx-dot" aria-label="有未读通知"/><MessageCircle/><span class="shore-guide"></span>
 </button>
+</Teleport>
 <div v-show="visible" ref="panel" tabindex="-1" :class="full?'zx-full':'zx-dock'" aria-label="小知助手">
  <header v-if="!full"><strong>小知</strong><small>{{r.meta.label}}</small>
  <button aria-label="展开为完整对话" @click="router.push('/chat')"><Maximize2 :size="17"/></button>
