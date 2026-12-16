@@ -458,6 +458,7 @@ public class Main extends Activity {
   }
   if(tab==2){chat();return;}
   if(isStudent()&&tab==0){
+   renderPending(false);
    peerReminder=button("核对预约",this::openPeers);
    showReminder();
    button("学习求助与进展",this::openHelp);
@@ -470,7 +471,10 @@ public class Main extends Activity {
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
   button("刷新",this::refresh);
   if(tab==0||tab==3)planLink();
-  if(tab==3&&isStudent())button("学习求助与进展",this::openHelp);
+  if(tab==3&&isStudent()){
+   renderPending(true);
+   button("学习求助与进展",this::openHelp);
+  }
   if(tab==3&&isStudent())button("15 分钟互助",this::openPeers);
   if(tab==0) {
    button(gate?"我的核验场次":"日程与电子票",()->{tab=3;home();refresh();});
@@ -580,27 +584,69 @@ public class Main extends Activity {
   ticketConfirm.setOnDismissListener(d->{if(d==ticketConfirm)ticketConfirm=null;});
   ticketConfirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);ticketConfirm.show();
  }
+ private void renderPending(boolean all){
+  String uid=me.optString("user");
+  List<ResumeTasks.Task> tasks=ResumeTasks.pending(uid,state);
+  if(tasks.isEmpty())return;
+  text("需要你核对 · "+tasks.size()+" 项",17,BRAND);
+  for(ResumeTasks.Task row:tasks){
+   text(row.title+" · "+row.place,16,INK);
+   String hint=row.notice>0?"活动开始 "+stamp(row.starts):"席位保留至 "+stamp(row.due());
+   button(row.label()+" · "+hint,()->resumeTask(row));
+   if(!all){
+    if(tasks.size()>1)button("查看全部待办",()->{tab=3;home();refresh();});
+    break;
+   }
+  }
+ }
+ private void resumeTask(ResumeTasks.Task row){
+  if(!isStudent()||!foreground||working)return;
+  final Api origin=api;
+  final String uid=me.optString("user");
+  final LinearLayout source=col;
+  final int epoch=readSerial;
+  job(()->{
+   JSONObject latest;
+   try{latest=ResumeTasks.read(origin,uid);}
+   catch(SecurityException denied){return ()->{if(api==origin){login(false);note("身份已变更，请重新登录。");}};}
+   catch(Exception unavailable){return ()->note("未能核对最新安排，请检查网络后再试。未提交任何操作。");}
+   return ()->{
+    if(!foreground||epoch!=readSerial||api!=origin||col!=source||!isStudent())return;
+    state=latest;
+    if(!ResumeTasks.current(uid,row,latest)){
+     tab=3;home();
+     note(row.notice>0&&TicketAction.acknowledged(latest,row.id,row.notice)?
+      "其他设备已确认，已同步回执。":"待办已变化，请查看最新日程。");
+     return;
+    }
+    show(TicketAction.find(latest,"events","id",row.id));
+   };
+  });
+ }
  private void acknowledgeMove(JSONObject e){
   if(working||ticketConfirm!=null||!isStudent()||!TicketAction.sameMove(state,state,e))return;
   final Api origin=api;
   final LinearLayout source=col;
   final JSONObject displayed=state;
   final int epoch=readSerial,id=e.optInt("id");
-  final long noticeId=TicketAction.find(displayed,"moveTasks","event_id",id).optLong("notice");
+  final String uid=me.optString("user");
+  final ResumeTasks.Task task=ResumeTasks.move(uid,displayed,id);
+  if(task==null){note("票据或场次已变化，请刷新日程。");return;}
+  final long noticeId=task.notice;
   ticketConfirm=new AlertDialog.Builder(this).setTitle("确认已知晓新地点？")
    .setMessage(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+e.optString("place")+
     "\n将向组织者发送回执，不会签到。已添加到系统日历的地点需自行更新。")
    .setNegativeButton("返回",null).setPositiveButton("发送回执",(dialog,which)->{
     if(working||!foreground||dialog!=ticketConfirm||api!=origin||col!=source||readSerial!=epoch)return;
     job(()->{
-     JSONObject fresh=origin.get("/api/state");
-     if(TicketAction.sameMove(displayed,fresh,e)){
+     JSONObject fresh=ResumeTasks.read(origin,uid);
+     if(ResumeTasks.current(uid,task,fresh)&&TicketAction.sameMove(displayed,fresh,e)){
       try{
        origin.postForm("/api/ack",()->readSerial==epoch,"id",String.valueOf(id),"notice",String.valueOf(noticeId));
       }catch(SecurityException denied){throw denied;}
       catch(Exception unknown){/* Read once after an uncertain write; do not replay it. */}
       if(readSerial!=epoch)return ()->{};
-      fresh=origin.get("/api/state");
+      fresh=ResumeTasks.read(origin,uid);
      }
      final JSONObject updated=fresh;
      return ()->{
@@ -628,7 +674,7 @@ public class Main extends Activity {
    String move=TicketAction.moveNotice(state,e);
    if(!move.isEmpty()){
     text(move,16,0xff924012);
-    if(isStudent()&&TicketAction.sameMove(state,state,e)){
+    if(isStudent()&&ResumeTasks.move(me.optString("user"),state,e.optInt("id"))!=null){
      String directions=TicketAction.find(state,"moveTasks","event_id",e.optInt("id")).optString("directions");
      if(!directions.isEmpty())text(directions,16,INK);
      button("确认新地点",()->acknowledgeMove(e));

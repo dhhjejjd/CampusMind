@@ -1,0 +1,44 @@
+"""No persistent campus data. Optional real-service run uses a new temporary H2 directory."""
+import argparse,json,os,subprocess,tempfile
+from pathlib import Path
+from unittest.mock import patch
+import plan_save175 as fixture
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--isolated',action='store_true')
+    args=parser.parse_args()
+    client=Path(__file__).resolve().parents[1]/'android'
+    jar=Path(os.environ.get('CAMPUS_ANDROID_TOOLS','D:/CampusMindTools')).resolve()/'json.jar'
+    with tempfile.TemporaryDirectory() as d:
+        cp=os.pathsep.join((d,str(jar)))
+        subprocess.run(['javac','--release','17','-encoding','UTF-8','-proc:none','-cp',cp,'-d',d,
+                        'src/Api.java','src/TicketAction.java','src/ResumeTasks.java','tests/Resume245Test.java'],cwd=client,check=True)
+        cmd=['java','-cp',cp,'app.campusmind.mobile.Resume245Test']
+        def verify(port,vault):
+            fixture.require(port not in fixture.BLOCKED and vault.parent.name.startswith('cm175-'),'fixture only')
+            keys=json.loads(vault.read_text('utf-8-sig'))
+            def login(uid):
+                return fixture.call(port,'/api/auth/login',form=dict(user=uid,password=keys[uid]))[1]['token']
+            club,admin=login('club2'),login('admin')
+            def batches():
+                state=fixture.call(port,'/api/state',admin)[1]
+                fixture.require(state['mode']=='本机集成','local only')
+                return [row for row in state['changes'] if row['event_id']==3]
+            fixture.require(not batches(),'new fixture required')
+            rows=fixture.call(port,'/api/venueImpact?id=3&revision=1',club)[1]['scenarios']
+            place=next(row['place'] for row in rows if row['canPreview'] and not row['blockers'])
+            fixture.call(port,'/api/venueRequest?id=3',club,dict(place=place))
+            batch=batches()[0]['id']
+            fixture.call(port,'/api/venueApprove?id=3',admin,dict(batch=batch))
+            subprocess.run([*cmd,str(port),str(vault)],check=True,timeout=100)
+            row=batches()[0]
+            fixture.require(row['recipients']==2 and row['acknowledged']==1,'organizer count')
+            print('PASS one receipt of two recipients counted on organizer endpoint')
+        if args.isolated:
+            with patch.object(fixture,'checks',verify):
+                fixture.isolated()
+        else:
+            subprocess.run(cmd,check=True)
+if __name__=='__main__':
+    main()

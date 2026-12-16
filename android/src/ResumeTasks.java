@@ -1,0 +1,82 @@
+package app.campusmind.mobile;
+
+import java.io.IOException;
+import java.util.*;
+import org.json.*;
+
+/**
+ * Project only authoritative tickets, notices and events. Resuming after app death requires a
+ * new sign-in. No local copy of a schedule, conversation or pending mutation is necessary.
+ */
+final class ResumeTasks {
+ static final class Task {
+  final String owner,title,place,directions,status;
+  final int id;
+  final long notice,ticket,revision,expires,starts,ends;
+  Task(String owner,JSONObject e,JSONObject t,JSONObject move){
+   this.owner=owner;
+   title=e.optString("title");place=e.optString("place");
+   status=t.optString("state");id=e.optInt("id");
+   ticket=t.optLong("ticket_id");revision=e.optLong("revision");
+   expires=t.optLong("expires");starts=e.optLong("starts");ends=e.optLong("ends");
+   notice=move==null?0:move.optLong("notice");
+   directions=move==null?"":move.optString("directions","");
+  }
+  long due(){return notice==0?Math.min(expires,ends):ends;}
+  boolean same(Task other){
+   return other!=null&&owner.equals(other.owner)&&id==other.id&&ticket==other.ticket&&
+     revision==other.revision&&notice==other.notice&&expires==other.expires&&status.equals(other.status)&&
+     starts==other.starts&&ends==other.ends&&title.equals(other.title)&&place.equals(other.place)&&
+     directions.equals(other.directions);
+  }
+  String label(){return notice>0?"确认新地点":"核对候补席位";}
+ }
+ static JSONObject read(Api api,String uid)throws Exception {
+  synchronized(api){
+   validate(api.get("/api/auth/me"),uid);
+   JSONObject data=api.get("/api/state");
+   if(data.optLong("updated")<=0||data.optJSONArray("events")==null||data.optJSONArray("mine")==null||
+      data.optJSONArray("moveTasks")==null)throw new IOException();
+   return data;
+  }
+ }
+ static void validate(JSONObject user,String uid){
+  if(uid==null||uid.isEmpty()||!"student".equals(user.optString("role"))||
+    !uid.equals(user.optString("user"))||!uid.equals(user.optString("effective")))throw new SecurityException();
+ }
+ static List<Task> pending(String uid,JSONObject data){
+  List<Task> tasks=new ArrayList<>();
+  long now=data.optLong("updated")/1000;
+  JSONArray mine=data.optJSONArray("mine");
+  if(now<=0||mine==null||uid==null||uid.isEmpty())return tasks;
+  for(int i=0;i<mine.length();i++){
+   JSONObject t=mine.optJSONObject(i);
+   if(t==null||t.optLong("ticket_id")<=0||t.optLong("revision")<=0)continue;
+   int id=t.optInt("event_id");
+   JSONObject e=TicketAction.find(data,"events","id",id);
+   if(id<=0||e==null||!"live".equals(e.optString("phase"))||e.optLong("ends")<=now||
+      e.optLong("starts")<=0||e.optLong("starts")>=e.optLong("ends")||
+      e.optLong("revision")!=t.optLong("revision")||e.optString("title","").isEmpty()||
+      e.optString("place","").isEmpty())continue;
+   String status=t.optString("state");
+   if(!Arrays.asList("booked","waiting","offered").contains(status))continue;
+   if("offered".equals(status)){
+    if(t.optLong("expires")<=now)continue;
+    if(TicketAction.blocked(e,t,now,true).isEmpty())tasks.add(new Task(uid,e,t,null));
+   }
+   JSONObject move=TicketAction.find(data,"moveTasks","event_id",id);
+   if(move!=null&&TicketAction.sameMove(data,data,e))tasks.add(new Task(uid,e,t,move));
+  }
+  tasks.sort(Comparator.comparingLong(Task::due).thenComparingInt(t->t.id));
+  return tasks;
+ }
+ static boolean current(String uid,Task expected,JSONObject data){
+  if(expected==null)return false;
+  for(Task task:pending(uid,data))if(expected.same(task))return true;
+  return false;
+ }
+ static Task move(String uid,JSONObject data,int event){
+  for(Task task:pending(uid,data))if(task.id==event&&task.notice>0)return task;
+  return null;
+ }
+}

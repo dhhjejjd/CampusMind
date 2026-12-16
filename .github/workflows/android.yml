@@ -25,6 +25,7 @@ jobs:
         run: |
           python3 -B android/tools/bootstrap.py
           python3 -B lab/mobile243.py
+          python3 -B lab/mobile245.py
           python3 -B android/build.py
           python3 -B android/tools/device_build.py
           java -cp "$CAMPUS_ANDROID_TOOLS/apksig.jar" android/tools/VerifyPair.java android/CampusMind.apk android/CampusMind-check.apk
