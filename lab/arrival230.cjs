@@ -1,0 +1,12 @@
+const a=require('node:assert/strict')
+const box={exports:{}}
+require('node:vm').runInNewContext(require('esbuild').transformSync(require('node:fs').readFileSync('ui/src/arrival230.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:box})
+const check=(end,speed=1.2,distance=720,now=0)=>box.exports.arrival({starts:3600,ends:4400,place:'体育馆'},[{starts:60,ends:end,place:'南教楼'}],()=>distance,speed,5,now)
+a.equal(check(3601).type,'overlap')
+a.equal(check(3600).margin,-15)
+a.equal(check(2700).margin,0)
+a.equal(check(2701).margin,-1)
+a.equal(check(2700,.8).margin,-5)
+a.equal(check(2700,1.2,NaN).type,'unknown')
+a.equal(check(2700,1.2,720,2760).margin,-1)
+console.log('PASS calendar overlap, half-open boundaries, missing distance, speed and elapsed time')

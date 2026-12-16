@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,shallowRef,onActivated,onDeactivated,onMounted,onBeforeUnmount,watch} from 'vue'
 import {RefreshCw,MapPin,ChevronRight,Ticket,AlertTriangle,Clock3,Route,ChevronDown} from 'lucide-vue-next'
+import Arrival230 from './Arrival230.vue'
 import {useRoute,useRouter} from 'vue-router'
 import {useCampus} from './store'
 import {http} from './http'
@@ -129,6 +130,7 @@ onBeforeUnmount(stop)
   <div v-else class="empty"><h1>{{busy?'正在核对行程':stale?'稍后再试':today.flagged.length?'有计划需要核对':'今天，想去哪儿？'}}</h1>
    <router-link to="/events">浏览活动 <ChevronRight :size="16"/></router-link>
   </div>
+  <Arrival230 v-if="valid&&first?.held&&first.event.starts>now" :key="s.user+':'+first.id" :event="first.event" :now="now" :meters="measured" :gap="plan?.gap??15"/>
   <div v-if="!stale&&today.invitations.length" class="seat-invite">
    <button v-for="row in today.invitations" :key="row.id" :disabled="row.inconsistent" @click="router.push(detail(row.id,true))">
     <Clock3 :size="16"/>候补邀请 · <b>{{row.event.title}}</b><span>{{row.inconsistent?'需重新同步':row.hint}}</span><ChevronRight :size="16"/>

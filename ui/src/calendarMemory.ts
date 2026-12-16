@@ -18,6 +18,7 @@ export function writeCalendar(owner:string,slots:CalendarSlot[],remember:boolean
   if(!owner||!remember||!slots.length)sessionStorage.removeItem(key)
   else if(slots.length<=MAX_SLOTS&&slots.every(isCalendarSlot))sessionStorage.setItem(key,JSON.stringify({owner,slots}))
   else return false
+  if(typeof window!=='undefined')window.dispatchEvent(new Event('zx-calendar-update'))
   return true
  }catch{return false}
 }
