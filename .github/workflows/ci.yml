@@ -53,6 +53,7 @@ jobs:
           python -B lab/replay246.py
           node lab/practice248.cjs
           node lab/practice253.cjs
+          node lab/decision254.cjs
           node lab/deck252.cjs
           node lab/help216.cjs
           node lab/ticket212.cjs

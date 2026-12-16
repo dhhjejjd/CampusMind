@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {badgeFor,pocketFor,pocketTabs,pocketAliases} from './ticketView'
+import Arrival230 from './Arrival230.vue'
+import {preferences} from './preferences'
 import EventServices from './EventServices.vue'
 import EventCover from './EventCover.vue'
 import {useArtwork} from './artwork'
@@ -657,6 +659,8 @@ function calendar() {
         {{current.phase==='pending'?(s.role==='admin'?'请核对场地、时段和名额，再决定是否发布。':'申请已提交，等待校方审核。'):current.phase==='rejected'?'请对照退回意见修改申请。':'草稿尚未发布，请核对信息后提交审核。'}}
       </p>
       <p v-if="mine && terminal(current)" class="timing">我的记录 · {{mine.state==='in'?'已签到':mine.state==='waiting'?'曾加入候补':mine.state==='offered'?'曾收到候补邀请':'已报名'}}</p>
+      <Arrival230 v-if="drawer && s.role==='student' && current.phase==='live' && current.starts>now"
+        :key="[s.user,current.id,current.revision].join('/')" :event="current" :now="now" :gap="preferences(s.user).gap"/>
       <RoundPanel
         v-if="drawer && current.phase==='live' && !terminal(current) && (
           (s.role==='club' && current.owner===s.user) ||

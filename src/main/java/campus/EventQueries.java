@@ -92,6 +92,13 @@ class EventQueries {
         String who=principal.effective();
         try(var c=db.getConnection()){
             allow(!who.isEmpty());var data=new LinkedHashMap<String,Object>();data.put("venues",rows(c,"SELECT id,name,seats,availability FROM campus_venues ORDER BY name"));data.put("events",rows(c,"SELECT e.*,(SELECT r.floor_no FROM event_room r WHERE r.event_id=e.id AND r.venue=e.place) floor_no,(SELECT r.room_name FROM event_room r WHERE r.event_id=e.id AND r.venue=e.place) room_name, CASE WHEN "+PublicCatalog.VISIBLE+" THEN 1 ELSE 0 END public_catalog, COALESCE((SELECT register_at FROM attendance_rule WHERE event_id=e.id),0) register_at, (SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state IN ('booked','in')) booked,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='offered') offered,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='in') arrived,(SELECT COUNT(*) FROM tickets WHERE event_id=e.id AND state='waiting') waiting FROM events e WHERE phase='live' OR ?='admin' OR owner=? OR EXISTS(SELECT 1 FROM tickets t WHERE t.event_id=e.id AND t.student=?) ORDER BY id",Accounts.role(who),who,who));
+            if (principal.role().equals("student") && principal.uid().equals(who) && principal.scope().isEmpty()) {
+                for (var event : (List<Map<String,Object>>) data.get("events")) {
+                    if (!"live".equals(event.get("phase"))) continue;
+                    String topic = StudyMatch.peerTopic((String) event.get("title"));
+                    if (!topic.isEmpty()) event.put("peer_topic", topic);
+                }
+            }
             if(Api.LOCAL&&!rows(c,"SELECT 1 FROM information_schema.tables WHERE table_name='sample183'").isEmpty()){
                 var guide=new HashMap<Integer,Map<String,Object>>();
                 for(var row:rows(c,"SELECT event_id,title,intro FROM sample183"))

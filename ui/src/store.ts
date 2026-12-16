@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { http, setToken, token } from './http'
 export type EventRow = {
+  peer_topic?:string
   sample_intro?:string
   public_catalog?:number
   id: number

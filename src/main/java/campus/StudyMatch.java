@@ -45,6 +45,17 @@ final class StudyMatch {
         return "";
     }
 
+    // Topic hint only. A matching title never grants a booking or attendance credit.
+    private static final Pattern IN_PERSON = Pattern.compile(
+        "整场|整节|实操|上机|实习|实训|实验|考试|比赛|考核|到场|线下|必须现场|仅限现场|现场必修|现场操作|测验|签到|考勤");
+    static String peerTopic(String title) {
+        if (title == null || title.length() > 160) return "";
+        String text = SPACE.matcher(Normalizer.normalize(title, Normalizer.Form.NFKC)).replaceAll("");
+        if (IN_PERSON.matcher(text).find()) return "";
+        for (Rule rule : RULES) if (!reason(rule.topic, title).isEmpty()) return rule.topic;
+        return "";
+    }
+
     static String reason(String topic, String title) {
         if (title == null || title.isBlank() || title.length() > 160) return "";
         String normalized = Normalizer.normalize(title, Normalizer.Form.NFKC);

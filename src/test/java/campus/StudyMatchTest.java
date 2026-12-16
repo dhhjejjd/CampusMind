@@ -7,6 +7,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class StudyMatchTest {
     private static final List<String> TOPICS = List.of("boundary", "containment", "travel", "literature");
 
+    @Test void onlySingleStudyTopicsMaySuggestPeerWindows() {
+        for (String topic : TOPICS) {
+            String title = StudyMatch.title(topic);
+            assertEquals(topic, StudyMatch.peerTopic(title));
+            for (String suffix : List.of("上 机", "必须到场", "实操", "报名考试", "签到", "线下限定", "需本人到场", "须到场",
+                                        "必须现场参加", "仅限现场", "现场必修", "到场打卡", "线下考勤"))
+                assertEquals("", StudyMatch.peerTopic(title + suffix));
+        }
+        for (String title : List.of("体育馆", "文献检索和时间边界", "不讲文献检索", "转场视频", "文献检索".repeat(45)))
+            assertEquals("", StudyMatch.peerTopic(title));
+        assertEquals("", StudyMatch.peerTopic(null));
+    }
+
     private static void only(String expected, String title) {
         for (String topic : TOPICS) {
             String reason = StudyMatch.reason(topic, title);

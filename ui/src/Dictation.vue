@@ -101,7 +101,7 @@ onMounted(bind);onActivated(bind);onUnmounted(release);onDeactivated(release)
  <button v-if="live" type="button" @click="cancel">取消</button>
  <meter v-if="live&&meter" aria-label="麦克风音量" min="0" max="1" :value="level"></meter>
  <span role="status">{{partial||hint}}</span>
- <el-dialog v-model="confirm" title="开启语音输入" width="min(410px,92vw)" append-to-body>
+ <el-dialog class="dictation-consent" v-model="confirm" title="开启语音输入" width="min(410px,92vw)" append-to-body>
  浏览器可能会将音频发送到在线语音服务。请勿口述密码、票码或敏感资料。转写内容会追加到草稿，核对后由你发送。
  <div><el-checkbox v-model="continuous">连续听写（最多 45 秒）</el-checkbox>
  <el-checkbox v-model="meter">显示本机麦克风音量</el-checkbox></div>
@@ -111,7 +111,9 @@ onMounted(bind);onActivated(bind);onUnmounted(release);onDeactivated(release)
 </template>
 <style scoped>
 .dictation{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
-.dictation button,.dictation select{display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);color:inherit;min-height:38px;border-radius:10px;padding:6px 10px;font-size:14px;cursor:pointer}
+.dictation button,.dictation select{display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);color:inherit;min-height:44px;border-radius:10px;padding:6px 10px;font-size:14px;cursor:pointer}
 .dictation button[aria-pressed=true]{background:var(--el-color-danger);color:white}
 .dictation span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+:global(.dictation-consent .el-checkbox),:global(.dictation-consent .el-button){height:auto;min-height:44px;max-width:100%}
+:global(.dictation-consent .el-checkbox__label){white-space:normal;overflow-wrap:anywhere}
 </style>
