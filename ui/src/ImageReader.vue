@@ -78,11 +78,12 @@ function append(){
   <p role="status">{{feedback}}</p>
  </div>
  <template v-else>
- <input ref="picker" type="file" accept="image/png,image/jpeg,image/webp" :disabled="busy" @change="read"/>
+ <input ref="picker" class="image-file" aria-label="选择待识别图片" type="file" accept="image/png,image/jpeg,image/webp" :disabled="busy" @change="read"/>
  <p role="status">{{note}}</p>
  <el-input v-if="!busy" type="textarea" :rows="7" v-model="result" placeholder="上传图片或粘贴通知文字，核对后继续"/>
  </template>
  <template #footer>
+ <div class="image-actions">
  <template v-if="planning">
  <el-button @click="planning=false">返回核对</el-button>
  <el-button type="primary" :disabled="!start||!end||downloaded" @click="confirm">{{calendar?'填入时段':'下载日历'}}</el-button>
@@ -91,10 +92,17 @@ function append(){
  <el-button @click="close">取消</el-button>
  <el-button :disabled="!result.trim()||busy" @click="review">{{calendar?'核对时段':'加入日历'}}</el-button>
  <el-button v-if="!calendar" type="primary" :disabled="!result.trim()||busy" @click="append">插入草稿</el-button>
- </template></template>
+ </template>
+ </div>
+ </template>
 </el-dialog>
 </template>
 <style scoped>
+.image-file{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px}
+.image-file::file-selector-button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.image-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.image-actions .el-button{max-width:100%;height:auto;min-height:44px;margin:0;white-space:normal;overflow-wrap:anywhere}
+.image-actions .el-button+.el-button{margin-left:0}
 .time-review{display:grid;gap:.65rem}
 .time-review label{display:grid;gap:.25rem;min-width:0}
 .time-review :is(input,select){font:inherit;border-radius:9px;min-height:44px;padding:0 .6rem;color:inherit;background:var(--el-bg-color);border:1px solid var(--el-border-color);width:100%;box-sizing:border-box}

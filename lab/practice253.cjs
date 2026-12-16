@@ -275,8 +275,54 @@ async function main(){
   await dialog.waitFor()
   await dialog.getByRole('textbox').fill('合成测试条目')
   assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1))
-  await button('插入草稿').click({trial:true})
-  await button('取消').click()
+  // Chromium sizes native file inputs differently across platforms and font settings.
+  const picker=dialog.locator('input[type=file]')
+  const sizes=[]
+  async function checkSize(width,px,stage){
+   assert.equal(await picker.count(),stage==='draft'?1:0)
+   assert.equal(await dialog.locator('.el-dialog__footer button').count(),stage==='draft'?3:2)
+   const layout=await dialog.evaluate(d=>{
+    const panel=d.querySelector('.el-dialog')
+    const actions=d.querySelector('.el-dialog__footer')
+    const content=d.querySelector('.el-dialog__body')
+    const file=content.querySelector('input[type=file]')?.getBoundingClientRect()
+    const bounds=content.getBoundingClientRect()
+    return {
+     widths:[d,panel,content,actions].map(el=>[el.clientWidth,el.scrollWidth]),
+     fileFits:!file||file.height>=44&&file.width>0&&file.left>=bounds.left-1&&file.right<=bounds.right+1,
+     actionsFit:[...actions.querySelectorAll('button')].every(b=>b.offsetHeight>=44&&b.scrollWidth<=b.clientWidth+1)
+    }
+   })
+   sizes.push({width,px,stage,...layout})
+   assert.ok(layout.fileFits&&layout.actionsFit&&layout.widths.every(([client,scroll])=>client>0&&scroll<=client+1),
+    JSON.stringify(sizes.at(-1)))
+  }
+  for(const [width,px] of [[320,0],[280,0],[390,0],[320,20],[280,20],[390,24]]){
+   await p.setViewportSize({width,height:790})
+   await picker.evaluate((file,size)=>{file.style.fontSize=size?size+'px':''},px)
+   await checkSize(width,px,'draft')
+   assert.equal(await picker.getAttribute('aria-label'),'选择待识别图片')
+   await picker.click({trial:true})
+   await button('加入日历').click()
+   await button('返回核对').waitFor()
+   await checkSize(width,px,'calendar')
+   await button('返回核对').click()
+   assert.equal(await dialog.getByRole('textbox').inputValue(),'合成测试条目')
+  }
+  await p.setViewportSize({width:320,height:790})
+  await button('插入草稿').click()
+  await dialog.waitFor({state:'hidden'})
+  assert.ok((await id('text').inputValue()).endsWith('合成测试条目'))
+  await p.setViewportSize({width:320,height:480})
+  await button('识别图片').click()
+  await dialog.waitFor()
+  assert.equal(await dialog.getByRole('textbox').inputValue(),'')
+  await dialog.getByRole('textbox').fill('不插入')
+  await dialog.getByRole('button',{name:'取消'}).click()
+  await dialog.waitFor({state:'hidden'})
+  assert.ok((await id('text').inputValue()).endsWith('合成测试条目'))
+  await p.setViewportSize({width:320,height:790})
+  await id('text').fill(data.travel.text)
   for(const failure of ['topic','503']){
    fault=failure
    await tap('analyze')
@@ -315,7 +361,7 @@ async function main(){
   await empty()
   assert.deepEqual(errors,[])
   assert.equal(rows.length,30)
-  const result={engine:browser.version(),width:390,beforeAfter,rows,extras:['separate browser storage','direct refusal','unsure/yes/no','AND to OR','all five after revoke','late draft','image dialog','double click','switch user','stash','revoke','reload','bad topic','503','retry grade','320px','broad topic only'],errors}
+  const result={engine:browser.version(),sizes,width:390,beforeAfter,rows,extras:['separate browser storage','direct refusal','unsure/yes/no','AND to OR','all five after revoke','late draft','image dialog','double click','switch user','stash','revoke','reload','bad topic','503','retry grade','320px','broad topic only'],errors}
   if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2))
   console.log('PASS 30/30 paths at 390px, 320px fallback, storage, grade retry, no implicit registration; real Java fixtures, synthetic HTTP')
  }catch(e){console.error('Phase:',phase);throw e}finally{await browser.close()}
