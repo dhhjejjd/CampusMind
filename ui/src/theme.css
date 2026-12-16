@@ -1,8 +1,8 @@
 /* Global semantic tokens. Component-specific layout stays with the component. */
 html:root{
- --bg:#f6f8fc;--surface:#fff;--ink:#202b45;--muted:#52617d;--line:#dce3ef;--soft:#eaf0ff;
- --action:#315bd6;--sea:var(--action);--sun:#ef9668;--focus:#315bd6;
- --el-color-primary:var(--action);--el-color-primary-dark-2:#2445ad;--el-color-primary-light-3:#5275e0;
+ --bg:#f8f8fb;--surface:#fff;--ink:#202532;--muted:#595971;--line:#e3e1ed;--soft:#eeebff;
+ --action:#604bc6;--sea:var(--action);--sun:#ef9668;--focus:#604bc6;
+ --el-color-primary:var(--action);--el-color-primary-dark-2:#46319f;--el-color-primary-light-3:#6656c1;
  --el-color-primary-light-9:var(--soft);--el-border-radius-base:9px;
  --radius-input:9px;--radius-panel:16px;--radius-small:8px;
  --elevation:0 3px 16px #172c5709;
@@ -10,7 +10,7 @@ html:root{
 }
 html.dark:root{
  --bg:#101726;--surface:#1a2437;--ink:#eff3fc;--muted:#b9c8e0;--line:#354663;--soft:#233555;
- --focus:#afcaff;--el-color-primary:#a7c2ff;--el-color-primary-dark-2:#c5d7ff;--el-color-primary-light-3:#8bb1ff;
+ --focus:#ccc3ff;--el-color-primary:#c7baff;--el-color-primary-dark-2:#d8d2ff;--el-color-primary-light-3:#b6a7ff;
  color-scheme:dark
 }
 body :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid var(--focus);outline-offset:3px}
@@ -31,5 +31,5 @@ body :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px so
 
 html.dark .el-button--primary:not(.is-link,.is-text,.is-plain){
  --el-button-text-color:#fff;--el-button-bg-color:var(--action);--el-button-border-color:var(--action);
- --el-button-hover-bg-color:#214bb8;--el-button-hover-border-color:#214bb8;--el-button-hover-text-color:white
+ --el-button-hover-bg-color:#4c389d;--el-button-hover-border-color:#4c389d;--el-button-hover-text-color:white
 }

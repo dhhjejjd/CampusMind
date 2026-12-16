@@ -38,6 +38,7 @@ const links=computed(()=>{
  const base=[
   {name:gate?'核验任务':club?'我的申请':'待我审批',path:queue,icon:ClipboardList},
   ...(!gate?[{name:'活动筹备',path:'/planning',icon:CalendarDays}]:[]),
+  ...(!gate?[{name:'场馆管理',path:'/venues',icon:CalendarDays}]:[]),
   {name:'实时大屏',path:'/screen',icon:Presentation},
   {name:'活动助手',path:'/chat',icon:MessagesSquare},
   {name:'全部应用',path:'/apps',icon:LayoutGrid}]

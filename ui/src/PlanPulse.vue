@@ -19,6 +19,10 @@ const measured=computed(()=>geo.value&&meterLookup(geo.value,plan.value?.avoidSt
 const today=computed(()=>today180(plan.value??{revision:0,eligible:false,saved:[]},s.events,s.tickets,s.moves,now.value,measured.value))
 const first=computed(()=>today.value.focus)
 const warning=computed(()=>first.value?.reasons.find(note=>!first.value?.departureChange || note!=='地点已调整'))
+const hour=computed(()=>new Date((now.value+28800)*1000).getUTCHours())
+const period=computed(()=>hour.value<6?'夜深了':hour.value<12?'上午好':hour.value<14?'中午好':hour.value<18?'下午好':'晚上好')
+const dayLabel=computed(()=>new Date(now.value*1000).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'short'}))
+const confirmed=computed(()=>today.value.rows.filter(r=>!r.closed&&!r.inconsistent&&r.held&&dayAt(r.event.starts)===dayAt(now.value)))
 const valid=computed(()=>!stale.value&&!first.value?.inconsistent)
 const label=computed(()=>{
  const r=first.value
@@ -95,6 +99,12 @@ onBeforeUnmount(stop)
 </script>
 <template>
  <section class="plan-pulse" aria-label="个人计划动态">
+  <div class="dayline">
+   <div><span>{{dayLabel}}</span><b>{{period}}，{{s.name || '同学'}}</b></div>
+   <router-link to="/events?wallet=1&amp;calendar=1" aria-label="打开报名日历">
+    <span v-if="!stale">今日剩余 <b>{{confirmed.length}}</b> 场</span><span v-else>报名日历</span><ChevronRight :size="16"/>
+   </router-link>
+  </div>
   <header>
    <strong>{{label}}</strong>
   </header>
@@ -163,7 +173,7 @@ onBeforeUnmount(stop)
 <style scoped>
 .plan-pulse .departure-change{font-weight:650;line-height:1.6;color:var(--amber);margin:6px 0}
 .plan-pulse{
- --accent:var(--el-color-primary,#305fcc);--paper:#f0f5ff;--amber:#914710;--sand:#fff5e3;
+ --accent:var(--el-color-primary,#305fcc);--paper:var(--soft);--amber:#914710;--sand:#fff5e3;
  container-type:inline-size;background:var(--surface);border:1px solid var(--line);
  border-radius:19px;padding:12px clamp(12px,2vw,26px) 10px;margin:0 0 16px;
  overflow-wrap:anywhere;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums;
@@ -173,6 +183,12 @@ onBeforeUnmount(stop)
 .plan-pulse *{box-sizing:border-box;min-width:0}
 .plan-pulse :deep(svg){flex:none}
 header,footer,.empty,.place,.seat-invite button,.transfer,.warn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dayline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.dayline>div{display:grid;gap:4px}
+.dayline>div span{font-size:13px;letter-spacing:.05em;color:var(--muted)}
+.dayline>div b{font-size:clamp(19px,3cqw,27px);line-height:1.35;overflow-wrap:anywhere}
+.dayline a{flex:none;min-height:44px;background:var(--paper);font-size:14px}
+.dayline a b{font-size:18px}
 header strong{color:var(--accent);font-size:15px;letter-spacing:.05em;margin-right:auto}
 header small{order:1}
 footer .sync{margin-inline-start:auto;font-size:14px;color:var(--muted);min-height:44px;background:transparent}
