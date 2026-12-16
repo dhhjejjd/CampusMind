@@ -23,7 +23,7 @@ def require(value, label):
 
 
 def profile(samples, seconds):
-    counts = Counter((node,op,status) for node,op,status,_ in samples)
+    counts = Counter((node,op,status) for node,op,status,_,_ in samples)
     def summarize(items):
         times = sorted(x[3] for x in items)
         return dict(n=len(times), qps=round(len(times)/seconds,2),
@@ -86,14 +86,16 @@ def exercise(urls,accounts,duration,rounds,report):
                 node=target_node(i)
                 api,user,data=ops[i%10]
                 begin=time.monotonic()
+                recovery=False
                 try:
                     res=requests.request('POST' if data else 'GET',urls[node]+'/api/'+api,headers=headers.get(user),data=data,timeout=12)
+                    recovery=res.headers.get("X-Board-Retry")=="1"
                     status=res.status_code
                     if data is checkin and res.ok:
                         require(res.json().get('receiptId')==original['receiptId'] and res.json()['status']=='already','second receipt')
                 except requests.RequestException:
                     status=0
-                return node,api.split('?')[0],status,(time.monotonic()-begin)*1000
+                return node,api.split('?')[0],status,(time.monotonic()-begin)*1000,recovery
             begin=time.monotonic()
             samples=[]
             peak=0
@@ -122,7 +124,7 @@ def exercise(urls,accounts,duration,rounds,report):
                 require(sum(int(x['total']) for x in entries)==1,'wrong entrance count')
                 current=next(x for x in call('admin','state',node=i)['changes'] if x['id']==batch)
                 require(current['acknowledged']==1,'duplicate move acknowledgement')
-            result=dict(sampled_child_rss_mib=round(peak/1048576,1),workers=vu,round=run+1,seconds=round(elapsed,2),waves=wave,**profile(samples,elapsed))
+            result=dict(board_retries=sum(x[4] for x in samples),sampled_child_rss_mib=round(peak/1048576,1),workers=vu,round=run+1,seconds=round(elapsed,2),waves=wave,**profile(samples,elapsed))
             report['rounds'].append(result)
             print(json.dumps(result,sort_keys=True),flush=True)
             # Keep the failed wave visible. Complete other samples only while the

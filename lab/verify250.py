@@ -23,6 +23,8 @@ def check(record,seconds,repeats,war):
         require(math.isfinite(x['seconds']) and x['seconds']>0 and x['seconds']>=seconds and x['all']['n']==n and x['waves']>0)
         require(math.isfinite(x['sampled_child_rss_mib']) and x['sampled_child_rss_mib']>0)
         require(len(x['nodes'])==2 and sum(v['n'] for v in x['nodes'].values())==n)
+        retries=x.get('board_retries',0)
+        require(type(retries) is int and 0<=retries<=n*7//10)
         kinds=Counter()
         distribution=Counter()
         for key,count in x['codes'].items():

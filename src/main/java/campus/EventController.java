@@ -10,6 +10,7 @@ import static campus.Api.*;
 
 @RestController
 class EventController {
+    private final BoardReads boardReads=new BoardReads(System::nanoTime);
     private final EventQueries queries;
     private final EventCommands commands;
     private final CampusRelay relay;
@@ -76,7 +77,9 @@ class EventController {
 
     @GetMapping("/api/board")
     void board(HttpServletRequest req,HttpServletResponse res)throws Exception{
-        queries.board(id(req),Identity.active.get(),req,res);
+        int event=id(req);
+        var principal=Identity.active.get();
+        boardReads.read(res, () -> queries.board(event,principal,req,res));
     }
 
     @GetMapping("/api/state")
