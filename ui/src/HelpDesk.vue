@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import { BookOpen, ChevronRight, Clock3, Lightbulb, LockKeyhole, MessageCircleQuestion, Sparkles, UsersRound } from 'lucide-vue-next'
+import { practiceTopic, topics, requestId } from './StudyLab.vue'
+import { exercises, isConcept, type Concept } from './practice248'
 import Practice248 from './Practice248.vue'
 import Dictation from './Dictation.vue'
 import ImageReader from './ImageReader.vue'
 import HelpReference from './HelpReference.vue'
-import PeerDesk, {requestId, topics} from './PeerDesk.vue'
+import PeerDesk from './PeerDesk.vue'
 import DemandDesk from './DemandDesk.vue'
 import { form, sessionHeaders } from './http'
 import { useCampus } from './store'
@@ -17,7 +19,8 @@ const channels={peer:'找人讲 15 分钟',group:'关注小班进展'}
 type Topic=keyof typeof topics
 type Channel=keyof typeof channels
 type Item={id:string;topic:Topic;channel:Channel;created:number;expires:number}
-type Candidate={key:string;topic:Topic;label:string;evidence:string}
+type Candidate={key:Concept;topic:Topic;label:string;evidence:string}
+const searches=['and','or'] as const
 const examples:Record<string,string>={
   boundary:'上午 10 点下课，下一节恰好 10 点开始。要不要算重叠？',
   travel:'两节课之间有五分钟，走到另一栋楼要八分钟。能赶到吗？',
@@ -33,6 +36,7 @@ const text=ref(''), topic=ref<Topic>(), hint=ref(false), suggestion=ref<Diagnosi
 const items=ref<Item[]>([]), removal=ref(''), pending=ref<Pick<Item,'id'|'topic'|'channel'>>()
 const busy=ref(false), note=ref(''), saved=ref(false)
 let controller:AbortController|undefined
+let selectionVersion=0
 
 function clearDraft(){
   text.value=''
@@ -76,9 +80,7 @@ function receiveDraft(author:string,incoming:string){
 }
 defineExpose({receiveDraft})
 function stash(){
-  suggestion.value=undefined
-  picked.value=variant.value=undefined
-  note.value=''
+  choose(topic.value)
   saved.value=true
   visible.value=false
 }
@@ -116,23 +118,34 @@ function diagnose(cloud:boolean){
   const draft=text.value.trim()
   if(!draft||busy.value)return
   choose()
+  const version=selectionVersion
   void call<Diagnosis>({action:'contrast',text:draft,consent:cloud?1:0},data=>{
-    if(text.value.trim()!==draft)return
+    if(version!==selectionVersion||text.value.trim()!==draft)return
     if((data.mode==='rule'||data.mode==='cloud'&&cloud)&&data.candidates?.length===2&&data.yes!==data.no&&
-        data.candidates.every(c=>Object.hasOwn(topics,c.topic)&&[data.yes,data.no].includes(c.key))&&
+        data.candidates.every(c=>isConcept(c.key)&&practiceTopic(c.key)===c.topic&&[data.yes,data.no].includes(c.key))&&
         data.candidates[0].key!==data.candidates[1].key)suggestion.value=data
     else note.value=data.mode==='manual'&&data.question?data.question:'暂时无法判断，请手动选择疑点。'
   })
 }
 function choose(value?:Topic,retain=false){
+  selectionVersion++
   topic.value=value
   hint.value=false
   if(!retain)suggestion.value=undefined
-  picked.value=variant.value=undefined
+  picked.value=!retain&&isConcept(value)?manualCandidate(value):undefined
+  variant.value=undefined
   unsure.value=false
   attempt.value=undefined
   note.value=''
   if(pending.value?.topic!==value)pending.value=undefined
+}
+function manualCandidate(key:Concept):Candidate{
+  return {key,topic:practiceTopic(key),label:exercises[key].label,evidence:''}
+}
+function selectSearch(key:typeof searches[number]){
+  if(busy.value||topic.value!=='literature')return
+  choose('literature')
+  picked.value=manualCandidate(key)
 }
 function select(key?:string){
   if(busy.value)return
@@ -144,8 +157,14 @@ function select(key?:string){
 function practice(choice?:number){
   const key=picked.value?.key
   if(!key||busy.value)return
+  const version=selectionVersion
   void call<Variant>({action:'variant',key,...(choice===undefined?{}:{choice})},data=>{
-    if(key!==picked.value?.key)return
+    if(version!==selectionVersion||key!==picked.value?.key)return
+    if(typeof data.prompt!=='string'||!data.prompt.trim()||!Array.isArray(data.options)||data.options.length!==3||
+        !data.options.every(o=>typeof o==='string'&&o.trim()))throw Error()
+    if(choice!==undefined&&(!variant.value||data.prompt!==variant.value.prompt||
+        data.options.some((o,i)=>o!==variant.value?.options[i])||
+        ![0,1,2].includes(data.answer??-1)||typeof data.why!=='string'||!data.why.trim()))throw Error()
     variant.value=data
     attempt.value=choice
   })
@@ -221,7 +240,7 @@ function expires(seconds:number){
         </div>
         <Dictation v-model="text" :limit="500" :disabled="busy"/>
         <div class="consent">
-          <small>先在站内判断。只有站内线索不足、你也同意时，才会把问题框里的文字交给云端。请先去掉个人信息。</small>
+          <small>站内分析不发送到云端。选择云端补充时，可能发送本次问题框里的文字，请先去掉个人信息。</small>
           <div class="row">
             <button data-testid="help-rule" :disabled="!text.trim()||busy" @click="diagnose(false)">先在站内分析</button>
             <button data-testid="help-analyze" :disabled="!text.trim()||busy" @click="diagnose(true)"><Sparkles :size="16"/>这次允许云端补充</button>
@@ -247,26 +266,38 @@ function expires(seconds:number){
           </div>
           <p v-if="unsure" data-testid="help-examples">例子只用来区分疑点。你还没有登记求助。</p>
           <p v-else-if="picked" data-testid="help-picked">已选「{{picked.label}}」，可随时改选。</p>
-          <button class="link" data-testid="help-reject" :disabled="busy" @click="choose()">都不是，我自己选</button>
-          <button v-if="picked&&!variant" class="primary" data-testid="help-practice" :disabled="busy" @click="practice()">换一道题试试</button>
+          <button class="link" data-testid="help-reject" :disabled="busy" @click="choose()">{{picked?'改选其他疑点':'都不是，我自己选'}}</button>
+        </aside>
+        <template v-if="!suggestion||!picked">
+          <h3>{{suggestion?'或改选其他疑点':'哪一项最接近你的问题？'}}</h3>
+          <div class="choices">
+            <button v-for="(info,key) in topics" :key="key" :data-testid="'help-topic-'+key"
+              :aria-pressed="topic===key" :disabled="busy" @click="choose(key)">
+              <strong>{{info[0]}}</strong><small>{{info[1]}}</small>
+            </button>
+          </div>
+        </template>
+        <div v-if="topic==='literature'&&!suggestion" class="search-choice">
+          <strong>想练哪一种检索？</strong>
+          <div class="row" role="group" aria-label="检索练习">
+            <button v-for="key in searches" :key="key" :data-testid="'help-search-'+key" :aria-pressed="picked?.key===key"
+              :disabled="busy" @click="selectSearch(key)">{{exercises[key].label}}</button>
+          </div>
+          <small>也可以跳过练习，直接求助。</small>
+        </div>
+        <section v-if="picked" class="practice-choice" aria-label="自主练习">
+          <button v-if="!variant" class="primary option" data-testid="help-practice" :disabled="busy" @click="practice()">练一题 · {{exercises[picked.key].label}}</button>
           <div v-if="variant" class="variant" data-testid="help-variant">
             <p>{{variant.prompt}}</p>
             <button v-for="(option,i) in variant.options" :key="i" :data-testid="'help-option-'+i"
               :aria-pressed="attempt===i" :disabled="busy||attempt!==undefined" @click="practice(i)">{{option}}</button>
-            <p v-if="attempt!==undefined&&variant.answer!==undefined" data-testid="help-explanation">
+            <p v-if="attempt!==undefined&&variant.answer!==undefined" role="status" data-testid="help-explanation">
               <strong>{{attempt===variant.answer?'答对了':'再想想'}} · {{variant.options[variant.answer]}}</strong><br>{{variant.why}}
             </p>
           </div>
-        </aside>
+        </section>
         <Practice248 v-if="owner" :key="owner" :owner="owner" :concept="attempt!==undefined?picked?.key:undefined"/>
         <p v-if="note" role="status">{{note}}</p>
-        <h3>{{suggestion?'或改选其他疑点':'哪一项最接近你的问题？'}}</h3>
-        <div class="choices">
-          <button v-for="(info,key) in topics" :key="key" :data-testid="'help-topic-'+key"
-            :aria-pressed="topic===key" :disabled="busy" @click="choose(key)">
-            <strong>{{info[0]}}</strong><small>{{info[1]}}</small>
-          </button>
-        </div>
         <template v-if="topic">
           <h3>想怎么解决？</h3>
           <button class="option" data-testid="help-hint" :aria-expanded="hint" @click="hint=!hint"><Lightbulb :size="18"/>给我一点提示<small>仅本页</small></button>
@@ -344,7 +375,7 @@ function expires(seconds:number){
 .desk button:enabled:hover,.choices button[aria-pressed=true]{border-color:var(--el-color-primary);color:var(--el-color-primary)}
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .choices button{align-items:flex-start;text-align:left;flex-direction:column;gap:2px;min-height:62px}
-.choices button:last-child{grid-column:1/-1;flex-direction:row;align-items:center;min-height:42px;justify-content:flex-start;gap:12px}
+.choices button:last-child{grid-column:1/-1;flex-direction:row;align-items:center;min-height:44px;justify-content:flex-start;gap:12px}
 .choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--el-color-primary);background:var(--soft)}
 .desk .primary,.desk .primary:enabled:hover{color:white;background:var(--action);border-color:var(--action)}
 .desk .option{display:flex;width:100%;justify-content:flex-start;margin:7px 0;gap:10px;min-height:46px}
@@ -354,10 +385,14 @@ function expires(seconds:number){
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pair.expanded{grid-template-columns:1fr}
 .pair button span{font-size:14px;line-height:1.6;color:var(--ink)}
+.search-choice,.practice-choice{margin:14px 0}
+.search-choice button{flex:1;min-height:46px}
+.search-choice button[aria-pressed=true]{color:var(--el-color-primary);border-color:currentColor;background:var(--soft)}
+.practice-choice .primary{justify-content:center}
 .probe{margin-top:10px}
 .probe button{flex:1;min-width:68px}
 .pair button,.variant button{flex-direction:column;align-items:flex-start;overflow-wrap:anywhere;text-align:left}
-.desk aside button[aria-pressed=true]{border-color:var(--el-color-primary);box-shadow:inset 0 0 0 1px var(--el-color-primary);color:var(--el-color-primary)}
+.variant button[aria-pressed=true],.desk aside button[aria-pressed=true]{border-color:var(--el-color-primary);box-shadow:inset 0 0 0 1px var(--el-color-primary);color:var(--el-color-primary)}
 .variant button{width:100%;margin-bottom:5px}
 .variant button:disabled{opacity:1}
 .desk aside,.desk article{padding:14px;border-radius:14px;background:var(--soft);margin:12px 0}

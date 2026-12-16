@@ -1,11 +1,11 @@
 // Compile nested components in isolated browser suites, preserving synthetic identity.
 const fs=require('node:fs')
 const {parse,compileScript,compileStyle}=require('vue/compiler-sfc')
-module.exports=function children(style){
+module.exports=function children(style, readSource=path=>fs.readFileSync(path,'utf8')){
  return {name:'campus-children',setup(build){
   build.onLoad({filter:/\.vue$/},({path})=>{
    const id='data-v-cm240'+Buffer.from(path.split(/[\\/]/).pop()).toString('hex')
-   const {descriptor,errors}=parse(fs.readFileSync(path,'utf8'),{filename:path})
+   const {descriptor,errors}=parse(readSource(path),{filename:path})
    if(errors.length)throw errors[0]
    const script=compileScript(descriptor,{id,inlineTemplate:true,genDefaultAs:'Child'})
    for(const block of descriptor.styles){

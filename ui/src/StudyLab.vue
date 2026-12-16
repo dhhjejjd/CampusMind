@@ -1,10 +1,15 @@
 <script lang="ts">
+import type { Concept } from './practice248'
 export const topics={
   boundary:['时间边界','首尾相接算重叠吗？','把上课的结束时刻画成空心点，把值班的开始时刻画成实心点。15 点整被哪一段占用？'],
   containment:['包含关系','一段落在另一段里','从较短的一段里挑一分钟。它也在长的那段里吗？再试试只比较两个起点会漏掉什么。'],
   travel:['转场时间','下课后能赶到吗？','用下一场的开始时间减去上一场的结束时间，再和你估计的步行、等车及入场用时比较。地点未定时，先核对地点。'],
   literature:['文献检索','怎么组合关键词？','把同义词用 OR 连起来并加上括号，再用 AND 连接另一个必须出现的主题。试着只改一个条件，比较结果。'],
   other:['其他','还说不清','写下最后一个你能解释的步骤。下一步用了什么新条件？先用一个最小的例子试试看。'],
+}
+// The two search exercises share one broad topic when asking for help.
+export function practiceTopic(key:Concept):keyof typeof topics {
+  return key==='and'||key==='or'?'literature':key
 }
 export function requestId(){
   if(typeof crypto.randomUUID==='function')return crypto.randomUUID()
