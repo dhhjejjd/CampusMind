@@ -1,0 +1,56 @@
+name: android-verification
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'lab/mobile24*.py', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', 'lab/mobile24*.py', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '17'}
+      - name: Prepare ephemeral signing and Android SDK tools
+        run: |
+          echo "CAMPUS_ANDROID_TOOLS=$RUNNER_TEMP/cm-android" >> "$GITHUB_ENV"
+          echo "CM_AAPT2=$ANDROID_HOME/build-tools/35.0.0/aapt2" >> "$GITHUB_ENV"
+          sdkmanager "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
+      - name: Compile Java and verify APK signatures
+        run: |
+          python3 -B android/tools/bootstrap.py
+          python3 -B lab/mobile243.py
+          python3 -B android/build.py
+          python3 -B android/tools/device_build.py
+          java -cp "$CAMPUS_ANDROID_TOOLS/apksig.jar" android/tools/VerifyPair.java android/CampusMind.apk android/CampusMind-check.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/CampusMind.apk
+          sha256sum android/CampusMind.apk > "$RUNNER_TEMP/apk.sha256"
+          cat "$RUNNER_TEMP/apk.sha256"
+      - name: Cold launch and navigation on Android API 34
+        run: |
+          set -eo pipefail
+          sudo setfacl -m "u:$USER:rw" /dev/kvm
+          echo no | avdmanager create avd -n campus -k "system-images;android-34;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -avd campus -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install android/CampusMind.apk
+          adb install android/CampusMind-check.apk
+          adb shell am force-stop app.campusmind.mobile
+          timeout 90 adb shell am instrument -w app.campusmind.mobile.check/.Check | tee "$RUNNER_TEMP/navigation.log"
+          grep -q 'status=PASS login' "$RUNNER_TEMP/navigation.log"
+          grep -q 'INSTRUMENTATION_CODE: -1' "$RUNNER_TEMP/navigation.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-verification
+          path: |
+            ${{ runner.temp }}/apk.sha256
+            ${{ runner.temp }}/navigation.log
+          if-no-files-found: error

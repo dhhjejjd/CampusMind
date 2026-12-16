@@ -209,7 +209,7 @@ public class Main extends Activity {
   link.setTextColor(BRAND);link.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeaf9));
  }
  @Override protected void onPause(){
-  foreground=false;reading=false;readSerial++;ticker.removeCallbacks(reread);
+  stopPair();foreground=false;reading=false;readSerial++;ticker.removeCallbacks(reread);
   closeTicket();
   if(passPage!=null)passPage.pause();
   if(rounds!=null)rounds.pause();
@@ -247,6 +247,12 @@ public class Main extends Activity {
  }
  @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){
   super.onRequestPermissionsResult(c,p,r);notice.permission(c);
+  if(c==PAIR_CAMERA){
+   Runnable pending=pairPermission;pairPermission=null;
+   if(pending!=null&&r.length>0&&r[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)pending.run();
+   else note("未开启相机，仍可手动输入校园地址。");
+   return;
+  }
   if(help!=null&&help.capture.permission(c,r))return;
   if(c==EntryPass.CAMERA&&passPage!=null)passPage.permission(r.length>0&&r[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
  }
@@ -269,7 +275,7 @@ public class Main extends Activity {
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){stopPair();stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
   leaveHelp();
   leavePeers();
@@ -321,20 +327,77 @@ public class Main extends Activity {
    runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()){working=false;root.removeView(bar);done.run();}});
   });
  }
+ private static final int PAIR_CAMERA=3243;
+ private CameraScan pairCamera;
+ private Runnable pairPermission;
+ private boolean pairing,pairRegistration;
+ private void stopPair(){
+  if(pairCamera!=null)pairCamera.close();
+  pairCamera=null;
+ }
+ private void chooseSite(boolean registration){
+  pairing=true;pairRegistration=registration;
+  page("连接校园");
+  text("扫描学校提供的连接码，或输入学校公布的地址。请从另一个可信渠道取得地址核对码。",15,GRAY);
+  EditText address=field("学校服务地址",false),code=field("12 位地址核对码",false);
+  code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+  Runnable scan=()->{
+   if(!pairing||!address.isAttachedToWindow())return;
+   stopPair();
+   pairCamera=CameraScan.open(this,raw->{
+    pairCamera=null;
+    if(!pairing||!address.isAttachedToWindow())return;
+    address.setText("");code.setText("");
+    try{address.setText(SitePair.scan(raw));}catch(Exception e){note("这不是校园连接码。请核对来源或手动输入。");}
+   },()->pairCamera=null);
+  };
+  button("扫描校园连接码",()->{
+   if(checkSelfPermission(android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)scan.run();
+   else{pairPermission=scan;requestPermissions(new String[]{android.Manifest.permission.CAMERA},PAIR_CAMERA);}
+  });
+  button("核对并连接",()->{
+   try{checkSite(SitePair.verify(address.getText().toString().trim(),code.getText().toString()),registration);}
+   catch(SecurityException wrong){note("核对码与地址不符，请联系学校确认。");}
+   catch(Exception bad){note("请填写学校公布的完整安全地址，不含页面路径。");}
+  });
+  button("本机调试连接",()->new AlertDialog.Builder(this).setTitle("仅限开发调试")
+   .setItems(new String[]{"通过数据线连接电脑","通过模拟器连接电脑"},(d,i)->checkSite(i==0?SitePair.USB:SitePair.EMULATOR,registration))
+   .setNegativeButton("取消",null).show());
+  button("返回",()->login(registration));
+ }
+ private void checkSite(String base,boolean registration){
+  LinearLayout owner=col;
+  int generation=readSerial;
+  job(()->{
+   try{SitePair.probe(base);}
+   catch(Exception error){return ()->note("校园服务未连通，请检查网络和学校地址后重试。原连接未更改。");}
+   return ()->{
+    if(!foreground||generation!=readSerial||owner!=col){note("页面已切换，请重新连接。");return;}
+    getPreferences(0).edit().putString("pairedSite",base).remove("base").apply();
+    login(registration);note("已连接，请核对学校后再登录。");
+   };
+  });
+ }
  private void login(boolean registration){
+  pairing=false;pairPermission=null;stopPair();
   awaitingPeer=0;today=null;syncError="";
   leavePass();if(plan!=null)plan.close();plan=null;notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
   page(registration?"创建校园账号":"你好，欢迎回来");
   text("连接你信任的校园服务。仅在本次使用中保留登录状态。",15,GRAY);
-  EditText server=field("HTTPS 服务地址",false);
-  server.setText(getPreferences(0).getString("base","http://127.0.0.1:18088"));
+  String site=getPreferences(0).getString("pairedSite","");
+  if(!site.isEmpty())text((SitePair.debug(site)?"调试连接 · ":"当前学校 · ")+site,14,GRAY);
+  button(site.isEmpty()?"连接校园":"更换校园",()->chooseSite(registration));
+  if(!site.isEmpty())button("检查连接",()->job(()->{
+   try{SitePair.probe(site);return ()->note("校园服务可用。");}
+   catch(Exception e){return ()->note("暂时无法连接，请核实网络或重新选择学校。");}
+  }));
   EditText user=field("账号",false),pass=field(registration?"密码 · 至少 12 位":"密码",true);
   EditText invite=registration?field("邀请码（可选）",true):null;
   button(registration?"创建账号":"登录",()->{
    String u=user.getText().toString().trim(),p=pass.getText().toString(),i=invite==null?"":invite.getText().toString().trim();
    if(u.isEmpty()||p.length()<(registration?12:1)){note("请填写账号并检查密码长度");return;}
-   Api a;try{a=new Api(server.getText().toString());}catch(Exception ex){note("请使用 HTTPS 或本机调试地址");return;}
-   getPreferences(0).edit().putString("base",a.base).apply();
+   if(site.isEmpty()){note("请先连接校园，再输入账号和密码。");return;}
+   Api a;try{a=new Api(SitePair.debug(site)?site:SitePair.origin(site));}catch(Exception ex){note("请重新选择学校。");return;}
    job(()->{
     if(registration){
      String code=(i.isEmpty()?a.post("/api/auth/register","user",u,"password",p):a.post("/api/auth/register","user",u,"password",p,"invite",i)).getString("recovery");
@@ -346,7 +409,7 @@ public class Main extends Activity {
    });
   });
   button(registration?"返回登录":"注册新账号",()->login(!registration));
-  text("调试连接可使用 USB 端口转发。请勿输入第三方服务密钥。",13,GRAY);
+  if(site.isEmpty()){user.setEnabled(false);pass.setEnabled(false);if(invite!=null)invite.setEnabled(false);}
  }
  String stamp(long seconds){
   SimpleDateFormat f=new SimpleDateFormat("M月d日 HH:mm",Locale.CHINA);f.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));return f.format(new Date(seconds*1000));
@@ -635,5 +698,5 @@ public class Main extends Activity {
    });
   });
  }
- @Override public void onBackPressed(){if(working)return;if(passPage!=null){leavePass();home();refresh();return;}if(api!=null&&(detail||tab!=0)){if(!detail)tab=0;home();}else super.onBackPressed();}
+ @Override public void onBackPressed(){if(working)return;if(pairing){login(pairRegistration);return;}if(passPage!=null){leavePass();home();refresh();return;}if(api!=null&&(detail||tab!=0)){if(!detail)tab=0;home();}else super.onBackPressed();}
 }

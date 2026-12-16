@@ -21,7 +21,7 @@ def check():
   for name in tests[:6]:run('java','-cp',cp,'app.campusmind.mobile.'+name)
  run('java','-cp',tools/'apksig.jar','android/tools/VerifyPair.java',app,runner)
  data=sp.check_output([str(tools/'aapt2.exe'),'dump','badging',str(app)]).decode('utf8','replace')
- assert "versionName='0.10'" in data and "versionCode='10'" in data and "minSdkVersion:'26'" in data and "targetSdkVersion:'34'" in data
+ assert "versionName='0.11'" in data and "versionCode='11'" in data and "minSdkVersion:'26'" in data and "targetSdkVersion:'34'" in data
  assert set(re.findall("uses-permission: name='android.permission.([^']+)'",data))=={'INTERNET','CAMERA','POST_NOTIFICATIONS'}
  for path in [app,runner]:
   with zipfile.ZipFile(path) as z:

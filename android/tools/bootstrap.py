@@ -14,4 +14,5 @@ def download(entry):
  if name=='aapt':zipfile.ZipFile(p).extract('aapt2.exe')
  if name=='android':print([s for s in zipfile.ZipFile(p).namelist() if s in ['AndroidManifest.xml','resources.arsc','android/app/Activity.class']])
 links={'zxing':'https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar','android':'https://repo.maven.apache.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar','aapt':'https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/8.7.3-12006047/aapt2-8.7.3-12006047-windows.jar','r8':'https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.7.18/r8-8.7.18.jar','apksig':'https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/8.7.3/apksig-8.7.3.jar','json':'https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar'}
+if os.name!="nt":links.pop("aapt")
 with ThreadPoolExecutor(6) as t:list(t.map(download,links.items()))

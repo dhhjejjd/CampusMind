@@ -44,9 +44,10 @@ if not qr.is_file() or hashlib.sha256(qr.read_bytes()).hexdigest()!='8d8064c1636
  raise SystemExit('Run python tools/bootstrap.py to verify the ZXing dependency')
 run('javac','--release', '17','-proc:none','-encoding','UTF-8','-cp',os.pathsep.join(map(str,[lib,qr,tess])),'-d',c,*Path('src').glob('*.java'))
 run('java','-cp',tools/'r8.jar','com.android.tools.r8.D8','--min-api','26','--lib',lib,'--output',out,qr,tess,*(c/'app').rglob('*.class'))
-run(tools/'aapt2.exe','compile','--dir','res','-o',out/'res.zip')
+aapt=os.environ.get('CM_AAPT2',tools/'aapt2.exe')
+run(aapt,'compile','--dir','res','-o',out/'res.zip')
 unsigned=out/'unsigned.apk'
-run(tools/'aapt2.exe','link','-o',unsigned,'-I',lib,'--manifest','AndroidManifest.xml',out/'res.zip')
+run(aapt,'link','-o',unsigned,'-I',lib,'--manifest','AndroidManifest.xml',out/'res.zip')
 with zipfile.ZipFile(unsigned,'a') as z:
  z.write('ZXing-LICENSE.txt','assets/ZXing-LICENSE.txt')
  z.write('Ocr200.md','assets/ocr/Ocr200.md',zipfile.ZIP_DEFLATED)

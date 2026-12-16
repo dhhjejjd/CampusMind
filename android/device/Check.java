@@ -70,6 +70,9 @@ public final class Check extends Instrumentation {
    stage="login";
    ui(()->{
     expect((activity.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0);
+    expect(item("连接校园").performClick());
+    expect(item("学校服务地址") instanceof EditText&&item("扫描校园连接码")!=null);
+    expect(item("返回").performClick());
     expect(item("账号") instanceof EditText&&item("密码") instanceof EditText);
     expect(!item("密码").isSaveEnabled());
     ((EditText)item("账号")).setText("synthetic");

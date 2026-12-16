@@ -12,7 +12,7 @@ class Sign {
   File out=new File(a[2]);
   new ApkSigner.Builder(Collections.singletonList(cfg)).setInputApk(new File(a[1])).setOutputApk(out).setMinSdkVersion(26).setV1SigningEnabled(false).setV2SigningEnabled(true).setV3SigningEnabled(true).build().sign();
   var v=new ApkVerifier.Builder(out).setMinCheckedPlatformVersion(26).build().verify();
-  if(!v.isVerified())throw new IOException(v.getAllErrors().toString());
+  if(!v.isVerified()||!v.isVerifiedUsingV2Scheme()||!v.isVerifiedUsingV3Scheme())throw new IOException(v.getAllErrors().toString());
   System.out.println("verified APK v2="+v.isVerifiedUsingV2Scheme()+" v3="+v.isVerifiedUsingV3Scheme());
  }
 }
