@@ -24,7 +24,7 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
-      - run: python -B -m unittest competition.test_review241 lab.test_evidence242
+      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250
       - run: npm ci && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         shell: bash
@@ -48,6 +48,11 @@ jobs:
           python -B -m unittest discover -s lab -p diagnosis201_test.py
           python -B lab/diagnosis201.py demo
           python -B lab/check215.py
+          python -B lab/frozen244.py
+          python -B lab/replay246.py --self-test
+          python -B lab/replay246.py
+          node lab/practice248.cjs
+          node lab/deck252.cjs
           node lab/help216.cjs
           node lab/ticket212.cjs
           node lab/encoding206.cjs
@@ -119,6 +124,10 @@ jobs:
           node lab/evidence198.cjs
           pip install -r ai-service/portable-requirements.txt
           CAMPUS_LIBRARY_PYTHON="$(command -v python)" python -B lab/demo199.py
+          python -B lab/mobile245.py --isolated
+          python -B lab/mix247.py
+          python -B lab/home249.py
+          python -B lab/interrupt252.py
           python -B lab/notice_ui186.py
           python -B lab/entry183.py
           python -B lab/profile183.py

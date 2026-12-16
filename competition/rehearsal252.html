@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>知行校园 · 现场演练</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f2;color:#232237;font:16px/1.65 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:clamp(18px,4vw,56px)}header,footer,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding:15px 0;border-top:4px solid #523d99}small{letter-spacing:.08em;color:#5e5874}h1{font-size:clamp(25px,4vw,42px);line-height:1.35;margin:.7em 0}button,a{display:inline-block;padding:10px 15px;min-height:46px;border:1px solid #c7c4d4;border-radius:11px;background:white;color:inherit;cursor:pointer;font:inherit;text-decoration:none}button:hover,a:hover{border-color:#50359e}button:focus-visible,a:focus-visible{outline:3px solid #967024;outline-offset:3px}.accent,button[aria-pressed=true]{background:#493386;color:white;border-color:#493386}section{padding:24px 0}nav{display:flex;gap:8px;flex-wrap:wrap}ol{padding:0;list-style:none;margin:22px 0}li{display:grid;grid-template-columns:110px 1fr;border-top:1px solid #d8d6db;padding:16px 10px;gap:8px}li.active{background:#ede8ff;border-left:4px solid #523d99}li span{font-variant-numeric:tabular-nums;color:#55408a}li p{margin:4px 0;color:#524f61}time{font-size:32px;font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums}progress{display:block;width:100%;height:7px;accent-color:#523d99;margin-top:14px}aside{padding:15px 0;border-top:1px solid #c6c1cf}strong{color:#533a87}footer{margin-top:16px}code{overflow-wrap:anywhere}@media(max-width:560px){li{grid-template-columns:1fr}nav button{padding:9px;font-size:15px}header{align-items:start}.tools{width:100%}}@media print{button,progress,a,nav{display:none}li{break-inside:avoid}}
+</style>
+<main>
+<header><div><strong>知行校园</strong><br><small>内部排练　 /　 四分钟</small></div>
+<div class="tools"><time id="time">04:00</time><button id="run" class="accent">开始</button><button id="reset">重置</button></div></header>
+<progress value="0" max="240" aria-label="演示进度"></progress>
+<h1>换了教室，谁还能赶上辅导？</h1>
+<nav aria-label="切换演练场景"><button>日常接续</button><button>场地撤销</button><button>网络中断</button></nav>
+<section><strong id="challenge" aria-live="polite"></strong><ol></ol>
+<aside id="boundary"></aside>
+<footer><a id="web" target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:18088/#/login">打开本机预览 ↗</a><code id="cmd"></code></footer>
+</section>
+<small>计时与讲解卡，不连接业务数据。演练脚本仅使用隔离环境。手机实操、人工答辩和真实试点须另行记录。</small>
+</main>
+<script>
+const cases=[
+ ['normal','把刚收到的地点变更从网页接到手机上。','打开学生首页，核对最近任务。让学生自己区分“时间重叠”和“走过去来不及”。','展示确认前的原文和当前时间。学生可直接手选，不强制使用云服务。','组织者提交换场，由校方审核。手机重新登录后读取最新版本，另一端先处理，旧确认应停止。','查看组织者汇总。两位接收人只有一人已确认，核对回执未计为到场。','选择一个知识点练习。展示本机保存选项和撤回。隔日换题用独立合成测试说明。','手机接口测试和浏览器演练各自独立。未证明正式校园服务已联网或学生已学会。'],
+ ['capacity','保持助教时间不变，临时取消第二间教室。','展示六人的合成意向及原有承诺。说明人数只在隔离演练可见。','打开提案预演，核对可用场地与已确认的人。','让评委撤掉第二个场地。可用预算只剩 60 分钟，核对覆盖 4 人，指出未覆盖原因。','单列增加 15 分钟的候选，核对总计 75 分钟才可能覆盖 6 人。撤回短讲意愿后重新计算。','指出哪些方案需要审批，展示原票据没有改变。','多覆盖两人使用了额外资源。预演没有修改活动或发布新安排。'],
+ ['interruption','断网之后，哪些事可以继续，哪些必须等待？','在手机宽度的首页输入一条待确认草稿，先不要发送。','临时切断测试浏览器网络，验证读取失败，输入内容保留。','恢复连接后重新读取。核对没有自动发送对话、确认、报名或签到。','另开通知演练，识别合成海报，核对人数 16，关闭云端后用站内规则整理。','核对只保存一份活动草稿与三项筹备任务，不自动提交或发布。','断网演练与云端不可用演练分开进行。没有离线补签或无网调用大模型。']
+]
+const $=s=>document.querySelector(s),tabs=[...document.querySelectorAll('nav button')]
+let started=null,base=0,job,scene=0
+const stops=[0,40,90,150,210,240]
+function render(){
+ const elapsed=Math.min(240,base+(started===null?0:(performance.now()-started)/1000))
+ const left=240-Math.floor(elapsed)
+ $('#time').textContent=[Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':')
+ $('progress').value=elapsed
+ document.querySelectorAll('li').forEach((li,i)=>li.classList.toggle('active',elapsed>=stops[i]&&elapsed<stops[i+1]))
+ if(!left){clearInterval(job);started=null;base=240}
+ $('#run').textContent=!left?'重新开始':started!==null?'暂停':base?'继续':'开始'
+}
+function reset(){clearInterval(job);base=0;started=null;render()}
+function select(i){
+ scene=i
+ const [id,q,...steps]=cases[i]
+ tabs.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
+ $('#challenge').textContent=q
+ $('#boundary').textContent=steps.pop()
+ $('ol').replaceChildren(...steps.map((s,j)=>{
+  const li=document.createElement('li'),stamp=document.createElement('span'),text=document.createElement('div')
+  stamp.textContent=stops[j]+'–'+stops[j+1]+' 秒';text.textContent=s;li.append(stamp,text);return li
+ }))
+ $('#cmd').textContent='python -B lab/rehearse252.py '+id
+ reset()
+}
+tabs.forEach((b,i)=>b.onclick=()=>{if(scene!==i)select(i)})
+$('#reset').onclick=reset
+$('#run').onclick=()=>{
+ if(started!==null){base+=(performance.now()-started)/1000;started=null;clearInterval(job)}
+ else{if(base>=240)base=0;started=performance.now();job=setInterval(render,200)}
+ render()
+}
+select(0)
+</script></html>
