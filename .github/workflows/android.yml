@@ -2,9 +2,9 @@ name: android-verification
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'lab/mobile24*.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'lab/mobile24*.py', 'lab/test_android252.py', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', 'lab/mobile24*.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'lab/mobile24*.py', 'lab/test_android252.py', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +43,7 @@ jobs:
           sdkmanager "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
       - name: Compile Java and verify APK signatures
         run: |
+          python3 -B -m unittest lab.test_android252
           python3 -B android/tools/bootstrap.py
           python3 -B lab/mobile243.py
           python3 -B lab/mobile245.py

@@ -12,6 +12,7 @@ def require(ok):
 
 
 def check(record,seconds,repeats,war):
+    require(record.get('failed_http',0)==0)
     require(record['complete'] is True and record['restarted_peer_session'] is True)
     require(record['war']==war and len(war)==64)
     pairs=Counter((x['workers'],x['round']) for x in record['rounds'])

@@ -17,3 +17,5 @@ python -B lab/mobile243.py --poster https://school.example campus.png
 在 Ubuntu 24.04 运行机上，最初找不到 SDK 命令。修复路径后，第一次等待设备超时，补充诊断时还遇到非 Android 软件源的索引错误。更新仅使用 Ubuntu 索引。模拟器随后明确报告找不到 campus.ini。现在创建端与启动端共同使用临时 AVD 目录，并在启动前核对配置和设备列表。若模拟器进程提前退出，立即报告启动阶段信息。
 
 [独立标签运行 49722695852](https://github.com/dhhjejjd/CampusMind/actions/runs/49722695852) 在 API 34 模拟器上通过登录页、注册页、返回、空表单、安全窗口和合成下一项卡片检查。模拟器只覆盖界面路径，移动网络层的隔离 API 测试另见 NEXT245。工作流使用临时签名，不能把这份结果直接写入其他 APK 的发布凭证。
+
+首次合并后，构建依赖下载曾返回 429。bootstrap 现按固定摘要校验临时文件，再原子替换。Maven Central 下载受限时尝试 Google 镜像，最多四次请求。摘要不符、404 或依赖失效时保留失败。运行 python -B -m unittest lab.test_android252 验证限流恢复、错误内容与缓存保留。

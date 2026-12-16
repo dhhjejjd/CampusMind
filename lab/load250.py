@@ -125,7 +125,9 @@ def exercise(urls,accounts,duration,rounds,report):
             result=dict(sampled_child_rss_mib=round(peak/1048576,1),workers=vu,round=run+1,seconds=round(elapsed,2),waves=wave,**profile(samples,elapsed))
             report['rounds'].append(result)
             print(json.dumps(result,sort_keys=True),flush=True)
-            require(all(200<=x[2]<300 for x in samples),'non-success HTTP result')
+            # Keep the failed wave visible. Complete other samples only while the
+            # independent business reconciliation above still holds.
+            report['failed_http']+=sum(x[2]!=200 for x in samples)
     return headers['s001']
 
 
@@ -135,7 +137,7 @@ def main():
     cli.add_argument('--rounds',type=int,choices=(1,3),default=1)
     args=cli.parse_args()
     report=dict(platform=platform.system(),cpu=os.cpu_count(),memoryMiB=psutil.virtual_memory().total//1048576,
-                war=hashlib.sha256((lab.ROOT/'target/ROOT.war').read_bytes()).hexdigest(),rounds=[],complete=False)
+                war=hashlib.sha256((lab.ROOT/'target/ROOT.war').read_bytes()).hexdigest(),rounds=[],complete=False,failed_http=0)
     tomcat=os.environ['CM_TOMCAT']
     h2=os.environ['CM_H2']
     for k in list(os.environ):
@@ -160,6 +162,7 @@ def main():
                     lab.ready(urls[1],log3)
                     require(requests.get(urls[1]+'/api/state',headers=auth,timeout=10).ok,'restored session')
                     report['restarted_peer_session']=True
+                require(report['failed_http']==0,'non-success HTTP result')
                 report['complete']=True
             finally:
                 print(json.dumps(report,sort_keys=True))

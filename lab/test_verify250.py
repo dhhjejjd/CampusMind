@@ -20,7 +20,7 @@ class Reconcile(unittest.TestCase):
                  codes=mix))
         data=dict(rounds=rounds,complete=True,restarted_peer_session=True,war=h)
         self.assertEqual(check(data,0,1,h),170)
-        for bad in [dict(complete=False),dict(rounds=rounds[:-1]),dict(rounds=rounds+[rounds[0]]),
+        for bad in [dict(failed_http=1),dict(complete=False),dict(rounds=rounds[:-1]),dict(rounds=rounds+[rounds[0]]),
                     dict(restarted_peer_session=False),dict(war='a'*64)]:
             self.assertRaises(ValueError,check,{**data,**bad},0,1,h)
         self.assertRaises(ValueError,check,data,600,3,h)
