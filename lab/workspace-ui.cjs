@@ -186,8 +186,12 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
     await check('dark theme persists across reload', async () => {
       await page.getByRole('button', { name: '切换主题' }).click()
       await page.reload()
+      // The header mounts before the initial authenticated route finishes.
+      await page.getByRole('heading', {name:'我的票夹',exact:true}).waitFor()
+      await page.waitForURL('**/#/events?wallet=1')
       assert(await page.locator('html.dark').count())
       await page.getByRole('button', { name: '切换主题' }).click()
+      await page.locator('html.dark').waitFor({state:'detached'})
     })
     await check('student cannot enter operations route', async () => {
       await page.goto(url + '/#/ops')
