@@ -24,6 +24,7 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
+      - run: python -B -m unittest competition.test_review241 lab.test_evidence242
       - run: npm ci && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         shell: bash
@@ -123,8 +124,11 @@ jobs:
           python -B lab/profile183.py
           python -B lab/voice_live183.py
           CM_VENUE_LIVE=1 python -B lab/venue_http181.py --isolated
+      - run: python -B lab/evidence242.py > web-identity.json && test -s target/ROOT.war
       - uses: actions/upload-artifact@v4
-        with: {name: campus-war, path: target/ROOT.war}
+        with: {name: web-identity, path: web-identity.json, if-no-files-found: error}
+      - uses: actions/upload-artifact@v4
+        with: {name: campus-war, path: target/ROOT.war, if-no-files-found: error}
   integration:
     needs: checks
     runs-on: ubuntu-24.04
@@ -189,13 +193,22 @@ jobs:
         with: {registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}'}
       - id: image
         run: echo "repo=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
+      - id: pushed
+        uses: docker/build-push-action@v6
         with:
           context: '${{ matrix.context }}'
           file: '${{ matrix.file }}'
           push: true
           tags: '${{ steps.image.outputs.repo }}:${{ github.sha }}'
 
+      - name: Record immutable image reference
+        env:
+          IMAGE_DIGEST: ${{ steps.pushed.outputs.digest }}
+        run: |
+          test -n "$IMAGE_DIGEST"
+          printf '%s %s %s\n' "$GITHUB_SHA" "${{ steps.image.outputs.repo }}" "$IMAGE_DIGEST" > digest.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: 'digest-${{ matrix.name }}', path: digest.txt}
   models:
     if: github.event_name == 'workflow_dispatch' && inputs.model_acceptance && github.ref_name == github.event.repository.default_branch
     needs: checks
