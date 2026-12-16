@@ -17,6 +17,41 @@ final class WishBudget {
     record Result(int limitMinutes,int usedMinutes,Plan plan,int gain,int waiting,
                   long longestWaitSeconds,int protectedCount,String reason) {}
     record Comparison(Plan baseline,Result equalBudget) {}
+    /**
+     * Re-price the fallback after removing B, even before a real cancellation.
+     * A short talk is an independent resource and is never a free replacement.
+     * These figures must stay in the anonymous synthetic rehearsal only.
+     */
+    record Outage(Result fixed, Plan expanded, int extraMinutes, int extraCovered,
+                  int unmet, int noMatchingTime, int belowQuorum, int seatLimit) {}
+
+    static Outage outage(List<Voter> all, int low, int cap, boolean a, int peer,
+                         long startA, long startB) {
+        Result fixed=compare(all,low,cap,a,false,peer,false,startA,startB).equalBudget();
+        int[] counts=new int[8];
+        int interestedA=0;
+        for (Voter v : all) {
+            if (v.committed) continue;
+            counts[v.mask]++;
+            if (a && (v.mask & A)!=0) interestedA++;
+        }
+        Plan possible=MixPlanner.solve(counts,low,a?cap:0,0,peer,false);
+        // Don't recommend a more costly alternative that adds nobody.
+        Plan expanded=possible.covered()>fixed.plan.covered()?possible:fixed.plan;
+        int extra=expanded.covered()-fixed.plan.covered();
+        int unmet=fixed.waiting-extra;
+        int noTime=0, quorum=0;
+        for (int mask=0;mask<8;mask++) {
+            boolean inA=a && (mask & A)!=0;
+            boolean online=peer>0 && (mask & SHORT)!=0;
+            if (!inA && !online) noTime+=counts[mask];
+            else if (inA && interestedA<low && !online) quorum+=counts[mask];
+        }
+        // With independent A and short slots, all other unmatched voters are
+        // capacity-constrained. No individual assignment or identity is exposed.
+        return new Outage(fixed,expanded,Math.max(0,minutes(expanded)-fixed.limitMinutes),
+                extra,unmet,noTime,quorum,unmet-noTime-quorum);
+    }
     private record Choice(Plan plan,long[] selected,long oldestLeft) {}
 
     static int minutes(Plan p) {

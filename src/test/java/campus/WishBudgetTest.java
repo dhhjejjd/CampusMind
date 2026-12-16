@@ -16,6 +16,48 @@ class WishBudgetTest {
         for(int i=0;i<masks.length;i++)result.add(new Voter(masks[i],100+i,false));
         return result;
     }
+    @Test void outageRepricesOnlyTheLostRoomAndPartitionsRemainingDemand(){
+        var voters=queue(1,1,6,6,3,3);
+        voters.add(new Voter(6,5,true));
+        var x=WishBudget.outage(voters,2,4,true,2,1000,8000);
+        assertEquals(1,x.fixed().protectedCount());
+        assertEquals(60,x.fixed().limitMinutes());
+        assertEquals(4,x.fixed().plan().covered());
+        assertEquals(6,x.expanded().covered());
+        assertEquals(15,x.extraMinutes());
+        assertEquals(2,x.extraCovered());
+        assertEquals(0,x.unmet());
+        var constrained=WishBudget.outage(queue(0,1,6,6,2),2,4,true,1,1000,8000);
+        assertEquals(0,constrained.fixed().limitMinutes());
+        assertEquals(15,constrained.extraMinutes());
+        assertEquals(2,constrained.noMatchingTime());
+        assertEquals(1,constrained.belowQuorum());
+        assertEquals(1,constrained.seatLimit());
+        assertEquals(4,constrained.unmet());
+    }
+
+    @Test void outageNeverCountsCommittedOrOverstatesNewSeats(){
+        var random=new Random(247);
+        for(int sample=0;sample<1200;sample++){
+            int cap=1+random.nextInt(7),low=1+random.nextInt(cap),peer=random.nextInt(4);
+            boolean a=random.nextBoolean();
+            List<Voter> voters=new ArrayList<>();
+            int[] counts=new int[8];
+            for(int i=0;i<12;i++){
+                var v=new Voter(random.nextInt(8),100+i,random.nextBoolean());
+                voters.add(v);
+                if(!v.committed())counts[v.mask()]++;
+            }
+            var x=WishBudget.outage(voters,low,cap,a,peer,1000,8000);
+            assertEquals(MixPlanner.solve(counts,low,a?cap:0,0,peer,false).covered(),x.expanded().covered());
+            assertEquals(x.unmet(),x.noMatchingTime()+x.belowQuorum()+x.seatLimit());
+            assertTrue(x.seatLimit()>=0);
+            assertEquals(voters.size(),x.fixed().protectedCount()+x.expanded().covered()+x.unmet());
+            assertEquals(x.extraCovered()>0?15:0,x.extraMinutes());
+            assertEquals(x.fixed().plan().covered()+x.extraCovered(),x.expanded().covered());
+        }
+    }
+
     @Test void sixFourSixFiveAndTheActualBudget(){
         var queue=queue(1,1,6,6,3,3);
         var both=compare(queue,2,4,true,true,2,false,200);

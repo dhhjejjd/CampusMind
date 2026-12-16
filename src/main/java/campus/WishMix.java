@@ -191,7 +191,8 @@ final class WishMix {
         if(demo){
             result.put("unique",votes.size());result.put("baseline",base);result.put("withoutB",without);result.put("withPeer",plus);
             result.put("equalBudget",budget);
-            result.put("snapshot",Identity.sha(json.writeValueAsString(List.of("mix-v2",id,w.get("owner"),place,a,b,min,max,
+            result.put("outage",WishBudget.outage(voters,min,max,first,peer,a,b));
+            result.put("snapshot",Identity.sha(json.writeValueAsString(List.of("mix-v3",id,w.get("owner"),place,a,b,min,max,
                     first,second,counts,versions,offers,base,without,plus,voters,budget))));
         }
         return result;

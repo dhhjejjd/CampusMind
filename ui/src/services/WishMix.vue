@@ -10,8 +10,10 @@ type Wish={
   mixEligible?:boolean;mixOnline?:boolean;mixVersion?:number
 }
 type Coverage={a:number;b:number;peer:number;covered:number}
+type Budget={limitMinutes:number;usedMinutes:number;plan:Coverage;gain:number;waiting:number;longestWaitSeconds:number;protectedCount:number;reason:string}
 type Mix={
-  equalBudget?:{limitMinutes:number;usedMinutes:number;plan:Coverage;gain:number;waiting:number;longestWaitSeconds:number;protectedCount:number;reason:string}
+  equalBudget?:Budget
+  outage?:{fixed:Budget;expanded:Coverage;extraMinutes:number;extraCovered:number;unmet:number;noMatchingTime:number;belowQuorum:number;seatLimit:number}
   snapshot:string;demo:boolean;summary:string
   aOpen:boolean;bOpen:boolean;overlap:boolean
   unique?:number;baseline?:Coverage;withoutB?:Coverage;withPeer?:Coverage
@@ -30,13 +32,14 @@ const scenarios=computed(()=>{
   const r=result.value
   if(r?.demo!==true||!r.baseline||!r.withoutB||!r.withPeer||r.unique==null)return []
   return [
-    {label:'正常双场',key:'baseline',v:r.baseline},
+    {label:'现有线下安排',key:'baseline',v:r.baseline},
     {label:'B 场不可用',key:'withoutB',v:r.withoutB},
     {label:'B 场改补 15 分钟线上讲解',key:'withPeer',v:r.withPeer},
   ]
 })
 const current=computed(()=>scenarios.value[selected.value])
 const comparison=computed(()=>result.value?.demo?result.value.equalBudget:undefined)
+const outage=computed(()=>result.value?.demo===true?result.value.outage:undefined)
 const total=computed(()=>result.value?.demo===true?result.value.unique??0:0)
 const gain=computed(()=>scenarios.value.length?scenarios.value[2].v.covered-scenarios.value[1].v.covered:0)
 const width=(n:number)=>100*n/Math.max(1,total.value)+'%'
@@ -130,12 +133,30 @@ async function preview(){
             </button>
             <div class="detail" aria-live="polite">
               <strong>{{current.label}}</strong>
-              <div class="legend"><span>A 场 {{current.v.a}}</span><span>B 场 {{current.v.b}}</span><span>线上 {{current.v.peer}}</span><span>未覆盖 {{total-current.v.covered}}</span></div>
+              <div class="legend"><span>A 场 {{current.v.a}}</span><span>B 场 {{current.v.b}}</span><span>线上 {{current.v.peer}}</span><span>未覆盖 {{total-current.v.covered-(comparison?.protectedCount??0)}}</span></div>
               <p v-if="selected===2">{{gain>0?'相比只保留 A 场，预计可多帮助 '+gain+' 人。':'补入线上讲解暂时不能增加覆盖人数。'}}</p>
             </div>
           </div>
+          <section v-if="outage" class="outage" data-testid="mix-outage" aria-label="失去 B 场后的安排">
+            <h5>失去 B 场后，还能帮到谁？</h5>
+            <p>原有安排保留 {{outage.fixed.protectedCount}} 人，不重复计入下方人数。</p>
+            <dl>
+              <div><dt>剩余 {{outage.fixed.limitMinutes}} 分钟内</dt><dd>{{outage.fixed.plan.covered}} 人</dd></div>
+              <div v-if="outage.extraCovered"><dt>另增 {{outage.extraMinutes}} 分钟 · 待审批</dt><dd>{{outage.expanded.covered}} 人</dd></div>
+            </dl>
+            <p v-if="outage.extraCovered">补入短讲后合计 {{outage.fixed.limitMinutes+outage.extraMinutes}} 分钟，多覆盖 {{outage.extraCovered}} 人。这部分不计入同等预算收益。</p>
+            <p v-else>另加短讲不能继续增加覆盖，无需追加时间。</p>
+            <template v-if="outage.unmet">
+              <strong>仍有 {{outage.unmet}} 人需要其他安排</strong>
+              <ul>
+                <li v-if="outage.noMatchingTime">{{outage.noMatchingTime}} 人没有匹配的可用时段。重新征集意向。</li>
+                <li v-if="outage.belowQuorum">{{outage.belowQuorum}} 人只能参加未达开班人数的 A 场。尝试合班。</li>
+                <li v-if="outage.seatLimit">{{outage.seatLimit}} 人受名额限制。核对教室和帮手余量后再考虑加场。</li>
+              </ul>
+            </template>
+          </section>
           <section v-if="comparison" class="budget" data-testid="mix-budget">
-            <strong>同样的授课时间，能帮到多少人？</strong>
+            <strong>按当前实际开放的时段核对</strong>
             <p>最多 {{comparison.limitMinutes}} 分钟，预计用 {{comparison.usedMinutes}} 分钟覆盖 {{comparison.plan.covered}} 人<span v-if="comparison.gain>0">，多覆盖 {{comparison.gain}} 人</span>。</p>
             <p>A 场 {{comparison.plan.a}} 人 · B 场 {{comparison.plan.b}} 人 · 短讲 {{comparison.plan.peer}} 人</p>
             <p>保留已有安排 {{comparison.protectedCount}} 人，仍需等待 {{comparison.waiting}} 人<span v-if="comparison.waiting">{{comparison.longestWaitSeconds<0?'（暂无可用开场时间或等待记录）':'，截至首场开始，预计最长等待 '+Math.ceil(comparison.longestWaitSeconds/60)+' 分钟'}}</span>。</p>
@@ -143,12 +164,20 @@ async function preview(){
           </section>
         </template>
         <p data-testid="mix-summary">{{result.summary}}</p>
+        <p v-if="!result.demo">为保护学生隐私，不展示个人意愿或分组人数。若 B 场取消，先按剩余时长重新核对，再决定是否补充短讲。</p>
+        <small>变更须另行核对场地、办理审批并通知学生。短讲需本人确认，不能代为预约。</small>
       </div>
       <small>预演不会占用场地或名额，也不会创建草稿、预约或改动已有安排。</small>
     </template>
   </section>
 </template>
 <style scoped>
+.outage{margin-top:14px;padding:14px;background:var(--surface);border-inline-start:3px solid var(--el-color-primary)}
+.outage h5{margin:0;font-size:16px}
+.outage dl{margin:10px 0}
+.outage dl div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;border-bottom:1px solid var(--line);padding:6px 0}
+.outage dd{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;margin-left:auto}
+.outage ul{padding-inline-start:20px;margin:5px 0;line-height:1.7}
 .budget{margin-top:14px;border-block-start:1px solid currentColor;padding-block:14px 4px;line-height:1.65}.budget p{margin:.25em 0}
 .mix{margin:14px 0;padding:15px 17px;border-radius:16px;background:var(--soft);color:var(--ink);font-size:15px;overflow-wrap:anywhere}
 .mix h4,.mix .controls,.heading,.legend,.mix button.run{display:flex;align-items:center;gap:8px}
