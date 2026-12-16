@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import DevicePrivacy220 from './DevicePrivacy220.vue'
+import {snapshot,rememberEdit,recoverEdit,type Undo} from './profileMemory220'
+import {onBeforeUnmount,watch} from 'vue'
 import PersonalCard from './PersonalCard.vue'
 import SeatInvite from "./SeatInvite.vue"
 import { computed,ref, onActivated, onDeactivated } from 'vue'
@@ -92,7 +95,7 @@ const dockKey='zx:dock:'+s.user+':'+s.role+':hide'
 const floating=ref(localStorage.getItem(dockKey)!=='1')
 function floatPref(){localStorage.setItem(dockKey,floating.value?'0':'1');window.dispatchEvent(new Event('zx-pref'))}
 const router=useRouter()
-const now=ref(0),interest=ref('')
+const now=ref(0)
 const student=computed(()=>s.role==='student')
 const trips=computed(()=>s.catalog.filter(e=>e.phase==='live'&&e.ends>now.value&&s.tickets.some(t=>t.event_id===e.id&&t.state==='booked')).sort((a,b)=>a.starts-b.starts))
 const attended=computed(()=>s.tickets.filter(t=>t.state==='in'&&s.catalog.some(e=>e.id===t.event_id)))
@@ -107,21 +110,49 @@ const distribution=computed(()=>{
 const waiting=computed(()=>s.tickets.filter(t=>t.state==='waiting'&&s.catalog.some(e=>e.id===t.event_id&&e.phase==='live'&&e.ends>now.value)).length)
 const next=computed(()=>trips.value[0])
 import {preferences,persist,syncState,pull,push,stopSync} from './preferences'
-const prefs=preferences(s.user)
-const sync=syncState(s.user)
+const owner=s.user
+const prefs=preferences(owner)
+const sync=syncState(owner)
+const last=ref<Undo|null>(null)
+let timeout=0
+function discard(){window.clearTimeout(timeout);last.value=null}
+onBeforeUnmount(discard)
+onDeactivated(discard)
+const scope=()=>({uid:s.user,sync:sync.enabled})
+watch(()=>[s.user,s.role,sync.enabled,prefs.interest,prefs.gap,prefs.paused,prefs.quiet],discard,{flush:'sync'})
+function edit(change:Partial<typeof prefs>, record=true){
+ if(owner!==s.user||!student.value||sessionGrant()||sync.busy)return
+ const before=snapshot(prefs)
+ discard()
+ Object.assign(prefs,change)
+ try{persist(owner)}catch{
+  Object.assign(prefs,before)
+  ElMessage.error('保存失败，请检查本机存储设置后再试。')
+  return
+ }
+ if(!record)return
+ last.value=rememberEdit(scope(),before,prefs,performance.now())
+ if(last.value)timeout=window.setTimeout(discard,30000)
+}
+function undo(){
+ const previous=recoverEdit(last.value,scope(),prefs,performance.now())
+ discard()
+ if(previous)edit(previous,false)
+ else ElMessage.info('设置已变化或撤销时间已过。')
+}
+function gapChange(event:Event){
+ edit({gap:Number((event.target as HTMLSelectElement).value)})
+}
+
 async function forgetPrefs(){
  if(!await ElMessageBox.confirm('清除兴趣和活动间隔？开启同步时同时更新账号设置。不会删除历史对话。','清除行程偏好').catch(()=>false))return
- prefs.interest='';prefs.gap=15;interest.value='';persist(s.user)
-}
-const interestKey=()=> 'zx:interest:'+s.user
-function preference(){
- try{prefs.interest=interest.value;persist(s.user);ElMessage.success('已更新本机行程偏好')}catch{ElMessage.warning('本机无法保存偏好')}
+ edit({interest:'',gap:15})
 }
 let timer=0
 function tick(){now.value=(s.synced+performance.now())/1000}
 onActivated(()=>{
  tick();timer=window.setInterval(tick,15000)
- try{interest.value=localStorage.getItem(interestKey())||''}catch{interest.value=''}
+
  load()
 })
 onDeactivated(() => {
@@ -159,21 +190,27 @@ onDeactivated(() => {
         <button v-if="!sessionGrant()" @click="router.push('/security')"><ShieldCheck/>账号安全 · 修改密码</button>
         <button @click="router.push('/map')"><MapPin/>校园地图</button>
       </nav>
-      <details v-if="student" class="pref-fold"><summary>行程与推荐偏好 · {{prefs.paused?'已暂停':prefs.interest||'不限主题'}}</summary>
-      <label v-if="student" class="pref">行程优先兴趣 · {{sync.enabled?'账号同步':'仅本机'}}
-        <el-select placeholder="不限主题" v-model="prefs.interest" @change="persist(s.user)"><el-option label="不限主题" value=""/><el-option v-for="v in themes" :key="v" :value="v"/></el-select>
+      <details open v-if="student&&!sessionGrant()&&owner===s.user" class="pref-fold"><summary>小知记住了什么 · {{prefs.paused?'已暂停':prefs.interest||'不限主题'}}</summary>
+      <p>这里与小知对话中的推荐偏好共用同一套设置。暂停后，新推荐将不再参考兴趣、历史报名偏好和活动间隔。</p>
+      <label class="pref">行程优先兴趣 · {{sync.enabled?'账号同步':'仅本机'}}
+        <el-select placeholder="不限主题" :model-value="prefs.interest" :disabled="sync.busy" @change="edit({interest:$event})"><el-option label="不限主题" value=""/><el-option v-for="v in themes" :key="v" :value="v"/></el-select>
       </label>
       <div v-if="student" class="pref">
-        <label>默认间隔 <select v-model.number="prefs.gap" @change="persist(s.user)"><option v-for="n in [0,15,30,60]" :value="n" :key="n">{{n}} 分钟</option></select></label>
-        <label>暂停使用行程偏好 <el-switch v-model="prefs.paused" @change="persist(s.user)"/></label>
-        <label>小知夜间免打扰（22:00–08:00）<el-switch v-model="prefs.quiet" @change="persist(s.user)"/></label>
+        <label>默认间隔 <select :value="prefs.gap" :disabled="sync.busy" @change="gapChange"><option v-for="n in [0,15,30,60]" :value="n" :key="n">{{n}} 分钟</option></select></label>
+        <label>暂停使用行程偏好 <el-switch :model-value="prefs.paused" :disabled="sync.busy" @change="edit({paused:!!$event})"/></label>
+        <label>小知夜间免打扰（22:00–08:00）<el-switch :model-value="prefs.quiet" :disabled="sync.busy" @change="edit({quiet:!!$event})"/></label>
         <small aria-live="polite">{{sync.busy?'正在同步…':sync.message||(sync.pending?'有未同步的修改':'')}}</small>
         <div>
           <el-button :disabled="sync.busy" @click="pull(s.user,true)">{{sync.enabled?'重新读取账号设置':'开启跨设备同步'}}</el-button>
           <el-button v-if="sync.pending" :disabled="sync.busy" @click="push(s.user)">重试保存</el-button>
           <el-button v-if="sync.enabled" link :disabled="sync.busy" @click="stopSync(s.user)">关闭本机同步</el-button>
         </div>
-        <el-button link @click="forgetPrefs">清除行程偏好</el-button>
+        <p v-if="sync.enabled">关闭同步后，账号中已有的偏好会保留。希望同时清除兴趣和间隔时，请先清除行程偏好，等待同步完成。</p>
+        <el-button link :disabled="sync.busy||(!prefs.interest&&prefs.gap===15)" @click="forgetPrefs">清除行程偏好</el-button>
+        <div v-if="last" class="undo" role="status">
+          <span>已修改本机偏好，30 秒内可撤销</span>
+          <el-button :disabled="sync.busy" @click="undo">撤销修改</el-button>
+        </div>
       </div>
     </details>
     <label v-if="s.grants.length" 
@@ -200,6 +237,7 @@ onDeactivated(() => {
     ><el-button v-if="online && enrolled" @click="remove">移除登记</el-button><p v-if="online&&enrolled">更换浏览器或重新登记时，请先移除原登记。</p>
   </section>
   <DeviceKey :key="s.user" :user="s.user"/>
+  <DevicePrivacy220 v-if="!sessionGrant()"/>
   </div></div></main>
   <el-dialog
     v-model="show"
@@ -239,14 +277,13 @@ onDeactivated(() => {
 .daily nav svg{width:18px;color:var(--el-color-primary)}
 .pref{display:grid;gap:9px;font-size:14px}
 @media(max-width:850px){.profile-grid{grid-template-columns:1fr}.security :deep(.el-button){margin:4px 5px 4px 0}}
-</style>
-
-<style scoped>
-.photo-consent{height:auto;align-items:flex-start;white-space:normal;margin:10px 0 18px}
-.photo-consent :deep(.el-checkbox__label){line-height:1.65;white-space:normal}
-.photo-consent :deep(.el-checkbox__input){margin-top:4px}
 .identity+.seat-invite{margin-top:14px}
 .pref-fold{border-top:1px solid var(--line);margin-top:12px;padding:14px 0}
-.pref-fold summary{cursor:pointer;font-size:15px;font-weight:600}
-.activity-summary button:hover{border-color:var(--el-color-primary)}
+.pref-fold summary{cursor:pointer;font-size:15px;font-weight:600;line-height:1.5;padding-block:11px}
+.pref label,.undo{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-wrap:wrap}
+.pref select,.pref :deep(.el-button),.pref :deep(.el-select__wrapper){min-height:44px}
+.pref select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding-inline:10px}
+.pref>div{display:flex;flex-wrap:wrap;gap:8px}
+.pref :deep(.el-button){margin:0}
+.undo{background:var(--el-fill-color-light);border-radius:10px;padding:8px 12px}
 </style>
