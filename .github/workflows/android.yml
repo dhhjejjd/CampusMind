@@ -16,10 +16,30 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '17'}
+      - name: Locate hosted Android command-line tools
+        id: sdk
+        run: |
+          for root in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+            bin="$root/cmdline-tools/latest/bin"
+            if test -x "$bin/sdkmanager" && test -x "$bin/avdmanager"; then
+              echo "ANDROID_HOME=$root" >> "$GITHUB_ENV"
+              echo "$bin" >> "$GITHUB_PATH"
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+      - if: steps.sdk.outputs.found != 'true'
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
       - name: Prepare ephemeral signing and Android SDK tools
         run: |
           echo "CAMPUS_ANDROID_TOOLS=$RUNNER_TEMP/cm-android" >> "$GITHUB_ENV"
           echo "CM_AAPT2=$ANDROID_HOME/build-tools/35.0.0/aapt2" >> "$GITHUB_ENV"
+          command -v sdkmanager
+          command -v avdmanager
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sdkmanager "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
       - name: Compile Java and verify APK signatures
         run: |
