@@ -34,6 +34,12 @@ def profile(samples, seconds):
                 codes={'/'.join(map(str,k)):v for k,v in sorted(counts.items())})
 
 
+def target_node(i):
+    # Rotate the ten-request pattern. A fixed index parity pins all acknowledgements
+    # for the same user to one server and measures its per-user limiter instead.
+    return (i + i // 10) % 2
+
+
 def exercise(urls,accounts,duration,rounds,report):
     headers={}
     def call(user, api, data=None, node=0):
@@ -77,7 +83,7 @@ def exercise(urls,accounts,duration,rounds,report):
             ops=[('board',None,None)]*7+[('ack?id=3','s001',dict(notice=notice)),
                  ('attendance/manual','gate',checkin),('state',winner,None)]
             def one(i):
-                node=i%2
+                node=target_node(i)
                 api,user,data=ops[i%10]
                 begin=time.monotonic()
                 try:
@@ -107,7 +113,7 @@ def exercise(urls,accounts,duration,rounds,report):
                     wave+=1
                     peak=max(peak,usage())
                     if time.monotonic()-begin>=duration:break
-                    time.sleep(min(vu/28,max(0,begin+duration-time.monotonic())))
+                    time.sleep(min(vu/24,max(0,begin+duration-time.monotonic())))
             elapsed=time.monotonic()-begin
             for i in (0,1):
                 board=next(x for x in call(None,'board',node=i)['events'] if x['id']==eid)
