@@ -35,7 +35,7 @@ public class Main extends Activity {
  private final Runnable reread=this::readToday;
  private TextView syncStatus;
  private boolean isStudent(){
-  return api!=null&&me!=null&&"student".equals(me.optString("role"))&&me.optString("user").equals(me.optString("effective"));
+  return api!=null&&ChatTurn.supported(me)&&"student".equals(me.opt("role"));
  }
  private void stopReading(){
   readSerial++;reading=false;
@@ -141,10 +141,22 @@ public class Main extends Activity {
  }
  private void closeTicket(){if(ticketConfirm!=null){ticketConfirm.dismiss();ticketConfirm=null;}}
  private void planLink(){
-  if(!"student".equals(me.optString("role"))||!me.optString("user").equals(me.optString("effective")))return;
+  if(!isStudent())return;
   button("我的计划",this::openPlan);
  }
  private String chatDraft="";
+ private ScrollView chatScroll;
+ private EditText chatInput;
+ private LinearLayout chatList;
+ private int draftVersion;
+ private boolean unreadReply;
+ private int chatOffset;
+ private AlertDialog chatApproval;
+ private volatile int chatEpoch;
+ private void closeChatApproval(){
+  chatEpoch++;
+  if(chatApproval!=null){chatApproval.dismiss();chatApproval=null;}
+ }
  private void leavePass(){if(passPage!=null){passPage.close();passPage=null;}}
  private void leaveRounds(){if(rounds!=null){rounds.close();rounds=null;}}
  private void leavePeers(){if(peers!=null){peers.close();peers=null;}}
@@ -210,7 +222,7 @@ public class Main extends Activity {
  }
  @Override protected void onPause(){
   stopPair();foreground=false;reading=false;readSerial++;ticker.removeCallbacks(reread);
-  closeTicket();
+  closeTicket();closeChatApproval();
   if(passPage!=null)passPage.pause();
   if(rounds!=null)rounds.pause();
   if(help!=null)help.pause();
@@ -268,15 +280,18 @@ public class Main extends Activity {
  private String query="",thread=UUID.randomUUID().toString(),revision="0";
  private final List<String> conversation=new ArrayList<>();
  private static final int INK=0xff232136,BRAND=0xff513ca1,GRAY=0xff575567;
- private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
+ int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
  public void onCreate(Bundle b){
   super.onCreate(b);notice=new TaskNotice(this,io);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   getWindow().setStatusBarColor(INK);
   login(false);
  }
- public void onDestroy(){stopPair();stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){closeChatApproval();stopPair();stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
+  closeChatApproval();
+  if(chatScroll!=null){chatOffset=chatScroll.getScrollY();chatScroll=null;}
+  chatInput=null;chatList=null;
   leaveHelp();
   leavePeers();
   leaveRounds();
@@ -382,6 +397,7 @@ public class Main extends Activity {
   pairing=false;pairPermission=null;stopPair();
   awaitingPeer=0;today=null;syncError="";
   leavePass();if(plan!=null)plan.close();plan=null;notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
+  chatScroll=null;chatOffset=0;draftVersion=0;unreadReply=false;
   page(registration?"创建校园账号":"你好，欢迎回来");
   text("连接你信任的校园服务。仅在本次使用中保留登录状态。",15,GRAY);
   String site=getPreferences(0).getString("pairedSite","");
@@ -430,10 +446,14 @@ public class Main extends Activity {
   leavePass();if(plan!=null)plan.close();plan=null;inLibrary=false;
   detail=false;
   boolean gate="gate".equals(me.optString("role"));
+  boolean student=isStudent();
+  boolean assistant=ChatTurn.supported(me);
+  if((tab==2&&!assistant)||(tab==3&&!student&&!gate))tab=0;
   String[] labels={"首页","发现","小知",gate?"核验":"日程","我的"};
   page(new String[]{gate?"现场工作台":"校园今天","发现活动","问问小知",gate?"我的核验场次":"日程与电子票","个人中心"}[tab]);
   LinearLayout nav=new LinearLayout(this);
   for(int n=0;n<5;n++){
+   if((n==2&&!assistant)||(n==3&&!student&&!gate))continue;
    int index=n;Button b=new Button(this);b.setText(labels[n]);b.setTextSize(14);b.setTextColor(n==tab?Color.WHITE:INK);
    b.setPadding(0,0,0,0);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(n==tab?BRAND:Color.WHITE));
    b.setOnClickListener(v->{if(!working){tab=index;home();if(index==3)refresh();}});
@@ -445,7 +465,7 @@ public class Main extends Activity {
   if(tab==4){
    JSONObject profile=me.optJSONObject("profile");
    text(profile==null?"我的账号":profile.optString("display_name","我的账号"),21,INK);
-   if("student".equals(me.optString("role"))){
+   if(student){
     button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
     planLink();
     button("我的电子票",()->{tab=3;home();refresh();});
@@ -477,8 +497,8 @@ public class Main extends Activity {
   }
   if(tab==3&&isStudent())button("15 分钟互助",this::openPeers);
   if(tab==0) {
-   button(gate?"我的核验场次":"日程与电子票",()->{tab=3;home();refresh();});
-   if("student".equals(me.optString("role")))button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
+   if(student||gate)button(gate?"我的核验场次":"日程与电子票",()->{tab=3;home();refresh();});
+   if(student)button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
    text("近期活动",20,INK);
   }
   if(tab==3)button("查看个人提醒",this::reminders);
@@ -706,39 +726,80 @@ public class Main extends Activity {
   button("添加到系统日历",()->calendar(e));
   button("返回",this::home);
  }
+ private TextView chatLine(LinearLayout list,String line){
+  TextView t=new TextView(this);t.setText(line);t.setTextColor(INK);t.setTextSize(16);
+  t.setPadding(0,dp(8),0,dp(8));t.setLineSpacing(dp(3),1);
+  list.addView(t);return t;
+ }
+ // A submitted turn belongs to a conversation, never to a detached input or reply list.
+ private void receiveChat(Api origin,ChatTurn turn,int draft,JSONObject result){
+  if(api!=origin||!turn.current(me,thread,revision))return;
+  if(!turn.matches(result)){note("回复未能确认，请稍后再试。");return;}
+  final ScrollView scroll=chatScroll;
+  final LinearLayout list=chatList;
+  if(draftVersion==draft&&turn.question.equals(Api.strip(chatDraft))){
+   chatDraft="";
+   if(scroll!=null&&chatInput!=null)chatInput.setText("");
+  }
+  String mine="我 · "+turn.question,response="小知 · "+result.optString("reply");
+  revision=result.optString("seq");conversation.add(mine);conversation.add(response);
+  if(scroll==null||list==null){unreadReply=true;return;}
+  chatLine(list,mine);
+  TextView latest=chatLine(list,response);
+  latest.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+  scroll.post(()->{if(chatScroll==scroll)scroll.smoothScrollTo(0,list.getTop()+latest.getTop());});
+ }
  private void chat(){
-  if(isStudent())button("哪一步没想通？",this::openHelp);
-  if(!"student".equals(me.optString("role"))){text("移动版对话暂限学生账号。",16,GRAY);return;}
-  text("校园咨询 · 涉及报名请在活动详情中确认。",15,GRAY);
-  for(String line:conversation)text(line,16,INK);
-  EditText input=field("问活动、地点或个人日程",false);
-  input.setText(chatDraft);
+  if(!ChatTurn.supported(me))return;
+  final Api origin=api;
+  final String session=thread;
+  final ScrollView scroll=(ScrollView)col.getParent();
+  chatScroll=scroll;
+  if(isStudent()){
+   button("哪一步没想通？",this::openHelp);
+   text("校园咨询 · 涉及报名请在活动详情中确认。",15,GRAY);
+  }else text("工作简报 · 只查询本账号可见的汇总，不代办业务。",15,GRAY);
+  LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);col.addView(list);
+  for(String line:conversation)chatLine(list,line);
+  EditText input=field(ChatTurn.prompt(me.optString("role")),false);
+  chatList=list;chatInput=input;
+  input.setSingleLine(false);input.setMaxLines(4);input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+  input.setImeOptions(input.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+  input.setText(chatDraft);input.setSelection(input.length());
   input.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int i,int n,int a){}
-   public void onTextChanged(CharSequence s,int i,int b,int n){chatDraft=s.toString();}
+   public void onTextChanged(CharSequence s,int i,int b,int n){
+    if(api==origin&&session.equals(thread)&&chatScroll==scroll){draftVersion++;chatDraft=s.toString();}
+   }
    public void afterTextChanged(android.text.Editable s){}
   });
+  scroll.post(()->{
+   if(chatScroll!=scroll)return;
+   int offset=unreadReply&&list.getChildCount()>0?list.getTop()+list.getChildAt(list.getChildCount()-1).getTop():chatOffset;
+   scroll.scrollTo(0,offset);unreadReply=false;
+  });
   button("发送",()->{
-   String q=input.getText().toString().trim();if(q.isEmpty()||q.length()>600){note("问题限 1 至 600 字");return;}
+   String q=Api.strip(input.getText().toString());if(q.isEmpty()||q.length()>600){note("问题限 1 至 600 字");return;}
+   if(!foreground||api!=origin||!session.equals(thread)||chatScroll!=scroll||!ChatTurn.supported(me))return;
+   final ChatTurn turn=new ChatTurn(me,session,revision,q);
+   final int pageVersion=chatEpoch,draft=draftVersion;
    job(()->{
-    JSONObject cfg=api.get("/student-chat.jsp?cloud=status");
-    String model=cfg.optString("provider")+"/"+cfg.optString("model");
-    if(!cfg.optBoolean("configured"))return ()->note("云端助手尚未配置");
+    String model=turn.provider(origin);
+    if(model.isEmpty())return ()->note("当前服务暂不支持云端问答，已保留问题。");
     return ()->{
-     if(!foreground||!input.isAttachedToWindow()||!q.equals(chatDraft.trim())){note("输入已变化，请重新发送。");return;}
+     if(pageVersion!=chatEpoch||draftVersion!=draft||!foreground||api!=origin||!turn.current(me,thread,revision)||!input.isAttachedToWindow()||!q.equals(Api.strip(chatDraft))){note("输入已变化，请重新发送。");return;}
+     String context=isStudent()?"相关校园查询结果":"当前角色可见的工作汇总";
      AlertDialog approval=new AlertDialog.Builder(this).setTitle("确认发送给小知")
-       .setMessage("以下问题、最近五轮对话与相关校园查询结果将发送至 "+model+"，请勿提供敏感信息。\n\n"+q)
+       .setMessage("以下问题、最近五轮对话与"+context+"将发送至 "+model+"，请勿提供敏感信息。\n\n"+q)
        .setNegativeButton("取消",null).setPositiveButton("同意发送",(d,w)->{
-        if(!foreground||!input.isAttachedToWindow()||!q.equals(chatDraft.trim())){note("请重新确认当前问题。");return;}
+        if(pageVersion!=chatEpoch||draftVersion!=draft||!foreground||api!=origin||!turn.current(me,thread,revision)||!input.isAttachedToWindow()||!q.equals(Api.strip(chatDraft))){note("请重新确认当前问题。");return;}
         job(()->{
-         JSONObject result=api.post("/student-chat.jsp","cloudConsent",model,"q",q,"thread",thread,"revision",revision,"requestId",UUID.randomUUID().toString());
-         return ()->{
-          if(q.equals(chatDraft.trim()))chatDraft="";
-          revision=result.optString("seq");conversation.add("我 · "+q);conversation.add("小知 · "+result.optString("reply"));home();
-         };
+         JSONObject result=turn.send(origin,model,()->chatEpoch==pageVersion);
+         return ()->receiveChat(origin,turn,draft,result);
         });
        }).create();
      approval.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+     chatApproval=approval;approval.setOnDismissListener(d->{if(chatApproval==approval)chatApproval=null;});
      approval.show();
     };
    });

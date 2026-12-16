@@ -92,7 +92,20 @@ public final class Check extends Instrumentation {
    });
    stage="today card";
    ui(this::card);
-   out.putString("status","PASS login, registration, return, empty form, secure window, synthetic next card");
+   stage="lesson fixtures";
+   JSONObject data;
+   try(java.io.InputStream in=getContext().getAssets().open("lesson255.json")){
+    java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+    byte[] buffer=new byte[4096];
+    for(int n;(n=in.read(buffer))!=-1;)bytes.write(buffer,0,n);
+    data=new JSONObject(bytes.toString("UTF-8"));
+   }
+   LessonCheck check=new LessonCheck(activity,this::item,data);
+   stage="30 learning paths";
+   ui(check::paths);
+   stage="account changes and return";
+   ui(check::accounts);
+   out.putString("status","PASS login, registration, return, empty form, secure window, synthetic next card, 30 learning paths, account switch and return");
    result=Activity.RESULT_OK;
   }catch(Throwable t){out.putString("status","FAILED "+stage+" "+t.getClass().getSimpleName());}
   finally{if(activity!=null)runOnMainSync(activity::finish);finish(result,out);}

@@ -1,0 +1,470 @@
+{
+  "and": {
+    "answers": {
+      "0": {
+        "answer": 1,
+        "options": [
+          "只有①和②",
+          "只有③",
+          "①、②和③"
+        ],
+        "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 OR 乙”改为“甲 AND 乙”，现在能检出哪些文献？",
+        "why": "AND 要求两个词同时出现。只有③符合，①和②都缺少一个词。"
+      },
+      "1": {
+        "answer": 1,
+        "options": [
+          "只有①和②",
+          "只有③",
+          "①、②和③"
+        ],
+        "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 OR 乙”改为“甲 AND 乙”，现在能检出哪些文献？",
+        "why": "AND 要求两个词同时出现。只有③符合，①和②都缺少一个词。"
+      },
+      "2": {
+        "answer": 1,
+        "options": [
+          "只有①和②",
+          "只有③",
+          "①、②和③"
+        ],
+        "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 OR 乙”改为“甲 AND 乙”，现在能检出哪些文献？",
+        "why": "AND 要求两个词同时出现。只有③符合，①和②都缺少一个词。"
+      }
+    },
+    "issue": {
+      "options": [
+        "只有①和②",
+        "只有③",
+        "①、②和③"
+      ],
+      "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 OR 乙”改为“甲 AND 乙”，现在能检出哪些文献？"
+    },
+    "local": {
+      "candidates": [
+        {
+          "evidence": "AND",
+          "key": "and",
+          "label": "两个检索词必须同时出现（AND）",
+          "topic": "literature"
+        },
+        {
+          "evidence": "OR",
+          "key": "or",
+          "label": "任意一个检索词出现即可（OR）",
+          "topic": "literature"
+        }
+      ],
+      "evidence": "AND",
+      "mode": "rule",
+      "no": "and",
+      "question": "如果一篇文献只命中两个检索词中的一个，也符合你的目标吗？",
+      "topic": "literature",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "or"
+    },
+    "outage": {
+      "candidates": [
+        {
+          "evidence": "AND",
+          "key": "and",
+          "label": "两个检索词必须同时出现（AND）",
+          "topic": "literature"
+        },
+        {
+          "evidence": "OR",
+          "key": "or",
+          "label": "任意一个检索词出现即可（OR）",
+          "topic": "literature"
+        }
+      ],
+      "evidence": "AND",
+      "mode": "rule",
+      "no": "and",
+      "question": "如果一篇文献只命中两个检索词中的一个，也符合你的目标吗？",
+      "topic": "literature",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "or"
+    },
+    "text": "文献检索中 AND 和 OR 怎么选"
+  },
+  "boundary": {
+    "answers": {
+      "0": {
+        "answer": 0,
+        "options": [
+          "从 0 分钟变为 1 分钟",
+          "仍是 0 分钟",
+          "从 1 分钟变为 2 分钟"
+        ],
+        "prompt": "同一教室的两节课分别是 14:00–15:00 和 15:00–16:00。只把第二节开始时间提前到 14:59，重叠时长怎样变化？",
+        "why": "原本两节课只在 15:00 交接。提前后，14:59 到 15:00 这一分钟两节课都要占用。"
+      },
+      "1": {
+        "answer": 0,
+        "options": [
+          "从 0 分钟变为 1 分钟",
+          "仍是 0 分钟",
+          "从 1 分钟变为 2 分钟"
+        ],
+        "prompt": "同一教室的两节课分别是 14:00–15:00 和 15:00–16:00。只把第二节开始时间提前到 14:59，重叠时长怎样变化？",
+        "why": "原本两节课只在 15:00 交接。提前后，14:59 到 15:00 这一分钟两节课都要占用。"
+      },
+      "2": {
+        "answer": 0,
+        "options": [
+          "从 0 分钟变为 1 分钟",
+          "仍是 0 分钟",
+          "从 1 分钟变为 2 分钟"
+        ],
+        "prompt": "同一教室的两节课分别是 14:00–15:00 和 15:00–16:00。只把第二节开始时间提前到 14:59，重叠时长怎样变化？",
+        "why": "原本两节课只在 15:00 交接。提前后，14:59 到 15:00 这一分钟两节课都要占用。"
+      }
+    },
+    "issue": {
+      "options": [
+        "从 0 分钟变为 1 分钟",
+        "仍是 0 分钟",
+        "从 1 分钟变为 2 分钟"
+      ],
+      "prompt": "同一教室的两节课分别是 14:00–15:00 和 15:00–16:00。只把第二节开始时间提前到 14:59，重叠时长怎样变化？"
+    },
+    "local": {
+      "candidates": [
+        {
+          "evidence": "接在一起",
+          "key": "boundary",
+          "label": "时段相接时是否重叠",
+          "topic": "boundary"
+        },
+        {
+          "evidence": "去不了",
+          "key": "travel",
+          "label": "换地点能否赶上",
+          "topic": "travel"
+        }
+      ],
+      "evidence": "接在一起",
+      "mode": "rule",
+      "no": "travel",
+      "question": "如果在同一间教室，还觉得时间重叠吗？",
+      "topic": "boundary",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "boundary"
+    },
+    "outage": {
+      "candidates": [
+        {
+          "evidence": "接在一起",
+          "key": "boundary",
+          "label": "时段相接时是否重叠",
+          "topic": "boundary"
+        },
+        {
+          "evidence": "去不了",
+          "key": "travel",
+          "label": "换地点能否赶上",
+          "topic": "travel"
+        }
+      ],
+      "evidence": "接在一起",
+      "mode": "rule",
+      "no": "travel",
+      "question": "如果在同一间教室，还觉得时间重叠吗？",
+      "topic": "boundary",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "boundary"
+    },
+    "text": "两节课接在一起去不了"
+  },
+  "containment": {
+    "answers": {
+      "0": {
+        "answer": 1,
+        "options": [
+          "0 分钟",
+          "10 分钟",
+          "60 分钟"
+        ],
+        "prompt": "值班时间为 14:00–15:00。把原本在值班后的十分钟面谈移到 14:25–14:35。现在两项安排重叠多久？",
+        "why": "面谈从开始到结束都在值班时段内，重叠部分就是这十分钟。"
+      },
+      "1": {
+        "answer": 1,
+        "options": [
+          "0 分钟",
+          "10 分钟",
+          "60 分钟"
+        ],
+        "prompt": "值班时间为 14:00–15:00。把原本在值班后的十分钟面谈移到 14:25–14:35。现在两项安排重叠多久？",
+        "why": "面谈从开始到结束都在值班时段内，重叠部分就是这十分钟。"
+      },
+      "2": {
+        "answer": 1,
+        "options": [
+          "0 分钟",
+          "10 分钟",
+          "60 分钟"
+        ],
+        "prompt": "值班时间为 14:00–15:00。把原本在值班后的十分钟面谈移到 14:25–14:35。现在两项安排重叠多久？",
+        "why": "面谈从开始到结束都在值班时段内，重叠部分就是这十分钟。"
+      }
+    },
+    "issue": {
+      "options": [
+        "0 分钟",
+        "10 分钟",
+        "60 分钟"
+      ],
+      "prompt": "值班时间为 14:00–15:00。把原本在值班后的十分钟面谈移到 14:25–14:35。现在两项安排重叠多久？"
+    },
+    "local": {
+      "candidates": [
+        {
+          "evidence": "包含",
+          "key": "containment",
+          "label": "一段完全落在另一段内",
+          "topic": "containment"
+        },
+        {
+          "evidence": "包含",
+          "key": "boundary",
+          "label": "时段相接时是否重叠",
+          "topic": "boundary"
+        }
+      ],
+      "evidence": "包含",
+      "mode": "rule",
+      "no": "boundary",
+      "question": "把短时段移到长时段外，只让两段首尾相接，你的疑问就解决了吗？",
+      "topic": "containment",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "containment"
+    },
+    "outage": {
+      "candidates": [
+        {
+          "evidence": "包含",
+          "key": "containment",
+          "label": "一段完全落在另一段内",
+          "topic": "containment"
+        },
+        {
+          "evidence": "包含",
+          "key": "boundary",
+          "label": "时段相接时是否重叠",
+          "topic": "boundary"
+        }
+      ],
+      "evidence": "包含",
+      "mode": "rule",
+      "no": "boundary",
+      "question": "把短时段移到长时段外，只让两段首尾相接，你的疑问就解决了吗？",
+      "topic": "containment",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "containment"
+    },
+    "text": "值班时段包含面谈时间"
+  },
+  "or": {
+    "answers": {
+      "0": {
+        "answer": 2,
+        "options": [
+          "只有①和②",
+          "只有③",
+          "①、②和③"
+        ],
+        "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 AND 乙”改为“甲 OR 乙”，现在能检出哪些文献？",
+        "why": "OR 要求至少出现一个词。①和②各有一个，③两个都有，也符合。"
+      },
+      "1": {
+        "answer": 2,
+        "options": [
+          "只有①和②",
+          "只有③",
+          "①、②和③"
+        ],
+        "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 AND 乙”改为“甲 OR 乙”，现在能检出哪些文献？",
+        "why": "OR 要求至少出现一个词。①和②各有一个，③两个都有，也符合。"
+      },
+      "2": {
+        "answer": 2,
+        "options": [
+          "只有①和②",
+          "只有③",
+          "①、②和③"
+        ],
+        "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 AND 乙”改为“甲 OR 乙”，现在能检出哪些文献？",
+        "why": "OR 要求至少出现一个词。①和②各有一个，③两个都有，也符合。"
+      }
+    },
+    "issue": {
+      "options": [
+        "只有①和②",
+        "只有③",
+        "①、②和③"
+      ],
+      "prompt": "文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。把“甲 AND 乙”改为“甲 OR 乙”，现在能检出哪些文献？"
+    },
+    "local": {
+      "candidates": [
+        {
+          "evidence": "同义词",
+          "key": "or",
+          "label": "任意一个检索词出现即可（OR）",
+          "topic": "literature"
+        },
+        {
+          "evidence": "交集",
+          "key": "and",
+          "label": "两个检索词必须同时出现（AND）",
+          "topic": "literature"
+        }
+      ],
+      "evidence": "同义词",
+      "mode": "rule",
+      "no": "and",
+      "question": "如果一篇文献只命中两个检索词中的一个，也符合你的目标吗？",
+      "topic": "literature",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "or"
+    },
+    "outage": {
+      "candidates": [
+        {
+          "evidence": "同义词",
+          "key": "or",
+          "label": "任意一个检索词出现即可（OR）",
+          "topic": "literature"
+        },
+        {
+          "evidence": "交集",
+          "key": "and",
+          "label": "两个检索词必须同时出现（AND）",
+          "topic": "literature"
+        }
+      ],
+      "evidence": "同义词",
+      "mode": "rule",
+      "no": "and",
+      "question": "如果一篇文献只命中两个检索词中的一个，也符合你的目标吗？",
+      "topic": "literature",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "or"
+    },
+    "text": "文献检索同义词应该取交集吗"
+  },
+  "travel": {
+    "answers": {
+      "0": {
+        "answer": 2,
+        "options": [
+          "两节课重叠 12 分钟",
+          "仍能准时到达",
+          "两节课不重叠，但会迟到 12 分钟"
+        ],
+        "prompt": "15:00 下课，下一节在另一栋楼，步行恰好需要 12 分钟。若把下一节从 15:12 提前到 15:00，下课即出发会怎样？",
+        "why": "两节课在 15:00 交接，可用路程时间变为零。走到下一栋楼时已是 15:12。"
+      },
+      "1": {
+        "answer": 2,
+        "options": [
+          "两节课重叠 12 分钟",
+          "仍能准时到达",
+          "两节课不重叠，但会迟到 12 分钟"
+        ],
+        "prompt": "15:00 下课，下一节在另一栋楼，步行恰好需要 12 分钟。若把下一节从 15:12 提前到 15:00，下课即出发会怎样？",
+        "why": "两节课在 15:00 交接，可用路程时间变为零。走到下一栋楼时已是 15:12。"
+      },
+      "2": {
+        "answer": 2,
+        "options": [
+          "两节课重叠 12 分钟",
+          "仍能准时到达",
+          "两节课不重叠，但会迟到 12 分钟"
+        ],
+        "prompt": "15:00 下课，下一节在另一栋楼，步行恰好需要 12 分钟。若把下一节从 15:12 提前到 15:00，下课即出发会怎样？",
+        "why": "两节课在 15:00 交接，可用路程时间变为零。走到下一栋楼时已是 15:12。"
+      }
+    },
+    "issue": {
+      "options": [
+        "两节课重叠 12 分钟",
+        "仍能准时到达",
+        "两节课不重叠，但会迟到 12 分钟"
+      ],
+      "prompt": "15:00 下课，下一节在另一栋楼，步行恰好需要 12 分钟。若把下一节从 15:12 提前到 15:00，下课即出发会怎样？"
+    },
+    "local": {
+      "candidates": [
+        {
+          "evidence": "赶不到",
+          "key": "travel",
+          "label": "换地点能否赶上",
+          "topic": "travel"
+        },
+        {
+          "evidence": "相接",
+          "key": "boundary",
+          "label": "时段相接时是否重叠",
+          "topic": "boundary"
+        }
+      ],
+      "evidence": "赶不到",
+      "mode": "rule",
+      "no": "travel",
+      "question": "如果在同一间教室，还觉得时间重叠吗？",
+      "topic": "travel",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "boundary"
+    },
+    "outage": {
+      "candidates": [
+        {
+          "evidence": "赶不到",
+          "key": "travel",
+          "label": "换地点能否赶上",
+          "topic": "travel"
+        },
+        {
+          "evidence": "相接",
+          "key": "boundary",
+          "label": "时段相接时是否重叠",
+          "topic": "boundary"
+        }
+      ],
+      "evidence": "赶不到",
+      "mode": "rule",
+      "no": "travel",
+      "question": "如果在同一间教室，还觉得时间重叠吗？",
+      "topic": "travel",
+      "uncertainty": "以下是两种可能的解释。不确定时可以直接改选。",
+      "yes": "boundary"
+    },
+    "text": "赶不到下一节课，时间相接"
+  },
+  "unclear": {
+    "local": {
+      "candidates": [],
+      "evidence": "",
+      "mode": "manual",
+      "no": "",
+      "question": "你最想先弄清哪一步？请手选疑点。",
+      "topic": "other",
+      "uncertainty": "没有足够可靠的依据区分两种解释。",
+      "yes": ""
+    },
+    "outage": {
+      "candidates": [],
+      "evidence": "",
+      "mode": "manual",
+      "no": "",
+      "question": "你最想先弄清哪一步？请手选疑点。",
+      "topic": "other",
+      "uncertainty": "没有足够可靠的依据区分两种解释。",
+      "yes": ""
+    },
+    "text": "文献阅读"
+  }
+}

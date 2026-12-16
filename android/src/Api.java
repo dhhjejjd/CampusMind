@@ -16,6 +16,13 @@ final class Api {
     !("https".equals(u.getScheme())||"http".equals(u.getScheme())&&Arrays.asList("127.0.0.1","10.0.2.2").contains(host))) throw new IOException();
   base=u.getScheme()+"://"+u.getRawAuthority();
  }
+ // Match the service's String.strip() even on API 26, including full-width spaces.
+ static String strip(String text){
+  int start=0,end=text.length();
+  while(start<end&&Character.isWhitespace(text.charAt(start)))start++;
+  while(start<end&&Character.isWhitespace(text.charAt(end-1)))end--;
+  return text.substring(start,end);
+ }
  JSONObject get(String path)throws Exception{return request(false,path);}
  JSONObject post(String path,String... kv)throws Exception{return request(true,path,kv);}
  synchronized JSONObject postJson(String path,JSONObject body,java.util.function.BooleanSupplier current)throws Exception{
@@ -70,7 +77,7 @@ final class Api {
    int status=h.getResponseCode();
    if(status==403&&"/demand.jsp".equals(path))throw new RequestUnavailable();
    if(status==401||status==403)throw new SecurityException();
-   if(status>=400&&status<500){
+   if((status>=400&&status<500)||status==501){
     String error="";
     try(BufferedReader err=new BufferedReader(new InputStreamReader(h.getErrorStream(),UTF_8))){
      String line=err.readLine();
@@ -80,17 +87,47 @@ final class Api {
    }
    if(status!=200)throw new IOException();
    try(BufferedReader in=new BufferedReader(new InputStreamReader(h.getInputStream(),UTF_8))){
+    if(post&&(path.equals("/student-chat.jsp")||path.equals("/api/agent/chat/stream")))return readChat(in);
     StringBuilder b=new StringBuilder();String line;
     while((line=in.readLine())!=null){
      if(b.length()+line.length()>5000000)throw new IOException();
-     if(path.equals("/student-chat.jsp")&&post){
-      JSONObject frame=new JSONObject(line);
-      if("done".equals(frame.optString("type")))return frame.getJSONObject("data");
-     }else b.append(line);
+     b.append(line);
     }
     return new JSONObject(b.toString());
    }
   }finally{h.disconnect();}
+ }
+ // Bound the complete stream, including temporary status and delta frames.
+ // Read in chunks so a missing line terminator cannot create an unbounded line.
+ static JSONObject readChat(Reader input)throws Exception{
+  int remaining=5_000_000;
+  char[] chunk=new char[4096];
+  StringBuilder line=new StringBuilder();
+  for(int n;(n=input.read(chunk,0,Math.min(chunk.length,remaining+1)))!=-1;){
+   for(int i=0;i<n;i++){
+    if(--remaining<0)throw new IOException();
+    if(chunk[i]!='\n'){line.append(chunk[i]);continue;}
+    JSONObject answer=chatFrame(line);
+    if(answer!=null)return answer;
+    line.setLength(0);
+   }
+  }
+  if(line.length()>0){
+   JSONObject answer=chatFrame(line);
+   if(answer!=null)return answer;
+  }
+  throw new IOException();
+ }
+ private static JSONObject chatFrame(StringBuilder line)throws Exception{
+  if(line.indexOf("\u0000")>=0)throw new IOException();
+  JSONTokener tokens=new JSONTokener(line.toString());
+  JSONObject frame=new JSONObject(tokens);
+  while(tokens.more()){
+   char extra=tokens.next();
+   if(extra!=' '&&extra!='\t'&&extra!='\r')throw new IOException();
+  }
+  if("error".equals(frame.opt("type")))throw new IOException();
+  return "done".equals(frame.opt("type"))?frame.getJSONObject("data"):null;
  }
  synchronized void login(String user,String pass)throws Exception{
   token=post("/api/auth/login","user",user,"password",pass).getString("token");

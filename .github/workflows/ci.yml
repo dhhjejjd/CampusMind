@@ -109,6 +109,7 @@ jobs:
           export CAMPUS_ANDROID_TOOLS="$RUNNER_TEMP/round-client"
           cp "$HOME/.m2/repository/org/json/json/20240303/json-20240303.jar" "$CAMPUS_ANDROID_TOOLS/json.jar" || curl -fsSL --retry 3 https://maven-central.storage-download.googleapis.com/maven2/org/json/json/20240303/json-20240303.jar -o "$CAMPUS_ANDROID_TOOLS/json.jar"
           python -B lab/mobile234.py
+          python -B lab/mobile255.py
           python -B lab/rounds190.py
           python -B lab/wishes191.py
           python -B lab/help192.py

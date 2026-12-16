@@ -41,7 +41,11 @@ public final class Practice253 {
             throw new IOException("Synthetic model outage");
         });
         if (count.get() != 1 || !"manual".equals(manual.get("mode"))) throw new AssertionError("manual fallback");
-        rows.put("unclear",Map.of("text",unclear, "outage",manual));
+        var localManual = HelpDiagnosis.hybrid(unclear, false, ignored -> {
+            throw new AssertionError("unexpected cloud call");
+        });
+        if (!"manual".equals(localManual.get("mode"))) throw new AssertionError("local manual");
+        rows.put("unclear",Map.of("text",unclear, "outage",manual, "local",localManual));
         new ObjectMapper().writeValue(System.out,rows);
     }
 }
