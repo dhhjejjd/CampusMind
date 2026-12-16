@@ -24,7 +24,7 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
-      - run: npm ci && node lab/twin-routing.mjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
+      - run: npm ci && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         shell: bash
         run: |
