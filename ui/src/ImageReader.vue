@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref,onUnmounted,onDeactivated} from 'vue'
+import {computed,ref,onUnmounted,onDeactivated} from 'vue'
 import {useCampus} from './store'
 import {watch} from 'vue'
 import {manualSlot,calendarPlaces} from './calendarImport'
@@ -9,7 +9,17 @@ const s=useCampus()
 const text=defineModel<string>({required:true})
 const props=defineProps<{limit:number;calendar?:boolean}>()
 const emit=defineEmits<{fill:[start:string,end:string,place:string]}>()
-const downloaded=ref(false),planning=ref(false),start=ref(''),end=ref(''),place=ref(''),title=ref(''),deadline=ref(false),feedback=ref('')
+const downloaded=ref(false),planning=ref(false),place=ref(''),title=ref(''),deadline=ref(false),feedback=ref('')
+function localFields(){
+ const day=ref(''),time=ref('')
+ const value=computed({
+  get:()=>day.value&&time.value?day.value+'T'+time.value:'',
+  set:(stamp:string)=>{const [date='',clock='']=stamp.split('T');day.value=date;time.value=clock}
+ })
+ return [value,day,time] as const
+}
+const [start,startDay,startClock]=localFields()
+const [end,endDay,endClock]=localFields()
 function review(){
  const draft=extractTime(result.value)
  start.value=draft.start;end.value=draft.end;place.value=draft.place;deadline.value=draft.deadline
@@ -71,8 +81,14 @@ function append(){
   <blockquote>{{result}}</blockquote>
   <p>{{deadline?'已提取截止时间，请补充准备开始时间。':'请核对起止时间，多个日期或时间不明确时请手动填写。'}}均为北京时间。</p>
   <label v-if="!calendar">日历标题<input v-model="title" maxlength="80"/></label>
-  <label>开始<input type="datetime-local" v-model="start"/></label>
-  <label>{{deadline?'截止':'结束'}}<input type="datetime-local" v-model="end"/></label>
+  <div class="time-pair">
+   <label>开始日期<input type="date" v-model="startDay"/></label>
+   <label>开始时间<input type="time" v-model="startClock"/></label>
+  </div>
+  <div class="time-pair">
+   <label>{{deadline?'截止':'结束'}}日期<input type="date" v-model="endDay"/></label>
+   <label>{{deadline?'截止':'结束'}}时间<input type="time" v-model="endClock"/></label>
+  </div>
   <label>场馆<select v-model="place"><option value="">待确认或校外</option><option v-for="v in calendarPlaces" :key="v">{{v}}</option></select></label>
   <small v-if="!calendar">文件只含标题、时间和已选场馆。导入后可能随系统日历同步。</small>
   <p role="status">{{feedback}}</p>
@@ -103,8 +119,11 @@ function append(){
 .image-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .image-actions .el-button{max-width:100%;height:auto;min-height:44px;margin:0;white-space:normal;overflow-wrap:anywhere}
 .image-actions .el-button+.el-button{margin-left:0}
-.time-review{display:grid;gap:.65rem}
+.time-review{display:grid;gap:.65rem;overflow-wrap:anywhere}
+.time-pair{display:flex;flex-wrap:wrap;gap:.5rem}
+.time-pair label{flex:1 1 12em}
+.time-review,.time-review label{grid-template-columns:minmax(0,1fr)}
 .time-review label{display:grid;gap:.25rem;min-width:0}
-.time-review :is(input,select){font:inherit;border-radius:9px;min-height:44px;padding:0 .6rem;color:inherit;background:var(--el-bg-color);border:1px solid var(--el-border-color);width:100%;box-sizing:border-box}
+.time-review :is(input,select){min-width:0;max-width:100%;font:inherit;border-radius:9px;min-height:44px;padding:0 .6rem;color:inherit;background:var(--el-bg-color);border:1px solid var(--el-border-color);width:100%;box-sizing:border-box}
 .time-review blockquote{white-space:pre-wrap;overflow:auto;max-height:18vh;overflow-wrap:anywhere;margin:0;padding:.6rem;border-left:3px solid var(--el-color-primary)}
 </style>
