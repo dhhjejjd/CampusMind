@@ -253,6 +253,12 @@ CREATE TABLE IF NOT EXISTS wish_online (
  PRIMARY KEY(wish_id, student), FOREIGN KEY(wish_id) REFERENCES campus_wish(id)
 );
 
+CREATE TABLE IF NOT EXISTS wish_short (
+ wish_id CHAR(36) NOT NULL, student VARCHAR(64) NOT NULL,
+ topic VARCHAR(32) NOT NULL, starts BIGINT NOT NULL, since_at BIGINT NOT NULL,
+ PRIMARY KEY(wish_id,student), FOREIGN KEY(wish_id) REFERENCES campus_wish(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS wish_wait (
  wish_id CHAR(36) NOT NULL, student VARCHAR(64) NOT NULL, since_at BIGINT NOT NULL,
  PRIMARY KEY(wish_id, student), FOREIGN KEY(wish_id) REFERENCES campus_wish(id) ON DELETE CASCADE

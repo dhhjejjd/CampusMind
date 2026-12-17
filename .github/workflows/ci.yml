@@ -129,6 +129,7 @@ jobs:
           CAMPUS_LIBRARY_PYTHON="$(command -v python)" python -B lab/demo199.py
           python -B lab/mobile245.py --isolated
           python -B lab/mix247.py
+          python -B lab/short256.py
           python -B lab/home249.py
           python -B lab/interrupt252.py
           python -B lab/notice_ui186.py

@@ -22,8 +22,13 @@ public final class Wishes {
         try(var c=db("primary")){
             var u=Identity.identify(c,r);allow(Set.of("student","club","admin").contains(u.role())&&u.scope().isEmpty());
             localSchema(c,r);
-            if("mix".equals(r.getParameter("action")))StudyHelp.schema(c,r);
+            String intent=Objects.toString(r.getParameter("action"),"").trim();
+            boolean guided="shortRequest".equals(intent)||"shortHold".equals(intent);
+            boolean compare="mix".equals(intent)||"shortPreview".equals(intent)||guided;
+            if(compare)StudyHelp.schema(c,r);
             if("GET".equals(r.getMethod()))c.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
+            else if("short".equals(intent)||"online".equals(intent)||compare)
+                c.setTransactionIsolation(java.sql.Connection.TRANSACTION_READ_COMMITTED);
             c.setAutoCommit(false);
             String actor=u.uid();
             if("GET".equals(r.getMethod())){
@@ -53,7 +58,7 @@ public final class Wishes {
                 var found=rows(c,"SELECT * FROM campus_wish WHERE id=? FOR UPDATE",id);require(!found.isEmpty(),"需求不存在");var w=found.get(0);
                 require(number(w,"closed")==0,"该需求已关闭");
                 switch(action){
-                    case "online","mix"->WishMix.act(c,r,u,w,result,action);
+                    case "short","shortPreview","shortRequest","shortHold","online","mix"->WishMix.act(c,r,u,w,result,action);
                     case "split"->WishPlanning.split(c,r,u,w,result);
                     case "claim"->{allow(u.role().equals("club"));require(w.get("owner")==null,"已有社团认领");require(Math.max(number(w,"slot_a"),number(w,"slot_b"))>now(),"候选时间已过，请重新征集");change(c,"UPDATE campus_wish SET owner=? WHERE id=?",actor,id);}
                     case "vote"->{allow(u.role().equals("student"));long slot=param(r,"slot_no",0);String answer=field(r,"answer",12);
@@ -77,10 +82,11 @@ public final class Wishes {
                     default->throw new IllegalArgumentException("未知操作");
                 }
             }
-            Identity.audit(c,r,u,"wish."+action,id,"ok","需求共创");c.commit();
+            if(!guided)Identity.audit(c,r,u,"wish."+action,id,"ok","需求共创");
+            c.commit();
             } catch(Exception ex) { c.rollback(); throw ex; }
             output(res,result);
-        }catch(WishPlanning.Changed ex){res.setStatus(409);output(res,Map.of("error",ex.getMessage()));
+        }catch(WishPlanning.Changed|StudyHelp.Changed ex){res.setStatus(409);output(res,Map.of("error",ex.getMessage()));
         }catch(SecurityException ex){res.setStatus(403);output(res,Map.of("error","无此操作权限"));}
         catch(IllegalArgumentException ex){res.setStatus(400);output(res,Map.of("error",Objects.toString(ex.getMessage(),"输入无效")));}
         catch(java.sql.SQLIntegrityConstraintViolationException ex){res.setStatus(409);output(res,Map.of("error","记录已存在，请刷新"));}

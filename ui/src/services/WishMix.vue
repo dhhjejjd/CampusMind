@@ -5,8 +5,10 @@ import {useCampus} from '../store'
 import {sessionHeaders,form} from '../http'
 import {roundRange} from '../rounds'
 
+import PeerDesk,{topics,HoldReceiptUnknown,type WindowCommand} from '../PeerDesk.vue'
+
 type Wish={
-  id:string|number;owner?:string;mixTopic:string;slot_b:number;maximum_count:number
+  id:string|number;owner?:string;mixTopic:keyof typeof topics;slot_b:number;cutoff:number;shortOnline?:boolean;maximum_count:number
   mixEligible?:boolean;mixOnline?:boolean;mixVersion?:number
 }
 type Coverage={a:number;b:number;peer:number;covered:number}
@@ -18,8 +20,11 @@ type Mix={
   aOpen:boolean;bOpen:boolean;overlap:boolean
   unique?:number;baseline?:Coverage;withoutB?:Coverage;withPeer?:Coverage
 }
-const props=defineProps<{wish:Wish;uid:string;busy:boolean}>()
-const emit=defineEmits<{online:[answer:'yes'|'no',revision:string]}>()
+const props=defineProps<{wish:Wish;uid:string;busy:boolean;now:number}>()
+const emit=defineEmits<{
+  online:[answer:'no',revision:string]
+  short:[fields:{answer:'yes'|'no';revision:string;starts:number;topic:string;consent:'1'|'0'}]
+}>()
 const s=useCampus(),place=ref(''),result=ref<Mix>(),loading=ref(false),status=ref('')
 const selected=ref(2),stale=ref(false)
 const role=computed(()=>s.user===props.uid&&!sessionStorage.getItem('zx-grant')?s.role:'')
@@ -28,6 +33,9 @@ const student=computed(()=>role.value==='student'&&typeof props.wish.mixOnline==
 const venues=computed(()=>s.venues.filter(v=>(!v.availability||v.availability==='open')&&(v.seats==null||v.seats>=props.wish.maximum_count)))
 const valid=computed(()=>venues.value.some(v=>v.name===place.value))
 const windowB=computed(()=>roundRange(props.wish.slot_b,Number(props.wish.slot_b)+900))
+const accepted=computed(()=>props.wish.shortOnline||props.wish.mixOnline)
+const taking=computed(()=>props.now<props.wish.cutoff&&props.now<props.wish.slot_b)
+const hint=computed(()=>({topic:props.wish.mixTopic,starts:Number(props.wish.slot_b)}))
 const scenarios=computed(()=>{
   const r=result.value
   if(r?.demo!==true||!r.baseline||!r.withoutB||!r.withPeer||r.unique==null)return []
@@ -57,10 +65,30 @@ watch(valid,ok=>{if(!ok)place.value=''})
 onDeactivated(reset)
 onBeforeUnmount(reset)
 
+// The short path rechecks the user's grant before sharing a topic with the separate peer service.
+async function checkWindow(signal:AbortSignal,command?:WindowCommand){
+  const w=props.wish
+  const headers=await sessionHeaders()
+  if(!student.value||!accepted.value||headers['X-Campus-Grant']||props.wish!==w)throw 403
+  const request=new Request('/wishes.jsp',{method:'POST',headers,signal,cache:'no-store',redirect:'error',
+    body:form({id:w.id,...hint.value,revision:w.mixVersion,...(command??{action:'shortPreview'})})})
+  // Keep session lookups, request construction, HTTP errors and JSON validation outside recovery.
+  const failed=(error:unknown):never=>{
+    if(command?.action==='shortHold'&&!signal.aborted&&error instanceof TypeError)throw new HoldReceiptUnknown()
+    throw error
+  }
+  const response=await fetch(request).catch(failed)
+  if(!response.ok)throw response.status
+  const result=JSON.parse(await response.text().catch(failed))
+  if(!student.value||props.wish!==w||result?.id!==w.id||'error' in result||
+     result.ok===false||result.success===false)throw 409
+  return command?result.operation:result.status
+}
 function decide(){
   const w=props.wish
-  if(!student.value||props.busy||(!w.mixOnline&&!w.mixEligible))return
-  emit('online',w.mixOnline?'no':'yes',String(w.mixVersion))
+  if(!student.value||props.busy||(!accepted.value&&!taking.value))return
+  if(w.mixOnline)return emit('online','no',String(w.mixVersion))
+  emit('short',{...hint.value,revision:String(w.mixVersion),answer:w.shortOnline?'no':'yes',consent:w.shortOnline?'0':'1'})
 }
 async function preview(){
   if(!valid.value||!club.value||loading.value||props.busy)return
@@ -98,18 +126,25 @@ async function preview(){
 <template>
   <section v-if="student||club" class="mix" data-testid="mix-panel" aria-label="线上互助预演">
     <template v-if="student">
-      <h4><Clock3 :size="18"/>如果 B 场不能办</h4>
-      <small>线上讲解 · {{windowB}}（北京时间）</small>
-      <p v-if="wish.mixOnline" data-testid="mix-consent">已同意将我计入这 15 分钟的线上预演。可随时撤回，不改变原来的投票和预约。</p>
-      <p v-else-if="wish.mixEligible">你已对 B 场投了「可以」。是否愿意把这场开头的 15 分钟也列为线上备选？只用于预演，不会自动预约。</p>
-      <p v-else>未计入线上备选。只有对 B 场投「可以」后，才能另行同意参加线上预演。</p>
-      <button type="button" v-if="wish.mixEligible||wish.mixOnline" :disabled="busy" @click="decide"
-        :data-testid="wish.mixOnline?'mix-decline':'mix-allow'">{{wish.mixOnline?'撤回线上意向':'同意计入线上预演'}}</button>
-      <small>线上意向仅用于估算。实际参加请到「哪一步没想通」选择同主题的「找人讲 15 分钟」，待帮手确认开放时段后再由你确认预约。</small>
+      <h4><Clock3 :size="18"/>15 分钟线上短讲</h4>
+      <strong>{{topics[wish.mixTopic][0]}}</strong>
+      <small>{{windowB}}（北京时间）</small>
+      <p v-if="now>=wish.slot_b">短讲时段已开始，不能再申请。</p>
+      <template v-else>
+        <p v-if="accepted" role="status" data-testid="mix-consent">已计入预演，尚未因此预约。{{wish.mixOnline?'这份意向随 B 场投票撤销。':'修改整场投票不影响这份意向。'}}撤回意向不会取消求助或预约。</p>
+        <p v-else-if="taking">即使整场没空，也可以单独登记。系统会核对已约活动和互助时段，仅用于排期估算。不改投票，不占名额。</p>
+        <p v-else>意向征集已结束。</p>
+        <div class="controls">
+          <button type="button" v-if="accepted||taking" :disabled="busy" @click="decide"
+            :data-testid="accepted?'mix-decline':wish.mixEligible?'mix-allow':'mix-short'">{{accepted?'撤回线上意向':'同意计入短讲预演'}}</button>
+          <PeerDesk v-if="accepted" :key="wish.mixVersion" :window-hint="hint" :check-window="checkWindow"/>
+        </div>
+        <small v-if="accepted">如需参加，请查找这个时段，另行申请并亲自确认名额。</small>
+      </template>
     </template>
     <template v-else>
       <h4><ChartNoAxesCombined :size="19"/>如果 B 场临时不可用</h4>
-      <p>比较正常双场、只保留 A 场和补入线上讲解。线上只考虑已核准的帮手及本人同意的同学。</p>
+      <p>比较正常双场、只保留 A 场和补入线上讲解。线上按一位已核准帮手的可用名额估算，仅计入本人同意的同学。</p>
       <small>备选线上时段 · {{windowB}}（北京时间）</small>
       <div class="controls">
         <select v-model="place" aria-label="预演场地" data-testid="mix-place" :disabled="busy||loading">
@@ -188,7 +223,7 @@ async function preview(){
 .mix .controls,.heading,.legend{flex-wrap:wrap}
 .mix .controls{margin:12px 0}
 .mix .controls select{flex:1 1 175px;min-width:0}
-.mix .controls select,.mix .controls button{min-height:42px;font-size:14px;margin:0}
+.mix .controls select,.mix .controls button,.mix .controls :deep(.start){min-height:44px;font-size:14px;margin:0}
 .mix button.run{background:var(--action);border:1px solid var(--action);color:white;justify-content:center}
 .heading{justify-content:space-between;font-size:14px;margin:16px 0 10px}
 .heading strong{background:#ffedc0;color:#774709;border-radius:8px;padding:4px 9px}

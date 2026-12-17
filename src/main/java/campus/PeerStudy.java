@@ -103,15 +103,36 @@ final class PeerStudy {
         out.setStatus(status);output(out,Map.of("error",msg));
     }
 
+    // Correlates peer_skill k and peer_slot s. Bind the server time for expiring ticket offers.
+    static final String MENTOR_FREE="NOT EXISTS (SELECT 1 FROM tickets t JOIN events e ON e.id=t.event_id"
+            +" WHERE t.student=k.mentor AND e.phase='live' AND e.starts<s.starts+"+LENGTH+" AND e.ends>s.starts"
+            +" AND (t.state IN ('booked','in') OR (t.state='offered' AND t.expires>?)))";
+    private static final String SUPPLY="SELECT s.id,k.topic,s.starts,s.capacity,k.mentor,"
+            +" s.capacity-(SELECT COUNT(*) FROM peer_booking b WHERE b.slot=s.id AND "+LIVE+") AS available"
+            +JOIN+"WHERE s.closed=0 AND k.state='approved' AND s.starts>? ";
+    // A mentor may have voted for A. Only the organizer's single-helper budget excludes proposal voters.
+    static boolean hasSupply(Connection c,String uid,String topic,long starts,long at)throws Exception{
+        return !rows(c,"SELECT 1 FROM ("+SUPPLY+"AND k.mentor<>? AND k.topic=? AND s.starts=? AND "
+                +MENTOR_FREE+") candidates WHERE available>0 LIMIT 1",at,at,uid,topic,starts,at).isEmpty();
+    }
+
+    static List<Map<String,Object>> visibleSlots(Connection c,String uid,long at)throws Exception{
+        // Keep the mentor's own slot manageable even when it can no longer take new learners.
+        var slots=rows(c,SUPPLY+"AND (k.mentor=? OR ("+MENTOR_FREE
+                +" AND EXISTS (SELECT 1 FROM study_request d WHERE d.student=? AND d.topic=k.topic"
+                +" AND d.channel='peer' AND d.active_key IS NOT NULL AND d.expires>s.starts)))"
+                +" ORDER BY s.starts,s.id",at,at,uid,at,uid);
+        for(var s:slots)s.put("mine",uid.equals(s.remove("mentor")));
+        return slots;
+    }
+
     private static Object list(Connection c,Identity.User u,long at)throws Exception{
         String uid=u.uid();
         if(u.role().equals("admin"))return Map.of("now",at,"skills",rows(c,
                 "SELECT id,topic,state,mentor AS student FROM peer_skill WHERE live_key IS NOT NULL ORDER BY created DESC,id"),
                 "slots",List.of(),"bookings",List.of());
         var skills=rows(c,"SELECT id,topic,state FROM peer_skill WHERE mentor=? ORDER BY created DESC,id",uid);
-        var slots=rows(c,"SELECT s.id,k.topic,s.starts,s.capacity,k.mentor, s.capacity-(SELECT COUNT(*) FROM peer_booking b WHERE b.slot=s.id AND "+LIVE+") AS available"
-            +JOIN+"WHERE s.closed=0 AND k.state='approved' AND s.starts>? AND (k.mentor=? OR EXISTS (SELECT 1 FROM study_request d WHERE d.student=? AND d.topic=k.topic AND d.channel='peer' AND d.active_key IS NOT NULL AND d.expires>s.starts)) ORDER BY s.starts,s.id",at,at,uid,uid);
-        for(var s:slots)s.put("mine",uid.equals(s.remove("mentor")));
+        var slots=visibleSlots(c,uid,at);
         var bookings=rows(c,"SELECT b.id,b.slot,k.topic,s.starts,b.expires,b.state,k.mentor"+SESSION+
             "WHERE (b.learner=? OR k.mentor=?) AND s.starts>? ORDER BY s.starts,b.id",uid,uid,at-7*86400);
         for(var b:bookings){
@@ -194,7 +215,18 @@ final class PeerStudy {
         boolean bound=r.getParameterMap().containsKey("rid");
         if(bound)fields(r,"action","id","slot","rid");else fields(r,"action","id","slot");
         String rid=bound?uuid(r,"rid"):null;
-        String slot=uuid(r,"slot");
+        hold(c,uid,id,at,rid,uuid(r,"slot"),null,0);
+    }
+    // A lost reply may be retried from either node. Never extend a hold when replaying it.
+    static boolean sameBooking(Connection c,String uid,String id,long at,String rid,String slot,String topic,long start)throws Exception{
+        return !rows(c,"SELECT 1"+SESSION+"WHERE b.learner=? AND b.id=? AND b.demand=? AND b.slot=? AND k.topic=?"
+                +" AND s.starts=? AND s.closed=0 AND k.state='approved' AND "+LIVE,uid,id,rid,slot,topic,start,at).isEmpty();
+    }
+    // A guided hold must still refer to the exact topic and start shown to this student.
+    static void hold(Connection c,String uid,String id,long at,String rid,String slot,String topic,long start)throws Exception{
+        boolean bound=rid!=null;
+        if(topic!=null)check(!rows(c,"SELECT 1"+JOIN+"WHERE s.id=? AND k.topic=? AND s.starts=?",slot,topic,start).isEmpty(),
+                "候选时段已变化，请重新选择");
         var prior=rows(c,"SELECT learner,slot,state,expires,demand FROM peer_booking WHERE id=?",id);
         if(!prior.isEmpty()){
             var p=prior.get(0);
@@ -213,13 +245,18 @@ final class PeerStudy {
         Object demand=d.get(0).get("id");
         check(!bound||rid.equals(demand),"原求助已变化，请重新选择");
         check(rows(c,"SELECT b.id"+SESSION+"WHERE b.demand=? AND s.starts>? AND "+LIVE,demand,at-LENGTH,at).isEmpty(),"此求助已有预约");
+        check(!rows(c,"SELECT 1"+JOIN+"WHERE s.id=? AND "+MENTOR_FREE,slot,at).isEmpty(),"讲解时段已变化，请重新选择");
         noConflict(c,uid,starts,at);
         check(rows(c,"SELECT b.id FROM peer_booking b WHERE b.slot=? AND "+LIVE,slot,at).size()<number(s,"capacity"),"最后一个名额已被预留");
         change(c,"INSERT INTO peer_booking VALUES(?,?,?,?,'held',?,?)",id,slot,uid,demand,Math.min(at+120,starts),at);
     }
+    static boolean coversStart(Connection c,Object demand,String uid,Object topic,long starts)throws Exception{
+        return !rows(c,"SELECT id FROM study_request WHERE id=? AND student=? AND channel='peer' AND topic=?"
+                +" AND active_key IS NOT NULL AND expires>?",demand,uid,topic,starts).isEmpty();
+    }
     private static void respond(Connection c,HttpServletRequest r,String uid,String id,String op,long at)throws Exception{
         fields(r,"action","id");
-        var found=rows(c,"SELECT b.*,s.starts,s.capacity,s.closed,k.mentor,k.state AS verified"+SESSION+"WHERE b.id=?",id);
+        var found=rows(c,"SELECT b.*,s.starts,s.capacity,s.closed,k.mentor,k.topic,k.state AS verified"+SESSION+"WHERE b.id=?",id);
         allow(!found.isEmpty());
         var p=found.get(0);
         boolean cancel=op.equals("cancel");
@@ -232,7 +269,7 @@ final class PeerStudy {
         if(op.equals("accept")){
             check(rows(c,"SELECT b.id FROM peer_booking b WHERE b.slot=? AND b.id<>? AND "+LIVE,
                     p.get("slot"),id,at).size()<number(p,"capacity"),"名额已变化，请刷新");
-            check(!rows(c,"SELECT id FROM study_request WHERE id=? AND student=? AND active_key IS NOT NULL AND expires>?",p.get("demand"),uid,at).isEmpty(),"求助已失效");
+            check(coversStart(c,p.get("demand"),uid,p.get("topic"),starts),"求助已失效");
             for(Object person:List.of(uid,p.get("mentor"))){
                 check(rows(c,"SELECT e.id FROM tickets t JOIN events e ON e.id=t.event_id WHERE t.student=? AND e.phase='live' AND e.starts<? AND e.ends>? AND (t.state IN ('booked','in') OR (t.state='offered' AND t.expires>?))",person,starts+LENGTH,starts,at).isEmpty(),"双方日程已变化");
             }

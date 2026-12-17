@@ -26,6 +26,9 @@ final class StudyHelp {
     }
     // The local profile creates optional tables lazily. Never run DDL during account closure.
     static void erase(Connection c,String uid) throws Exception {
+        try (var tables=c.getMetaData().getTables(c.getCatalog(),null,"wish_short",null)) {
+            if(tables.next())change(c,"DELETE FROM wish_short WHERE student=?",uid);
+        }
         try (var tables=c.getMetaData().getTables(c.getCatalog(),null,"study_request",null)) {
             if(!tables.next())return;
         }
@@ -142,13 +145,21 @@ final class StudyHelp {
         String topic=field(r,"topic",32), channel=field(r,"channel",12);
         require("request".equals(action) && TOPICS.contains(topic) && Set.of("group","peer").contains(channel)
                 && "1".equals(r.getParameter("consent")),"请核对求助方式");
+        var result=register(c,uid,id,topic,channel,at);
+        if(result.created())Identity.audit(c,r,u,"study.request",id,"ok","已登记");
+        return result.row();
+    }
+
+    record Registration(Map<String,Object> row,boolean created){}
+    // Caller checks consent and locks the student. No proposal or vote data enters the request service.
+    static Registration register(Connection c,String uid,String id,String topic,String channel,long at)throws Exception{
         String key=Identity.sha(uid+":"+topic), command=Identity.sha(uid+":"+id);
         var prior=rows(c,"SELECT "+FIELDS+",active_key FROM study_request WHERE student=? AND id=(SELECT request_id FROM study_replay WHERE request_key=?)",uid,command);
         if(!prior.isEmpty()){
             var row=prior.get(0);
             if(!key.equals(row.remove("active_key"))||number(row,"expires")<=at||!channel.equals(row.get("channel")))
                 throw new Changed("原求助已改变或失效，请重新确认");
-            return row;
+            return new Registration(row,false);
         }
         change(c,"UPDATE study_request SET active_key=NULL WHERE active_key=? AND expires<=?",key,at);
         var current=rows(c,"SELECT "+FIELDS+" FROM study_request WHERE active_key=?",key);
@@ -158,10 +169,9 @@ final class StudyHelp {
         }else{
             change(c,"INSERT INTO study_request(id,student,topic,channel,created,expires,active_key) VALUES(?,?,?,?,?,?,?)",
                     id,uid,topic,channel,at,at+7*86400,key);
-            Identity.audit(c,r,u,"study.request",id,"ok","已登记");
         }
         // Bind even a redundant submit to its original result. A late replay must never reopen it.
         change(c,"INSERT INTO study_replay(request_key,request_id) VALUES(?,?)",command,id);
-        return rows(c,"SELECT "+FIELDS+" FROM study_request WHERE student=? AND id=?",uid,id).get(0);
+        return new Registration(rows(c,"SELECT "+FIELDS+" FROM study_request WHERE student=? AND id=?",uid,id).get(0),current.isEmpty());
     }
 }

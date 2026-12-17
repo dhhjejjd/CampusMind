@@ -55,7 +55,7 @@ components:{WbDialog,WishTimeCheck,WishPlanner,WishMix,DemandDesk},
  async follow(id){if(this.busy)return;this.busy=true;try{const r=await fetch('/wish-follow.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({id,op:this.following.includes(id)?'unfollow':'follow'})});const v=await r.json();if(!r.ok)throw Error(v.error);await this.load()}catch(e){this.error=e.message}finally{this.busy=false}},
  async pair(source,match){this.busy=true;this.error='';try{const r=await fetch('/wish-links.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams(match?{action:'merge',source,target:match.id,reason:match.reason}:{action:'suggest',source})});const v=await r.json();if(!r.ok)throw Error(v.error);if(match){delete this.candidates[source];await this.load()}else this.candidates[source]=v.items}catch(e){this.error=e.message}finally{this.busy=false}},
  async send(action,id,fields={}){if(this.busy)return;this.busy=true;this.error='';try{
- const r=await fetch('/wishes.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({action,id,...fields})});const data=await r.json();if(!r.ok){if(r.status===409||(r.status===400&&['vote','draft','split','claim'].includes(action)))await this.load();throw Error(data.error)}
+ const r=await fetch('/wishes.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({action,id,...fields})});const data=await r.json();if(!r.ok){if(r.status===409||(r.status===400&&['vote','draft','split','claim','short'].includes(action)))await this.load();throw Error(data.error)}
  if(action==='claim')ElMessage.success('已认领，可在「我认领的」继续筹备')
  if(action==='split'||action==='draft')ElMessage.success(action==='split'?'已创建两场草稿，请分别提交审批':'已创建活动草稿')
  if(action==='propose'){this.form.title='';this.composing=false;this.filter='me'}if(action==='comment')this.notes[id]='';if(action==='report')this.reportNotes[id]='';this.$emit('refresh');await this.load().catch(e=>{this.error='已保存，列表刷新失败：'+e.message});
@@ -91,7 +91,8 @@ components:{WbDialog,WishTimeCheck,WishPlanner,WishMix,DemandDesk},
  <button v-if="role==='club'&&!w.owner" :disabled="busy" @click="claim(w)">认领需求</button>
  <button v-if="(w.own||role==='admin')&&!w.event_id" :disabled="busy" @click="send('close',w.id)">关闭需求</button></div>
  <WishPlanner v-if="role==='club'&&w.owner===uid&&w.splitPlan&&!w.event_id" :wish="w" :now="now(w)" :busy="busy" @refresh="reload" @save="(action,fields)=>savePlan(w,action,fields)"/>
- <WishMix v-if="w.mixTopic&&!w.event_id&&(role==='student'||(role==='club'&&w.owner===uid))" :wish="w" :uid="uid" :busy="busy" @online="(answer,revision)=>send('online',w.id,{answer,revision})"/>
+ <WishMix v-if="w.mixTopic&&!w.event_id&&(role==='student'||(role==='club'&&w.owner===uid))" :wish="w" :uid="uid" :busy="busy" :now="now(w)"
+   @short="fields=>send('short',w.id,fields)" @online="(answer,revision)=>send('online',w.id,{answer,revision})"/>
  <div v-if="w.second_event_id" class="wish-sessions">
   <p>两场分别审批，发布后请选择合适的时段报名。</p>
   <div v-for="row in sessions(w)" :key="row.id" class="wish-session">
