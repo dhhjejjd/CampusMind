@@ -164,18 +164,10 @@ final class Workflow {
         }
       }
       case "/checkin" -> throw new IllegalArgumentException("请使用动态签到工作台");
-      case "/seen","/read","/ack" -> {
+      case "/seen","/read" -> {
         long notice=param(r,"notice",0);
-        if(op.equals("/ack")){
-          scheduleLock(c);
-          var receipts=rows(c,"SELECT r.notice_id,r.reminder_id FROM change_receipts r JOIN venue_changes b ON b.id=r.batch JOIN events e ON e.id=b.event_id JOIN tickets t ON t.event_id=e.id AND t.student=r.student WHERE (r.notice_id=? OR r.reminder_id=?) AND r.student=? AND e.id=? AND b.status='approved' AND e.phase='live' AND e.ends>? AND e.place=b.new_place AND NOT EXISTS(SELECT 1 FROM venue_changes newer WHERE newer.event_id=e.id AND newer.status='approved' AND newer.revision>b.revision)",notice,notice,who,id,now());
-          require(!receipts.isEmpty(),"此通知无需回执，或该换场安排已失效");
-          var receipt=receipts.get(0);
-          change(c,"UPDATE notices SET seen=1,is_read=1,ack=1 WHERE student=? AND event_id=? AND (id=? OR id=?)",who,id,receipt.get("notice_id"),receipt.get("reminder_id"));
-          break;
-        }
         String col=op.substring(1);
-        try(var p=query(c,"UPDATE notices SET seen=1"+(col.equals("seen")?"":",is_read=1")+(col.equals("ack")?",ack=1":"")+" WHERE id=? AND student=? AND event_id=?",notice,who,id)){p.executeUpdate();}
+        try(var p=query(c,"UPDATE notices SET seen=1"+(col.equals("seen")?"":",is_read=1")+" WHERE id=? AND student=? AND event_id=?",notice,who,id)){p.executeUpdate();}
       }
       default -> throw new IllegalArgumentException("未知操作");
     }

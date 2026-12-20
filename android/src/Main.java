@@ -769,7 +769,7 @@ public class Main extends Activity {
    };
   });
  }
- private void acknowledgeMove(JSONObject e){
+ private void acknowledgeMove(JSONObject e,String choice){
   if(working||ticketConfirm!=null||!isStudent()||!TicketAction.sameMove(state,state,e))return;
   final Api origin=api;
   final LinearLayout source=col;
@@ -778,28 +778,26 @@ public class Main extends Activity {
   final String uid=me.optString("user");
   final ResumeTasks.Task task=ResumeTasks.move(uid,displayed,id);
   if(task==null){note("票据或场次已变化，请刷新日程。");return;}
-  final long noticeId=task.notice;
-  ticketConfirm=new AlertDialog.Builder(this).setTitle("确认已知晓新地点？")
+  ticketConfirm=new AlertDialog.Builder(this).setTitle(ResumeTasks.label(choice))
    .setMessage(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+e.optString("place")+
-    "\n将向组织者发送回执，不会签到。已添加到系统日历的地点需自行更新。")
+    "\n仅向组织者反馈，发送后不能更改。不会签到、退票或安排替代。已添加的系统日历需自行更新。")
    .setNegativeButton("返回",null).setPositiveButton("发送回执",(dialog,which)->{
     if(working||!foreground||dialog!=ticketConfirm||api!=origin||col!=source||readSerial!=epoch)return;
     job(()->{
-     JSONObject fresh=ResumeTasks.read(origin,uid);
-     if(ResumeTasks.current(uid,task,fresh)&&TicketAction.sameMove(displayed,fresh,e)){
-      try{
-       origin.postForm("/api/ack",()->readSerial==epoch,"id",String.valueOf(id),"notice",String.valueOf(noticeId));
-      }catch(SecurityException denied){throw denied;}
-      catch(Exception unknown){/* Read once after an uncertain write; do not replay it. */}
-      if(readSerial!=epoch)return ()->{};
-      fresh=ResumeTasks.read(origin,uid);
+     final JSONObject updated;
+     try{updated=ResumeTasks.answer(origin,task,choice,()->readSerial==epoch);}
+     catch(java.io.IOException interrupted){
+      return ()->{
+       if(readSerial==epoch&&foreground&&api==origin&&col==source)
+        note("结果待核对。恢复网络后请刷新日程，查看最新答复。");
+      };
      }
-     final JSONObject updated=fresh;
      return ()->{
       if(readSerial!=epoch||!foreground||api!=origin||col!=source)return;
       state=updated;tab=3;home();
-      note(TicketAction.acknowledged(updated,id,noticeId)?"已核实新地点回执。":
-        "未核实回执，安排可能已变更。请查看最新场次或网页通知。");
+      String saved=ResumeTasks.reply(updated,task);
+      note(saved.isEmpty()?"未查到答复，请查看最新日程。":
+       (saved.equals(choice)?"已核对答复 · ":"已保留先前答复 · ")+ResumeTasks.label(saved));
      };
     });
    }).create();
@@ -823,7 +821,12 @@ public class Main extends Activity {
     if(isStudent()&&ResumeTasks.move(me.optString("user"),state,e.optInt("id"))!=null){
      String directions=TicketAction.find(state,"moveTasks","event_id",e.optInt("id")).optString("directions");
      if(!directions.isEmpty())text(directions,16,INK);
-     button("确认新地点",()->acknowledgeMove(e));
+     text("仅记录答复，不会退票、签到或安排替代。",15,GRAY);
+     for(String choice:new String[]{"ack","decline","help"})
+      button(ResumeTasks.label(choice),()->acknowledgeMove(e,choice));
+    }else if(isStudent()){
+     JSONObject saved=TicketAction.find(state,"moveReceipts","event_id",e.optInt("id"));
+     if(saved!=null)text("换场已答复 · "+ResumeTasks.label(saved.optString("choice")),16,INK);
     }
    }
    JSONObject t=TicketAction.find(state,"mine","event_id",e.optInt("id"));

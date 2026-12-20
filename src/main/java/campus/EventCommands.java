@@ -22,6 +22,13 @@ class EventCommands {
         if(Set.of("/venueSave","/venuePreview").contains(path)){
           try(var c=db.getConnection()){var result=path.equals("/venueSave")?VenueDirectory.save(c,req,who):VenueDirectory.preview(c,req,id,who);return result;}
         }
+        if(path.equals("/ack")){
+          try(var c=db.getConnection()){
+            var receipt=MoveAnswer.submit(c,req,id,principal);
+            req.setAttribute("pendingAudit",true);
+            return receipt;
+          }
+        }
         if(path.equals("/cleanup")){
           allow(Accounts.role(who).equals("admin"));String run=req.getParameter("run");
           allow(run!=null && run.matches("QA-[0-9a-f]{32}"));
@@ -52,7 +59,7 @@ class EventCommands {
             else if(Set.of("/venueRequest","/venueApprove","/venueRemind").contains(path))VenueAgent.apply(c,req,path,who,id);
             else id=Workflow.apply(c,req,path,who,id);
             if (checklist != null) checklist.attach(c,req,principal,id);
-            if(!Set.of("/seen","/read","/ack").contains(path))change(c,"INSERT INTO audit_log(event_id,actor,action,at_time) VALUES(?,?,?,?)",id,who,path,Workflow.now());
+            if(!Set.of("/seen","/read").contains(path))change(c,"INSERT INTO audit_log(event_id,actor,action,at_time) VALUES(?,?,?,?)",id,who,path,Workflow.now());
             if(!summary.isEmpty()){var after=Workflow.event(c,id);summary+=" → "+after.get("phase")+" v"+after.get("revision")+" "+after.get("place");}
             Identity.audit(c,req,principal,path,String.valueOf(id),"ok",summary.substring(0,Math.min(240,summary.length())));
             change(c,"INSERT INTO outbox(event_id,action) VALUES(?,?)",id,path);

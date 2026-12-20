@@ -24,6 +24,14 @@ CREATE TABLE IF NOT EXISTS change_receipts (
  reminder_id BIGINT UNIQUE, PRIMARY KEY(batch,student)
 );
 
+CREATE TABLE IF NOT EXISTS move_answers (
+ notice_id BIGINT PRIMARY KEY, ticket_id BIGINT NOT NULL, event_version BIGINT NOT NULL,
+ choice VARCHAR(16), answered_at BIGINT,
+ FOREIGN KEY(notice_id) REFERENCES change_receipts(notice_id) ON DELETE CASCADE,
+ CHECK ((choice IS NULL AND answered_at IS NULL) OR
+        (choice IS NOT NULL AND choice IN ('ack','decline','help') AND answered_at IS NOT NULL))
+);
+
 CREATE TABLE IF NOT EXISTS campus_venues (
  id VARCHAR(36) PRIMARY KEY, name VARCHAR(120) NOT NULL UNIQUE, seats INT NOT NULL,
  equipment VARCHAR(250) NOT NULL, availability VARCHAR(16) NOT NULL, directions VARCHAR(250) NOT NULL, version INT NOT NULL

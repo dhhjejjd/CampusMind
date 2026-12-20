@@ -10,7 +10,7 @@ import org.json.*;
  */
 final class ResumeTasks {
  static final class Task {
-  final String owner,title,place,directions,status;
+  final String owner,title,place,directions,status,batch;
   final int id;
   final long notice,ticket,revision,expires,starts,ends;
   Task(String owner,JSONObject e,JSONObject t,JSONObject move){
@@ -20,6 +20,7 @@ final class ResumeTasks {
    ticket=t.optLong("ticket_id");revision=e.optLong("revision");
    expires=t.optLong("expires");starts=e.optLong("starts");ends=e.optLong("ends");
    notice=move==null?0:move.optLong("notice");
+   batch=move==null?"":move.optString("batch","");
    directions=move==null?"":move.optString("directions","");
   }
   long due(){return notice==0?Math.min(expires,ends):ends;}
@@ -27,7 +28,7 @@ final class ResumeTasks {
    return other!=null&&owner.equals(other.owner)&&id==other.id&&ticket==other.ticket&&
      revision==other.revision&&notice==other.notice&&expires==other.expires&&status.equals(other.status)&&
      starts==other.starts&&ends==other.ends&&title.equals(other.title)&&place.equals(other.place)&&
-     directions.equals(other.directions);
+     directions.equals(other.directions)&&batch.equals(other.batch);
   }
   String label(){return notice>0?"确认新地点":"核对候补席位";}
  }
@@ -65,7 +66,11 @@ final class ResumeTasks {
     if(TicketAction.blocked(e,t,now,true).isEmpty())tasks.add(new Task(uid,e,t,null));
    }
    JSONObject move=TicketAction.find(data,"moveTasks","event_id",id);
-   if(move!=null&&TicketAction.sameMove(data,data,e))tasks.add(new Task(uid,e,t,move));
+   if(move!=null&&TicketAction.sameMove(data,data,e)){
+    if(data.has("moveReceipts")&&(move.optString("batch","").isEmpty()||
+       move.optLong("ticket_id")!=t.optLong("ticket_id")||move.optLong("revision")!=e.optLong("revision")))continue;
+    tasks.add(new Task(uid,e,t,move));
+   }
   }
   tasks.sort(Comparator.comparingLong(Task::due).thenComparingInt(t->t.id));
   return tasks;
@@ -74,6 +79,35 @@ final class ResumeTasks {
   if(expected==null)return false;
   for(Task task:pending(uid,data))if(expected.same(task))return true;
   return false;
+ }
+ static String label(String choice){
+  switch(choice){
+   case "ack": return "确认新地点";
+   case "decline": return "无法到场，拒绝替代";
+   case "help": return "仍需协助";
+   default: return "";
+  }
+ }
+ static String reply(JSONObject state,Task task){
+  JSONObject saved=TicketAction.find(state,"moveReceipts","event_id",task.id);
+  if(saved==null||!saved.optString("batch").equals(task.batch)||saved.optLong("ticket_id")!=task.ticket||
+     saved.optLong("revision")!=task.revision||saved.optLong("notice")!=task.notice)return "";
+  return saved.optString("choice","");
+ }
+ static JSONObject answer(Api api,Task task,String choice,java.util.function.BooleanSupplier current)throws Exception{
+  if(task==null||task.batch.isEmpty()||label(choice).isEmpty())throw new IOException();
+  synchronized(api){
+   JSONObject fresh=read(api,task.owner);
+   if(!current(task.owner,task,fresh))return fresh;
+   try{
+    api.postForm("/api/ack",current,"id",String.valueOf(task.id),"notice",String.valueOf(task.notice),
+      "batch",task.batch,"revision",String.valueOf(task.revision),"ticket_id",String.valueOf(task.ticket),
+      "choice",choice);
+   }catch(SecurityException denied){throw denied;}
+   catch(IOException unknown){/* Resolve an uncertain write by reading once, never resubmitting. */}
+   if(!current.getAsBoolean())throw new java.io.InterruptedIOException();
+   return read(api,task.owner);
+  }
  }
  static Task move(String uid,JSONObject data,int event){
   for(Task task:pending(uid,data))if(task.id==event&&task.notice>0)return task;

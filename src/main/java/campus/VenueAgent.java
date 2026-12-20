@@ -9,10 +9,7 @@ import static campus.Workflow.*;
 final class VenueAgent {
     static List<Map<String,Object>> batches(Connection c,String who) throws SQLException {
         allow(club(who) || Accounts.role(who).equals("admin"));
-        return rows(c,"SELECT b.*,e.title,p.needs,p.held,p.affected,(SELECT COUNT(*) FROM tickets t WHERE t.event_id=e.id) current_recipients,p.venue_version,(SELECT COUNT(*) FROM change_receipts r WHERE r.batch=b.id) recipients,"+
-          "(SELECT COUNT(*) FROM change_receipts r JOIN notices n ON n.id=r.notice_id WHERE r.batch=b.id AND n.ack=1) acknowledged,"+
-          "(SELECT COUNT(*) FROM change_receipts r WHERE r.batch=b.id AND r.reminder_id IS NOT NULL) reminded "+
-          "FROM venue_changes b LEFT JOIN move_previews p ON p.batch=b.id JOIN events e ON e.id=b.event_id WHERE e.owner=? OR ?='admin' ORDER BY requested_at DESC,b.id",who,Accounts.role(who));
+        return MoveAnswer.batches(c,who);
     }
     static long notice(Connection c,int event,String student,String body) throws SQLException {
         try(var p=c.prepareStatement("INSERT INTO notices(event_id,student,body) VALUES(?,?,?)",Statement.RETURN_GENERATED_KEYS)){
@@ -22,6 +19,17 @@ final class VenueAgent {
     }
     static void apply(Connection c,HttpServletRequest req,String path,String who,int id) throws SQLException {
         scheduleLock(c);
+        // Keep approval compatible with pre-260 local schemas. Production init.sql creates this table,
+        // while an older H2 fixture may omit it until the first approved move.
+        change(c,"""
+            CREATE TABLE IF NOT EXISTS move_answers (
+              notice_id BIGINT PRIMARY KEY, ticket_id BIGINT NOT NULL, event_version BIGINT NOT NULL,
+              choice VARCHAR(16), answered_at BIGINT,
+              FOREIGN KEY(notice_id) REFERENCES change_receipts(notice_id) ON DELETE CASCADE,
+              CHECK ((choice IS NULL AND answered_at IS NULL) OR
+                     (choice IS NOT NULL AND choice IN ('ack','decline','help') AND answered_at IS NOT NULL))
+            )
+            """);
         var e=event(c,id);
         boolean owner=who.equals(e.get("owner")),admin=Accounts.role(who).equals("admin");
         require("live".equals(e.get("phase")) && now()<number(e,"ends"),"场次已关闭");
@@ -52,14 +60,17 @@ final class VenueAgent {
             change(c,"UPDATE event_resource SET resource_key=? WHERE event_id=? AND kind='venue'",place,id);
             change(c,"UPDATE venue_changes SET status='approved' WHERE id=?",batch);
             change(c,"UPDATE venue_changes SET status='superseded' WHERE event_id=? AND status='pending'",id);
-            for(var row:rows(c,"SELECT student FROM tickets WHERE event_id=?",id)){
+            for(var row:rows(c,"SELECT id,student FROM tickets WHERE event_id=?",id)){
                 String student=row.get("student").toString();
                 long n=notice(c,id,student,"场地由"+current+"调整至"+place+"，请确认已知悉。");
                 change(c,"INSERT INTO change_receipts(batch,notice_id,student) VALUES(?,?,?)",batch,n,student);
+                // Bind the original ticket during approval. Earlier notices lack proof of ticket identity.
+                change(c,"INSERT INTO move_answers(notice_id,ticket_id,event_version) VALUES(?,?,?)",
+                    n,row.get("id"),number(e,"revision")+1);
             }
         } else {
             require("approved".equals(b.get("status")) && number(e,"revision")==number(b,"revision")+1,"仅能提醒当前有效变更");
-            for(var row:rows(c,"SELECT r.student FROM change_receipts r JOIN notices n ON n.id=r.notice_id JOIN tickets t ON t.event_id=n.event_id AND t.student=r.student WHERE r.batch=? AND n.ack=0 AND r.reminder_id IS NULL FOR UPDATE",batch)){
+            for(var row:MoveAnswer.remindable(c,batch)){
                 String student=row.get("student").toString();
                 long n=notice(c,id,student,"换场提醒：本场地点为"+current+"，请确认知悉。");
                 change(c,"UPDATE change_receipts SET reminder_id=? WHERE batch=? AND student=?",n,batch,student);

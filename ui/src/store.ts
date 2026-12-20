@@ -46,7 +46,7 @@ export const useCampus = defineStore('campus', () => {
     events = ref<EventRow[]>([]),
     venues = ref<Venue[]>([]),
     reviews=ref<Record<number,string>>({}),
-    moves=ref<any[]>([]),changes=ref<any[]>([]), updated=ref(0),
+    moves=ref<any[]>([]),moveReceipts=ref<any[]>([]),changes=ref<any[]>([]), updated=ref(0),
     notices = ref<any[]>([]),
     tickets = ref<any[]>([]),
     grants = ref<any[]>([]),
@@ -61,7 +61,7 @@ export const useCampus = defineStore('campus', () => {
     events.value = []
     venues.value = []
     reviews.value={}
-    moves.value=[];changes.value=[];updated.value=0
+    moves.value=[];moveReceipts.value=[];changes.value=[];updated.value=0
     notices.value = []
     tickets.value = []
     grants.value = []
@@ -132,7 +132,7 @@ export const useCampus = defineStore('campus', () => {
             ),
         )
         reviews.value=Object.fromEntries((s.data.reviewNotes||[]).map((n:any)=>[n.event_id,n.body]))
-        moves.value=s.data.moveTasks||[];changes.value=s.data.changes||[];updated.value=Number(s.data.updated)
+        moves.value=s.data.moveTasks||[];moveReceipts.value=s.data.moveReceipts||[];changes.value=s.data.changes||[];updated.value=Number(s.data.updated)
         notices.value = s.data.notices || []
         tickets.value = s.data.mine || []
         venues.value = s.data.venues || b.data.venues || []
@@ -161,7 +161,7 @@ export const useCampus = defineStore('campus', () => {
   }
   return {
     catalog: computed(()=>events.value.filter(e=>Number(e.public_catalog)!==0)),
-    reviews, synced,changes,updated,moves,
+    reviews, synced,changes,updated,moves,moveReceipts,
     user,
     name,avatar,cardVersion,refreshCard,saveCard,
     role,

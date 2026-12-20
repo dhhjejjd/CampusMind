@@ -123,7 +123,10 @@ class EventQueries {
             if(Workflow.club(who)||Accounts.role(who).equals("admin")){
               data.put("changes",VenueAgent.batches(c,who));
               data.put("reviewNotes",rows(c,"SELECT n.event_id,n.body FROM notices n JOIN events e ON e.id=n.event_id WHERE e.phase IN ('rejected','pending') AND n.student=e.owner AND n.body LIKE '审批退回：%' AND (?='admin' OR e.owner=?) AND n.id=(SELECT MAX(n2.id) FROM notices n2 WHERE n2.event_id=e.id AND n2.student=e.owner AND n2.body LIKE '审批退回：%')",Accounts.role(who),who));
-            }if(Accounts.role(who).equals("student"))data.put("moveTasks",rows(c,"SELECT b.event_id,n.id notice,r.reminder_id reminder,e.title,e.place,e.starts,COALESCE(v.directions,'') directions FROM change_receipts r JOIN venue_changes b ON b.id=r.batch JOIN events e ON e.id=b.event_id JOIN notices n ON n.id=r.notice_id JOIN tickets t ON t.event_id=e.id AND t.student=r.student LEFT JOIN campus_venues v ON v.name=e.place WHERE r.student=? AND n.ack=0 AND b.status='approved' AND e.place=b.new_place AND e.phase='live' AND e.ends>? AND NOT EXISTS(SELECT 1 FROM venue_changes newer WHERE newer.event_id=e.id AND newer.status='approved' AND newer.revision>b.revision) ORDER BY e.starts",who,Workflow.now()));data.put("notices",rows(c,"SELECT * FROM notices WHERE student=? ORDER BY id DESC LIMIT 100",who));
+            }
+            if(Accounts.role(who).equals("student") && principal.scope().isEmpty()
+               && principal.uid().equals(who))MoveAnswer.state(c,who,data);
+            data.put("notices",rows(c,"SELECT * FROM notices WHERE student=? ORDER BY id DESC LIMIT 100",who));
             data.put("audit",rows(c,"SELECT l.* FROM audit_log l JOIN events e ON e.id=l.event_id WHERE ?='admin' OR e.owner=? OR (e.gate_user=? AND l.action='/checkin') ORDER BY l.id DESC LIMIT 15",Accounts.role(who),who,who));
             data.put("summary",rows(c,"SELECT n.event_id,COUNT(*) notifications,SUM(n.seen) shown,SUM(n.is_read) viewed,SUM(n.ack) confirmed FROM notices n JOIN events e ON e.id=n.event_id WHERE ?='admin' OR e.owner=? GROUP BY n.event_id",Accounts.role(who),who));
             data.put("trend",rows(c,"SELECT FLOOR(at_time/300)*300 bucket,COUNT(*) n FROM entry_history WHERE at_time>=? GROUP BY bucket ORDER BY bucket",Workflow.now()-3600));

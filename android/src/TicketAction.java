@@ -60,6 +60,10 @@ final class TicketAction {
  }
  static boolean acknowledged(JSONObject latest,int id,long notice){
   if(id<=0||notice<=0||find(latest,"moveTasks","event_id",id)!=null)return false;
+  if(latest.has("moveReceipts")){
+   JSONObject saved=find(latest,"moveReceipts","event_id",id);
+   return saved!=null&&saved.optLong("notice")==notice&&"ack".equals(saved.optString("choice"));
+  }
   JSONArray notices=latest.optJSONArray("notices");
   for(int i=0;notices!=null&&i<notices.length();i++){
    JSONObject row=notices.optJSONObject(i);

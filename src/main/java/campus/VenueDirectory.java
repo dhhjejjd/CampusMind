@@ -115,6 +115,6 @@ final class VenueDirectory {
     }
     static Object roster(Connection c,int id,String batch,String who)throws SQLException{
         var e=snapshot(c,id);allow(who.equals(e.get("owner"))||Accounts.role(who).equals("admin"));
-        return rows(c,"SELECT r.student,n.seen,n.is_read,n.ack,CASE WHEN t.id IS NULL THEN 0 ELSE 1 END enrolled,CASE WHEN t.id IS NOT NULL AND n.ack=0 AND r.reminder_id IS NULL THEN 1 ELSE 0 END remindable FROM change_receipts r JOIN notices n ON n.id=r.notice_id LEFT JOIN tickets t ON t.event_id=n.event_id AND t.student=r.student WHERE n.event_id=? AND r.batch=? ORDER BY r.student",id,batch);
+        return MoveAnswer.roster(c,id,batch);
     }
 }
