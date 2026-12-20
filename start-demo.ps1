@@ -3,8 +3,26 @@ $ErrorActionPreference = 'Stop'
 $runtime = Join-Path $PSScriptRoot '.runtime'
 New-Item -ItemType Directory -Force $runtime | Out-Null
 function Get-VerifiedFile($Url, $Destination, $Expected) {
-    if (!(Test-Path -LiteralPath $Destination)) { Invoke-WebRequest $Url -OutFile $Destination -UseBasicParsing }
-    if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ne $Expected) { throw "Checksum mismatch: $Destination" }
+    $tmp = "$Destination.download"
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        if (Test-Path -LiteralPath $Destination) {
+            if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -eq $Expected) { return }
+            [IO.File]::Delete($Destination)
+        }
+        if (Test-Path -LiteralPath $tmp) { [IO.File]::Delete($tmp) }
+        try {
+            Invoke-WebRequest $Url -OutFile $tmp -UseBasicParsing
+            if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -eq $Expected) {
+                Move-Item -LiteralPath $tmp -Destination $Destination -Force
+                return
+            }
+        } catch {
+            if ($attempt -eq 3) { throw }
+        }
+        if (Test-Path -LiteralPath $tmp) { [IO.File]::Delete($tmp) }
+        if ($attempt -lt 3) { Start-Sleep -Seconds ($attempt * 2) }
+    }
+    throw "Checksum mismatch after 3 downloads: $Destination"
 }
 if (!$TomcatHome) {
     $archive = Join-Path $runtime 'tomcat.zip'
@@ -22,6 +40,10 @@ if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
     if (!(Test-Path -LiteralPath $libraryPython)) {
         & python -m venv (Join-Path $runtime 'library-env')
         if ($LASTEXITCODE) { throw 'Library venv creation failed' }
+    }
+    if (!(Test-Path -LiteralPath (Join-Path (Split-Path $libraryPython) 'pip.exe'))) {
+        & $libraryPython -m ensurepip --upgrade
+        if ($LASTEXITCODE) { throw 'Library pip bootstrap failed' }
     }
     & $libraryPython -m pip install --disable-pip-version-check -r (Join-Path $PSScriptRoot 'ai-service/portable-requirements.txt')
     if ($LASTEXITCODE) { throw 'Document service installation failed' }
