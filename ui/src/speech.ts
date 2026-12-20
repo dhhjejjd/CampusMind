@@ -65,6 +65,7 @@ export function useSpeech(owner?:ComputedRef<string>){
    const cfg=JSON.parse(localStorage.getItem(settingsKey)||'{}')
    if(typeof cfg.voice==='string')preferred.value=cfg.voice
    if([0.85,1,1.15,1.3].includes(cfg.rate))rate.value=cfg.rate
+   if(typeof cfg.pitch==='number'&&cfg.pitch>=0.5&&cfg.pitch<=2)pitch.value=cfg.pitch
   }catch{}
  }
  if(owner)watch(owner,read,{immediate:true,flush:'sync'})
@@ -77,7 +78,7 @@ export function useSpeech(owner?:ComputedRef<string>){
  }
  function girl(){
   refresh()
-  const v=voices.value.find(x=>/yaoyao|tingting|huihui|瑶瑶|婷婷|慧慧|female|女/i.test(x.name))
+  const v=voices.value.find(x=>/^(zh|cmn)([-_]|$)/i.test(x.lang)&&/yaoyao|tingting|huihui|瑶瑶|婷婷|慧慧|female|女/i.test(x.name))
   if(!v){ElMessage.info('未找到本机中文女声，请在 Windows 设置中添加中文语音后再试。');return}
   configure(v.voiceURI,.98,1.14)
  }
