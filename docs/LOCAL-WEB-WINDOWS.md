@@ -17,3 +17,10 @@ powershell -ExecutionPolicy Bypass -File .\lab\open-local.ps1 -CheckOnly
 ```
 
 服务日志位于 `.runtime/local-web.log`。如端口已被其他程序占用，先关闭占用程序，再重新运行脚本。服务会持续到该独立窗口被关闭或 Windows 重启。
+
+移动端工作台无障碍冒烟检查（需要本地演示账号文件和 Chrome）：
+
+```powershell
+$env:CAMPUS_UI_ACCOUNTS = (Resolve-Path .\local-data\private-accounts.json).Path
+node .\lab\accessibility-smoke.cjs
+```
