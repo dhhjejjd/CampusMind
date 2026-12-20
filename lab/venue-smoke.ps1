@@ -7,6 +7,11 @@ param(
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($CampusUrl)) { $CampusUrl = 'http://127.0.0.1:18088' }
 if ([string]::IsNullOrWhiteSpace($Credentials)) { $Credentials = Join-Path $PSScriptRoot '..\demo-data\private-accounts.json' }
+# PowerShell users sometimes paste an escaped-looking URL. Normalize it here.
+$CampusUrl = $CampusUrl -replace '\\://', '://'
+if (-not [IO.Path]::IsPathRooted($Credentials)) {
+    $Credentials = Join-Path $PSScriptRoot (Join-Path '..' $Credentials)
+}
 $Credentials = [IO.Path]::GetFullPath($Credentials)
 $Output = [IO.Path]::GetFullPath($Output)
 
