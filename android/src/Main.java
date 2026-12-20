@@ -561,7 +561,13 @@ public class Main extends Activity {
    });
   });
   button(registration?"返回登录":"注册新账号",()->login(!registration));
-  if(site.isEmpty()){user.setEnabled(false);pass.setEnabled(false);if(invite!=null)invite.setEnabled(false);}
+  if(site.isEmpty()){
+   // Keep fields focusable so the form never feels frozen. The submit action
+   // still explains that a campus connection must be selected first.
+   user.setHint("连接校园后输入账号");
+   pass.setHint(registration?"连接校园后输入密码 · 至少 12 位":"连接校园后输入密码");
+   if(invite!=null)invite.setHint("连接校园后填写邀请码（可选）");
+  }
  }
  String stamp(long seconds){
   SimpleDateFormat f=new SimpleDateFormat("M月d日 HH:mm",Locale.CHINA);f.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));return f.format(new Date(seconds*1000));
