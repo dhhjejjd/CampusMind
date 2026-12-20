@@ -79,7 +79,14 @@ class ApiFilter extends OncePerRequestFilter {
             chain.doFilter(r,s);
         }catch(SecurityException e){error(s,403,"凭据无效或权限不足");}
         catch(InterruptedException e){Thread.currentThread().interrupt();error(s,503,"稍后重试");}
-        catch(Exception e){if(s.isCommitted())throw new ServletException(e);error(s,503,"服务暂不可用");}
+        catch(Exception e){
+            if(s.isCommitted())throw new ServletException(e);
+            if(Boolean.parseBoolean(System.getenv("CAMPUS_DEBUG_ERRORS"))){
+                String detail=Objects.toString(e.getMessage(),"").replaceAll("[\\r\\n]+"," ");
+                detail=detail.substring(0,Math.min(240,detail.length()));
+                s.setStatus(503);Api.output(s,Map.of("error","服务暂不可用","error_type",e.getClass().getSimpleName(),"error_detail",detail));
+            }else error(s,503,"服务暂不可用");
+        }
         finally{
             if(Boolean.TRUE.equals(r.getAttribute("eventApi")))EventController.finish(r,s,trace);
             try{if(lock!=null && lock.isHeldByCurrentThread())lock.unlock();}
