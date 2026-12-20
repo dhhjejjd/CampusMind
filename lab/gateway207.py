@@ -3,6 +3,7 @@ import argparse
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from balancer import POLICIES, render
@@ -23,7 +24,24 @@ ERRORS = {
     "classnotfoundexception": "missing-class",
     "noclassdeffounderror": "missing-dependency",
     "pull access denied": "image-access",
+    "manifest unknown": "image-missing",
+    "cannot connect to the docker daemon": "docker-runtime",
+    "is the docker daemon running": "docker-runtime",
+    "tls handshake timeout": "docker-runtime",
+    "temporary failure in name resolution": "docker-runtime",
+    "network is unreachable": "docker-runtime",
+    "connection reset by peer": "docker-runtime",
 }
+RETRYABLE_DOCKER = (
+    "cannot connect to the docker daemon", "is the docker daemon running",
+    "tls handshake timeout", "temporary failure in name resolution",
+    "network is unreachable", "connection reset by peer",
+    "toomanyrequests", "i/o timeout",
+)
+FATAL_DOCKER = (
+    "manifest unknown", "pull access denied", "unauthorized",
+    "permission denied", "invalid reference", "repository does not exist",
+)
 
 
 def diagnostic(raw):
@@ -37,9 +55,36 @@ def diagnostic(raw):
     return ", ".join(sorted(kinds)) or "no recognized diagnostic"
 
 
+def retryable_docker_failure(returncode, raw):
+    """Return true only for Docker 125 failures that can safely be retried.
+
+    Nginx syntax and upstream configuration errors deliberately stay fail-fast.
+    """
+    if returncode != 125:
+        return False
+    text = raw.lower()
+    if any(token in text for token in FATAL_DOCKER):
+        return False
+    return any(token in text for token in RETRYABLE_DOCKER)
+
+
 def capture(args, cwd):
     return subprocess.run(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, errors="replace", timeout=150)
+
+
+def run_with_retry(cmd, cwd, sleeper=time.sleep):
+    """Run a Docker-backed Nginx check at most three total attempts."""
+    attempts = 0
+    test = None
+    for delay in (0, 1, 3):
+        if delay:
+            sleeper(delay)
+        attempts += 1
+        test = capture(cmd, cwd)
+        if test.returncode == 0 or not retryable_docker_failure(test.returncode, test.stdout):
+            break
+    return test, attempts
 
 
 def diagnose():
@@ -79,9 +124,12 @@ def check(executable):
                        "-v", str(cfg) + ":/etc/nginx/nginx.conf:ro", "nginx:1.28.0-alpine", "nginx", "-t"]
             cfg.write_bytes(config.encode())
             cfg.chmod(0o644)
-            test = capture(cmd, root)
+            test, attempts = run_with_retry(cmd, root) if not executable else (capture(cmd, root), 1)
             if test.returncode:
-                raise SystemExit(f"Nginx {strategy} exit {test.returncode}: {diagnostic(test.stdout)}")
+                label = diagnostic(test.stdout)
+                if label == "no recognized diagnostic" and not executable and test.returncode == 125:
+                    label = "docker-runtime"
+                raise SystemExit(f"Nginx {strategy} exit {test.returncode} after {attempts} attempt(s): {label}")
             print("PASS nginx -t", strategy)
 
 
