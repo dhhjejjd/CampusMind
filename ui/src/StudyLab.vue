@@ -26,6 +26,7 @@ import { useCampus } from './store'
 import { form, sessionHeaders } from './http'
 import { shanghai } from './places'
 import StudyHints from './StudyHints.vue'
+import StudyCard261 from './StudyCard261.vue'
 
 type Topic=keyof typeof topics
 const reasons={ambiguous:'题干有歧义',wrong:'参考答案有误',unclear:'解析不清'}
@@ -224,6 +225,8 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
       </nav>
       <p v-if="note||busy" role="status">{{busy?'正在核对…':note}}</p>
       <template v-if="room&&!blocked">
+        <StudyCard261 v-if="booking&&!test&&room.window!=='ended'&&room.topic!=='other'"
+          :key="booking+'-'+owner" :booking="booking" :mentor="room.mentor" :owner="owner"/>
         <section v-if="receipt&&(room.window==='open'||room.window==='ended')" class="record" data-testid="study-receipt">
           <div class="row">
             <strong>本次学习记录</strong>

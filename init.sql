@@ -211,6 +211,15 @@ CREATE TABLE IF NOT EXISTS peer_booking (
  state VARCHAR(16) NOT NULL, expires BIGINT NOT NULL, created BIGINT NOT NULL,
  FOREIGN KEY(slot) REFERENCES peer_slot(id), INDEX ix_booking(slot,state,expires), INDEX ix_learner(learner,state)
 );
+CREATE TABLE IF NOT EXISTS study_card (
+ booking CHAR(36) NOT NULL, seq_no INT NOT NULL, request_id CHAR(36) NOT NULL,
+ skill_id CHAR(36) NOT NULL, concept_key VARCHAR(20) NOT NULL, source_hash CHAR(64) NOT NULL,
+ shared_at BIGINT NOT NULL, viewed_at BIGINT, decision VARCHAR(8), decided_at BIGINT,
+ withdrawn_at BIGINT, stale_at BIGINT,
+ PRIMARY KEY(booking,seq_no), FOREIGN KEY(booking) REFERENCES peer_booking(id) ON DELETE CASCADE,
+ FOREIGN KEY(request_id) REFERENCES study_request(id) ON DELETE CASCADE,
+ FOREIGN KEY(skill_id) REFERENCES peer_skill(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS study_probe (
  id CHAR(36) PRIMARY KEY, student VARCHAR(64) NOT NULL, context_id VARCHAR(48) NOT NULL,
  topic VARCHAR(32) NOT NULL, edition INT NOT NULL, created BIGINT NOT NULL,
