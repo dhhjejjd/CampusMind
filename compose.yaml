@@ -9,6 +9,7 @@ x-app: &app
     AI_PROVIDER: "${AI_PROVIDER:-deepseek}"
     CAMPUS_GOOGLE_MAPS_EMBED_KEY: "${CAMPUS_GOOGLE_MAPS_EMBED_KEY:-}"
     CAMPUS_JWT_KEY: "${CAMPUS_JWT_KEY:?generate shared signing key}"
+    CAMPUS_DEBUG_ERRORS: "${CAMPUS_DEBUG_ERRORS:-}"
     CAMPUS_ATTENDANCE_ENV: "${CAMPUS_ATTENDANCE_ENV:-distributed}"
     CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"
     CAMPUS_MQ_PASSWORD: "${CAMPUS_MQ_PASSWORD:?generate private env}"
