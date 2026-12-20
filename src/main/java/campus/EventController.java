@@ -149,7 +149,15 @@ class EventController {
             var trace=Objects.toString(req.getAttribute("trace"),"");
             log.error("request "+trace,ex);
             res.setStatus(503);
-            output(res,Map.of("error","服务暂不可用","trace",trace));
+            var body=new LinkedHashMap<String,Object>();
+            body.put("error","服务暂不可用");body.put("trace",trace);
+            // Opt-in diagnostics are limited to disposable CI runs. Never expose
+            // SQL text or causes in a normal deployment response.
+            if(Boolean.parseBoolean(System.getenv("CAMPUS_DEBUG_ERRORS"))){
+                body.put("error_type",ex.getClass().getSimpleName());
+                body.put("error_detail",Objects.toString(ex.getMessage(),"").replaceAll("[\\r\\n]+"," ").substring(0,Math.min(240,Objects.toString(ex.getMessage(),"").replaceAll("[\\r\\n]+"," ").length())));
+            }
+            output(res,body);
         }
     }
     static void finish(HttpServletRequest req,HttpServletResponse res,String trace){
