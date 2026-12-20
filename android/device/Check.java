@@ -53,15 +53,244 @@ public final class Check extends Instrumentation {
    java.lang.reflect.Field value=main.getDeclaredField("today");
    value.setAccessible(true);
    value.set(activity,view.newInstance(snap.newInstance(null,plan,state)));
-   java.lang.reflect.Method page=main.getDeclaredMethod("page",String.class),render=main.getDeclaredMethod("nextCard");
-   page.setAccessible(true);render.setAccessible(true);page.invoke(activity,"校园今天");render.invoke(activity);
-   expect(item("下一场")!=null&&item("模拟影像课")!=null&&item("仅计划 · 未报名")!=null);
-   expect(item("跨馆路线待核实")!=null&&item("我的计划")!=null&&item("票夹与签到")!=null&&item("重新同步")!=null);
+   java.lang.reflect.Constructor<?> client=cl.loadClass(pkg+"Api").getDeclaredConstructor(String.class);
+   client.setAccessible(true);
+   field(activity,"api").set(activity,client.newInstance("http://127.0.0.1:1"));
+   field(activity,"state").set(activity,state);
+   field(activity,"me").set(activity,new JSONObject().put("user","fixture").put("effective","fixture").put("role","student"));
+   field(activity,"foreground").setBoolean(activity,false);
+   invoke(activity,"home",new Class<?>[]{boolean.class},false);
+   field(activity,"foreground").setBoolean(activity,true);
+   expect(item("计划需要核对")!=null&&item("检查我的计划")!=null);
+   expect(item("跨馆路线待核实")!=null&&!item("我的计划").isShown());
+   expect(item("票夹与签到")!=null&&item("重新同步")!=null&&!item("学习求助与进展").isShown());
+   TextView info=(TextView)field(activity,"detailsText").get(activity);
+   expect(info.getText().toString().contains("模拟影像课")&&info.getText().toString().contains("仅计划 · 未报名"));
    expect(item("确认参加")==null&&item("确认移除")==null);
   }catch(Exception failure){throw new AssertionError(failure);}
  }
- @Override public void onCreate(Bundle params){super.onCreate(params);start();}
+ private boolean requireIme;
+ private int expectedWidth;
+ private float expectedScale;
+ private EditText shared;
+ private volatile boolean imeVisible;
+ private Object page;
+ private static java.lang.reflect.Field field(Object target,String name)throws Exception{
+  java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f;
+ }
+ private static Object invoke(Object target,String name,Class<?>[] types,Object... parameters)throws Exception{
+  java.lang.reflect.Method m=target.getClass().getDeclaredMethod(name,types);
+  m.setAccessible(true);return m.invoke(target,parameters);
+ }
+ private void waitForLayout(String label){
+  long deadline=SystemClock.uptimeMillis()+5000;
+  boolean[] ready={false};
+  do{
+   ui(()->{
+    View v=item(label);
+    ready[0]=v!=null&&v.getHeight()>0&&v.getWidth()>0&&!v.isLayoutRequested()&&activity.hasWindowFocus();
+   });
+   if(ready[0])return;
+   SystemClock.sleep(40);
+  }while(SystemClock.uptimeMillis()<deadline);
+  throw new AssertionError();
+ }
+ private void bounds(String label){
+  TextView button=(TextView)item(label);
+  int minimum=Math.round(48*activity.getResources().getDisplayMetrics().density);
+  expect(button.isShown()&&button.getWidth()>=minimum&&button.getHeight()>=minimum);
+  expect(button.getWidth()<=activity.getWindow().getDecorView().getWidth());
+  android.text.Layout lines=button.getLayout();
+  expect(lines!=null&&lines.getLineEnd(lines.getLineCount()-1)==button.length());
+  int room=button.getHeight()-button.getCompoundPaddingTop()-button.getCompoundPaddingBottom();
+  expect(lines.getLineBottom(lines.getLineCount()-1)<=room);
+  for(int i=0;i<lines.getLineCount();i++){
+   expect(lines.getEllipsisCount(i)==0);
+   expect(lines.getLineLeft(i)>=-1&&lines.getLineRight(i)<=lines.getWidth()+1);
+  }
+  button.requestRectangleOnScreen(new android.graphics.Rect(0,0,button.getWidth(),button.getHeight()),true);
+  android.graphics.Rect visible=new android.graphics.Rect();
+  expect(button.getLocalVisibleRect(visible)&&visible.height()==button.getHeight()&&visible.width()==button.getWidth());
+ }
+ private void checkFocus(){
+  try{
+   View first=item("检查我的计划");
+   android.graphics.Rect visible=new android.graphics.Rect();
+   expect(first.getLocalVisibleRect(visible)&&visible.height()==first.getHeight());
+   bounds("检查我的计划");bounds("展开详情与更多服务");
+   View primary=item("检查我的计划");
+   expect(primary.requestFocusFromTouch());
+   field(activity,"awaitingPeer").setInt(activity,1);
+   invoke(activity,"updateCard",new Class<?>[0]);
+   expect(primary.hasFocus()&&primary==item("核对预约")&&primary.performClick());
+   expect(field(activity,"peers").get(activity)==null);
+   expect(!field(activity,"confirmChangedAction").getBoolean(activity));
+   field(activity,"awaitingPeer").setInt(activity,0);
+   invoke(activity,"updateCard",new Class<?>[0]);
+   View button=item("展开详情与更多服务");
+   expect(button.requestFocusFromTouch()&&button.performClick());
+   expect(item("我的计划").isShown());
+   invoke(activity,"updateCard",new Class<?>[0]);
+   expect(button.hasFocus()&&button==item("收起详情与更多服务"));
+   expect(item("我的计划").isShown());
+  }catch(Exception e){throw new AssertionError(e);}
+ }
+ private void activate(){
+  try{
+   Object before=field(activity,"today").get(activity);
+   Object prior=field(activity,"state").get(activity);
+   int priorTab=field(activity,"tab").getInt(activity);
+   JSONObject empty=new JSONObject().put("events",new JSONArray()).put("mine",new JSONArray()).put("updated",1000000);
+   JSONObject saved=new JSONObject().put("revision",0).put("eligible",true).put("saved",new JSONArray());
+   Class<?> snapshot=field(before,"snapshot").get(before).getClass();
+   java.lang.reflect.Constructor<?> create=snapshot.getDeclaredConstructors()[0];
+   java.lang.reflect.Constructor<?> model=before.getClass().getDeclaredConstructor(snapshot);
+   create.setAccessible(true);model.setAccessible(true);
+   field(activity,"state").set(activity,empty);
+   field(activity,"today").set(activity,model.newInstance(create.newInstance(null,saved,empty)));
+   View action=item("检查我的计划");
+   expect(action.requestFocusFromTouch());
+   invoke(activity,"updateCard",new Class<?>[0]);
+   expect(action.hasFocus()&&action==item("发现活动"));
+   expect(action.performClick()&&field(activity,"tab").getInt(activity)==0);
+   expect(action.performClick()&&field(activity,"tab").getInt(activity)==1);
+   field(activity,"tab").setInt(activity,priorTab);
+   field(activity,"state").set(activity,prior);
+   field(activity,"today").set(activity,before);
+   field(activity,"foreground").setBoolean(activity,false);
+   invoke(activity,"home",new Class<?>[]{boolean.class},false);
+   field(activity,"foreground").setBoolean(activity,true);
+  }catch(Exception e){throw new AssertionError(e);}
+ }
+ private void sharing(){
+  try{
+   bounds("我的计划");bounds("票夹与签到");bounds("学习求助与进展");
+   Intent text=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"两节课");
+   text.setClipData(android.content.ClipData.newPlainText("text","两节课"));
+   Class<?>[] args={Intent.class};
+   expect("两节课".equals(invoke(activity,"plainShare",args,text)));
+   expect(invoke(activity,"plainShare",args,new Intent(text).setType("image/png"))==null);
+   expect(invoke(activity,"plainShare",args,new Intent(text).putExtra(Intent.EXTRA_STREAM,"stream"))==null);
+   expect(invoke(activity,"plainShare",args,new Intent(text).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))==null);
+   Intent mixed=new Intent(text);mixed.setClipData(android.content.ClipData.newPlainText("fixture","另一段文字"));
+   expect(invoke(activity,"plainShare",args,mixed)==null);
+   field(activity,"tab").setInt(activity,1);
+   invoke(activity,"onNewIntent",args,text);
+   expect(field(activity,"incoming").get(activity)==null);
+   field(activity,"tab").setInt(activity,0);
+   invoke(activity,"onNewIntent",args,text);
+   AlertDialog prompt=(AlertDialog)field(activity,"incomingDialog").get(activity);
+   expect(prompt!=null&&prompt.isShowing()&&activity.getIntent().getExtras()==null);
+   expect(field(activity,"help").get(activity)==null);
+   expect(prompt.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
+  }catch(Exception e){throw new AssertionError(e);}
+ }
+ // The progress read is deliberately not run. This test uses an in-memory exercise only.
+ private void editor(){
+  try{
+   expect(field(activity,"incoming").get(activity)==null);
+   Class<?> host=activity.getClass(),type=host.getClassLoader().loadClass(host.getPackage().getName()+".HelpPage");
+   java.lang.reflect.Constructor<?> ctor=type.getDeclaredConstructors()[0];ctor.setAccessible(true);
+   java.util.concurrent.Executor noTransport=job->{};
+   Runnable noop=()->{};
+   java.util.function.IntConsumer event=id->{};
+   field(activity,"detail").setBoolean(activity,true);
+   page=ctor.newInstance(activity,field(activity,"api").get(activity),"fixture",noTransport,noop,noop,event,noop);
+   field(activity,"help").set(activity,page);
+   invoke(page,"reviewShared",new Class<?>[]{String.class},"第一步");
+   shared=(EditText)field(page,"text").get(page);
+   expect(!shared.isSaveEnabled()&&"第一步".contentEquals(shared.getText()));
+   invoke(page,"reviewShared",new Class<?>[]{String.class},"不能覆盖");
+   invoke(activity,"onNewIntent",new Class<?>[]{Intent.class},
+     new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"另一份草稿"));
+   expect(field(activity,"incoming").get(activity)==null&&"第一步".contentEquals(shared.getText()));
+   Object capture=field(page,"capture").get(page);
+   invoke(page,"pause",new Class<?>[0]);
+   invoke(capture,"onActivityPaused",new Class<?>[]{Activity.class},activity);
+   Object requests=field(capture,"requests").get(capture);
+   int code=(Integer)invoke(requests,"start",new Class<?>[0]);
+   field(capture,"waiting").setInt(capture,field(capture,"SPEAK").getInt(null));
+   Intent result=new Intent().putStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS,
+     new java.util.ArrayList<>(java.util.Collections.singletonList("第二步")));
+   expect((Boolean)invoke(capture,"result",new Class<?>[]{int.class,int.class,Intent.class},code,Activity.RESULT_OK,result));
+   expect("第一步".contentEquals(shared.getText()));
+   invoke(capture,"onActivityResumed",new Class<?>[]{Activity.class},activity);
+   invoke(page,"resume",new Class<?>[0]);
+   expect("第一步".contentEquals(shared.getText()));
+   invoke(capture,"verified",new Class<?>[0]);
+   invoke(capture,"verified",new Class<?>[0]);
+   expect("第一步第二步".contentEquals(shared.getText()));
+   shared.setText("更正后");shared.setSelection(shared.length());
+   invoke(capture,"onActivityPaused",new Class<?>[]{Activity.class},activity);
+   invoke(capture,"verified",new Class<?>[0]);
+   invoke(capture,"onActivityPaused",new Class<?>[]{Activity.class},activity);
+   invoke(capture,"onActivityResumed",new Class<?>[]{Activity.class},activity);
+   expect(!field(capture,"ready").getBoolean(capture)&&!field(capture,"verified").getBoolean(capture));
+   expect("更正后".contentEquals(shared.getText()));
+  }catch(Exception e){throw new AssertionError(e);}
+ }
+ private static boolean validLayout(boolean strict,boolean modern,boolean keyboard,int width,float scale){
+  return !strict||modern&&keyboard&&(width==320||width==390)&&scale==2.0f;
+ }
+ private void keyboard(Bundle out){
+  expect(validLayout(false,false,false,0,0));
+  expect(!validLayout(true,true,false,320,2f));
+  expect(!validLayout(true,false,true,320,2f));
+  expect(!validLayout(true,true,true,0,0));
+  ui(()->{
+   bounds("拍照");bounds("选图");bounds("语音");bounds("先在站内分析");
+   shared.requestRectangleOnScreen(new android.graphics.Rect(0,0,shared.getWidth(),shared.getHeight()),true);
+   expect(shared.isFocused());
+   activity.getSystemService(android.view.inputmethod.InputMethodManager.class)
+    .showSoftInput(shared,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+  });
+  boolean modern=Build.VERSION.SDK_INT>=30;
+  for(int i=0;modern&&i<45&&!imeVisible;i++){
+   SystemClock.sleep(100);
+   ui(()->{
+    if(Build.VERSION.SDK_INT>=30&&shared.getRootWindowInsets()!=null)
+     imeVisible=shared.getRootWindowInsets().isVisible(WindowInsets.Type.ime());
+   });
+  }
+  if(imeVisible)SystemClock.sleep(400);
+  ui(()->{
+   if(Build.VERSION.SDK_INT>=30)imeVisible=shared.getRootWindowInsets()!=null&&
+      shared.getRootWindowInsets().isVisible(WindowInsets.Type.ime());
+   expect(validLayout(requireIme,modern,imeVisible,expectedWidth,expectedScale));
+   expect(shared.isFocused());
+   int cursor=shared.getSelectionEnd();
+   android.text.Layout lines=shared.getLayout();
+   int line=lines.getLineForOffset(cursor);
+   int top=lines.getLineTop(line)+shared.getTotalPaddingTop();
+   int bottom=lines.getLineBottom(line)+shared.getTotalPaddingTop();
+   int x=(int)lines.getPrimaryHorizontal(cursor)+shared.getTotalPaddingLeft();
+   android.graphics.Rect caret=new android.graphics.Rect(x,top,x+1,bottom);
+   android.graphics.Rect visible=new android.graphics.Rect();
+   expect(shared.getLocalVisibleRect(visible)&&visible.contains(caret));
+   android.content.res.Configuration config=activity.getResources().getConfiguration();
+   expect(expectedWidth==0||config.screenWidthDp==expectedWidth);
+   expect(expectedScale==0||config.fontScale==expectedScale);
+   out.putString("layout","widthDp="+config.screenWidthDp+" fontScale="+config.fontScale+
+     " ime="+(modern?String.valueOf(imeVisible):"unverified"));
+   activity.getSystemService(android.view.inputmethod.InputMethodManager.class)
+    .hideSoftInputFromWindow(shared.getWindowToken(),0);
+   try{
+    invoke(activity,"login",new Class<?>[]{boolean.class},false);
+    expect(shared.length()==0&&field(activity,"help").get(activity)==null);
+   }catch(Exception e){throw new AssertionError(e);}
+  });
+ }
+ @Override public void onCreate(Bundle params){
+  super.onCreate(params);
+  if(params!=null){
+   requireIme="yes".equals(params.getString("requireIme"));
+   expectedWidth=Integer.parseInt(params.getString("width","0"));
+   expectedScale=Float.parseFloat(params.getString("scale","0"));
+  }
+  start();
+ }
  @Override public void onStart(){
+  long started=SystemClock.elapsedRealtime();
   Bundle out=new Bundle();int result=Activity.RESULT_CANCELED;String stage="startup";
   try{
    Intent launch=new Intent().setClassName("app.campusmind.mobile","app.campusmind.mobile.Main")
@@ -92,6 +321,26 @@ public final class Check extends Instrumentation {
    });
    stage="today card";
    ui(this::card);
+   stage="cancel stale home read";
+   ui(()->{
+    try{
+     int serial=field(activity,"readSerial").getInt(activity);
+     field(activity,"reading").setBoolean(activity,true);
+     invoke(activity,"stopReading",new Class<?>[0]);
+     expect(!field(activity,"reading").getBoolean(activity)&&field(activity,"readSerial").getInt(activity)!=serial);
+     card();
+    }catch(Exception e){throw new AssertionError(e);}
+   });
+   stage="changed action and second tap";
+   waitForLayout("检查我的计划");ui(this::activate);
+   stage="home layout and focus";
+   waitForLayout("展开详情与更多服务");ui(this::checkFocus);
+   stage="text sharing";
+   waitForLayout("学习求助与进展");ui(this::sharing);
+   stage="draft and speech return";
+   waitForLayout("学习求助与进展");ui(this::editor);
+   stage="keyboard";
+   waitForLayout("先在站内分析");keyboard(out);
    stage="lesson fixtures";
    JSONObject data;
    try(java.io.InputStream in=getContext().getAssets().open("lesson255.json")){
@@ -108,6 +357,6 @@ public final class Check extends Instrumentation {
    out.putString("status","PASS login, registration, return, empty form, secure window, synthetic next card, 30 learning paths, account switch and return");
    result=Activity.RESULT_OK;
   }catch(Throwable t){out.putString("status","FAILED "+stage+" "+t.getClass().getSimpleName());}
-  finally{if(activity!=null)runOnMainSync(activity::finish);finish(result,out);}
+  finally{out.putLong("fixtureDurationMs",SystemClock.elapsedRealtime()-started);if(activity!=null)runOnMainSync(activity::finish);finish(result,out);}
  }
 }

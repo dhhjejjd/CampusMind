@@ -25,7 +25,7 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
  private final HelpCrop.Requests requests=new HelpCrop.Requests();
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private int waiting;
- private boolean active=true,closed;
+ private boolean active=true,closed,verified,ready;
  private Runnable resumeAction;
  private HelpCropCamera camera;
  private AlertDialog prompt;
@@ -63,11 +63,12 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
  }
  private void button(LinearLayout row,String label,Runnable click){
   Button b=new Button(host);b.setAllCaps(false);b.setText(label);b.setTextSize(15);
-  b.setTextColor(0xff513ca1);b.setPadding(0,0,0,0);b.setMinHeight(dp(48));
+  b.setSingleLine(false);b.setTextColor(0xff513ca1);b.setPadding(0,0,0,0);b.setMinHeight(dp(48));
   b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeaf9));
   b.setOnClickListener(v->{
    if(!valid()||!active||waiting!=0||camera!=null||prompt!=null||!text.isEnabled())return;
    if(loading!=null){say("正在读取图片，请稍等。");return;}
+   if(resumeAction!=null){say("请先核对最新进展，再继续处理上一次采集。");return;}
    click.run();
   });
   row.addView(b,new LinearLayout.LayoutParams(0,-2,1));
@@ -80,7 +81,14 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
  }
  private void whenActive(Runnable action){
   if(!valid())return;
-  if(active)action.run();else resumeAction=action;
+  if(active&&verified)action.run();else resumeAction=action;
+ }
+ void verified(){
+  if(!valid())return;
+  if(!active){ready=true;return;}
+  verified=true;ready=false;
+  Runnable pending=resumeAction;resumeAction=null;
+  if(pending!=null)pending.run();
  }
 
  private void stopOcr(){
@@ -343,15 +351,15 @@ final class HelpCapture implements Application.ActivityLifecycleCallbacks {
  }
  @Override public void onActivityPaused(Activity a){
   if(a!=host||closed)return;
-  active=false;stopCamera();stopOcr();
+  active=false;ready=verified=false;stopCamera();stopOcr();
   if(prompt!=null)prompt.dismiss();
   if(loading!=null)clearImage();
  }
  @Override public void onActivityResumed(Activity a){
   if(a!=host||!valid())return;
   active=true;
-  Runnable action=resumeAction;resumeAction=null;
-  if(action!=null)action.run();
+  // Callback ordering can vary across Android versions. A paused page cancels stale reads.
+  if(ready)verified();
  }
  @Override public void onActivityStopped(Activity a){
   if(a!=host||closed)return;

@@ -22,6 +22,7 @@ public class Main extends Activity {
  private RoundPage rounds;
  private PeerPage peers;
  private int awaitingPeer;
+ private long lastPeerTime;
  private Button peerReminder;
  private HelpPage help;
  private boolean inLibrary;
@@ -38,15 +39,16 @@ public class Main extends Activity {
   return api!=null&&ChatTurn.supported(me)&&"student".equals(me.opt("role"));
  }
  private void stopReading(){
-  readSerial++;reading=false;
+  readSerial++;
+  reading=false;
   ticker.removeCallbacks(reread);
-  syncStatus=null;
+  syncStatus=null;resetCard();
  }
  private void readToday(){
   ticker.removeCallbacks(reread);
   if(!foreground||!isStudent()||tab!=0||detail||syncStatus==null)return;
-  if(working){ticker.postDelayed(reread,1000L);return;}
   if(reading)return;
+  if(working){ticker.postDelayed(reread,1000L);return;}
   reading=true;
   final int revision=++readSerial;
   final LinearLayout target=col;
@@ -54,26 +56,20 @@ public class Main extends Activity {
   final PlanApi plans=new PlanApi(current,me.optString("user"));
   final PeerApi appointments=new PeerApi(current,me.optString("user"));
   syncStatus.setText("正在核对网页计划与票夹…");
+  final long started=SystemClock.elapsedRealtime();
   io.execute(()->{
    if(revision!=readSerial)return;
    Today result=null;
    boolean sessionChanged=false;
-   int holds=0;
-   if(revision==readSerial)try{
-    PeerApi.Snapshot peer=appointments.appointments();
-    for(PeerApi.Booking b:peer.bookings.values())
-     if(!b.mentor&&"held".equals(b.state)&&b.expires>peer.now)holds++;
-   }catch(SecurityException denied){sessionChanged=true;}
-    catch(Exception unavailable){holds=-1;}
-   final int reminders=holds;
-   if(!sessionChanged)runOnUiThread(()->{
-    if(isDestroyed()||isFinishing()||current!=api||target!=col||revision!=readSerial||!foreground)return;
-    awaitingPeer=reminders;
-    showReminder();
-   });
+   PeerApi.Snapshot snapshot=null;
+   if(revision==readSerial)try{snapshot=appointments.appointments();}
+   catch(SecurityException denied){sessionChanged=true;}
+   catch(Exception unavailable){/* An incomplete round cannot replace an earlier one. */}
+   final PeerApi.Snapshot peer=snapshot;
    if(!sessionChanged&&revision==readSerial)try {result=new Today(plans.read());}
    catch(SecurityException denied){sessionChanged=true;}
-   catch(Exception offline){/* Keep appointment status independent of itinerary availability. */}
+   catch(Exception offline){/* Leave the last complete view intact. */}
+   final long received=SystemClock.elapsedRealtime();
    final Today update=result;
    final boolean denied=sessionChanged;
    runOnUiThread(()->{
@@ -81,57 +77,114 @@ public class Main extends Activity {
     reading=false;
     if(denied){login(false);note("身份已改变，请重新登录核对。");return;}
     if(working){ticker.postDelayed(reread,1000L);return;}
-    if(update==null||!update.supersedes(today)){
+    // Publish this round exactly once, after both reads and the current page guard.
+    long dispatched=SystemClock.elapsedRealtime();
+    HomeCard.Round round=HomeCard.combine(peer,update,today,state,lastPeerTime,
+      dispatched-started,dispatched-received);
+    if(round==null){
      syncError=today==null?"本轮未能读取行程，请检查网络后重试。":"本轮同步未完成 · 显示上次记录，请检查网络后重试。";
-     syncStatus.setText(syncError);syncStatus.setTextColor(0xff924012);
+     updateCard();syncStatus.setText(syncError);syncStatus.setTextColor(0xff924012);
      ticker.postDelayed(reread,60000L);
      return;
     }
     boolean changed=today!=null&&today.snapshot.revision!=update.snapshot.revision;
-    awaitingPeer=reminders;today=update;state=update.snapshot.state;syncError="";
+    awaitingPeer=round.held;lastPeerTime=peer.now;
+    today=update;state=update.snapshot.state;syncError="";
     notice.plan(update);
-    int y=((ScrollView)root.getChildAt(0)).getScrollY();
-    home(false);
-    if(changed)syncStatus.setText("计划已同步至第 "+today.snapshot.revision+" 版");
-    ScrollView scroll=(ScrollView)root.getChildAt(0);
-    scroll.post(()->scroll.scrollTo(0,y));
+    updateCard();
+    syncStatus.setTextColor(GRAY);
+    syncStatus.setText((changed?"计划已更新。":"")+"停留首页每 60 秒更新，后台不保证提醒。");
+    ticker.postDelayed(reread,round.refreshAfterMs);
    });
   });
  }
+ // Keep the controls mounted across foreground reads. Replacing the page would lose focus.
+ private TextView change,impact,detailsText;
+ private LinearLayout details;
+ private Button primary,expand;
+ private HomeCard card;
+ private boolean confirmChangedAction;
+ private long targetId,targetVersion;
+ private void resetCard(){
+  confirmChangedAction=false;targetId=targetVersion=0;
+  change=impact=detailsText=null;primary=expand=peerReminder=null;details=null;card=null;
+ }
+ private void updateCard(){
+  if(primary==null)return;
+  String uid=me==null?"":me.optString("user");
+  JSONObject data=state==null?new JSONObject():state;
+  Today valid=today!=null&&(state==null||state==today.snapshot.state)?today:null;
+  HomeCard fresh=HomeCard.choose(uid,data,valid,awaitingPeer,!syncError.isEmpty(),this::stamp);
+  JSONObject next=fresh.action==HomeCard.Action.NEXT?valid.next:null;
+  long id=next!=null?next.optLong("id"):0,version=next!=null?next.optLong("revision"):0;
+  if(card!=null&&(!card.sameAction(fresh)||targetId!=id||targetVersion!=version)){
+   confirmChangedAction|=primary.isFocused()||primary.isAccessibilityFocused()||primary.isPressed();
+  }
+  card=fresh;targetId=id;targetVersion=version;
+  change.setText(HomeCard.brief(card.change,16));
+  impact.setText(HomeCard.brief(card.impact,36));
+  primary.setText(card.label);
+  StringBuilder info=new StringBuilder();
+  if(!syncError.isEmpty())info.append("以下是上次记录，请联网后核对。\n");
+  if(card.task!=null||card.action==HomeCard.Action.REVIEW)info.append(card.impact).append('\n');
+  if(valid!=null&&valid.next!=null){
+   JSONObject e=valid.next;
+   info.append("下一场 · ").append(e.optString("title")).append('\n').append(valid.status)
+    .append(" · ").append(stamp(e.optLong("starts"))).append(" · ").append(e.optString("place")).append('\n');
+  }
+  int waiting=ResumeTasks.pending(uid,data).size();
+  if(waiting>0)info.append("日程中有 ").append(waiting).append(" 项待核对。\n");
+  if(valid!=null)info.append("上次同步 · ").append(stamp(valid.snapshot.now)).append(" 北京时间\n");
+  info.append("回到首页或返回前台时核对，停留首页每 60 秒更新。后台不保证提醒。");
+  detailsText.setText(info);
+  showReminder();
+ }
+ private void primaryAction(){
+  if(!isStudent()||!foreground||tab!=0||detail||card==null)return;
+  if(reading){note("正在核对行程，请稍候。");return;}
+  if(confirmChangedAction){
+   confirmChangedAction=false;
+   String message="安排刚刚更新，请核对后再点「"+card.label+"」。";
+   note(message);primary.announceForAccessibility(message);return;
+  }
+  switch(card.action){
+   case TASK:resumeTask(card.task);break;
+   case PEER:openPeers();break;
+   case REVIEW:openPlan();break;
+   case NEXT:
+    if(today==null||today.snapshot.state!=state||today.next==null||!syncError.isEmpty()){
+     note("请稍候，正在核对行程。");readToday();return;
+    }
+    show(today.next);break;
+   case REFRESH:readToday();break;
+   case DISCOVER:tab=1;home();break;
+  }
+ }
  private void nextCard(){
-  TextView heading=text("下一场",14,BRAND);
-  heading.setTypeface(Typeface.DEFAULT_BOLD);
-  if(today!=null&&today.next!=null){
-   JSONObject e=today.next;
-   TextView title=text(e.optString("title"),24,INK);
-   title.setMaxLines(3);
-   text(stamp(e.optLong("starts"))+"   /   "+e.optString("place"),16,INK);
-   text((e.optLong("starts")<=today.snapshot.now?"进行中 · ":"")+today.status,16,BRAND);
-   button("核对场次与地点",()->{
-    if(reading||!syncError.isEmpty()){note("请先等候同步完成");readToday();return;}
-    show(e);
-   });
-  }else text(today==null?"同步后可查看最近的行程":"暂无待出发的计划或正式席位",18,INK);
-  if(today!=null){
-   String issue=today.warning();
-   if(!issue.isEmpty())text(issue,16,0xff924012);
-   text("上次同步 · "+stamp(today.snapshot.now)+" 北京时间  /  第 "+today.snapshot.revision+" 版",13,GRAY);
-  }
-  syncStatus=text(syncError.isEmpty()?"网页变更会在这里同步":syncError,14,syncError.isEmpty()?GRAY:0xff924012);
+  change=text("",21,INK);
+  impact=text("",16,GRAY);
+  primary=button("",this::primaryAction);
+  syncStatus=text(syncError.isEmpty()?"停留首页每 60 秒更新，后台不保证提醒。":syncError,14,syncError.isEmpty()?GRAY:0xff924012);
   syncStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-  LinearLayout full=col,actions=new LinearLayout(this);
-  full.addView(actions,new LinearLayout.LayoutParams(-1,-2));
-  col=actions;
-  Button schedule=button("我的计划",this::openPlan);
-  Button wallet=button("票夹与签到",()->{tab=3;home();refresh();});
-  col=full;
-  for(Button b:new Button[]{schedule,wallet}){
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
-   lp.setMargins(b==wallet?dp(4):0,dp(6),b==schedule?dp(4):0,dp(4));b.setLayoutParams(lp);
-  }
-  Button retry=button("重新同步",this::readToday);
-  retry.setTextColor(BRAND);
-  retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeaf9));
+  expand=button("展开详情与更多服务",()->{
+   boolean open=details.getVisibility()!=View.VISIBLE;
+   details.setVisibility(open?View.VISIBLE:View.GONE);
+   expand.setText(open?"收起详情与更多服务":"展开详情与更多服务");
+   expand.announceForAccessibility(open?"已展开，可向下查看":"已收起");
+  });
+  PeerPage.secondary(expand);
+  LinearLayout outer=col;
+  details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setVisibility(View.GONE);
+  col.addView(details,new LinearLayout.LayoutParams(-1,-2));col=details;
+  detailsText=text("",15,GRAY);
+  peerReminder=PeerPage.secondary(button("核对预约",this::openPeers));
+  PeerPage.secondary(button("学习求助与进展",this::openHelp));
+  PeerPage.secondary(button("我的计划",this::openPlan));
+  PeerPage.secondary(button("票夹与签到",()->{tab=3;home();refresh();}));
+  PeerPage.secondary(button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);}));
+  PeerPage.secondary(button("重新同步",this::readToday));
+  col=outer;
+  updateCard();
  }
  private void openPlan(){
   if(!isStudent())return;
@@ -183,7 +236,7 @@ public class Main extends Activity {
  }
  private void showReminder(){
   if(peerReminder==null)return;
-  peerReminder.setVisibility(awaitingPeer==0?View.GONE:View.VISIBLE);
+  peerReminder.setVisibility(awaitingPeer==0||card!=null&&card.action==HomeCard.Action.PEER?View.GONE:View.VISIBLE);
   peerReminder.setText(awaitingPeer>0?"上次同步 · "+awaitingPeer+" 条预约待核对":"预约暂未同步，点此核对");
  }
  private void openPeers(){
@@ -221,7 +274,9 @@ public class Main extends Activity {
   link.setTextColor(BRAND);link.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeaf9));
  }
  @Override protected void onPause(){
-  stopPair();foreground=false;reading=false;readSerial++;ticker.removeCallbacks(reread);
+  dropShare();stopPair();foreground=false;
+  reading=false;
+  readSerial++;ticker.removeCallbacks(reread);
   closeTicket();closeChatApproval();
   if(passPage!=null)passPage.pause();
   if(rounds!=null)rounds.pause();
@@ -231,7 +286,7 @@ public class Main extends Activity {
   notice.pause();super.onPause();
  }
  @Override protected void onResume(){
-  super.onResume();foreground=true;notice.resume();
+  super.onResume();foreground=true;notice.resume();promptShare();
   if(passPage!=null){passPage.resume();return;}
   if(rounds!=null){rounds.resume();return;}
   if(help!=null){help.resume();return;}
@@ -242,8 +297,88 @@ public class Main extends Activity {
    else if(!working&&!detail&&tab==3)refresh();
   }
  }
+ private ShareDraft incoming;
+ private AlertDialog incomingDialog;
+ private final Runnable expireShare=()->{
+  if(incoming!=null){dropShare();note("这次分享已过期，请重新分享。");}
+ };
+ private void dropShare(){
+  ticker.removeCallbacks(expireShare);
+  if(incoming!=null)incoming.clear();
+  incoming=null;
+  if(incomingDialog!=null){incomingDialog.dismiss();incomingDialog=null;}
+ }
+ static String plainShare(Intent intent){
+  try{
+   if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction())||!"text/plain".equals(intent.getType())||
+      intent.getData()!=null||intent.hasExtra(Intent.EXTRA_STREAM)||intent.hasExtra(Intent.EXTRA_HTML_TEXT)||
+      (intent.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return null;
+   Object value=intent.getExtras()==null?null:intent.getExtras().get(Intent.EXTRA_TEXT);
+   if(!(value instanceof String)||!ShareDraft.valid((String)value))return null;
+   android.content.ClipData clip=intent.getClipData();
+   if(clip!=null){
+    if(clip.getItemCount()!=1)return null;
+    android.content.ClipData.Item item=clip.getItemAt(0);
+    if(item.getUri()!=null||item.getIntent()!=null||item.getHtmlText()!=null||!value.equals(item.getText()))return null;
+   }
+   return (String)value;
+  }catch(RuntimeException bad){return null;}
+ }
+ private boolean acceptShare(Intent intent){
+  if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction()))return false;
+  setIntent(new Intent(this,Main.class).setAction(Intent.ACTION_MAIN));
+  if(!isStudent()){note("请先用学生账号登录，再从原应用重新分享。");return true;}
+  if(incoming!=null||working||tab!=0||detail||help!=null||passPage!=null||inLibrary){
+   note("先完成当前操作并返回首页，再重新分享。原有内容未改动。");return true;
+  }
+  String body=plainShare(intent);
+  if(body==null){note("请缩短至 500 个字符内，部分表情占多个字符。仅支持纯文字。");return true;}
+  incoming=new ShareDraft(api,me.optString("user"),SystemClock.elapsedRealtime(),body);
+  ticker.postDelayed(expireShare,ShareDraft.TTL_MS);
+  if(foreground)promptShare();
+  return true;
+ }
+ private void promptShare(){
+  if(incoming==null||incomingDialog!=null||!foreground)return;
+  if(!isStudent()||working||tab!=0||detail||!incoming.current(api,me.optString("user"),SystemClock.elapsedRealtime())){
+   dropShare();note("分享已失效，请重新分享。");return;
+  }
+  ShareDraft request=incoming;
+  incomingDialog=new AlertDialog.Builder(this).setTitle("核对分享的文字？")
+   .setMessage("文字来自其他应用，来源未经核实。核对当前学生身份后，只填入学习求助草稿。请先删去个人信息，不会自动分析或发送。")
+   .setNegativeButton("放弃",(d,w)->dropShare())
+   .setPositiveButton("核对文字",(d,w)->verifyShare(request))
+   .setOnCancelListener(d->dropShare()).create();
+  incomingDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  incomingDialog.show();
+ }
+ private void verifyShare(ShareDraft request){
+  if(request!=incoming)return;
+  if(!foreground||!isStudent()||working||tab!=0||detail){dropShare();return;}
+  Api origin=api;
+  String uid=me.optString("user");
+  if(!request.current(origin,uid,SystemClock.elapsedRealtime())){expireShare.run();return;}
+  job(()->{
+   try{request.verify(()->origin.get("/api/auth/me"));}
+   catch(SecurityException denied){return ()->{
+    if(request==incoming&&origin==api){login(false);note("身份已改变，请重新登录后分享。");}
+   };}
+   catch(Exception noConnection){return ()->{
+    if(request==incoming){dropShare();note("无法核实当前账号，请联网后重新分享。");}
+   };}
+   return ()->{
+    if(request!=incoming)return;
+    String value=isStudent()?request.take(api,me.optString("user"),SystemClock.elapsedRealtime()):null;
+    dropShare();
+    if(value==null||!foreground||tab!=0||detail||help!=null){note("未导入这次分享，请重试。");return;}
+    openHelp();
+    if(help!=null)help.reviewShared(value);
+   };
+  });
+ }
  @Override protected void onNewIntent(Intent i){
   super.onNewIntent(i);
+  if(acceptShare(i))return;
   if(!working&&passPage==null&&!inLibrary&&isStudent()&&notice.acceptPlan(i)){tab=0;home();return;}
   if(api!=null&&!working&&passPage==null&&!inLibrary&&notice.accept(i)){
    if(plan!=null)plan.close();plan=null;tab=3;
@@ -285,11 +420,11 @@ public class Main extends Activity {
   super.onCreate(b);notice=new TaskNotice(this,io);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   getWindow().setStatusBarColor(INK);
-  login(false);
+  login(false);acceptShare(getIntent());
  }
- public void onDestroy(){closeChatApproval();stopPair();stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){dropShare();closeChatApproval();stopPair();stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
-  closeChatApproval();
+  dropShare();closeChatApproval();
   if(chatScroll!=null){chatOffset=chatScroll.getScrollY();chatScroll=null;}
   chatInput=null;chatList=null;
   leaveHelp();
@@ -302,11 +437,12 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   col=new LinearLayout(this);col.setOrientation(1);col.setPadding(dp(20),dp(24),dp(20),dp(20));scroll.addView(col);
   setContentView(root);
-  TextView brand=text("CampusMind",15,BRAND);
+  boolean compact=tab==0&&isStudent()&&!detail;
+  TextView brand=text(compact?"知行 · 今天":"CampusMind",15,BRAND);
   brand.setTypeface(Typeface.DEFAULT_BOLD);
   Drawable logo=getApplicationInfo().loadIcon(getPackageManager());logo.setBounds(0,0,dp(27),dp(27));
   brand.setCompoundDrawables(logo,null,null,null);brand.setCompoundDrawablePadding(dp(10));
-  text(title,28,INK);
+  if(!compact)text(title,28,INK);
  }
  TextView text(String msg,int size,int color){
   TextView t=new TextView(this);t.setText(msg);t.setTextSize(size);t.setTextColor(color);
@@ -316,7 +452,7 @@ public class Main extends Activity {
  }
  Button button(String msg,Runnable f){
   Button b=new Button(this);b.setAllCaps(false);b.setText(msg);b.setTextColor(Color.WHITE);b.setTextSize(16);
-  b.setMinHeight(dp(52));b.setPadding(dp(14),dp(10),dp(14),dp(10));
+  b.setSingleLine(false);b.setMinHeight(dp(52));b.setPadding(dp(14),dp(10),dp(14),dp(10));
   GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(14));bg.setColor(BRAND);
   b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x44ffffff),bg,null));
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);lp.bottomMargin=dp(4);b.setLayoutParams(lp);
@@ -395,7 +531,7 @@ public class Main extends Activity {
  }
  private void login(boolean registration){
   pairing=false;pairPermission=null;stopPair();
-  awaitingPeer=0;today=null;syncError="";
+  awaitingPeer=0;lastPeerTime=0;today=null;syncError="";
   leavePass();if(plan!=null)plan.close();plan=null;notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
   chatScroll=null;chatOffset=0;draftVersion=0;unreadReply=false;
   page(registration?"创建校园账号":"你好，欢迎回来");
@@ -455,7 +591,7 @@ public class Main extends Activity {
   for(int n=0;n<5;n++){
    if((n==2&&!assistant)||(n==3&&!student&&!gate))continue;
    int index=n;Button b=new Button(this);b.setText(labels[n]);b.setTextSize(14);b.setTextColor(n==tab?Color.WHITE:INK);
-   b.setPadding(0,0,0,0);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(n==tab?BRAND:Color.WHITE));
+   b.setSingleLine(false);b.setPadding(0,0,0,0);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(n==tab?BRAND:Color.WHITE));
    b.setOnClickListener(v->{if(!working){tab=index;home();if(index==3)refresh();}});
    b.setSelected(n==tab);b.setContentDescription(labels[n]+(n==tab?"，当前页面":""));
    b.setTypeface(n==tab?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);b.setMinHeight(dp(58));
@@ -478,21 +614,15 @@ public class Main extends Activity {
   }
   if(tab==2){chat();return;}
   if(isStudent()&&tab==0){
-   renderPending(false);
-   peerReminder=button("核对预约",this::openPeers);
-   showReminder();
-   button("学习求助与进展",this::openHelp);
    nextCard();
-   Button library=button("我的隐私库",()->{detail=true;inLibrary=true;Library.open(this,api,this::home);});
-   library.setTextColor(BRAND);library.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
    if(foreground)ticker.postDelayed(reread,update?0L:60000L);
-   text("近期活动",20,INK);
+   return;
   }else{
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
   button("刷新",this::refresh);
   if(tab==0||tab==3)planLink();
   if(tab==3&&isStudent()){
-   renderPending(true);
+   renderPending();
    button("学习求助与进展",this::openHelp);
   }
   if(tab==3&&isStudent())button("15 分钟互助",this::openPeers);
@@ -604,7 +734,7 @@ public class Main extends Activity {
   ticketConfirm.setOnDismissListener(d->{if(d==ticketConfirm)ticketConfirm=null;});
   ticketConfirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);ticketConfirm.show();
  }
- private void renderPending(boolean all){
+ private void renderPending(){
   String uid=me.optString("user");
   List<ResumeTasks.Task> tasks=ResumeTasks.pending(uid,state);
   if(tasks.isEmpty())return;
@@ -613,10 +743,6 @@ public class Main extends Activity {
    text(row.title+" · "+row.place,16,INK);
    String hint=row.notice>0?"活动开始 "+stamp(row.starts):"席位保留至 "+stamp(row.due());
    button(row.label()+" · "+hint,()->resumeTask(row));
-   if(!all){
-    if(tasks.size()>1)button("查看全部待办",()->{tab=3;home();refresh();});
-    break;
-   }
   }
  }
  private void resumeTask(ResumeTasks.Task row){

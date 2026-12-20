@@ -20,7 +20,7 @@ final class HelpPage {
  private final Executor io;
  private final Runnable denied,peers;
  private final IntConsumer event;
- private final TextView status;
+ private final TextView status,instructions;
  private final EditText text;
  private final LessonPanel lesson;
  private final LinearLayout records;
@@ -33,8 +33,8 @@ final class HelpPage {
  HelpPage(Main h,Api client,String uid,Executor io,Runnable back,Runnable peers,IntConsumer event,Runnable denied){
   this.host=h;this.api=new HelpApi(client,uid);this.io=io;this.peers=peers;this.denied=denied;this.event=event;
   h.page("学习求助");
-  h.text("写下卡住的一步，也可以直接选问题。离开本页会清除草稿。",15,GRAY);
-  text=new EditText(h);text.setMinLines(2);text.setMaxLines(5);text.setHint("例如，两节课首尾相接，为什么不算冲突？");
+  instructions=h.text("写下卡住的一步，也可以直接选问题。离开本页会清除草稿。",15,GRAY);
+  text=new EditText(h);text.setMinHeight(h.dp(54));text.setMinLines(2);text.setMaxLines(5);text.setHint("例如，两节课首尾相接，为什么不算冲突？");
   text.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
   text.setSaveEnabled(false);h.col.addView(text);
   status=h.text("",15,BRAND);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -58,6 +58,17 @@ final class HelpPage {
   PeerPage.secondary(h.button("预约回执与学习室",()->{if(!busy)peers.run();}));
   PeerPage.secondary(h.button("返回",back));
   resume();
+ }
+ void reviewShared(String value){
+  if(!visible||closed||!ShareDraft.valid(value)||text.length()!=0)return;
+  text.setText(value);text.setSelection(text.length());
+  instructions.setText("来自系统分享。请先核对并删去个人信息，离开本页会清空草稿。");
+  text.post(()->{
+   if(!closed&&visible&&text.isAttachedToWindow()){
+    text.requestFocus();
+    text.requestRectangleOnScreen(new android.graphics.Rect(0,0,text.getWidth(),text.getHeight()));
+   }
+  });
  }
  private static String label(String key){
   for(int i=0;i<KEYS.length;i++)if(KEYS[i].equals(key))return LABELS[i];
@@ -99,7 +110,7 @@ final class HelpPage {
   }
   private Button action(String msg,Runnable act){
    Button b=new Button(h);b.setAllCaps(false);b.setText(msg);b.setTextSize(16);b.setMinHeight(h.dp(48));
-   b.setPadding(h.dp(10),h.dp(10),h.dp(10),h.dp(10));
+   b.setSingleLine(false);b.setPadding(h.dp(10),h.dp(10),h.dp(10),h.dp(10));
    b.setBackgroundTintList(ColorStateList.valueOf(0xffeeeaf9));b.setTextColor(BRAND);
    long version=state.revision();
    b.setOnClickListener(v->{if(ready.getAsBoolean()&&state.revision()==version)act.run();});
@@ -280,6 +291,7 @@ final class HelpPage {
   if(busy||closed||!visible)return;
   records.removeAllViews();
   run("正在核对进展…",api::read,reply->{
+   capture.verified();
    JSONArray rows=reply.optJSONArray("items");
    status.setText("已核对 · "+PeerPage.at(reply.optLong("now"))+" 北京时间");
    if(rows.length()==0)line("暂无有效求助。",false);
@@ -324,6 +336,7 @@ final class HelpPage {
  }
  private void button(String label,Runnable action){
   Button b=new Button(host);b.setAllCaps(false);b.setText(label);b.setTextColor(BRAND);
+  b.setMinHeight(host.dp(48));b.setSingleLine(false);
   b.setBackgroundTintList(ColorStateList.valueOf(0xffeeeaf9));b.setOnClickListener(v->{if(!busy&&visible&&!closed)action.run();});records.addView(b);
  }
  void pause(){visible=false;++epoch;busy=false;text.setEnabled(true);if(dialog!=null){dialog.dismiss();dialog=null;}}

@@ -2,9 +2,9 @@ name: android-verification
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'lab/mobile24*.py', 'lab/test_android252.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'lab/mobile24*.py', 'lab/mobile257.py', 'lab/test_android252.py', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', 'lab/mobile24*.py', 'lab/test_android252.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'lab/mobile24*.py', 'lab/mobile257.py', 'lab/test_android252.py', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,6 +47,7 @@ jobs:
           python3 -B android/tools/bootstrap.py
           python3 -B lab/mobile243.py
           python3 -B lab/mobile245.py
+          python3 -B lab/mobile257.py
           python3 -B android/build.py
           python3 -B android/tools/device_build.py
           java -cp "$CAMPUS_ANDROID_TOOLS/apksig.jar" android/tools/VerifyPair.java android/CampusMind.apk android/CampusMind-check.apk
@@ -54,8 +55,11 @@ jobs:
           sha256sum android/CampusMind.apk > "$RUNNER_TEMP/apk.sha256"
           cat "$RUNNER_TEMP/apk.sha256"
       - name: Cold launch and navigation on Android API 34
+        id: navigation
         run: |
           set -eo pipefail
+          progress="$RUNNER_TEMP/navigation-stage.log"
+          echo 'API 34: start clean AVD, install signed pair. Missing duration means no verified finish.' > "$progress"
           sudo setfacl -m "u:$USER:rw" /dev/kvm
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
           sudo apt-get install -y --no-install-recommends libpulse0 libxkbcommon0 libnss3 libgl1 libasound2t64 libx11-6
@@ -83,12 +87,47 @@ jobs:
           adb install android/CampusMind.apk
           adb install android/CampusMind-check.apk
           adb shell am force-stop app.campusmind.mobile
-          timeout 90 adb shell am instrument -w app.campusmind.mobile.check/.Check | tee "$RUNNER_TEMP/navigation.log"
-          python3 -B android/tools/check_run.py "$RUNNER_TEMP/navigation.log"
+          echo 'Run base login, card, editor, keyboard, learning and account return.' >> "$progress"
+          timeout 90 adb shell am instrument -w app.campusmind.mobile.check/.Check > "$RUNNER_TEMP/base.raw" 2> "$RUNNER_TEMP/base.err"
+          python3 -B android/tools/check_run.py "$RUNNER_TEMP/base.raw" base
+          cp "$RUNNER_TEMP/base.raw" "$RUNNER_TEMP/navigation.log"
+          # Dedicated disposable API 34 AVD. Set device-independent widths and verify the observed values.
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb shell settings put system font_scale 2.0
+          adb shell wm density 320
+          for width in 320 390; do
+            adb shell am force-stop app.campusmind.mobile
+            adb shell wm size "$((width * 2))x$((width * 4))"
+            adb shell wm dismiss-keyguard
+            # Wait for configuration propagation. The instrument also reads the activity's actual configuration.
+            echo "Wait for ${width}dp, density 320, font 2.0." >> "$progress"
+            ready=no
+            for attempt in {1..30}; do
+              config=$(timeout 5 adb shell am get-config | tr -d '\r')
+              if grep -Eq "(^|[ -])w${width}dp(-|$)" <<< "$config"; then
+                ready=yes
+                break
+              fi
+              sleep 1
+            done
+            if [[ "$ready" != yes ]]; then
+              echo "API 34 never reported width ${width}dp" >&2
+              exit 1
+            fi
+            echo "Exercise ${width}dp with visible IME, focused caret and 48dp actions." >> "$progress"
+            log="$RUNNER_TEMP/test-$width.raw"
+            timeout 90 adb shell am instrument -w -e width "$width" -e scale 2.0 -e requireIme yes app.campusmind.mobile.check/.Check > "$log" 2> "$RUNNER_TEMP/test-$width.err"
+            python3 -B android/tools/check_run.py "$log" "$width"
+            cp "$log" "$RUNNER_TEMP/navigation-$width.log"
+            echo "Verified ${width}dp." >> "$progress"
+          done
+      # Always preserve the last stage. Only validated, complete logs may accompany it.
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.navigation.outcome == 'success' || steps.navigation.outcome == 'failure') }}
         with:
           name: android-verification
           path: |
             ${{ runner.temp }}/apk.sha256
-            ${{ runner.temp }}/navigation.log
+            ${{ runner.temp }}/navigation-stage.log
+            ${{ runner.temp }}/navigation*.log
           if-no-files-found: error
