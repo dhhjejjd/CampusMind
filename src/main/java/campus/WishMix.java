@@ -137,11 +137,19 @@ final class WishMix {
             out.put("mixVersion",rev+1);out.put("mixOnline",yes);
         }else{
             String prior=r.getParameter("snapshot");
-            if(prior==null)StudyHelp.fields(r,"id","action","place");
-            else StudyHelp.fields(r,"id","action","place","snapshot");
-            var result=compare(c,w,field(r,"place",120),topic,at);
-            if(prior!=null && (prior.isBlank()||!prior.equals(result.get("snapshot"))))
-                throw new WishPlanning.Changed("场地、时段或意愿已变化，请重新预演");
+            boolean confirmed=r.getParameter("sameGoal")!=null;
+            List<String> names=new ArrayList<>(List.of("id","action","place"));
+            if(prior!=null)names.add("snapshot");
+            if(confirmed)names.addAll(List.of("sameGoal","topic","slotA","starts"));
+            StudyHelp.fields(r,names.toArray(String[]::new));
+            if(confirmed){
+                require("1".equals(r.getParameter("sameGoal")),"请先核对同一答疑目标");
+                if(!topic.equals(r.getParameter("topic"))
+                        ||!Long.toString(number(w,"slot_a")).equals(r.getParameter("slotA"))
+                        ||!Long.toString(number(w,"slot_b")).equals(r.getParameter("starts")))
+                    throw new WishPlanning.Changed("答疑目标或时段已变化，请重新预演");
+            }
+            var result=compare(c,w,field(r,"place",120),topic,at,prior,confirmed);
             out.put("mix",result);
         }
     }
@@ -209,7 +217,7 @@ final class WishMix {
     private static List<Map<String,Object>> offers(Connection c,Object id,String topic,long b,long at)throws Exception{
         // At most one independent helper. Do not count their own vote, a cancelled offer or a reserved seat twice.
         return rows(c,"""
-            SELECT s.id,s.capacity-(SELECT COUNT(*) FROM peer_booking p WHERE p.slot=s.id
+            SELECT s.id,k.mentor,s.capacity-(SELECT COUNT(*) FROM peer_booking p WHERE p.slot=s.id
               AND (p.state='accepted' OR (p.state='held' AND p.expires>?))) AS available
             FROM peer_slot s JOIN peer_skill k ON k.id=s.skill JOIN identities i ON i.uid=k.mentor
             WHERE s.starts=? AND s.closed=0 AND k.topic=? AND k.state='approved' AND i.status='active'
@@ -220,10 +228,24 @@ final class WishMix {
               AND
             """+PeerStudy.MENTOR_FREE+" ORDER BY available DESC,s.id LIMIT 1",at,b,topic,id,id,at);
     }
+    // Counts are for the isolated teaching fixture only. Its allowlist is configured
+    // at launch, never taken from request fields, proposal titles or login prefixes.
+    private static boolean synthetic(Connection c,Map<String,Object> w,List<Map<String,Object>> votes,
+                                     List<Map<String,Object>> offers)throws Exception{
+        if(!LOCAL||!"1".equals(System.getenv("CAMPUS_MIX_DEMO"))
+                ||!"H2".equals(c.getMetaData().getDatabaseProductName()))return false;
+        String roster=System.getenv("CAMPUS_MIX_FIXTURE");
+        if(roster==null||roster.isBlank())return false;
+        Set<String> synthetic=new HashSet<>(Arrays.asList(roster.split(",")));
+        return synthetic.contains(w.get("author"))&&synthetic.contains(w.get("owner"))
+                &&votes.stream().allMatch(v->synthetic.contains(v.get("student")))
+                &&offers.stream().allMatch(o->synthetic.contains(o.get("mentor")));
+    }
     private static int capacity(List<Map<String,Object>> offers) {
         return offers.isEmpty()?0:Math.max(0,(int)number(offers.get(0),"available"));
     }
-    private static Map<String,Object> compare(Connection c,Map<String,Object> w,String place,String topic,long at)throws Exception{
+    private static Map<String,Object> compare(Connection c,Map<String,Object> w,String place,String topic,
+                                              long at,String prior,boolean confirmed)throws Exception{
         Object id=w.get("id");
         int min=(int)number(w,"minimum_count"),max=(int)number(w,"maximum_count");
         VenueDirectory.validateCapacity(c,place,max);
@@ -265,7 +287,7 @@ final class WishMix {
         var budget=comparison.equalBudget();
         var without=MixPlanner.solve(counts,min,ca,0,0,overlap);
         var plus=MixPlanner.solve(counts,min,ca,0,peer,overlap);
-        boolean demo=LOCAL && "1".equals(System.getenv("CAMPUS_MIX_DEMO")) && c.getMetaData().getDatabaseProductName().equals("H2");
+        boolean demo=synthetic(c,w,votes,offers);
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("demo",demo);result.put("aOpen",first);result.put("bOpen",second);result.put("overlap",overlap);
         String summary="按原授课预算预演，保留已有安排。短讲需本人另行预约。";
@@ -279,6 +301,24 @@ final class WishMix {
             result.put("outage",WishBudget.outage(voters,min,max,first,peer,a,b));
             result.put("snapshot",Identity.sha(json.writeValueAsString(List.of("mix-v3",id,w.get("owner"),place,a,b,min,max,
                     first,second,counts,versions,offers,base,without,plus,voters,budget))));
+        }
+        if((prior!=null&&(prior.isBlank()||!prior.equals(result.get("snapshot"))))
+                ||(confirmed&&(!second||(demo&&prior==null))))
+            throw new WishPlanning.Changed("场地、时段或意愿已变化，请重新预演");
+        if(confirmed){
+            // Confirmation applies only to this preview. Existing reservations are immutable.
+            var report=WishChange.solve(voters,base,min,max,first,overlap,peer,null,100_000_000L).report();
+            if(demo)result.put("change",report);
+            else {
+                // No new headcount, history, timing, or assignment fields in a real proposal.
+                String note="已重新核对。请优先保留现有安排，个别情况另行确认。";
+                if(mayDescribe(votes,fixed,plus.peer())){
+                    if(report.extended().plan().covered()>report.remaining().plan().covered())
+                        note="加开短讲可能扩大覆盖。请先核对额外教学时间并另行审批。";
+                    else note="增加短讲未扩大覆盖。请先核对原有安排和其他时段。";
+                }
+                result.put("changeNote",note);
+            }
         }
         return result;
     }

@@ -219,5 +219,5 @@ if __name__ == "__main__":
     parser.add_argument("--api-only",action="store_true")
     sys.path.insert(0, str(ROOT/"android/tools"))
     import lab176 as nodes
-    with patch.object(peer,"verify",verify), patch.dict(nodes.env,CAMPUS_MIX_DEMO="1"):
+    with patch.object(peer,"verify",verify), patch.dict(nodes.env,CAMPUS_MIX_DEMO="1",CAMPUS_MIX_FIXTURE=mix.FIXTURE):
         peer.run(False,not parser.parse_args().api_only)

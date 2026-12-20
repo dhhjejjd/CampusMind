@@ -8,12 +8,15 @@ import {roundRange} from '../rounds'
 import PeerDesk,{topics,HoldReceiptUnknown,type WindowCommand} from '../PeerDesk.vue'
 
 type Wish={
-  id:string|number;owner?:string;mixTopic:keyof typeof topics;slot_b:number;cutoff:number;shortOnline?:boolean;maximum_count:number
+  id:string|number;owner?:string;mixTopic:keyof typeof topics;slot_a:number;slot_b:number;cutoff:number;shortOnline?:boolean;maximum_count:number
   mixEligible?:boolean;mixOnline?:boolean;mixVersion?:number
 }
 type Coverage={a:number;b:number;peer:number;covered:number}
 type Budget={limitMinutes:number;usedMinutes:number;plan:Coverage;gain:number;waiting:number;longestWaitSeconds:number;protectedCount:number;reason:string}
+type Impact={plan:Coverage;minutes:number;changed:number;moved:number;lost:number;added:number}
 type Mix={
+  changeNote?:string
+  change?:{remaining:Impact;extended:Impact;budget:number;protectedCount:number;missingTime:number;noShortSeat:number;belowMinimum:number;full:number;historyKnown:boolean;exact:boolean}
   equalBudget?:Budget
   outage?:{fixed:Budget;expanded:Coverage;extraMinutes:number;extraCovered:number;unmet:number;noMatchingTime:number;belowQuorum:number;seatLimit:number}
   snapshot:string;demo:boolean;summary:string
@@ -48,6 +51,11 @@ const scenarios=computed(()=>{
 const current=computed(()=>scenarios.value[selected.value])
 const comparison=computed(()=>result.value?.demo?result.value.equalBudget:undefined)
 const outage=computed(()=>result.value?.demo===true?result.value.outage:undefined)
+const change=computed(()=>result.value?.demo===true?result.value.change:undefined)
+const rows=computed(()=>change.value?[
+  {title:'只保留 A 场',value:change.value.remaining},
+  {title:'若批准再加 15 分钟',value:change.value.extended},
+]:[])
 const total=computed(()=>result.value?.demo===true?result.value.unique??0:0)
 const gain=computed(()=>scenarios.value.length?scenarios.value[2].v.covered-scenarios.value[1].v.covered:0)
 const width=(n:number)=>100*n/Math.max(1,total.value)+'%'
@@ -90,7 +98,8 @@ function decide(){
   if(w.mixOnline)return emit('online','no',String(w.mixVersion))
   emit('short',{...hint.value,revision:String(w.mixVersion),answer:w.shortOnline?'no':'yes',consent:w.shortOnline?'0':'1'})
 }
-async function preview(){
+async function preview(confirmGoal=false){
+  if(confirmGoal&&!result.value?.bOpen)return
   if(!valid.value||!club.value||loading.value||props.busy)return
   const snapshot=result.value?.snapshot||undefined
   const task=controller=new AbortController()
@@ -102,14 +111,16 @@ async function preview(){
     if(controller!==task)return
     if(!club.value||headers['X-Campus-Grant'])throw 403
     const r=await fetch('/wishes.jsp',{method:'POST',headers,cache:'no-store',signal:task.signal,
-      body:form({action:'mix',id:props.wish.id,place:place.value,snapshot})})
+      body:form({action:'mix',id:props.wish.id,place:place.value,snapshot,
+        ...(confirmGoal?{sameGoal:1,...hint.value,slotA:props.wish.slot_a}:{})})})
     if(!r.ok)throw r.status
     const data=await r.json()
     if(controller!==task)return
     if(String(data.id)!==String(props.wish.id)||typeof data.mix?.snapshot!=='string'||typeof data.mix.summary!=='string')throw Error()
     result.value=data.mix
     stale.value=false
-    if(snapshot)status.value='已重新核对当前条件。'
+    if(confirmGoal)status.value='已按同一答疑目标核对，不会修改报名或预约。'
+    else if(snapshot)status.value='已重新核对当前条件。'
   }catch(code){
     if(controller!==task)return
     result.value=undefined
@@ -151,7 +162,7 @@ async function preview(){
           <option value="">{{venues.length?'请选择预演场地':'暂无容量合适的场地'}}</option>
           <option v-for="v in venues" :key="v.id" :value="v.name">{{v.name}}</option>
         </select>
-        <button type="button" class="run" :disabled="!valid||busy||loading" :data-testid="result?'mix-recheck':'mix-preview'" @click="preview">
+        <button type="button" class="run" :disabled="!valid||busy||loading" :data-testid="result?'mix-recheck':'mix-preview'" @click="preview()">
           <RefreshCw v-if="result||stale" :size="15"/>{{loading?'核对中…':result?'重新核对':stale?'刷新预演':'预演三种安排'}}
         </button>
       </div>
@@ -174,13 +185,13 @@ async function preview(){
           </div>
           <section v-if="outage" class="outage" data-testid="mix-outage" aria-label="失去 B 场后的安排">
             <h5>失去 B 场后，还能帮到谁？</h5>
-            <p>原有安排保留 {{outage.fixed.protectedCount}} 人，不重复计入下方人数。</p>
+            <p>可将授课时间改给短讲。保留原有安排 {{outage.fixed.protectedCount}} 人，以下不重复计入。</p>
             <dl>
               <div><dt>剩余 {{outage.fixed.limitMinutes}} 分钟内</dt><dd>{{outage.fixed.plan.covered}} 人</dd></div>
               <div v-if="outage.extraCovered"><dt>另增 {{outage.extraMinutes}} 分钟 · 待审批</dt><dd>{{outage.expanded.covered}} 人</dd></div>
             </dl>
             <p v-if="outage.extraCovered">补入短讲后合计 {{outage.fixed.limitMinutes+outage.extraMinutes}} 分钟，多覆盖 {{outage.extraCovered}} 人。这部分不计入同等预算收益。</p>
-            <p v-else>另加短讲不能继续增加覆盖，无需追加时间。</p>
+            <p v-else>另加短讲不能继续增加覆盖。</p>
             <template v-if="outage.unmet">
               <strong>仍有 {{outage.unmet}} 人需要其他安排</strong>
               <ul>
@@ -198,6 +209,27 @@ async function preview(){
             <small>{{comparison.reason}} 同等覆盖、同等用时下，优先等待更久的人。旧票未记录时间时同级优先。</small>
           </section>
         </template>
+        <section v-if="result.bOpen" class="budget" aria-label="比较调整人数">
+          <strong>如果 B 场取消，要改动多少安排？</strong>
+          <p>请核对 A、B 与 {{windowB}} 的短讲是否都能解答「{{topics[wish.mixTopic][0]}}」。只比较本次答疑，不抵整场课程或签到。</p>
+          <div class="controls">
+            <button type="button" data-testid="mix-goal" :disabled="busy||!valid" @click="preview(true)">确认目标一致，比较调整方案</button>
+          </div>
+          <div v-if="change" data-testid="mix-change" aria-live="polite">
+            <p>按原线下分场比较，A 场时间不转给短讲。保留已有预约 {{change.protectedCount}} 人，不计入下方人数。</p>
+            <dl>
+              <template v-for="row in rows" :key="row.title">
+                <dt>{{row.title}} · 用 {{row.value.minutes}} 分钟</dt>
+                <dd>覆盖 {{row.value.plan.covered}} 人，变动 {{row.value.changed}} 人<br>
+                  换场 {{row.value.moved}} · 未能保留 {{row.value.lost}} · 新增 {{row.value.added}}</dd>
+              </template>
+            </dl>
+            <p v-if="change.missingTime+change.noShortSeat+change.belowMinimum+change.full">追加后仍有缺口。时段不符 {{change.missingTime}} 人，短讲暂无可用名额 {{change.noShortSeat}} 人，未达开班人数 {{change.belowMinimum}} 人，名额不足 {{change.full}} 人。</p>
+            <p>{{change.exact?'各自预算内，先尽量覆盖更多同学，再减少变动。':'已核对最大覆盖人数，暂不能保证变动最少。'}}</p>
+            <small v-if="!change.historyKnown">没有可靠的历次让位记录，本次未使用历史偏好。</small>
+          </div>
+          <p v-else-if="result.changeNote" role="status">{{result.changeNote}}</p>
+        </section>
         <p data-testid="mix-summary">{{result.summary}}</p>
         <p v-if="!result.demo">为保护学生隐私，不展示个人意愿或分组人数。若 B 场取消，先按剩余时长重新核对，再决定是否补充短讲。</p>
         <small>变更须另行核对场地、办理审批并通知学生。短讲需本人确认，不能代为预约。</small>
@@ -213,7 +245,7 @@ async function preview(){
 .outage dl div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;border-bottom:1px solid var(--line);padding:6px 0}
 .outage dd{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;margin-left:auto}
 .outage ul{padding-inline-start:20px;margin:5px 0;line-height:1.7}
-.budget{margin-top:14px;border-block-start:1px solid currentColor;padding-block:14px 4px;line-height:1.65}.budget p{margin:.25em 0}
+.budget{margin-top:14px;border-block-start:1px solid currentColor;padding-block:14px 4px;line-height:1.65}.budget p{margin:.25em 0}.budget dt{font-weight:650}.budget dd{margin:0 0 10px}.budget button{white-space:normal}
 .mix{margin:14px 0;padding:15px 17px;border-radius:16px;background:var(--soft);color:var(--ink);font-size:15px;overflow-wrap:anywhere}
 .mix h4,.mix .controls,.heading,.legend,.mix button.run{display:flex;align-items:center;gap:8px}
 .mix h4{margin:0 0 7px;font-size:17px}

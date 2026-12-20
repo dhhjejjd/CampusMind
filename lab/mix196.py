@@ -25,6 +25,7 @@ ONLY_B = (UI_PAIR[0], SECOND[0])
 BOTH = FIRST
 VOTERS = ONLY_A + ONLY_B + BOTH
 MENTOR = "trial196_mentor"
+FIXTURE = ",".join(("club", MENTOR, peer.MENTOR, *VOTERS))
 
 
 def mentor(site):
@@ -107,9 +108,14 @@ def check_private(site):
     slot = offer(wish)
     for uid in ONLY_B:
         decide(wish, uid, True)
+    goal = dict(sameGoal=1, topic='boundary', slotA=wish.a, starts=wish.b)
     full = preview(wish)
+    confirmed = preview(wish, **goal)
     decide(wish, ONLY_B[0], False)
     reduced = preview(wish)
+    require(confirmed == preview(wish, **goal) and set(confirmed) == set(full) | {'changeNote'}
+            and confirmed['snapshot'] == '' and isinstance(confirmed['changeNote'], str)
+            and not re.search(r"\d", confirmed['changeNote']), "private comparison exposed details")
     for view in (full, reduced):
         require(set(view) == {"demo", "snapshot", "summary", "aOpen", "bOpen", "overlap"}
                 and view["demo"] is False and view["snapshot"] == "" and view["summary"]
@@ -248,7 +254,7 @@ def isolated(demo, browser):
     def launch(cmd, **kwargs):
         require("local_run.py" in cmd and "--data" in cmd, "only a disposable server may run in demo mode")
         if demo:
-            kwargs["env"]["CAMPUS_MIX_DEMO"] = "1"
+            kwargs["env"].update(CAMPUS_MIX_DEMO="1", CAMPUS_MIX_FIXTURE=FIXTURE)
         else:
             require("CAMPUS_MIX_DEMO" not in kwargs["env"], "expected private defaults")
         return subprocess.Popen(cmd, **kwargs)

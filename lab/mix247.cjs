@@ -38,6 +38,23 @@ async function check(){
       await box.screenshot({path:'work/mix247/proposal-'+width+'.png',animations:'disabled'})
     }
     assert.deepEqual(actions,['mix'])
+    const detail=root.getByTestId('mix-change')
+    assert.equal(await detail.count(),0)
+    await root.getByTestId('mix-goal').click()
+    await detail.waitFor()
+    assert.match(await detail.innerText(),/覆盖 4 人，变动 3 人/)
+    assert.match(await detail.innerText(),/覆盖 6 人，变动 3 人/)
+    assert.match(await detail.innerText(),/没有可靠的历次让位记录/)
+    for(const width of [320,390,1280]){
+      await p.setViewportSize({width,height:940})
+      await detail.scrollIntoViewIfNeeded()
+      assert.ok(await detail.evaluate(e=>[e,document.documentElement].every(n=>n.scrollWidth<=n.clientWidth+2)))
+      await detail.screenshot({path:'work/mix247/change-'+width+'.png',animations:'disabled'})
+    }
+    await root.getByTestId('mix-recheck').click()
+    await root.getByTestId('mix-outage').waitFor()
+    assert.equal(await detail.count(),0)
+    assert.deepEqual(actions,['mix','mix','mix'])
     console.log('PASS owner outage preview, no writes, 1280/390/320')
   }finally{await browser.close()}
 }
