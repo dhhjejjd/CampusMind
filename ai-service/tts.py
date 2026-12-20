@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx
 
-MODEL_ROOT = Path(os.getenv("TTS_MODEL_DIR", "/data/models/tts"))
+MODEL_ROOT = Path(os.getenv("TTS_MODEL_DIR", str(Path(os.getenv("DATA_DIR", "/data")) / "models" / "tts")))
 MODEL_NAME = "zh_CN-xiao_ya-medium"
 MODEL_URL = os.getenv(
     "TTS_MODEL_URL",
