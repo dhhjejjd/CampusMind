@@ -1537,6 +1537,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
               <select aria-label="中文音色" :value="readerVoice?.voiceURI" @change="voice.configure(($event.target as HTMLSelectElement).value,rate)">
                 <option v-for="v in voices" :key="v.voiceURI" :value="v.voiceURI">{{voiceName(v)}}</option>
               </select>
+              <button type="button" @click="voice.girl">少女音</button>
               <select aria-label="朗读速度" :value="rate" @change="voice.configure(readerVoice.voiceURI,Number(($event.target as HTMLSelectElement).value))">
                 <option v-for="(name,speed) in {'0.85':'舒缓','1':'常速','1.15':'轻快','1.3':'快速'}" :key="speed" :value="speed">{{name}}</option>
               </select>

@@ -32,7 +32,7 @@ export function narration(raw:string){
  return (plain.match(/[^。？！；\n]{1,88}[。？！；]?/gu)||[]).map(x=>x.trim()).filter(x=>/[\p{L}\p{N}]/u.test(x))
 }
 export function useSpeech(owner?:ComputedRef<string>){
- const current=ref(-1),auto=ref(false),paused=ref(false),preferred=ref(''),rate=ref(1)
+ const current=ref(-1),auto=ref(false),paused=ref(false),preferred=ref(''),rate=ref(1),pitch=ref(1.08)
  const voices=shallowRef<SpeechSynthesisVoice[]>([])
  const selected=computed(()=>voices.value.find(v=>v.voiceURI===preferred.value)||voices.value[0])
  const available=computed(()=>!!selected.value)
@@ -68,11 +68,18 @@ export function useSpeech(owner?:ComputedRef<string>){
   }catch{}
  }
  if(owner)watch(owner,read,{immediate:true,flush:'sync'})
- function configure(voice:string,speed:number){
+ function configure(voice:string,speed:number,tone=1.08){
   stop()
   preferred.value=voice
   rate.value=speed
-  if(settingsKey)try{localStorage.setItem(settingsKey,JSON.stringify({voice,rate:speed}))}catch{}
+  pitch.value=tone
+  if(settingsKey)try{localStorage.setItem(settingsKey,JSON.stringify({voice,rate:speed,pitch:tone}))}catch{}
+ }
+ function girl(){
+  refresh()
+  const v=voices.value.find(x=>/yaoyao|tingting|huihui|瑶瑶|婷婷|慧慧|female|女/i.test(x.name))
+  if(!v){ElMessage.info('未找到本机中文女声，请在 Windows 设置中添加中文语音后再试。');return}
+  configure(v.voiceURI,.98,1.14)
  }
  function toggle(){
   stop()
@@ -87,6 +94,7 @@ export function useSpeech(owner?:ComputedRef<string>){
   u.voice=selected.value
   u.lang=selected.value.lang
   u.rate=rate.value
+  u.pitch=pitch.value
   const fail=()=>{
    if(id!==generation)return
    stop()
@@ -161,5 +169,5 @@ export function useSpeech(owner?:ComputedRef<string>){
   window.removeEventListener('zx-stop-audio',stop)
  }
  onMounted(bind);onActivated(bind);onUnmounted(release);onDeactivated(release)
- return {current,speak,stop,pause,paused,begin,auto,toggle,voices,selected,available,rate,configure,refresh,unavailable}
+ return {current,speak,stop,pause,paused,begin,auto,toggle,voices,selected,available,rate,pitch,configure,girl,refresh,unavailable}
 }
