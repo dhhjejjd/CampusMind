@@ -153,6 +153,10 @@ class Question(BaseModel):
     workflow:bool=False
     document:UUID|None=None
 
+class TtsRequest(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    text:str=Field(min_length=1,max_length=420)
+
 @app.post("/users/{uid}/scopes/{scope}/ask")
 def ask(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
     if PORTABLE:
@@ -160,6 +164,13 @@ def ask(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
         return portable.extract(uid,scope,q.question,str(q.document) if q.document else None)
     import knowledge
     with inference_slot():return knowledge.answer(uid,scope,q.question,q.mode,q.workflow)
+
+@app.post("/users/{uid}/tts")
+async def tts(q:TtsRequest,uid=Depends(owner)):
+    import tts as voice
+    with inference_slot():
+        audio=await run_in_threadpool(voice.synthesize,q.text)
+    return Response(audio,media_type="audio/wav",headers={"Content-Disposition":"inline","Cache-Control":"private, no-store"})
 
 @app.get("/users/{uid}/scopes/{scope}/graph")
 def graph(q:str="",mode:Literal["local","global","hybrid"]="hybrid",uid=Depends(owner),scope=Depends(scope_name)):

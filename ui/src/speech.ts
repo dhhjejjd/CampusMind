@@ -1,8 +1,9 @@
 import {computed,ref,shallowRef,onActivated,onMounted,onDeactivated,onUnmounted,watch,type ComputedRef} from 'vue'
 import {ElMessage} from 'element-plus'
+import {sessionHeaders} from './http'
 
-// Do not fall back to a vendor's network voice. Prefer the best available
-// mainland Chinese pack and keep every supported local choice in the picker.
+// The voice is synthesized by the bundled server-side Piper model. The list
+// below is retained only for backwards-compatible display of old preferences.
 export function localChinese(voices:SpeechSynthesisVoice[]){
  const rank=(v:SpeechSynthesisVoice)=>
   (/^(zh[-_]?(cn|hans)|cmn)/i.test(v.lang)?100:0)+
@@ -35,11 +36,11 @@ export function useSpeech(owner?:ComputedRef<string>){
  const current=ref(-1),auto=ref(false),paused=ref(false),preferred=ref(''),rate=ref(1),pitch=ref(1.08)
  const voices=shallowRef<SpeechSynthesisVoice[]>([])
  const selected=computed(()=>voices.value.find(v=>v.voiceURI===preferred.value)||voices.value[0])
- const available=computed(()=>!!selected.value)
  const engine=window.speechSynthesis
- const supported=!!engine&&!!window.SpeechSynthesisUtterance
- const unavailable=supported?'未找到本机中文声音，请在系统中添加中文语音后再试。':'当前浏览器不能朗读，请更换浏览器。'
- let generation=0,alive=false,queue:string[]=[],timer=0,settingsKey=''
+ const supported=typeof window.fetch==='function'&&typeof window.Audio==='function'
+ const available=computed(()=>supported)
+ const unavailable=supported?'云端声音服务暂不可用，请稍后重试。':'当前浏览器不支持音频播放。'
+ let generation=0,alive=false,queue:string[]=[],timer=0,settingsKey='',audio:HTMLAudioElement|undefined,audioUrl=''
  function stop(){
   generation++
   const active=current.value!==-1
@@ -48,10 +49,19 @@ export function useSpeech(owner?:ComputedRef<string>){
   queue=[]
   clearTimeout(timer)
   if(active)engine?.cancel()
+  if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.src='';audio=undefined}
+  if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=''}
  }
  function refresh(){
   if(!supported)return
-  voices.value=localChinese(engine.getVoices())
+  const all=engine?.getVoices?.()||[]
+  const chinese=localChinese(all)
+  // Keep old browser preferences readable, while playback itself uses cloud TTS.
+  voices.value=chinese.length?chinese:(all.filter(v=>v.localService).length?all.filter(v=>v.localService):all)
+  if(!preferred.value&&voices.value.length){
+   const girl=voices.value.find(x=>/yaoyao|tingting|huihui|瑶瑶|婷婷|慧慧|female|女/i.test(x.name))
+   preferred.value=(girl||voices.value[0]).voiceURI
+  }
   if(!available.value){auto.value=false;stop()}
  }
  function read(key:string){
@@ -79,8 +89,7 @@ export function useSpeech(owner?:ComputedRef<string>){
  function girl(){
   refresh()
   const v=voices.value.find(x=>/^(zh|cmn)([-_]|$)/i.test(x.lang)&&/yaoyao|tingting|huihui|瑶瑶|婷婷|慧慧|female|女/i.test(x.name))
-  if(!v){ElMessage.info('未找到本机中文女声，请在 Windows 设置中添加中文语音后再试。');return}
-  configure(v.voiceURI,.98,1.14)
+  configure((v||selected.value||voices.value[0])?.voiceURI||'',.98,1.14)
  }
  function toggle(){
   stop()
@@ -88,33 +97,37 @@ export function useSpeech(owner?:ComputedRef<string>){
   if(!available.value){ElMessage.info(unavailable);return}
   auto.value=!auto.value
  }
- function next(){
-  if(!queue.length||!alive||document.hidden||!available.value)return stop()
-  const id=generation
-  const u=new SpeechSynthesisUtterance(queue[0])
-  u.voice=selected.value
-  u.lang=selected.value.lang
-  u.rate=rate.value
-  u.pitch=pitch.value
+ async function next(){
+  if(!queue.length||!alive||document.hidden||!available.value||paused.value)return stop()
+  const id=generation,text=queue[0]
   const fail=()=>{
    if(id!==generation)return
    stop()
    auto.value=false
    ElMessage.warning('声音未播放，点「朗读回答」重试或换个音色。')
   }
-  // Some browsers silently refuse delayed playback after a network response.
+  // Cloud TTS is the default. The model is bundled with the AI service, so
+  // clients do not need a local voice pack or an extra application.
   timer=window.setTimeout(fail,10000)
-  u.onstart=()=>{if(id===generation)clearTimeout(timer)}
-  u.onend=()=>{
+  try{
+   const headers=await sessionHeaders()
+   const response=await fetch('/api/ai/tts',{method:'POST',headers:{...headers,'Content-Type':'application/json','Cache-Control':'no-store'},body:JSON.stringify({text}),cache:'no-store'})
+   if(!response.ok||id!==generation)throw new Error('tts unavailable')
+   const blob=await response.blob()
    if(id!==generation)return
    clearTimeout(timer)
-   queue.shift()
-   if(!queue.length){current.value=-1;return}
-   generation++
-   timer=window.setTimeout(next,90)
-  }
-  u.onerror=fail
-  try{engine.speak(u)}catch{fail()}
+   audioUrl=URL.createObjectURL(blob)
+   audio=new Audio(audioUrl)
+   audio.onended=()=>{
+    if(id!==generation)return
+    queue.shift()
+    if(!queue.length){current.value=-1;stop();return}
+    generation++
+    window.setTimeout(next,90)
+   }
+   audio.onerror=fail
+   await audio.play()
+  }catch{fail()}
  }
  function pause(){
   if(current.value===-1)return
@@ -123,9 +136,11 @@ export function useSpeech(owner?:ComputedRef<string>){
   generation++
   clearTimeout(timer)
   paused.value=!paused.value
-  if(paused.value)engine.cancel()
+  if(paused.value)audio?.pause()
+  else if(audio)audio.play().catch(()=>failPlayback())
   else next()
  }
+ function failPlayback(){auto.value=false;ElMessage.warning('声音未播放，请重试。')}
  function speak(text:string,index:number){
   const same=current.value===index
   stop()

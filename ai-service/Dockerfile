@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends antiword libgom
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2
 WORKDIR /app
-COPY app.py portable.py backends.py content.py face.py graph_rag.py knowledge.py preflight.py store.py worker.py ./
+COPY app.py portable.py backends.py content.py face.py graph_rag.py knowledge.py preflight.py store.py tts.py worker.py ./
 USER 10001
 HEALTHCHECK --interval=30s --timeout=4s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"
 CMD ["uvicorn","app:app","--host","0.0.0.0","--port","8000","--no-access-log","--limit-concurrency","32"]

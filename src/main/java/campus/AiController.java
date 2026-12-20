@@ -40,7 +40,7 @@ class AiGateway {
             .method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofByteArray(body));
         if(bearer!=null)request.header("Authorization",bearer);
         if(consent!=null)request.header("X-Consent",consent);
-        if(path.endsWith("/ask")||path.endsWith("/edit"))request.header("Content-Type","application/json");
+        if(path.endsWith("/ask")||path.endsWith("/edit")||path.endsWith("/tts"))request.header("Content-Type","application/json");
         var reply=http.send(request.build(),HttpResponse.BodyHandlers.ofByteArray());
         var response=ResponseEntity.status(reply.statusCode()).cacheControl(CacheControl.noStore());
         for(String key:List.of("content-type","content-disposition","retry-after"))
@@ -215,6 +215,11 @@ class AiController {
     ResponseEntity<byte[]> ask(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Ask q,HttpServletRequest r)throws Exception{
         var body=Map.of("question",q.question(),"mode",q.mode().equals("graphrag")?"local":q.mode(),"workflow",q.workflow());
         return ai.send("POST",AiGateway.prefix(u)+"/scopes/"+q.scope()+"/ask",Api.json.writeValueAsBytes(body),r.getHeader("Authorization"),null);
+    }
+    record Tts(@NotBlank @Size(max=420) String text){ }
+    @PostMapping("/api/ai/tts")
+    ResponseEntity<byte[]> tts(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Tts q,HttpServletRequest r)throws Exception{
+        return ai.send("POST",AiGateway.prefix(u)+"/tts",Api.json.writeValueAsBytes(q),r.getHeader("Authorization"),null);
     }
     @GetMapping("/api/ai/graph")
     ResponseEntity<byte[]> graph(@AuthenticationPrincipal Identity.User u,@RequestParam("scope") @Pattern(regexp=SCOPE) String scope,

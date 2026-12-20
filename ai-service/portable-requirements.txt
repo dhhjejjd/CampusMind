@@ -7,3 +7,4 @@ python-docx==1.2.0
 openpyxl==3.1.5
 defusedxml==0.7.1
 xlrd==2.0.2
+piper-tts==1.9.2

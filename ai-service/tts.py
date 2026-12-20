@@ -1,0 +1,67 @@
+"""Bundled open-source Mandarin TTS using Piper's xiao_ya voice.
+
+The model is downloaded once by the AI service and cached on its data volume.
+Browser clients receive WAV audio and never need a local voice pack.
+"""
+from __future__ import annotations
+
+import io
+import os
+import threading
+import wave
+from pathlib import Path
+
+import httpx
+
+MODEL_ROOT = Path(os.getenv("TTS_MODEL_DIR", "/data/models/tts"))
+MODEL_NAME = "zh_CN-xiao_ya-medium"
+MODEL_URL = os.getenv(
+    "TTS_MODEL_URL",
+    "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/zh_CN-xiao_ya-medium.onnx",
+)
+CONFIG_URL = os.getenv(
+    "TTS_CONFIG_URL",
+    "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/zh_CN-xiao_ya-medium.onnx.json",
+)
+_voice = None
+_lock = threading.Lock()
+
+
+def _download(url: str, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(target.suffix + ".part")
+    with httpx.stream("GET", url, timeout=180, follow_redirects=True) as response:
+        response.raise_for_status()
+        with tmp.open("wb") as out:
+            for block in response.iter_bytes(1024 * 1024):
+                out.write(block)
+    tmp.replace(target)
+
+
+def _load():
+    global _voice
+    if _voice is not None:
+        return _voice
+    with _lock:
+        if _voice is not None:
+            return _voice
+        model = MODEL_ROOT / f"{MODEL_NAME}.onnx"
+        config = MODEL_ROOT / f"{MODEL_NAME}.onnx.json"
+        if not model.exists() or model.stat().st_size < 1_000_000:
+            _download(MODEL_URL, model)
+        if not config.exists() or config.stat().st_size < 100:
+            _download(CONFIG_URL, config)
+        from piper import PiperVoice
+
+        _voice = PiperVoice.load(model, config_path=config)
+        return _voice
+
+
+def synthesize(text: str) -> bytes:
+    clean = " ".join(text.split()).strip()
+    if not clean or len(clean) > 420:
+        raise ValueError("text must contain 1 to 420 characters")
+    output = io.BytesIO()
+    with wave.open(output, "wb") as wav:
+        _load().synthesize_wav(clean, wav)
+    return output.getvalue()

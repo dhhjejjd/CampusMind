@@ -125,6 +125,7 @@ services:
       FACE_THRESHOLD: "${FACE_THRESHOLD:-0.55}"
       PAD_THRESHOLD: "${PAD_THRESHOLD:-0.95}"
       AI_CONCURRENCY: "${AI_CONCURRENCY:-2}"
+      TTS_MODEL_DIR: /data/models/tts
       PAD_SHA256: "${PAD_SHA256:-}"
       IDENTITY_URL: http://gateway/api/auth/me
     extra_hosts: ["host.docker.internal:host-gateway"]

@@ -15,7 +15,7 @@ import HelpDesk from './HelpDesk.vue'
 import {helpHandoff} from './helpHandoff216'
 const helpDesk=ref<InstanceType<typeof HelpDesk>>()
 import Dictation from './Dictation.vue'
-import {useSpeech,voiceName} from './speech'
+import {useSpeech} from './speech'
 import { ref, shallowRef, computed, onActivated, onDeactivated, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage,ElMessageBox } from 'element-plus'
@@ -57,10 +57,10 @@ const s = useCampus(),
 const voicePanel=ref(false)
 const voiceOwner=computed(()=>s.user&&s.role?JSON.stringify([s.user,s.role,sessionStorage.getItem('zx-grant')||'']):'')
 const voice=useSpeech(voiceOwner)
-const {current:reading,speak,stop:stopReading,auto,paused,available,voices,selected:readerVoice,rate}=voice
+const {current:reading,speak,stop:stopReading,auto,paused,available,rate}=voice
 watch([mode,scope,tid,graph,()=>route.fullPath],()=>{voicePanel.value=false;stopReading()},{flush:'sync'})
 function sampleVoice(){
- voice.configure(readerVoice.value?.voiceURI||'',rate.value)
+ voice.girl()
  speak('你好，我是小知。今天下午三点，我们在图书馆见。',-2)
 }
 const showGuide=ref(localStorage.getItem('zx-guide')!=='off')
@@ -1534,15 +1534,12 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           <small v-if="auto&&mode==='regular'&&!voicePanel&&reading===-1">仅播新回答</small>
           <div v-if="voicePanel" class="voice-options">
             <template v-if="available">
-              <select aria-label="中文音色" :value="readerVoice?.voiceURI" @change="voice.configure(($event.target as HTMLSelectElement).value,rate)">
-                <option v-for="v in voices" :key="v.voiceURI" :value="v.voiceURI">{{voiceName(v)}}</option>
-              </select>
-              <button type="button" @click="voice.girl">少女音</button>
-              <select aria-label="朗读速度" :value="rate" @change="voice.configure(readerVoice.voiceURI,Number(($event.target as HTMLSelectElement).value))">
+              <button type="button" @click="voice.girl">内置少女音</button>
+              <select aria-label="朗读速度" :value="rate" @change="voice.configure('',Number(($event.target as HTMLSelectElement).value))">
                 <option v-for="(name,speed) in {'0.85':'舒缓','1':'常速','1.15':'轻快','1.3':'快速'}" :key="speed" :value="speed">{{name}}</option>
               </select>
               <button type="button" @click="sampleVoice"><Play :size="14"/>试听</button>
-              <small>使用本机中文声音。自动播放仅在本次使用小知时生效，资料问答需手动播放。公共场合建议戴耳机。</small>
+              <small>使用项目内置中文少女音。自动播放仅在本次使用小知时生效，资料问答需手动播放。公共场合建议戴耳机。</small>
             </template>
             <small v-else>{{voice.unavailable}} <button type="button" @click="voice.refresh">重新检查</button></small>
           </div>
