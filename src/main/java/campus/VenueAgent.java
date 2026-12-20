@@ -19,17 +19,6 @@ final class VenueAgent {
     }
     static void apply(Connection c,HttpServletRequest req,String path,String who,int id) throws SQLException {
         scheduleLock(c);
-        // Keep approval compatible with pre-260 local schemas. Production init.sql creates this table,
-        // while an older H2 fixture may omit it until the first approved move.
-        change(c,"""
-            CREATE TABLE IF NOT EXISTS move_answers (
-              notice_id BIGINT PRIMARY KEY, ticket_id BIGINT NOT NULL, event_version BIGINT NOT NULL,
-              choice VARCHAR(16), answered_at BIGINT,
-              FOREIGN KEY(notice_id) REFERENCES change_receipts(notice_id) ON DELETE CASCADE,
-              CHECK ((choice IS NULL AND answered_at IS NULL) OR
-                     (choice IS NOT NULL AND choice IN ('ack','decline','help') AND answered_at IS NOT NULL))
-            )
-            """);
         var e=event(c,id);
         boolean owner=who.equals(e.get("owner")),admin=Accounts.role(who).equals("admin");
         require("live".equals(e.get("phase")) && now()<number(e,"ends"),"场次已关闭");
