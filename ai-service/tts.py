@@ -33,7 +33,8 @@ def _download(url: str, target: Path, fallback: str | None = None) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(target.suffix + ".part")
     try:
-        with httpx.stream("GET", url, timeout=180, follow_redirects=True) as response:
+        timeout = httpx.Timeout(180, connect=10)
+        with httpx.stream("GET", url, timeout=timeout, follow_redirects=True) as response:
             response.raise_for_status()
             with tmp.open("wb") as out:
                 for block in response.iter_bytes(1024 * 1024):
@@ -41,7 +42,7 @@ def _download(url: str, target: Path, fallback: str | None = None) -> None:
     except Exception:
         if not fallback or fallback == url:
             raise
-        with httpx.stream("GET", fallback, timeout=180, follow_redirects=True) as response:
+        with httpx.stream("GET", fallback, timeout=timeout, follow_redirects=True) as response:
             response.raise_for_status()
             with tmp.open("wb") as out:
                 for block in response.iter_bytes(1024 * 1024):
