@@ -20,7 +20,7 @@ class VenueImpactTest {
     @BeforeEach void setup() throws Exception {
         c=DriverManager.getConnection("jdbc:h2:mem:v"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE");
         for(String sql:Files.readString(Path.of("init.sql")).split(";")){
-            if(sql.strip().matches("(?s)CREATE TABLE (IF NOT EXISTS )?(events|tickets|campus_venues|event_resource|event_shift|venue_changes|change_receipts|move_previews|calendar_lock|notices|event_room)\\s*\\(.*"))
+            if(sql.strip().matches("(?s)CREATE TABLE (IF NOT EXISTS )?(events|tickets|campus_venues|event_resource|event_shift|venue_changes|change_receipts|move_answers|move_previews|calendar_lock|notices|event_room)\\s*\\(.*"))
                 change(c,sql.strip());
         }
         network=new PlanReview.Network(json.readTree(Path.of("src/main/webapp/assets/upc-geo.json").toFile()));
