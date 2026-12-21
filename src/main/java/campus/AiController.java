@@ -29,7 +29,10 @@ class AiGateway {
             if(java.nio.file.Files.isRegularFile(file)){
                 try{
                     int port=Integer.parseInt(java.nio.file.Files.readString(file).strip());
-                    if(port>1024 && port<=65535)return URI.create("http://127.0.0.1:"+port);
+                    if(port>1024 && port<=65535){
+                        String host=System.getenv().getOrDefault("CAMPUS_LIBRARY_HOST","127.0.0.1");
+                        return URI.create("http://"+host+":"+port);
+                    }
                 }catch(Exception e){throw new IllegalStateException("Invalid local library config");}
             }
         }

@@ -20,7 +20,8 @@ public class PasskeyController {
     private static void require(boolean value){if(!value)throw new SecurityException();}
     private static String origin(HttpServletRequest r){
         String value=r.getHeader("Origin");
-        require(value!=null && ((Api.LOCAL && value.equals("http://localhost:"+r.getLocalPort()))
+        String local="http://"+(r.getHeader("Host") == null ? r.getServerName()+":"+r.getLocalPort() : r.getHeader("Host"));
+        require(value!=null && ((Api.LOCAL && value.equals(System.getenv().getOrDefault("CAMPUS_LOCAL_ORIGIN",local)))
             || (value.startsWith("https://") && value.equals(System.getenv("CAMPUS_PASSKEY_ORIGIN")))));
         return value;
     }
