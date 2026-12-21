@@ -5,7 +5,14 @@
 学生、社团、校方、签到、大屏使用同一个网关。系统管理员 operations 和审计员 reviewer 从账户工作台进入。教学账号独立于学校统一认证。HTML、脚本、图表与二维码依赖均随 WAR 部署；浏览器摄像头需要 localhost 或受信 HTTPS 和用户许可。
 
 ## 在 Windows 打开便携演示
-需要 Python 3、JDK 17。解压后运行：
+不需要 Docker。最简单的方式是双击仓库根目录的 `start-campus.cmd`。也可以运行：
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-campus.ps1
+```
+
+脚本会复用健康服务，必要时自动构建前端和 WAR，准备便携 Tomcat/H2，并打开登录页。基础运行需要 Python 3、JDK 17，首次源码构建还需要 Node.js/npm。已有 WAR 时可使用 `-SkipBuild`。
+
+也可以使用旧的前台便携模式：
 ```powershell
 .\start-demo.ps1 -Java java -Port 18088 -DataDirectory .\demo-data
 ```

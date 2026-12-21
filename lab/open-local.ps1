@@ -10,6 +10,9 @@
 ##>
 param(
   [int]$Port = 18088,
+  [int]$RmiPort = 12199,
+  [int]$RmiServicePort = 12200,
+  [string]$DataDirectory = '',
   [switch]$CheckOnly,
   [switch]$Foreground
 )
@@ -17,6 +20,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $url = "http://127.0.0.1:$Port/#/login"
+if (-not $DataDirectory) { $DataDirectory = Join-Path $root 'local-data' }
+$DataDirectory = [IO.Path]::GetFullPath($DataDirectory)
 
 function Test-CampusWeb {
   param([int]$TargetPort)
@@ -65,5 +70,5 @@ if (-not $Foreground) {
 Set-Location $root
 $libraryPython = Join-Path $root '.runtime/library-env/Scripts/python.exe'
 if (Test-Path $libraryPython) { $env:CAMPUS_LIBRARY_PYTHON = $libraryPython }
-& python local_run.py --tomcat $tomcat --h2 $h2 --java java --port $Port --data (Join-Path $root 'local-data') --rmi-port 12199 --rmi-service-port 12200 *>> (Join-Path $root '.runtime/local-web.log')
+& python local_run.py --tomcat $tomcat --h2 $h2 --java java --port $Port --data $DataDirectory --rmi-port $RmiPort --rmi-service-port $RmiServicePort *>> (Join-Path $root '.runtime/local-web.log')
 exit $LASTEXITCODE
