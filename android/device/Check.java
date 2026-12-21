@@ -11,7 +11,8 @@ import org.json.*;
 /** Offline instrumentation. No account input, service access or stored screenshots. */
 public final class Check extends Instrumentation {
  private Activity activity;
- private static void expect(boolean value){if(!value)throw new AssertionError();}
+ private static int assertion;
+ private static void expect(boolean value){if(!value)throw new AssertionError("assertion="+(++assertion)); assertion++;}
  private static View find(View view,String label){
   if(view instanceof TextView){
    TextView t=(TextView)view;
