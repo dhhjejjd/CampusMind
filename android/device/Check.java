@@ -303,20 +303,21 @@ public final class Check extends Instrumentation {
     expect(item("连接校园").performClick());
     expect(item("学校服务地址") instanceof EditText&&item("扫描校园连接码")!=null);
     expect(item("返回").performClick());
-    expect(item("账号") instanceof EditText&&item("密码") instanceof EditText);
-    expect(!item("密码").isSaveEnabled());
-    ((EditText)item("账号")).setText("synthetic");
+    expect(item("连接校园后输入账号") instanceof EditText&&item("连接校园后输入密码") instanceof EditText);
+    expect(!item("连接校园后输入密码").isSaveEnabled());
+    expect(item("连接校园后输入账号").isFocusable()&&item("连接校园后输入密码").isFocusable());
+    ((EditText)item("连接校园后输入账号")).setText("synthetic");
     expect(item("注册新账号").performClick());
    });
    stage="registration";
    ui(()->{
-    expect(item("创建校园账号")!=null&&item("邀请码（可选）")!=null);
-    expect(((EditText)item("账号")).length()==0);
+    expect(item("创建校园账号")!=null&&item("连接校园后填写邀请码（可选）")!=null);
+    expect(((EditText)item("连接校园后输入账号")).length()==0);
     expect(item("返回登录").performClick());
    });
    stage="return";
    ui(()->{
-    expect(item("邀请码（可选）")==null&&((EditText)item("账号")).length()==0);
+    expect(item("连接校园后填写邀请码（可选）")==null&&((EditText)item("连接校园后输入账号")).length()==0);
     expect(item("登录").performClick());
     expect(item("你好，欢迎回来")!=null);
    });
