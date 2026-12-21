@@ -1,4 +1,4 @@
-param([string]$Java = "java", [string]$TomcatHome, [string]$H2Jar, [int]$Port = 18088, [string]$DataDirectory)
+param([string]$Java = "java", [string]$TomcatHome, [string]$H2Jar, [int]$Port = 18088, [string]$DataDirectory, [string]$BindHost = '', [string]$RmiHost = '')
 $ErrorActionPreference = 'Stop'
 $runtime = Join-Path $PSScriptRoot '.runtime'
 New-Item -ItemType Directory -Force $runtime | Out-Null
@@ -49,5 +49,7 @@ if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
     if ($LASTEXITCODE) { throw 'Document service installation failed' }
     $env:CAMPUS_LIBRARY_PYTHON = $libraryPython
 }
-& python (Join-Path $PSScriptRoot 'local_run.py') --tomcat $TomcatHome --h2 $H2Jar --java $Java --port $Port --data $DataDirectory --rmi-port 12199 --rmi-service-port 12200
+$effectiveBindHost = if ($BindHost) { $BindHost } elseif ($env:CAMPUS_BIND_HOST) { $env:CAMPUS_BIND_HOST } else { '127.0.0.1' }
+$effectiveRmiHost = if ($RmiHost) { $RmiHost } elseif ($env:CAMPUS_RMI_HOST) { $env:CAMPUS_RMI_HOST } elseif ($effectiveBindHost -eq '0.0.0.0') { '127.0.0.1' } else { $effectiveBindHost }
+& python (Join-Path $PSScriptRoot 'local_run.py') --tomcat $TomcatHome --h2 $H2Jar --java $Java --port $Port --bind-host $effectiveBindHost --rmi-host $effectiveRmiHost --data $DataDirectory --rmi-port 12199 --rmi-service-port 12200
 exit $LASTEXITCODE

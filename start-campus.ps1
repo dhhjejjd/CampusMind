@@ -9,6 +9,8 @@
 ##>
 param(
   [int]$Port = 18088,
+  [string]$BindHost = '',
+  [string]$RmiHost = '',
   [string]$DataDirectory = '',
   [switch]$SkipBuild,
   [switch]$CheckOnly
@@ -20,14 +22,17 @@ if (-not $DataDirectory) {
   $DataDirectory = if ($Port -eq 18088) { Join-Path $root 'local-data' } else { Join-Path $root ".runtime/local-data-$Port" }
 }
 $DataDirectory = [IO.Path]::GetFullPath($DataDirectory)
-$url = "http://127.0.0.1:$Port/#/login"
-$stdoutLog = Join-Path $root '.runtime/startup.out.log'
-$stderrLog = Join-Path $root '.runtime/startup.err.log'
+$effectiveBindHost = if ($BindHost) { $BindHost } elseif ($env:CAMPUS_BIND_HOST) { $env:CAMPUS_BIND_HOST } else { '127.0.0.1' }
+$effectiveRmiHost = if ($RmiHost) { $RmiHost } elseif ($env:CAMPUS_RMI_HOST) { $env:CAMPUS_RMI_HOST } elseif ($effectiveBindHost -eq '0.0.0.0') { '127.0.0.1' } else { $effectiveBindHost }
+$publicHost = if ($env:CAMPUS_PUBLIC_HOST) { $env:CAMPUS_PUBLIC_HOST } elseif ($effectiveBindHost -eq '0.0.0.0') { '127.0.0.1' } else { $effectiveBindHost }
+$url = "http://$publicHost`:$Port/#/login"
+$stdoutLog = Join-Path $root ".runtime/startup-$Port.out.log"
+$stderrLog = Join-Path $root ".runtime/startup-$Port.err.log"
 
 function Test-CampusWeb {
   param([int]$TargetPort)
   try {
-    $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri "http://127.0.0.1:$TargetPort/"
+    $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri "http://$publicHost`:$TargetPort/"
     return ($response.StatusCode -eq 200 -and $response.Content -match '/ui-dist/assets/index-')
   } catch { return $false }
 }
@@ -90,7 +95,7 @@ New-Item -ItemType Directory -Force (Split-Path $stdoutLog) | Out-Null
 if (-not $runtimeReady) {
   Write-Host 'Preparing verified portable Tomcat and H2. Docker is not used.'
   $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$startDemo,
-            '-Java','java','-Port',[string]$Port,'-DataDirectory',$DataDirectory)
+            '-Java','java','-Port',[string]$Port,'-BindHost',$effectiveBindHost,'-RmiHost',$effectiveRmiHost,'-DataDirectory',$DataDirectory)
   Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null
 } else {
   $open = Join-Path $root 'lab/open-local.ps1'
@@ -98,7 +103,7 @@ if (-not $runtimeReady) {
   $rmiService = Find-FreePort ($rmi + 1)
   $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$open,
             '-Port',[string]$Port,'-RmiPort',[string]$rmi,
-            '-RmiServicePort',[string]$rmiService,'-DataDirectory',$DataDirectory,'-Foreground')
+            '-RmiServicePort',[string]$rmiService,'-BindHost',$effectiveBindHost,'-RmiHost',$effectiveRmiHost,'-DataDirectory',$DataDirectory,'-Foreground')
   Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null
 }
 

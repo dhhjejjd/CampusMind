@@ -4,7 +4,9 @@ import { resolve } from 'node:path'
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
 const root = resolve(__dirname),
   web = resolve(root, '../src/main/webapp')
-const backend = process.env.CAMPUS_UI_BACKEND || 'http://127.0.0.1:18088'
+// The built UI is same-origin. A backend is only needed for the Vite dev
+// proxy and is supplied by the environment for portable deployments.
+const backend = process.env.CAMPUS_UI_BACKEND || process.env.CAMPUS_BACKEND_URL
 export default defineConfig(({ command }) => ({
   root,
   base: command === 'build' ? '/ui-dist/' : '/',
@@ -79,8 +81,8 @@ export default defineConfig(({ command }) => ({
     },
   },
   server: {
-    host: '127.0.0.1',
-    proxy: Object.fromEntries(
+    host: process.env.CAMPUS_UI_HOST || '0.0.0.0',
+    ...(backend ? { proxy: Object.fromEntries(
       [
         '/api/',
         '/ai/',
@@ -94,6 +96,6 @@ export default defineConfig(({ command }) => ({
         '^/.*\\.jsp',
         '/live',
       ].map((k) => [k, { target: backend, ws: k === '/live' }]),
-    ),
+    ) } : {}),
   },
 }))
