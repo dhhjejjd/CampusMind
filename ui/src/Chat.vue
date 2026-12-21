@@ -1249,6 +1249,20 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             <el-button type="primary" :disabled="busy||loading" @click="reviewTask?.follow(m.facts[0].reviewPlan)">查看匹配申请</el-button>
           </div>
           <WorkEvidence v-if="staffMode && mode==='regular' && m.reply" :role="s.role" :snapshot="m.facts?.[0]?.workSnapshot"/>
+          <div v-if="!staffMode && m.nextAction && m.nextAction.type !== 'none'" class="agent-next-action" aria-live="polite">
+            <span>{{ m.nextAction.requiresConfirmation ? '请核对后再继续' : '下一步' }}</span>
+            <el-button
+              v-if="m.nextAction.type === 'openRecommendations'"
+              type="primary" link
+              :disabled="busy || loading"
+              @click="askQuick('请解释刚才推荐的活动依据')"
+            >{{ m.nextAction.label }}</el-button>
+            <el-button
+              v-else-if="m.nextAction.type === 'openSchedule'"
+              type="primary" link
+              @click="router.push('/events?wallet=1&calendar=1')"
+            >{{ m.nextAction.label }}</el-button>
+          </div>
           <el-button link v-if="m.reply" @click="speak(m.reply,i)">{{reading===i?'停止朗读':'朗读回答'}}</el-button>
           <el-button link v-if="m.reply"  @click="copyReply(m.reply)">复制回答</el-button>
           <el-button link v-if="m.question" :disabled="busy||!!q" @click="q=m.question">重新编辑</el-button>
@@ -1674,6 +1688,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
 .assistant-receipt .el-button {
   margin: 6px 8px 0 0;
 }
+.agent-next-action{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--el-fill-color-lighter);font-size:13px;color:var(--muted)}
+.agent-next-action .el-button{margin:0}
 
 
 .rescue{padding:16px;margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:16px;line-height:1.65;overflow-wrap:anywhere}
