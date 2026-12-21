@@ -10,6 +10,14 @@ public final class SitePairTest {
   try{action.run();}catch(Exception expected){return;}
   throw new AssertionError("unexpected acceptance");
  }
+ static void diagnosis(String url,String hint)throws Exception{
+  try{SitePair.check(new URL(url));}
+  catch(Exception failure){
+   String message=SitePair.guidance(failure);
+   require(message.contains(hint)&&!message.contains("private-detail"));return;
+  }
+  throw new AssertionError("unexpected probe success");
+ }
  static void require(boolean v){if(!v)throw new AssertionError();}
  static HttpServer node(int id,AtomicInteger seen)throws Exception{
   HttpServer h=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
@@ -35,6 +43,14 @@ public final class SitePairTest {
  }
  public static void main(String[] args)throws Exception{
   switchPorts();
+  require(SitePair.debugOrigin(" http://localhost:19088/ ").equals("http://127.0.0.1:19088"));
+  require(SitePair.debugOrigin(SitePair.EMULATOR).equals(SitePair.EMULATOR));
+  reject(()->SitePair.debugOrigin("https://school.example"));
+  reject(()->SitePair.debugOrigin("http://192.168.0.1:8080"));
+  require(SitePair.guidance(new javax.net.ssl.SSLHandshakeException("private-detail")).contains("证书"));
+  require(SitePair.guidance(new SocketTimeoutException()).contains("超时"));
+  require(SitePair.guidance(new UnknownHostException()).contains("域名"));
+  require(SitePair.guidance(new ConnectException()).contains("端口"));
   final String base="https://school.example", label=SitePair.label(base);
   var matrix=QrCodec.encode(SitePair.TAG+base);
   ByteBuffer frame=ByteBuffer.allocate(640*640);
@@ -67,10 +83,14 @@ public final class SitePairTest {
    try{
     if(x.getRequestHeaders().containsKey("Authorization")||!x.getRequestMethod().equals("GET"))throw new AssertionError();
     String path=x.getRequestURI().getPath();
+    if(path.matches("/(404|429|503)")){
+     x.sendResponseHeaders(Integer.parseInt(path.substring(1)),-1);return;
+    }
     if(path.equals("/redirect")){
      x.getResponseHeaders().add("Location","/ok");x.sendResponseHeaders(302,-1);return;
     }
     byte[] data=path.equals("/bad")?"{}".getBytes():path.equals("/limit")?new byte[2097153]:"{\"events\":[],\"updated\":1}".getBytes();
+    if(path.equals("/malformed"))data="private-detail".getBytes();
     if(path.equals("/ok"))reads.incrementAndGet();
     x.sendResponseHeaders(200,data.length);x.getResponseBody().write(data);
    }finally{x.close();}
@@ -79,7 +99,13 @@ public final class SitePairTest {
   try{
    String site="http://127.0.0.1:"+server.getAddress().getPort();
    SitePair.check(new URL(site+"/ok"));
-   for(String suffix:new String[]{"/redirect","/bad","/limit"})reject(()->SitePair.check(new URL(site+suffix)));
+   diagnosis(site+"/redirect","跳转");
+   diagnosis(site+"/bad","不匹配");
+   diagnosis(site+"/malformed","不匹配");
+   diagnosis(site+"/limit","不匹配");
+   diagnosis(site+"/404","根地址");
+   diagnosis(site+"/429","429");
+   diagnosis(site+"/503","503");
    require(reads.get()==1);
   }finally{server.stop(0);}
   if(args.length>0)SitePair.probe(SitePair.USB);

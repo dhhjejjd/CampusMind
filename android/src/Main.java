@@ -506,35 +506,73 @@ public class Main extends Activity {
    if(checkSelfPermission(android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)scan.run();
    else{pairPermission=scan;requestPermissions(new String[]{android.Manifest.permission.CAMERA},PAIR_CAMERA);}
   });
+  TextView result=siteMessage();
   button("核对并连接",()->{
-   try{checkSite(SitePair.verify(address.getText().toString().trim(),code.getText().toString()),registration);}
-   catch(SecurityException wrong){note("核对码与地址不符，请联系学校确认。");}
-   catch(Exception bad){note("请填写学校公布的完整安全地址，不含页面路径。");}
+   try{checkSite(SitePair.verify(address.getText().toString().trim(),code.getText().toString()),registration,result,address,code);}
+   catch(SecurityException wrong){siteFeedback(result,"核对码与地址不符，请从学校公布的独立渠道重新核对。");}
+   catch(Exception bad){siteFeedback(result,"请输入学校公布的 HTTPS 根地址，不含页面路径。");}
   });
-  button("本机调试连接",()->{
-   final EditText custom=new EditText(this);
-   custom.setSingleLine(true);custom.setHint("http://电脑地址:端口");
-   new AlertDialog.Builder(this).setTitle("仅限开发调试")
-    .setMessage("可输入当前电脑的回环调试地址。跨设备或学校部署请使用 HTTPS 连接码，不要使用明文 HTTP。")
-    .setView(custom)
-    .setNeutralButton("数据线默认",(d,w)->checkSite(SitePair.USB,registration))
-    .setNegativeButton("取消",null)
-    .setPositiveButton("连接",(d,w)->{
-      String value=custom.getText().toString().trim();
-      if(!SitePair.debug(value)){note("调试地址必须是带端口的 HTTP 回环地址，跨设备请使用 HTTPS 连接码。");return;}
-      checkSite(value,registration);
-    }).show();
+  Button debug=button("本机调试连接",()->{});
+  int first=col.getChildCount();
+  text("仅限开发调试。选择连接方式后可修改端口。跨设备请使用学校的 HTTPS 地址。",15,GRAY);
+  EditText custom=field("调试地址和端口",false);
+  custom.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+  String saved=getPreferences(0).getString("pairedSite","");
+  custom.setText(SitePair.debug(saved)?saved:SitePair.USB);
+  TextView feedback=siteMessage();
+  button("数据线 · 127.0.0.1",()->preset(custom,feedback,SitePair.USB));
+  button("模拟器 · 10.0.2.2",()->preset(custom,feedback,SitePair.EMULATOR));
+  button("连接调试服务",()->{
+   try{checkSite(SitePair.debugOrigin(custom.getText().toString()),registration,feedback,custom);}
+   catch(Exception invalid){
+    siteFeedback(feedback,"请使用数据线或模拟器地址，端口范围为 1–65535，不含路径。");
+    custom.requestFocus();
+   }
+  });
+  int last=col.getChildCount();
+  LinearLayout panel=col;
+  for(int i=first;i<last;i++)panel.getChildAt(i).setVisibility(View.GONE);
+  debug.setOnClickListener(v->{
+   if(working)return;
+   boolean open=custom.getVisibility()!=View.VISIBLE;
+   for(int i=first;i<last;i++)panel.getChildAt(i).setVisibility(open?View.VISIBLE:View.GONE);
+   if(open&&feedback.length()==0)feedback.setVisibility(View.GONE);
+   debug.setText(open?"收起本机调试":"本机调试连接");
+   if(open)custom.requestFocus();
   });
   button("返回",()->login(registration));
  }
- private void checkSite(String base,boolean registration){
+ private TextView siteMessage(){
+  TextView label=text("",15,INK);
+  label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+  label.setVisibility(View.GONE);
+  return label;
+ }
+ private void siteFeedback(TextView label,String message){
+  label.setText(message);label.setVisibility(View.VISIBLE);
+  label.post(()->label.requestRectangleOnScreen(new Rect(0,0,label.getWidth(),label.getHeight())));
+ }
+ private void preset(EditText input,TextView feedback,String value){
+  input.setText(value);
+  input.requestFocus();
+  input.setSelection(value.lastIndexOf(':')+1,value.length());
+  feedback.setText("");feedback.setVisibility(View.GONE);
+ }
+ private void checkSite(String base,boolean registration,TextView label,EditText... inputs){
   LinearLayout owner=col;
   int generation=readSerial;
+  for(EditText input:inputs)input.setEnabled(false);
+  siteFeedback(label,"正在检查校园服务…");
   job(()->{
-   try{SitePair.probe(base);}
-   catch(Exception error){return ()->note("校园服务未连通，请检查网络和学校地址后重试。原连接未更改。");}
+   String problem;
+   try{SitePair.probe(base);problem=null;}
+   catch(Exception error){problem=SitePair.guidance(error);}
+   final String failure=problem;
    return ()->{
-    if(!foreground||generation!=readSerial||owner!=col){note("页面已切换，请重新连接。");return;}
+    if(owner!=col)return;
+    for(EditText input:inputs)input.setEnabled(true);
+    if(!foreground||generation!=readSerial){siteFeedback(label,"检查已中断，请重新连接。");return;}
+    if(failure!=null){siteFeedback(label,failure+" 连接设置未更改。");return;}
     getPreferences(0).edit().putString("pairedSite",base).remove("base").apply();
     login(registration);note("已连接，请核对学校后再登录。");
    };
@@ -552,7 +590,7 @@ public class Main extends Activity {
   button(site.isEmpty()?"连接校园":"更换校园",()->chooseSite(registration));
   if(!site.isEmpty())button("检查连接",()->job(()->{
    try{SitePair.probe(site);return ()->note("校园服务可用。");}
-   catch(Exception e){return ()->note("暂时无法连接，请核实网络或重新选择学校。");}
+   catch(Exception e){return ()->note(SitePair.guidance(e));}
   }));
   EditText user=field("账号",false),pass=field(registration?"密码 · 至少 12 位":"密码",true);
   EditText invite=registration?field("邀请码（可选）",true):null;
