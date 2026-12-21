@@ -12,13 +12,13 @@ assert.deepEqual(style.errors,[])
 assert.match(chat,/id !== sequence \|\| ok \|\| ctrl\?\.signal\.aborted/)
 assert.match(chat,/if\(regular&&typeof .*announce\(f\.data\.reply/)
 const src=template.code+'\n'+
-  "import {createApp,ref,computed} from 'vue';import {voiceName,useSpeech,narration} from './ui/src/speech';"+
+  "import {createApp,ref,computed} from 'vue';import {useSpeech,narration,localChinese} from './ui/src/speech';"+
   "import {Play,Pause,AudioLines,Square} from 'lucide-vue-next';"+
   "const owner=ref('synthetic-student'),app=createApp({render,setup(){"+
   "const voicePanel=ref(false),voice=useSpeech(computed(()=>owner.value)),mode=ref('regular');"+
   chat.slice(chat.indexOf('const {current:reading'),chat.indexOf('watch([mode,scope,tid,graph,'))+
   chat.slice(chat.indexOf('function sampleVoice()'),chat.indexOf('const showGuide='))+
-  "Object.assign(window,{voice,owner,narration});return {Pause,Play,voice,auto,voicePanel,voiceName,readerVoice,voices,available,rate,mode,paused,reading,stopReading,sampleVoice}}});"+
+  "Object.assign(window,{voice,owner,narration,localChinese});return {Pause,Play,voice,auto,voicePanel,available,rate,mode,paused,reading,stopReading,sampleVoice}}});"+
   "app.component('AudioLines',AudioLines);app.component('Play',Play);app.component('Square',Square);app.mount('#app')"
 const build=buildSync({stdin:{contents:src,resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'},platform:'browser',format:'iife'})
 ;(async()=>{
@@ -34,38 +34,65 @@ const build=buildSync({stdin:{contents:src,resolveDir:process.cwd(),loader:'ts'}
   })
   await p.goto('https://voice.invalid/')
   await p.evaluate(()=>{
-   window.engine=new EventTarget()
+   sessionStorage.setItem('zx-session','synthetic')
    window.lines=[]
-   window.options=['外部','慧慧','自然普通话','瑶瑶'].map((name,i)=>({name,lang:'zh-CN',localService:i>0,voiceURI:'v'+i}))
-   Object.assign(window.engine,{speak(u){window.current=u;lines.push([u.text,u.voice.name,u.rate]);u.onstart()},cancel(){window.cancelled=(window.cancelled||0)+1},getVoices(){return window.options}})
-   Object.defineProperty(window,'speechSynthesis',{value:engine})
-   window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}}
+   window.events=[]
+   window.micStops=0
+   window.addEventListener('zx-stop-mic',()=>window.micStops++)
+   const options=['外部','慧慧','自然普通话','瑶瑶'].map((name,i)=>({name,lang:'zh-CN',localService:i>0,voiceURI:'v'+i}))
+   window.options=options
+   Object.defineProperty(window,'speechSynthesis',{value:undefined,configurable:true})
+   window.Audio=class {
+    constructor(url){this.src=url;window.current=this}
+    async play(){events.push(['play',this.playbackRate])}
+    pause(){events.push(['pause'])}
+   }
+   window.fetch=async(url,init)=>{
+    lines.push([url,init.method,init.headers.Authorization,init.cache,JSON.parse(init.body).text])
+    if(window.hold)return new Promise(resolve=>{window.release=resolve})
+    return new Response(new Blob(['synthetic'],{type:'audio/wav'}),{status:window.statusCode||200})
+   }
   })
   await p.addScriptTag({content:build.outputFiles[0].text})
+  assert.deepEqual(errors,[])
   const toggle=p.getByRole('switch',{name:'自动语音回答'})
   const click=name=>p.getByRole('button',{name,exact:true}).click()
   const lines=()=>p.evaluate(()=>window.lines)
+  const played=n=>p.waitForFunction(n=>window.events.filter(e=>e[0]==='play').length>=n,n)
+  const request=text=>['/api/ai/tts','POST','Bearer synthetic','no-store',text]
+  assert.deepEqual(await p.evaluate(()=>localChinese(options).map(v=>v.name)),['自然普通话','瑶瑶','慧慧'])
   assert.equal(await toggle.getAttribute('aria-checked'),'false')
   await p.evaluate(()=>window.voice.begin()('默认静音'))
   assert.equal((await lines()).length,0)
   await toggle.click()
   await p.evaluate(()=>{const reply=voice.begin();reply('**下午** [讲座](https://example.org) 15:00 开始。');reply('重复')})
-  assert.deepEqual(await lines(),[['下午 讲座 15点整 开始。','自然普通话',1]])
-  await click('暂停');await click('继续');await click('停止播放')
-  assert.equal((await lines()).length,2)
+  await played(1)
+  assert.deepEqual(await lines(),[request('下午 讲座 15点整 开始。')])
+  assert.equal(await p.evaluate(()=>micStops),1)
+  await click('暂停');await click('继续')
+  await played(2)
+  assert.deepEqual(await p.evaluate(()=>events),[['play',1],['pause'],['play',1]])
+  await p.evaluate(()=>current.onended())
+  assert.equal(await p.evaluate(()=>voice.current.value),-1)
+  assert.equal((await lines()).length,1)
   await click('音色')
-  assert.equal(await p.getByLabel('中文音色').locator('option').count(),3)
-  await p.getByLabel('中文音色').selectOption('v3')
+  await click('内置少女音')
   await p.getByLabel('朗读速度').selectOption('0.85')
   await click('试听')
-  assert.deepEqual((await lines()).at(-1).slice(1),['瑶瑶',0.85])
+  await played(3)
+  assert.deepEqual((await lines()).at(-1),request('你好，我是小知。'))
+  assert.equal(await p.evaluate(()=>current.playbackRate),0.85)
+  await p.evaluate(()=>current.onended())
+  await played(4)
+  assert.deepEqual((await lines()).at(-1),request('今天下午三点，我们在图书馆见。'))
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await p.evaluate(()=>{window.stale=current.onended})
+  await click('停止播放')
   await p.evaluate(()=>{
-   const previous=current
    const late=voice.begin()
    window.dispatchEvent(new Event('zx-stop-audio'))
    late('收起浮窗后才收到的回答')
-   previous.onend()
+   stale()
    for(const v of ['验证码 1234','票码见下','https://voice.invalid/','ＡＰＩ＿ＫＥＹ：example','A'.repeat(43),'手机号 13800000000'])voice.begin()(v)
    const interrupted=voice.begin()
    Object.defineProperty(document,'hidden',{configurable:true,value:true})
@@ -77,26 +104,29 @@ const build=buildSync({stdin:{contents:src,resolveDir:process.cwd(),loader:'ts'}
   assert.equal((await lines()).length,3)
   await p.evaluate(()=>{const reply=voice.begin();owner.value='synthetic-club';reply('早先账号的回答')})
   assert.equal(await toggle.getAttribute('aria-checked'),'false')
-  assert.equal(await p.getByLabel('中文音色').inputValue(),'v2')
+  assert.equal(await p.getByLabel('朗读速度').inputValue(),'1')
   await toggle.click()
   await p.evaluate(()=>voice.begin()('负责人现场概览'))
-  assert.deepEqual((await lines()).at(-1),['负责人现场概览','自然普通话',1])
+  await played(5)
+  assert.deepEqual((await lines()).at(-1),request('负责人现场概览'))
+  assert.equal(await p.evaluate(()=>current.playbackRate),1)
   await p.evaluate(()=>{owner.value='synthetic-student'})
-  assert.equal(await p.getByLabel('中文音色').inputValue(),'v3')
-  await p.evaluate(()=>{window.options=window.options.slice(0,1);engine.dispatchEvent(new Event('voiceschanged'))})
-  await p.getByText(/未找到本机中文声音/).waitFor()
+  assert.equal(await p.getByLabel('朗读速度').inputValue(),'0.85')
   await p.evaluate(()=>{
-   window.options=[{localService:true,name:'普通话',lang:'zh-CN',voiceURI:'v5'}]
-   engine.dispatchEvent(new Event('voiceschanged'))
-   engine.speak=()=>{}
    const set=window.setTimeout
-   window.setTimeout=(fn,ms,...args)=>set(fn,ms===10000?10:ms,...args)
+   window.setTimeout=(fn,ms,...args)=>set(fn,ms===10000?50:ms,...args)
+   window.hold=true
    voice.toggle()
    voice.begin()('静音超时')
    window.setTimeout=set
   })
-  await p.waitForTimeout(100)
+  await p.waitForFunction(()=>typeof release==='function'&&!voice.auto.value)
+  await p.evaluate(()=>{release(new Response('late'));window.hold=false})
+  await p.evaluate(()=>{window.statusCode=503;voice.toggle();voice.begin()('服务不可用')})
+  await p.waitForFunction(()=>!voice.auto.value)
   assert.equal(await toggle.getAttribute('aria-checked'),'false')
+  assert.equal(await p.evaluate(()=>events.filter(e=>e[0]==='play').length),5)
+  assert.equal((await lines()).length,6)
   assert.deepEqual(errors,[]);assert.deepEqual(network,[])
   if(process.env.CM_NATIVE_VOICE==='1'){
    const native=await b.newPage({offline:true})
@@ -125,6 +155,6 @@ const build=buildSync({stdin:{contents:src,resolveDir:process.cwd(),loader:'ts'}
    assert.deepEqual(result,Array.from({length:expected},()=>['start','end']).flat())
    console.log('PASS offline native speech, synthetic muted start and end, local voices',expected)
   }
-  console.log('PASS voice control 320px: opt-in, speech filtering, once, stop and resume, sample, rate, local voices only, stale replies, mic, background, account isolation, missing pack, timeout, no network')
+  console.log('PASS voice control 320px: opt-in, speech filtering, once, stop and resume, sample, rate, mock Piper, stale replies, mic, background, account isolation, no native pack, timeout, HTTP failure, no network')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

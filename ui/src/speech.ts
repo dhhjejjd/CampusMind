@@ -41,6 +41,10 @@ export function useSpeech(owner?:ComputedRef<string>){
  const available=computed(()=>supported)
  const unavailable=supported?'云端声音服务暂不可用，请稍后重试。':'当前浏览器不支持音频播放。'
  let generation=0,alive=false,queue:string[]=[],timer=0,settingsKey='',audio:HTMLAudioElement|undefined,audioUrl=''
+ function releaseAudio(){
+  if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.src='';audio=undefined}
+  if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=''}
+ }
  function stop(){
   generation++
   const active=current.value!==-1
@@ -49,8 +53,7 @@ export function useSpeech(owner?:ComputedRef<string>){
   queue=[]
   clearTimeout(timer)
   if(active)engine?.cancel()
-  if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.src='';audio=undefined}
-  if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=''}
+  releaseAudio()
  }
  function refresh(){
   if(!supported)return
@@ -89,7 +92,7 @@ export function useSpeech(owner?:ComputedRef<string>){
  function girl(){
   refresh()
   const v=voices.value.find(x=>/^(zh|cmn)([-_]|$)/i.test(x.lang)&&/yaoyao|tingting|huihui|瑶瑶|婷婷|慧慧|female|女/i.test(x.name))
-  configure((v||selected.value||voices.value[0])?.voiceURI||'',.98,1.14)
+  configure((v||selected.value||voices.value[0])?.voiceURI||'',rate.value,1.14)
  }
  function toggle(){
   stop()
@@ -111,6 +114,7 @@ export function useSpeech(owner?:ComputedRef<string>){
   timer=window.setTimeout(fail,10000)
   try{
    const headers=await sessionHeaders()
+   if(id!==generation)return
    const response=await fetch('/api/ai/tts',{method:'POST',headers:{...headers,'Content-Type':'application/json','Cache-Control':'no-store'},body:JSON.stringify({text}),cache:'no-store'})
    if(!response.ok||id!==generation)throw new Error('tts unavailable')
    const blob=await response.blob()
@@ -118,12 +122,14 @@ export function useSpeech(owner?:ComputedRef<string>){
    clearTimeout(timer)
    audioUrl=URL.createObjectURL(blob)
    audio=new Audio(audioUrl)
+   audio.playbackRate=rate.value
    audio.onended=()=>{
     if(id!==generation)return
+    releaseAudio()
     queue.shift()
     if(!queue.length){current.value=-1;stop();return}
     generation++
-    window.setTimeout(next,90)
+    timer=window.setTimeout(next,90)
    }
    audio.onerror=fail
    await audio.play()
@@ -131,16 +137,17 @@ export function useSpeech(owner?:ComputedRef<string>){
  }
  function pause(){
   if(current.value===-1)return
-  // Cancel and resume at the current sentence. Native pause is unreliable
-  // on some mobile browsers, and can leave later utterances muted.
-  generation++
-  clearTimeout(timer)
   paused.value=!paused.value
-  if(paused.value)audio?.pause()
-  else if(audio)audio.play().catch(()=>failPlayback())
-  else next()
+  if(audio){
+   // Keep this clip's completion callback valid across pause and resume.
+   const clip=audio
+   if(paused.value)clip.pause()
+   else clip.play().catch(()=>{if(clip===audio)clip.onerror?.(new Event('error'))})
+  }else if(paused.value){
+   generation++
+   clearTimeout(timer)
+  }else next()
  }
- function failPlayback(){auto.value=false;ElMessage.warning('声音未播放，请重试。')}
  function speak(text:string,index:number){
   const same=current.value===index
   stop()

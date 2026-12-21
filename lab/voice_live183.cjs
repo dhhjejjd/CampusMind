@@ -1,4 +1,4 @@
-// Real login + live student chat. Only the browser voice engine is simulated.
+// Real login + live student chat. Only Piper transport and audio playback are simulated.
 // Never print credentials, answers or requests. Use the disposable fixture only.
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 async function run(){
@@ -9,10 +9,18 @@ async function run(){
  const browser=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
  try{
   const context=await browser.newContext({viewport:{width:1280,height:860},serviceWorkers:'block'})
-  let posts=0,history=0,cloud=0,external=0,thread=''
+  let tts=0,firstDay=0,invalidTts=0,posts=0,history=0,cloud=0,external=0,thread=''
   await context.route('**/*',route=>{
    const r=route.request(),url=new URL(r.url())
    if(url.origin!==origin){external++;return route.abort()}
+   if(url.pathname==='/api/ai/tts'){
+    tts++
+    const data=JSON.parse(r.postData()||'{}')
+    if(r.method()!=='POST'||!r.headers().authorization?.startsWith('Bearer ')||
+       typeof data.text!=='string'||!data.text.trim()||Object.keys(data).length!==1)invalidTts++
+    if(data.text?.includes('今天的活动共'))firstDay++
+    return route.fulfill({status:200,contentType:'audio/wav',body:Buffer.from('synthetic')})
+   }
    if(url.pathname==='/student-chat.jsp'){
     if(r.method()==='POST'){
      posts++
@@ -24,23 +32,17 @@ async function run(){
    return route.continue()
   })
   await context.addInitScript(()=>{
-   const engine=new EventTarget()
-   const local={voiceURI:'fake183',name:'自然普通话',lang:'zh-CN',localService:true}
-   window.count={utterances:0,clears:0,firstDay:0,invalid:0}
-   Object.assign(engine,{
-    getVoices:()=>[local],
-    // Hold the initial sentence until stop. Any extra speak means duplicate playback,
-    // not the expected continuation of a multi-sentence answer.
-    speak(u){
+   window.count={utterances:0,clears:0,invalid:0}
+   // Hold the first sentence until the UI stops it. Extra plays are duplicates.
+   window.Audio=class {
+    constructor(url){this.src=url}
+    async play(){
+     if(!this.src.startsWith('blob:'+location.origin+'/'))count.invalid++
      count.utterances++
-     if(u.voice!==local||!u.text)count.invalid++
-     if(u.text.includes('今天的活动共'))count.firstDay++
-     u.onstart?.()
-    },
-    cancel(){count.clears++}
-   })
-   Object.defineProperty(window,'speechSynthesis',{value:engine})
-   window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+    }
+    pause(){count.clears++}
+   }
+   Object.defineProperty(window,'speechSynthesis',{value:undefined})
   })
   const p=await context.newPage()
   p.setDefaultTimeout(13000)
@@ -62,9 +64,11 @@ async function run(){
   await toggle.click()
   await ask('今天有哪些活动')
   await p.locator('.rescue h3').filter({hasText:'今天有哪些活动'}).waitFor()
+  await p.waitForFunction(()=>count.utterances>=1)
   await p.waitForTimeout(200)
   assert.equal((await counts()).utterances,1)
-  assert.equal((await counts()).firstDay,1)
+  assert.equal(firstDay,1)
+  assert.equal(tts,1)
   assert.equal(posts,0)
   await toggle.click()
   assert.ok((await counts()).clears>0)
@@ -90,6 +94,7 @@ async function run(){
   })
   await Promise.all([read(),ask('推荐有余位的活动')])
   await p.locator('.conversation article .bubble').first().waitFor()
+  await p.waitForFunction(()=>count.utterances>=2)
   await p.waitForTimeout(300)
   assert.equal((await counts()).utterances,2)
   assert.equal(posts,1)
@@ -102,6 +107,8 @@ async function run(){
   assert.equal(await toggle.getAttribute('aria-checked'),'true')
   assert.equal((await counts()).utterances,2)
   assert.equal((await counts()).invalid,0)
+  assert.equal(invalidTts,0)
+  assert.equal(tts,2)
   assert.ok(history>=2)
   assert.equal(posts,1)
   assert.equal(cloud,0)
