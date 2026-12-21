@@ -489,7 +489,14 @@ public final class StudentChat {
                 if(recommend)change(c,"INSERT INTO student_chat_filter VALUES(?,?,?)",id,rev+1,json.writeValueAsString(recommendation.filters()));
                 c.commit();
             }catch(Exception e){c.rollback();throw e;}
-            var completed=new LinkedHashMap<String,Object>(Map.of("seq",rev+1,"request_id",rid,"question",q,"reply",reply,"facts",result,"model_name",responder));
+            var nextAction = bookingRequest && booking.event()>0 ?
+                Map.of("type","confirmBooking","label","核对后报名","requiresConfirmation",true) :
+                recommend && !result.isEmpty() ?
+                Map.of("type","openRecommendations","label","查看推荐依据","requiresConfirmation",false) :
+                plan.path("tool").asText().equals("unsupported") ?
+                Map.of("type","openSchedule","label","进入我的行程","requiresConfirmation",false) :
+                Map.of("type","none","label","继续提问","requiresConfirmation",false);
+            var completed=new LinkedHashMap<String,Object>(Map.of("seq",rev+1,"request_id",rid,"question",q,"reply",reply,"facts",result,"model_name",responder,"nextAction",nextAction));
             if(bookingRequest&&booking.event()>0)completed.put("booking",StudentBooking.view(booking.event(),booking.until(),"pending",0));
             if(recommend)completed.put("filters",recommendation.filters());
             frame(res,"done",completed);
