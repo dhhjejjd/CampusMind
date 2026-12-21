@@ -125,6 +125,7 @@ jobs:
             cp "$log" "$RUNNER_TEMP/navigation-$width.log"
             echo "Verified ${width}dp." >> "$progress"
           done
+          python3 -B android/tools/check_run.py --summary "$RUNNER_TEMP" | tee -a "$GITHUB_STEP_SUMMARY"
       # Always preserve the last stage. Only validated, complete logs may accompany it.
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.navigation.outcome == 'success' || steps.navigation.outcome == 'failure') }}
