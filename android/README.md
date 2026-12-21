@@ -82,3 +82,12 @@ adb shell am instrument -w app.campusmind.mobile.check/.Check
 
 ZXing core 3.5.3 使用 Apache License 2.0，见 ZXing-LICENSE.txt。构建工具 aapt2 8.7.3、R8 8.7.18、apksig 8.7.3、Robolectric Android 14 编译参考和 org.json JVM 测试包来自 Google Maven 与 Maven Central，版本、来源及固定摘要见 tools/bootstrap.py。没有把私有配置、服务端模型密钥、账号文件和云端客户端 SDK 打入发行包。
 
+
+### Android 多主机连接说明
+
+- 正式学校地址只能使用 HTTPS，可通过连接码或手工输入根地址配对。
+- USB 调试和模拟器调试仍可从“本机调试连接”进入，地址由用户输入，默认快捷项只提供回环地址。
+- 明文 HTTP 不开放给局域网地址，这是 Android 的网络安全策略要求。跨设备联调请为测试服务配置 HTTPS，或使用 USB reverse / 模拟器 `10.0.2.2`。
+- 应用不会把某台电脑的 IP 写入正式连接配置。站点切换前会重新探测 `/api/board`，失败时保留原站点。
+
+本轮已通过 JVM SitePair QR、地址、重定向和响应上限回归，并重建 APK。未连接真实 Android 设备，HTTPS 双主机和现场 Wi-Fi 仍待验证。
