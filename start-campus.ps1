@@ -116,3 +116,4 @@ $outTail = if (Test-Path $stdoutLog) { (Get-Content $stdoutLog -Tail 12) -join [
 $errTail = if (Test-Path $stderrLog) { (Get-Content $stderrLog -Tail 12) -join [Environment]::NewLine } else { 'no stderr log' }
 throw "CampusMind did not become ready within 120 seconds. Logs: $stdoutLog and $stderrLog`n$outTail`n$errTail"
 
+\r\n
