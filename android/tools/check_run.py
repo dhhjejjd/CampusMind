@@ -11,9 +11,12 @@ TIME = re.compile(r'INSTRUMENTATION_RESULT: fixtureDurationMs=[1-9][0-9]*')
 
 
 def passed(raw, target):
+    decoded = raw.decode('utf-8', 'replace')
+    if 'FAILED' in decoded:
+        return False
     # API 34 runner images may add diagnostics to stdout. Only consume the
     # four controlled instrumentation result records.
-    lines = [line.strip() for line in raw.decode('utf-8', 'replace').replace('\r\n', '\n').split('\n')
+    lines = [line.strip() for line in decoded.replace('\r\n', '\n').split('\n')
              if line.startswith('INSTRUMENTATION_RESULT:') or line.startswith('INSTRUMENTATION_CODE:')]
     if len(lines) != 4 or lines[-1] != CODE or lines.count(STATUS) != 1:
         return False
