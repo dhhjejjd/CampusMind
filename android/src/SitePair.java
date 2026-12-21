@@ -34,7 +34,17 @@ final class SitePair {
   if(!label(base).equalsIgnoreCase(code.trim().replace("-","")))throw new SecurityException();
   return base;
  }
- static boolean debug(String base){return USB.equals(base)||EMULATOR.equals(base);}
+ // HTTP is accepted only for an explicitly chosen development endpoint. QR
+ // pairing and normal school addresses remain HTTPS-only.
+ static boolean debug(String base){
+  try{
+   URI u=new URI(base);
+   if(!"http".equalsIgnoreCase(u.getScheme())||u.getUserInfo()!=null||u.getRawQuery()!=null||u.getFragment()!=null||u.getPort()<1)return false;
+   String host=u.getHost();
+   if("127.0.0.1".equals(host)||"localhost".equalsIgnoreCase(host)||"10.0.2.2".equals(host)||"::1".equals(host))return true;
+   return false;
+  }catch(Exception e){return false;}
+ }
  static void probe(String base)throws Exception{
   if(!debug(base))base=origin(base);
   check(new URL(base+"/api/board"));

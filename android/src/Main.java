@@ -511,9 +511,20 @@ public class Main extends Activity {
    catch(SecurityException wrong){note("核对码与地址不符，请联系学校确认。");}
    catch(Exception bad){note("请填写学校公布的完整安全地址，不含页面路径。");}
   });
-  button("本机调试连接",()->new AlertDialog.Builder(this).setTitle("仅限开发调试")
-   .setItems(new String[]{"通过数据线连接电脑","通过模拟器连接电脑"},(d,i)->checkSite(i==0?SitePair.USB:SitePair.EMULATOR,registration))
-   .setNegativeButton("取消",null).show());
+  button("本机调试连接",()->{
+   final EditText custom=new EditText(this);
+   custom.setSingleLine(true);custom.setHint("http://电脑地址:端口");
+   new AlertDialog.Builder(this).setTitle("仅限开发调试")
+    .setMessage("可输入当前电脑的回环调试地址。跨设备或学校部署请使用 HTTPS 连接码，不要使用明文 HTTP。")
+    .setView(custom)
+    .setNeutralButton("数据线默认",(d,w)->checkSite(SitePair.USB,registration))
+    .setNegativeButton("取消",null)
+    .setPositiveButton("连接",(d,w)->{
+      String value=custom.getText().toString().trim();
+      if(!SitePair.debug(value)){note("调试地址必须是带端口的 HTTP 回环地址，跨设备请使用 HTTPS 连接码。");return;}
+      checkSite(value,registration);
+    }).show();
+  });
   button("返回",()->login(registration));
  }
  private void checkSite(String base,boolean registration){

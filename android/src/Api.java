@@ -9,11 +9,16 @@ final class Api {
  private static final String FORM="application/x-www-form-urlencoded;charset=UTF-8";
  final String base;
  volatile String token="";
+ private static boolean debugHttp(URI u){
+  if(!"http".equalsIgnoreCase(u.getScheme())||u.getPort()<1)return false;
+  String h=u.getHost(); if(h==null)return false;
+  return "127.0.0.1".equals(h)||"localhost".equalsIgnoreCase(h)||"10.0.2.2".equals(h);
+ }
  Api(String address)throws Exception{
   URI u=new URI(address.trim());
   String host=u.getHost();
   if(host==null||u.getUserInfo()!=null||u.getRawQuery()!=null||u.getFragment()!=null||!Arrays.asList("","/").contains(u.getPath())||
-    !("https".equals(u.getScheme())||"http".equals(u.getScheme())&&Arrays.asList("127.0.0.1","10.0.2.2").contains(host))) throw new IOException();
+    !("https".equals(u.getScheme())||debugHttp(u))) throw new IOException();
   base=u.getScheme()+"://"+u.getRawAuthority();
  }
  // Match the service's String.strip() even on API 26, including full-width spaces.

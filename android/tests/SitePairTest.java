@@ -21,6 +21,10 @@ public final class SitePairTest {
   require(base.equals(SitePair.verify("https://School.example:443/",label)));
   reject(()->SitePair.verify(base+":7443",label));
   reject(()->SitePair.verify("https://other.example",label));
+  require(SitePair.debug("http://192.0.2.10:18088") == false);
+  require(SitePair.debug("http://192.168.1.20:18088") == false);
+  require(SitePair.debug("http://192.168.20:18088") == false);
+  require(SitePair.debug("http://127.0.0.1:18088"));
   reject(()->SitePair.scan(base));
   for(String url:new String[]{SitePair.USB,"http://school.example","https://a@school.example",
     "https://school.example:65536","https://school.example:0","https://school.example/%2e",
