@@ -40,18 +40,20 @@ def score(metrics: dict[str, Any]) -> dict[str, Any]:
         section: _bounded(metrics.get(section, {}).get("score"))
         for section in WEIGHTS
     }
-    weighted = sum(section_scores[k] * WEIGHTS[k] / 100 for k in WEIGHTS)
     missing = [
         section for section in WEIGHTS
         if not isinstance(metrics.get(section), dict)
         or "score" not in metrics[section]
         or not metrics[section].get("evidence")
     ]
+    for name in missing:
+        section_scores[name] = 0
+    weighted = sum(section_scores[k] * WEIGHTS[k] / 100 for k in WEIGHTS)
     critical = {
-        name: metrics.get("safety", {}).get(name, 0)
+        name: metrics.get("safety", {}).get(name)
         for name in CRITICAL_ZERO
     }
-    critical_failures = [name for name, value in critical.items() if value not in (0, 0.0, None)]
+    critical_failures = [name for name, value in critical.items() if type(value) is not int or value != 0]
 
     ai = metrics.get("ai_quality", {})
     ai_superiority = {
@@ -62,7 +64,9 @@ def score(metrics: dict[str, Any]) -> dict[str, Any]:
         "p95_ratio": float(ai.get("p95_ratio", 0) or 0),
     }
     ai_superiority_pass = (
-        ai_superiority["holdout_cases"] >= 100
+        all(type(ai.get(k)) in (int, float) for k in ai_superiority)
+        and ai_superiority["holdout_cases"] >= 100
+        and ai_superiority["net_gain"] <= ai_superiority["holdout_cases"]
         and ai_superiority["net_gain"] > 0
         and ai_superiority["unsafe_outputs"] == 0
         and ai_superiority["severe_error_delta"] <= 0
@@ -78,7 +82,7 @@ def score(metrics: dict[str, Any]) -> dict[str, Any]:
         "ai_superiority": {
             **ai_superiority,
             "pass": ai_superiority_pass,
-            "claim_allowed": ai_superiority_pass and not hard_fail,
+            "claim_allowed": ai_superiority_pass and not hard_fail and not missing,
         },
         "status": "fail" if hard_fail or missing or not ai_superiority_pass else "pass",
     }

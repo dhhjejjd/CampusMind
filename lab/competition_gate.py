@@ -7,7 +7,7 @@ PLAN = (ROOT / "docs/COMPETITION-NEXT-PLAN.md").read_text(encoding="utf-8")
 def main():
     required = [
         "情境校园 Agent", "requiresConfirmation", "facts", "Android 真机", "待验证",
-        "规则基线 7/8", "注入模型 3/8", "不能证明模型优于规则",
+        "已撤回其性能比较", "TRIAL270.md", "不能证明模型优于规则",
     ]
     missing = [item for item in required if item not in PLAN]
     if missing:

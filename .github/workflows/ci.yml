@@ -48,6 +48,8 @@ jobs:
           python -B -m unittest discover -s lab -p diagnosis201_test.py
           python -B lab/diagnosis201.py demo
           python -B lab/check215.py
+          python -B -m unittest lab.test_trial270 lab.test_market_score264
+          python -B lab/competition_gate.py
           python -B lab/frozen244.py
           python -B lab/replay246.py --self-test
           python -B lab/replay246.py
