@@ -37,17 +37,13 @@ final class SitePair {
  // HTTP is accepted only for an explicitly chosen development endpoint. QR
  // pairing and normal school addresses remain HTTPS-only.
  static boolean debug(String base){
-  try{
-   URI u=new URI(base);
-   if(!"http".equalsIgnoreCase(u.getScheme())||u.getUserInfo()!=null||u.getRawQuery()!=null||u.getFragment()!=null||u.getPort()<1)return false;
-   String host=u.getHost();
-   if("127.0.0.1".equals(host)||"localhost".equalsIgnoreCase(host)||"10.0.2.2".equals(host)||"::1".equals(host))return true;
-   return false;
-  }catch(Exception e){return false;}
+  try{return new Api(base).base.startsWith("http://");}
+  catch(Exception invalid){return false;}
  }
  static void probe(String base)throws Exception{
-  if(!debug(base))base=origin(base);
-  check(new URL(base+"/api/board"));
+  String address=new Api(base).base;
+  if(!address.startsWith("http://"))address=origin(base);
+  check(new URL(address+"/api/board"));
  }
  static void check(URL endpoint)throws Exception{
   HttpURLConnection h=(HttpURLConnection)endpoint.openConnection();

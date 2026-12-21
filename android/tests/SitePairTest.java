@@ -11,7 +11,30 @@ public final class SitePairTest {
   throw new AssertionError("unexpected acceptance");
  }
  static void require(boolean v){if(!v)throw new AssertionError();}
+ static HttpServer node(int id,AtomicInteger seen)throws Exception{
+  HttpServer h=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+  h.createContext("/",x->{
+   if(!x.getRequestURI().toString().equals("/api/board")||x.getRequestHeaders().containsKey("Authorization")){x.sendResponseHeaders(400,-1);x.close();return;}
+   seen.incrementAndGet();
+   byte[] data=("{\"events\":[],\"updated\":1,\"node\":"+id+"}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+   x.sendResponseHeaders(200,data.length);try(var o=x.getResponseBody()){o.write(data);}
+  });h.start();return h;
+ }
+ static void switchPorts()throws Exception{
+  AtomicInteger x=new AtomicInteger(),y=new AtomicInteger();
+  HttpServer first=node(1,x),second=node(2,y);
+  try{
+   for(HttpServer h:new HttpServer[]{first,second,first}){
+    String base=(h==first?"http://localhost:":"http://127.0.0.1:")+h.getAddress().getPort()+"/";
+    SitePair.probe(base);
+    if(new Api(base).get("/api/board").getInt("node")!=(h==first?1:2))throw new AssertionError("wrong node");
+   }
+   if(x.get()!=4||y.get()!=2)throw new AssertionError("unexpected count");
+   System.out.println("PASS A-B-A public probe and client read, 6 requests, distinct loopback ports");
+  }finally{first.stop(0);second.stop(0);}
+ }
  public static void main(String[] args)throws Exception{
+  switchPorts();
   final String base="https://school.example", label=SitePair.label(base);
   var matrix=QrCodec.encode(SitePair.TAG+base);
   ByteBuffer frame=ByteBuffer.allocate(640*640);
@@ -25,6 +48,13 @@ public final class SitePairTest {
   require(SitePair.debug("http://192.168.1.20:18088") == false);
   require(SitePair.debug("http://192.168.20:18088") == false);
   require(SitePair.debug("http://127.0.0.1:18088"));
+  for(String bad:new String[]{"http://127.0.0.1:65536","http://10.0.2.2:8080/x",
+      "http://localhost:0","http://127.0.0.1:9000/%2f","http://localhost:18088?x=1"}){
+   require(!SitePair.debug(bad));
+   reject(()->new Api(bad));
+  }
+  require(SitePair.debug("http://10.0.2.2:65535/"));
+  require(new Api("http://LOCALHOST:19088/").base.equals("http://127.0.0.1:19088"));
   reject(()->SitePair.scan(base));
   for(String url:new String[]{SitePair.USB,"http://school.example","https://a@school.example",
     "https://school.example:65536","https://school.example:0","https://school.example/%2e",

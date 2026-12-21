@@ -12,7 +12,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         cp=os.pathsep.join((d,str(tools/'json.jar'),str(tools/'zxing.jar')))
         subprocess.run(['javac','--release','17','-proc:none','-encoding','UTF-8','-cp',cp,'-d',d,
-                        'src/SitePair.java','src/QrCodec.java','tools/SitePoster.java','tests/SitePairTest.java'],cwd=client,check=True)
+                        'src/SitePair.java','src/Api.java','src/QrCodec.java','tools/SitePoster.java','tests/SitePairTest.java'],cwd=client,check=True)
         subprocess.run(['java','-cp',cp,'app.campusmind.mobile.SitePairTest']+(['preview'] if args.preview else []),check=True)
         if args.poster:
             path=Path(args.poster[1])

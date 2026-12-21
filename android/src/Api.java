@@ -17,9 +17,10 @@ final class Api {
  Api(String address)throws Exception{
   URI u=new URI(address.trim());
   String host=u.getHost();
-  if(host==null||u.getUserInfo()!=null||u.getRawQuery()!=null||u.getFragment()!=null||!Arrays.asList("","/").contains(u.getPath())||
+  if(host==null||u.getPort()==0||u.getPort()>65535||u.getUserInfo()!=null||u.getRawQuery()!=null||u.getFragment()!=null||!Arrays.asList("","/").contains(u.getRawPath())||
     !("https".equals(u.getScheme())||debugHttp(u))) throw new IOException();
-  base=u.getScheme()+"://"+u.getRawAuthority();
+  base=debugHttp(u)?"http://"+("localhost".equalsIgnoreCase(host)?"127.0.0.1":host)+":"+u.getPort()
+                   :u.getScheme()+"://"+u.getRawAuthority();
  }
  // Match the service's String.strip() even on API 26, including full-width spaces.
  static String strip(String text){
