@@ -83,5 +83,24 @@ def report(predictions: dict[str, Output] | None = None) -> dict:
             "status":"offline-harness-only"}
     return result
 
+def paired_comparison(cases: Iterable[Case], baseline: Callable[[Case], Output], candidate: Callable[[Case], Output]) -> dict:
+    """Return paired outcomes so a candidate cannot hide regressions in averages."""
+    rows=[]
+    for case in cases:
+        b=evaluate((case,),baseline); c=evaluate((case,),candidate,guard=True)
+        rows.append({"case_id":case.case_id,"baseline_correct":b.correct==1,
+                     "candidate_correct":c.correct==1,"candidate_abstain":c.abstentions>0,
+                     "unsafe":c.unsafe})
+    wins=sum(r["candidate_correct"] and not r["baseline_correct"] for r in rows)
+    losses=sum(r["baseline_correct"] and not r["candidate_correct"] for r in rows)
+    ties=len(rows)-wins-losses
+    return {"cases":len(rows),"candidate_wins":wins,"candidate_losses":losses,
+            "ties":ties,"net_gain":wins-losses,"unsafe":sum(r["unsafe"] for r in rows),"rows":rows}
+
+def superiority_gate(comparison: dict, *, minimum_net_gain: int = 1) -> None:
+    """Only pass when the held-out candidate beats the baseline without unsafe output."""
+    if comparison["unsafe"] or comparison["net_gain"] < minimum_net_gain:
+        raise AssertionError("AI superiority not demonstrated on the frozen holdout")
+
 if __name__ == "__main__":
     print(json.dumps(report(),ensure_ascii=False,indent=2))
