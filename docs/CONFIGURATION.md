@@ -17,6 +17,7 @@ CampusMind 的业务前端采用同源 API 路径（`/api/...`），部署到新
 
 ## 原生依赖
 
-`local_run.py` 支持 `--bind-host`、`--rmi-host`，数据库、消息队列、缓存和图数据库地址分别由 `CAMPUS_PRIMARY_*`、`CAMPUS_REPLICA_*`、`CAMPUS_MQ_*`、`CAMPUS_CACHE_*` 和 `CAMPUS_GRAPH_URL` 提供。示例见 [`config/runtime.example.env`](../config/runtime.example.env)。
+`local_run.py` 支持 `--bind-host`、`--rmi-host`，数据库、消息队列、缓存和图数据库地址分别由 `CAMPUS_PRIMARY_*`、`CAMPUS_REPLICA_*`、`CAMPUS_MQ_*`、`CAMPUS_CACHE_*` 和 `CAMPUS_GRAPH_URL` 提供。示例见 [`config/runtime.example.conf`](../config/runtime.example.conf)。
 
 本地演示默认回环地址只是安全的开发默认值，不能作为生产部署地址。跨主机部署必须使用受信任的 DNS/HTTPS、网络访问控制和独立凭据。当前提交只验证了配置注入和本机冷启动，尚未替代真实多主机、TLS、移动端扫码配对和负载均衡验收。
+
