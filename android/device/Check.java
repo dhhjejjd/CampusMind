@@ -356,7 +356,7 @@ public final class Check extends Instrumentation {
    ui(check::accounts);
    out.putString("status","PASS login, registration, return, empty form, secure window, synthetic next card, 30 learning paths, account switch and return");
    result=Activity.RESULT_OK;
-  }catch(Throwable t){out.putString("status","FAILED "+stage+" "+t.getClass().getSimpleName());}
+  }catch(Throwable t){out.putString("status","FAILED "+stage+" "+t.getClass().getSimpleName()+" "+String.valueOf(t.getMessage()));}
   finally{out.putLong("fixtureDurationMs",SystemClock.elapsedRealtime()-started);if(activity!=null)runOnMainSync(activity::finish);finish(result,out);}
  }
 }
