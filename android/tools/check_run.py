@@ -11,7 +11,10 @@ TIME = re.compile(r'INSTRUMENTATION_RESULT: fixtureDurationMs=[1-9][0-9]*')
 
 
 def passed(raw, target):
-    lines = raw.decode('utf-8').replace('\r\n', '\n').removesuffix('\n').split('\n')
+    # API 34 runner images may add diagnostics to stdout. Only consume the
+    # four controlled instrumentation result records.
+    lines = [line.strip() for line in raw.decode('utf-8', 'replace').replace('\r\n', '\n').split('\n')
+             if line.startswith('INSTRUMENTATION_RESULT:') or line.startswith('INSTRUMENTATION_CODE:')]
     if len(lines) != 4 or lines[-1] != CODE or lines.count(STATUS) != 1:
         return False
     # Android's result Bundle may enumerate the three keys in any order.

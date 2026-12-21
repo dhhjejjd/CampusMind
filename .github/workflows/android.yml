@@ -2,9 +2,9 @@ name: android-verification
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'lab/mobile24*.py', 'lab/mobile257.py', 'lab/test_android252.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'lab/mobile24*.py', 'lab/mobile_portable.py', 'lab/mobile257.py', 'lab/test_android252.py', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', 'lab/mobile24*.py', 'lab/mobile257.py', 'lab/test_android252.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'lab/mobile24*.py', 'lab/mobile_portable.py', 'lab/mobile257.py', 'lab/test_android252.py', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +46,7 @@ jobs:
           python3 -B -m unittest lab.test_android252
           python3 -B android/tools/bootstrap.py
           python3 -B lab/mobile243.py
+          python3 -B lab/mobile_portable.py
           python3 -B lab/mobile245.py
           python3 -B lab/mobile257.py
           python3 -B android/build.py
@@ -89,6 +90,8 @@ jobs:
           adb shell am force-stop app.campusmind.mobile
           echo 'Run base login, card, editor, keyboard, learning and account return.' >> "$progress"
           timeout 90 adb shell am instrument -w app.campusmind.mobile.check/.Check > "$RUNNER_TEMP/base.raw" 2> "$RUNNER_TEMP/base.err"
+          cp "$RUNNER_TEMP/base.raw" "$RUNNER_TEMP/navigation-base.raw"
+          cp "$RUNNER_TEMP/base.err" "$RUNNER_TEMP/navigation-base.err"
           python3 -B android/tools/check_run.py "$RUNNER_TEMP/base.raw" base
           cp "$RUNNER_TEMP/base.raw" "$RUNNER_TEMP/navigation.log"
           # Dedicated disposable API 34 AVD. Set device-independent widths and verify the observed values.
@@ -117,6 +120,7 @@ jobs:
             echo "Exercise ${width}dp with visible IME, focused caret and 48dp actions." >> "$progress"
             log="$RUNNER_TEMP/test-$width.raw"
             timeout 90 adb shell am instrument -w -e width "$width" -e scale 2.0 -e requireIme yes app.campusmind.mobile.check/.Check > "$log" 2> "$RUNNER_TEMP/test-$width.err"
+            cp "$RUNNER_TEMP/test-$width.err" "$RUNNER_TEMP/navigation-$width.err"
             python3 -B android/tools/check_run.py "$log" "$width"
             cp "$log" "$RUNNER_TEMP/navigation-$width.log"
             echo "Verified ${width}dp." >> "$progress"
@@ -130,4 +134,6 @@ jobs:
             ${{ runner.temp }}/apk.sha256
             ${{ runner.temp }}/navigation-stage.log
             ${{ runner.temp }}/navigation*.log
+            ${{ runner.temp }}/navigation*.raw
+            ${{ runner.temp }}/navigation*.err
           if-no-files-found: error
