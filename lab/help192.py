@@ -163,6 +163,7 @@ def check_continuation(site):
     # Two independent logins in the disposable teaching environment. No physical phone.
     second = fixture.call(site.port, "/api/auth/login", form={
         "user": A, "password": json.loads(site.vault.read_text("utf-8-sig"))[A]})[1]["token"]
+    require(second != site.tokens[A], "independent logins required")
     state = site.call(A, "/api/state")
     event = next(e for e in state["events"] if e["id"] == 1)
     initial = site.call(A, fixture.PLAN)
@@ -175,8 +176,23 @@ def check_continuation(site):
     require(latest["owner"] == A and latest["journey"] == receipt["journey"], "second session mismatch")
     fixture.call(site.port, fixture.PLAN, site.tokens[B], form, (409,))
     fixture.call(site.port, fixture.PLAN, second, form, (409,))
+    # Exercise both adapters with the current revision. A stale request alone
+    # could hide a missing validation check behind an unrelated 409.
+    rev = latest["revision"]
+    for endpoint in (fixture.PLAN, "/personal-plan.jsp"):
+        for payload in ({"revision": rev, "gap": 8}, {"revision": rev, "ids": " "},
+                        [("revision", rev), ("ids", ""), ("ids", event["id"])]):
+            fixture.call(site.port, endpoint, second, payload, (400,))
+            for check in (site.call(A, fixture.PLAN),
+                          fixture.call(site.port, "/personal-plan.jsp", second)[1]):
+                for field in ("saved", "journey", "revision", "owner", "gap", "avoidSteps", "lockedIds"):
+                    require(check[field] == receipt[field], "rejected save changed " + field)
+    print("PASS web and mobile endpoints: six rejected writes retained saved state", flush=True)
     cleared = fixture.call(site.port, fixture.PLAN, second, dict(ids="",revision=latest["revision"]))[1]
-    require("journey" not in cleared and not site.call(A, fixture.PLAN)["saved"], "clear not synchronized")
+    for result in (cleared, site.call(A, fixture.PLAN),
+                   fixture.call(site.port, "/personal-plan.jsp", second)[1]):
+        require("journey" not in result and not result["saved"] and not result["lockedIds"]
+                and result["revision"] == rev + 1 and result["owner"] == A, "clear not synchronized")
     print("PASS two logins: journey round-trip, stale version, switched account, clear", flush=True)
 
 
@@ -194,7 +210,20 @@ def check_memory(site):
     record, = call(site, A, query, owner=A)["items"]
     require(set(record) == {"concept","reviewed","due_at","stage"} and record["concept"] == "travel",
             "unexpected review metadata")
-    cleared = call(site, A, dict(action="forget", revision=saved["revision"]), owner=A)
+    both = call(site, A, dict(action="remember", key="or", choice="2", revision=saved["revision"]), owner=A)
+    remove = dict(action="forgetOne", key="or", revision=both["revision"])
+    call(site, A, remove, (403,))
+    call(site, B, remove, (403,), owner=A)
+    original = call(site, A, query, owner=A)
+    require(original["items"] == both["items"] and original["revision"] == both["revision"],
+            "denied removal changed notebook")
+    require({item["concept"] for item in original["items"]} == {"travel", "or"}, "missing concept")
+    kept = call(site, A, remove, owner=A)
+    require(kept["items"] == [record], "single delete changed another review")
+    call(site, A, remove, (409,), owner=A)
+    again = call(site, A, dict(remove, revision=kept["revision"]), owner=A)
+    require(again["revision"] == kept["revision"] and again["items"] == [record], "retry mutated notebook")
+    cleared = call(site, A, dict(action="forget", revision=kept["revision"]), owner=A)
     require(not cleared["items"], "clear failed")
     call(site, A, write, (409,), owner=A)
     print("PASS account-bound notebook, replay rejection, clear and stale write", flush=True)

@@ -54,3 +54,5 @@
 |决赛交付需要市场化和合规验收说明|[市场化验收](FIX294-market.md)|docs/MARKET294.md|lab/preflight206.py|
 |本地演示依赖需要可迁移配置|[本地环境启动](FIX295-environment.md)|tools/activate-campus.ps1|lab/preflight206.py|
 |离线检查仅在手动验收执行，单项移除缺少账号校验头|[常规回归与复习本](FIX296-regression.md)|lab/check_fixes.py|lab/practice253.cjs|
+|多端写入失败后状态必须一致|[多端HTTP验收](FIX301-http.md)|lab/help192.py|lab/help192.py|
+
