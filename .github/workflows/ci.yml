@@ -253,3 +253,4 @@ jobs:
           python -B lab/ai_gate287.py --self-test
           python -B lab/test_ai_gate287.py
           python -B lab/agent_gate288.py
+          python -B lab/recommend_gate289.py
