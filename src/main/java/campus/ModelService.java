@@ -1,9 +1,20 @@
 package campus;
 
+import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Map;
 
 // Deployment configuration only. Request parameters cannot select the inference server.
 final class ModelService {
+    static final HttpClient CLIENT=HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(3))
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .build();
+
     static String model(){
         return System.getProperty("campus.localModel", System.getenv().getOrDefault("CAMPUS_MODEL", "disabled"));
     }
@@ -13,5 +24,17 @@ final class ModelService {
             || base.getRawUserInfo()!=null || base.getQuery()!=null || base.getFragment()!=null)
             throw new IllegalArgumentException("模型服务地址配置无效");
         return URI.create(base.toString().replaceAll("/+$","")+"/api/generate");
+    }
+
+    static HttpResponse<String> post(URI endpoint,Map<String,Object> body,Duration timeout)throws Exception{
+        var request=HttpRequest.newBuilder(endpoint).timeout(timeout).header("Content-Type","application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(Api.json.writeValueAsString(body))).build();
+        var response=CLIENT.send(request,HttpResponse.BodyHandlers.ofString());
+        if(response.statusCode()!=200)throw new IOException("模型服务返回 HTTP "+response.statusCode());
+        return response;
+    }
+
+    static HttpResponse<String> post(Map<String,Object> body,Duration timeout)throws Exception{
+        return post(generationEndpoint(),body,timeout);
     }
 }

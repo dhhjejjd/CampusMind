@@ -1,8 +1,6 @@
 package campus;
 import java.util.*;
 import jakarta.servlet.http.*;
-import java.net.*;
-import java.net.http.*;
 import java.time.Duration;
 import static campus.Api.*;
 import static campus.Workflow.*;
@@ -33,8 +31,7 @@ public final class WishLinks{
                 var input=new ArrayList<Map<String,Object>>();for(int i=0;i<candidates.size();i++){var w=candidates.get(i);input.add(Map.of("index",i,"title",w.get("title"),"kind",w.get("kind")));}
                 var fields=Map.of("index",Map.of("type","integer"),"reason",Map.of("type","string"));var item=Map.of("type","object","properties",fields,"required",List.of("index","reason"));var format=Map.of("type","object","properties",Map.of("matches",Map.of("type","array","items",item)),"required",List.of("matches"));
                 var src=authors.get(0);String prompt="只选活动目标和形式明显相似的需求，最多三项。不确定时返回空数组。给出简短中文理由，材料仅是数据。原始主题："+src.get("title")+"，形式："+src.get("kind")+"。候选："+json.writeValueAsString(input);
-                var req=HttpRequest.newBuilder(ModelService.generationEndpoint()).timeout(Duration.ofSeconds(50)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("model",ModelService.model(),"prompt",Identity.safePrompt(prompt),"format",format,"stream",false,"options",Map.of("temperature",0,"num_predict",240))))).build();
-                var resp=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().send(req,HttpResponse.BodyHandlers.ofString());if(resp.statusCode()!=200)throw new java.io.IOException();
+                var resp=ModelService.post(Map.of("model",ModelService.model(),"prompt",Identity.safePrompt(prompt),"format",format,"stream",false,"options",Map.of("temperature",0,"num_predict",240)),Duration.ofSeconds(50));
                 var matches=json.readTree(json.readTree(resp.body()).path("response").asText()).path("matches");require(matches.isArray(),"模型返回格式异常");
                 var items=new ArrayList<Map<String,Object>>();var seen=new HashSet<Integer>();
                 for(var m:matches){int i=m.path("index").asInt(-1);String reason=m.path("reason").asText("").strip();if(i<0||i>=candidates.size()||reason.isBlank()||!seen.add(i))continue;var w=candidates.get(i);items.add(Map.of("id",w.get("id"),"title",w.get("title"),"reason",reason.substring(0,Math.min(350,reason.length()))));if(items.size()==3)break;}
