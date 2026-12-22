@@ -57,3 +57,36 @@ class TrialTest(unittest.TestCase):
                 bins[bucket]+=1
             self.assertEqual(tuple(bins),expected)
         self.assertFalse(replay()["hybrid"]["p95_pass"])
+
+    def test_transition_matrix(self):
+        from lab.transitions270 import report
+        result = report()
+        groups = result["by_class"]
+        ids = [i for group in groups.values() for bucket in group.values() for i in bucket]
+        self.assertEqual(sorted(ids), list(range(108)))
+        self.assertEqual(result["gained"], [53, 92, 104])
+        self.assertEqual(groups["travel"]["wrong->hit"], [53])
+        self.assertEqual(groups["other"]["invalid->correct_defer"], [92, 104])
+        drops = sorted(i for group in groups.values() for i in group.get("hit->defer", []))
+        self.assertEqual(result["lost"], drops)
+        self.assertEqual(len(drops), 19)
+        self.assertEqual(len(groups["and"]["hit->defer"]), 8)
+        self.assertEqual(len(groups["or"]["hit->defer"]), 6)
+        self.assertTrue(set(drops).isdisjoint(result["clarify"]))
+
+    def test_malformed_transition(self):
+        from lab.transitions270 import audit
+        for key, value in (("id", False), ("labels", ["and"] * 4), ("labels", []),
+                           ("clarify", 1), ("used", "false"), ("labels", ["or", "x", "and"])):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                audit(self.gold, [dict(self.rows[0], **{key: value}), *self.rows[1:]])
+
+    def test_wrong_route_is_not_deferral(self):
+        from lab.transitions270 import audit
+        self.rows[0]["labels"][2] = "boundary"
+        i = self.gold.index("other")
+        self.rows[i]["labels"][2] = "or"
+        result = audit(self.gold, self.rows)
+        self.assertEqual(result["lost"], [0, i])
+        self.assertEqual(result["by_class"]["and"]["hit->wrong"], [0])
+        self.assertEqual(result["by_class"]["other"]["correct_defer->wrong"], [i])
