@@ -25,6 +25,8 @@ public class Main extends Activity {
  private long lastPeerTime;
  private Button peerReminder;
  private HelpPage help;
+ private HelpCapture poster;
+ private void leavePoster(){if(poster!=null){poster.close();poster=null;}}
  private boolean inLibrary;
  private PlanPage plan;
  private AlertDialog ticketConfirm;
@@ -289,6 +291,7 @@ public class Main extends Activity {
   super.onResume();foreground=true;notice.resume();promptShare();
   if(passPage!=null){passPage.resume();return;}
   if(rounds!=null){rounds.resume();return;}
+  if(poster!=null){poster.verified();return;}
   if(help!=null){help.resume();return;}
   if(peers!=null){peers.resume();return;}
   if(isStudent()&&!inLibrary){
@@ -388,6 +391,7 @@ public class Main extends Activity {
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
   super.onActivityResult(requestCode,resultCode,data);
+  if(poster!=null&&poster.result(requestCode,resultCode,data))return;
   if(help!=null&&help.capture.result(requestCode,resultCode,data))return;
   if(requestCode==Library.PICK&&resultCode==RESULT_OK&&data!=null&&api!=null&&inLibrary)
    Library.picked(this,api,data,this::home);
@@ -400,6 +404,7 @@ public class Main extends Activity {
    else note("未开启相机，仍可手动输入校园地址。");
    return;
   }
+  if(poster!=null&&poster.permission(c,r))return;
   if(help!=null&&help.capture.permission(c,r))return;
   if(c==EntryPass.CAMERA&&passPage!=null)passPage.permission(r.length>0&&r[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
  }
@@ -422,8 +427,9 @@ public class Main extends Activity {
   getWindow().setStatusBarColor(INK);
   login(false);acceptShare(getIntent());
  }
- public void onDestroy(){dropShare();closeChatApproval();stopPair();stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
+ public void onDestroy(){leavePoster();dropShare();closeChatApproval();stopPair();stopReading();closeTicket();if(plan!=null)plan.close();leavePass();leaveRounds();leavePeers();leaveHelp();notice.reset();io.shutdownNow();super.onDestroy();}
  void page(String title){
+  leavePoster();
   dropShare();closeChatApproval();
   if(chatScroll!=null){chatOffset=chatScroll.getScrollY();chatScroll=null;}
   chatInput=null;chatList=null;
@@ -675,6 +681,7 @@ public class Main extends Activity {
   }else{
   text("北京时间 · "+stamp(state.optLong("updated")/1000)+" 同步",14,GRAY);
   button("刷新",this::refresh);
+  if(tab==1&&student)button("从海报找活动",this::posterSearch);
   if(tab==0||tab==3)planLink();
   if(tab==3&&isStudent()){
    renderPending();
@@ -859,11 +866,84 @@ public class Main extends Activity {
   ticketConfirm.setOnDismissListener(dialog->{if(dialog==ticketConfirm)ticketConfirm=null;});
   ticketConfirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);ticketConfirm.show();
  }
- private void show(JSONObject e){
+ private void posterSearch(){
+  if(!foreground||!isStudent())return;
+  detail=true;
+  page("从海报找活动");
+  text("拍下海报或选择图片，框选标题并提取文字。也可直接输入标题关键词。",16,INK);
+  EditText words=field("核对活动标题或关键词",false);
+  words.setSingleLine(false);words.setMaxLines(5);
+  words.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
+  TextView status=text("只在本机匹配标题，场次时间与地点以校园最新信息为准。",14,GRAY);
+  status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+  HelpCapture capture=poster=new HelpCapture(this,col,words,status);
+  capture.verified();
+  LinearLayout matches=new LinearLayout(this);matches.setOrientation(LinearLayout.VERTICAL);
+  words.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence t,int a,int b,int c){}
+   public void onTextChanged(CharSequence t,int a,int b,int c){matches.removeAllViews();}
+   public void afterTextChanged(android.text.Editable t){}
+  });
+  button("查找最新场次",()->{
+   String draft=words.getText().toString();
+   if(PosterMatch.normalize(draft).length()<2){words.setError("请至少输入两个标题文字");return;}
+   Api origin=api;int epoch=readSerial;
+   matches.removeAllViews();
+   job(()->{
+    JSONObject fresh=origin.get("/api/state");
+    List<JSONObject> options=PosterMatch.matches(fresh.getJSONArray("events"),fresh.getLong("updated")/1000,draft);
+    return ()->{
+     if(epoch!=readSerial||poster!=capture||origin!=api||!foreground||!isStudent()||!draft.contentEquals(words.getText()))return;
+     state=fresh;
+     status.setText(options.isEmpty()?"未找到公开场次。请核对错字，或只保留标题关键词。":
+       "找到 "+options.size()+" 场。"+(options.size()>8?"仅展示最前 8 场，可继续缩小范围。":"")+"点选核对日程，不会自动报名。");
+     for(JSONObject e:options.subList(0,Math.min(8,options.size()))){
+      Button row=new Button(this);row.setAllCaps(false);row.setSingleLine(false);
+      row.setMinHeight(dp(56));row.setTextSize(16);row.setTextColor(INK);
+      row.setText(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+e.optString("place")+" · 核对日程");
+      row.setOnClickListener(v->{if(!working&&poster==capture&&draft.contentEquals(words.getText()))checkSchedule(e,row);});
+      matches.addView(row,new LinearLayout.LayoutParams(-1,-2));
+     }
+    };
+   });
+  });
+  col.addView(matches);
+  PeerPage.secondary(button("返回发现",this::home));
+ }
+ private void checkSchedule(JSONObject original){checkSchedule(original,null);}
+ private void checkSchedule(JSONObject original,View selectedRow){
+  LinearLayout source=col;
+  if(!foreground||!isStudent())return;
+  Api origin=api;int epoch=readSerial;
+  PlanApi client=new PlanApi(origin,me.optString("user"));
+  job(()->{
+   PlanApi.Snapshot current=client.read();
+   JSONObject event=TicketAction.find(current.state,"events","id",original.optInt("id"));
+   return ()->{
+    if(epoch!=readSerial||origin!=api||!foreground||!isStudent()||source!=col
+        ||(selectedRow!=null&&!selectedRow.isAttachedToWindow()))return;
+    state=current.state;
+    if(!ScheduleCheck.unchanged(original,event,current.now)){
+     home();note("场次已变化，请重新选择并核对。");return;
+    }
+    show(event,current);
+   };
+  });
+ }
+ private void show(JSONObject e){show(e,null);}
+ private void show(JSONObject e,PlanApi.Snapshot current){
   detail=true;page(e.optString("title"));
   text(e.optString("place"),21,BRAND);text(stamp(e.optLong("starts"))+" — "+stamp(e.optLong("ends")),16,INK);
   text("名额 "+e.optInt("capacity")+" 人 · 已确认 "+e.optInt("booked")+" 人",16,GRAY);
   text("报名截止 "+stamp(e.optLong("deadline"))+"  "+ticket(e),16,GRAY);
+  if(isStudent()&&ScheduleCheck.visible(e,state.optLong("updated")/1000)){
+   if(current!=null){
+    List<String> notes=ScheduleCheck.warnings(current,e);
+    text(notes.isEmpty()?"已核对的活动没有重叠":String.join("\n",notes),16,notes.isEmpty()?INK:0xff924012);
+    text(stamp(current.now)+" 核对 · 仅含校园计划与有效票，不含系统日历和实际路程。",14,GRAY);
+   }
+   PeerPage.secondary(button(current==null?"检查日程冲突":"重新核对日程",()->checkSchedule(e)));
+  }
   if("student".equals(me.optString("role"))&&ticket(e).isEmpty()&&e.optLong("register_at")<=state.optLong("updated")/1000&&e.optLong("deadline")>state.optLong("updated")/1000)
    button("报名或加入候补",()->new AlertDialog.Builder(this).setTitle("确认参加？").setMessage(e.optString("title")+"\n名额已满时将加入候补，以服务端状态为准。").setNegativeButton("取消",null).setPositiveButton("确认", (d,w)->job(()->{
     api.post("/api/join","id",e.optString("id"));
