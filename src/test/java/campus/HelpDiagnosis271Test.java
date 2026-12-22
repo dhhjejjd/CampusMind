@@ -34,6 +34,18 @@ class HelpDiagnosis271Test {
         assertEquals(true,out.get("clarify"));
     }
 
+    @Test void compareHalfOpenIntervalsWithoutGuessingTravelOrDates() {
+        for (String[] row : new String[][] {
+            {"时间 10:00-12:00 和 11:00-13:00","boundary"},
+            {"时间 11:00-13:00 和 10:00-12:00","boundary"},
+            {"时间 10:00-12:00 和 10:00-11:00","containment"},
+            {"时间 11:00至11:15，另一个从10:00持续到12:00","containment"}})
+            assertEquals(row[1],HelpDiagnosis.hybrid(row[0],true,NEVER).get("topic"));
+        for (String q : new String[]{"明天 10:00-11:00，后天 10:15-12:00",
+             "时间 10:00-12:00 11:00-12:30 15:45","时间 22:00-02:00 01:00-03:00"})
+            assertEquals("manual",HelpDiagnosis.enhancedRules(q).get("mode"));
+    }
+
     private static class TrialKey {
         static Object first(java.util.Map<String,Object> result) {
             return ((java.util.Map<?,?>)((java.util.List<?>) result.get("candidates")).get(0)).get("key");

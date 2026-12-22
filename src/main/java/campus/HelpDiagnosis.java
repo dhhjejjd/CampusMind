@@ -104,7 +104,7 @@ final class HelpDiagnosis {
     }
 
     private static final Map<String,String> LABELS = Map.of(
-        "boundary","时段相接时是否重叠", "travel","换地点能否赶上", "containment","一段完全落在另一段内",
+        "boundary","时段相接或部分重叠", "travel","换地点能否赶上", "containment","一段完全落在另一段内",
         "and","两个检索词必须同时出现（AND）", "or","任意一个检索词出现即可（OR）");
     private record Probe(String yes, String no, String question) {
         boolean accepts(String a, String b) {
@@ -137,7 +137,9 @@ final class HelpDiagnosis {
     private static final Pattern EXPLICIT_TRIP = Pattern.compile("换教室|步行|跨楼|路程|走过去|转场|另一头|换楼|换校区");
     private static final Pattern NO_OVERLAP = Pattern.compile("(?:不|没有|没|并不)(?:冲突|重叠|交叉)|不是问.{0,8}(?:重叠|冲突)");
     private static final Pattern NO_TRIP = Pattern.compile("(?:无需|不用|不必|不需要|不担心).{0,4}(?:走路|步行|转场|迟到|换楼|换教室|赶路)");
-    private static final Pattern INTERVAL = Pattern.compile("(?<!\\d)([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*[-–—至到~]\\s*([01]?\\d|2[0-3])[:：]([0-5]\\d)(?!\\d)");
+    private static final Pattern INTERVAL = Pattern.compile("(?<!\\d)([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(?:[-–—至到~]|延续到|持续到)\\s*([01]?\\d|2[0-3])[:：]([0-5]\\d)(?!\\d)");
+
+    private static final Pattern CLOCK = Pattern.compile("[0-9]{1,2}[:：][0-9]{2}");
 
     // Only infer a relation for exactly two unambiguous same-day intervals.
     private static String intervalKey(String text) {
@@ -151,8 +153,11 @@ final class HelpDiagnosis {
             if (a[i]>=a[i+1]) return null;
         }
         if (m.find()) return null;
+        // Extra times make it ambiguous which two intervals are being compared.
+        if (CLOCK.matcher(text).results().count()!=4) return null;
         if (a[1]==a[2] || a[3]==a[0]) return "boundary";
-        if (a[0]<a[2] && a[3]<a[1] || a[2]<a[0] && a[1]<a[3]) return "containment";
+        if (a[0]<=a[2] && a[3]<=a[1] || a[2]<=a[0] && a[1]<=a[3]) return "containment";
+        if (Math.max(a[0],a[2]) < Math.min(a[1],a[3])) return "boundary";
         return null;
     }
 
@@ -260,8 +265,23 @@ final class HelpDiagnosis {
                          : pair("rule",text,"or","and",any,filter);
     }
 
+    private static Map<String,Object> measuredIntervals(String text) {
+        if (TRAVEL.matcher(text).find() || TRANSFER.matcher(text).find()
+                || SEARCH.matcher(text).find() || NEGATED.matcher(text).find()
+                || NO_OVERLAP.matcher(text).find()) return null;
+        String key=intervalKey(text);
+        if (key==null) return null;
+        var spans=INTERVAL.matcher(text);
+        spans.find();
+        String first=spans.group();
+        spans.find();
+        return pair("rule",text,key,"boundary".equals(key)?"containment":"boundary",first,spans.group());
+    }
+
     static Map<String,Object> enhancedRules(String text) {
         if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
+        var measured=measuredIntervals(text);
+        if (measured!=null) return measured;
         var explicit=explicitIntent(text);
         return explicit!=null ? explicit : rules(text);
     }
@@ -269,6 +289,8 @@ final class HelpDiagnosis {
     static Map<String,Object> hybrid(String text, boolean consent, Model model) {
         if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
         if (TIMING.matcher(text).find() && SEARCH.matcher(text).find()) return abstain("mixed");
+        var measured=measuredIntervals(text);
+        if (measured!=null) return measured;
         var explicit=explicitIntent(text);
         if (explicit!=null) return explicit;
         var local=rules(text);
