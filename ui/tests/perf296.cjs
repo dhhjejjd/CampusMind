@@ -22,6 +22,18 @@ assert.throws(()=>now(ties,distance,0,[],0),/规划参数无效/)
 assert.deepEqual(now([ties[0]],distance,0,[],10).routes.map(r=>r.rows.map(s=>s.id)),[[2]])
 const blocked=[slot(1,100),slot(2,500,'2')]
 assert.match(now(blocked,()=>undefined,0,[1,2]).error,/无法衔接/)
+// Unavailable events must not change why the two locked stops cannot connect.
+const padded=blocked.concat(Array.from({length:46},(_,i)=>({...slot(i+3,800+i),blocked:'不可选'})))
+for(const [lookup,reason] of [[()=>undefined,'缺少可核对的步行路线'],[()=>240,'步行和缓冲时间不足']]){
+ for(const mode of ['interest','walk']){
+  const args=[padded,lookup,0,[1,2],3,new Set(),mode]
+  const scan=now(...args,false)
+  assert.equal(scan.reasons.get(2),reason)
+  assert.deepEqual(now(...args),scan)
+  const fixed=padded.map(s=>s.id<=2?{...s,fixed:true}:s)
+  assert.deepEqual(now(fixed,lookup,0,[],3,new Set(),mode),scan)
+ }
+}
 const overnight=[slot(1,56600),slot(2,73000,'2')]
 assert.equal(now(overnight,()=>undefined,0,[1,2]).routes[0].walk,0)
 assert.deepEqual(now([slot(3,200),slot(3,201)],distance,0).routes,[])

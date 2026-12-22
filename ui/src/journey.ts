@@ -121,7 +121,9 @@ export function journeys(
   const cursors=new Map<string,{index:number,best:Route[][],seconds:number}>()
   const reached=new Map<number,Route[]>()
   function eligible(to:Stop):Route[]{
-    if(!fast)return frontier
+    // Mandatory stops reset the index. Inspect every prefix at that boundary
+    // so unreachable paths can explain why the whole plan would fail.
+    if(!fast || must(to))return frontier
     const result:Route[]=frontier[0]===empty?[empty]:[]
     for(const [place,group] of byPlace){
       const key=JSON.stringify([place,to.place])
