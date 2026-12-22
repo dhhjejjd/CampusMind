@@ -27,6 +27,15 @@ class Diagnosis297Test {
         assertEquals("cloud",result.get("mode"));
     }
 
+    @Test void conflictingCloudSuggestionDoesNotAcknowledge() {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var result=HelpDiagnosis.contrast("15点下课后换楼会迟到吗",true,t->new HelpDiagnosis.Reply(
+            "{\"first\":\"boundary\",\"second\":\"travel\",\"evidence\":\"换楼\",\"alternative\":\"换楼\"}",
+            calls::incrementAndGet));
+        assertTrue(result.containsKey("clarify"));
+        assertEquals(0,calls.get());
+    }
+
     @Test void stopAppliesBeforeEitherTransport() {
         HelpDiagnosis.Model never=t->fail("withdrawn input");
         for (var text:new String[]{"停止 分析，帮我检索论文","别再分析这次课表","不允许分析这次预约","请不要再分析我的论文","停止，分析这次课表"}) {

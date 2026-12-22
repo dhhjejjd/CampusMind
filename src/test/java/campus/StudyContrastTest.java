@@ -68,7 +68,7 @@ class StudyContrastTest {
             CLOUD.replace("\"去不了\"","null"),CLOUD+"{}", "no json","x".repeat(1550))) {
             manual(HelpDiagnosis.contrast(TIME,true,s->new HelpDiagnosis.Reply(bad,count::incrementAndGet)));
         }
-        assertEquals(1,count.get());
+        assertEquals(0,count.get());
     }
 
     @Test void outageFallsBackToLabelledRulesWithoutEchoingProvider() {

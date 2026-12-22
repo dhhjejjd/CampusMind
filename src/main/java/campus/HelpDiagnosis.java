@@ -386,7 +386,6 @@ final class HelpDiagnosis {
             if (reply == null) return rules(text);
             var result=verifiedPair(text,reply.json());
             if ("cloud".equals(result.get("mode"))) {
-                reply.onVerified().run();
                 var local=rules(text);
                 if ("rule".equals(local.get("mode")) && !firstKey(local).equals(firstKey(result))) {
                     // A conflict must not silently select a category or initiate a request.
@@ -397,6 +396,9 @@ final class HelpDiagnosis {
                     uncertain.put("clarify",true);
                     return uncertain;
                 }
+                // A result that conflicts with the local classifier is only a proposal.
+                // Do not acknowledge or persist it until the student resolves the conflict.
+                reply.onVerified().run();
             }
             return result;
         } catch (InterruptedException e) {

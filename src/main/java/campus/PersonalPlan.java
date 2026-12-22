@@ -158,6 +158,8 @@ public final class PersonalPlan {
 
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws IOException{
         res.setHeader("Cache-Control","private,no-store");
+        res.setHeader("Pragma","no-cache");
+        res.setHeader("Vary","Authorization");
         r.setAttribute("trace",UUID.randomUUID().toString());
         try(var c=db("primary")){
             var u=Identity.identify(c,r);
