@@ -254,3 +254,4 @@ jobs:
           python -B lab/test_ai_gate287.py
           python -B lab/agent_gate288.py
           python -B lab/recommend_gate289.py
+          python -B lab/mobile_gate292.py

@@ -49,3 +49,4 @@
 |推荐结果缺少可解释原因和隐私暂停入口|[情境推荐可解释性](FIX289-recommend.md)|ui/src/Chat.vue|lab/recommend_gate289.py|
 |跨设备 Agent 任务需要版本和账号绑定|[跨设备 Agent 任务接续](FIX290-handoff.md)|src/main/java/campus/PersonalPlan.java|ui/tests/handoff283.cjs|
 |复习记忆需要长期存储、并发和账号隔离验收|[长期学习记忆验收](FIX291-memory.md)|src/main/java/campus/StudyHelp.java|lab/mobile255.py|
+|移动端需要保留任务接续和语音入口|[移动端任务体验](FIX292-mobile.md)|android/src/PlanPage.java|lab/mobile_gate292.py|
