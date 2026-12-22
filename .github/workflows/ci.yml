@@ -178,6 +178,7 @@ jobs:
         with: {k6-version: '0.57.0'}
       - name: Build services and exercise the seeded business stack
         run: |
+          python3 -B lab/docker_build307.py
           sh lab/deploy.sh up
           docker compose --env-file .private/compose.env exec -T gateway nginx -t
       - name: JUnit integration with independent MySQL observer
