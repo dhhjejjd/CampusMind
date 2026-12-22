@@ -26,8 +26,21 @@ public final class StudentIntent {
             var body=Map.of("model",ModelService.model(),"stream",false,"format",schema,"system","你是校园活动意图分类器。tool为单一意图。mine是我的日程，waiting是我的候补，invites是待确认邀请。keyword只提取原话中连续出现的活动名、场馆或主题，未提供则为空。否定、假设、询问如何操作或不明确的写请求选unknown。只分类，不执行。","prompt",q,"options",Map.of("temperature",0,"num_predict",80));
             var r=CLIENT.send(HttpRequest.newBuilder(ModelService.generationEndpoint()).timeout(Duration.ofSeconds(45)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(Api.json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
             if(r.statusCode()!=200)throw new IOException();
-            var model=Api.json.readTree(r.body());var intent=Api.json.readTree(model.path("response").asText());String tool=intent.path("tool").asText(),word=intent.path("keyword").asText();
-            if(!TOOLS.contains(tool)||!model.path("done").asBoolean())throw new IOException();
+            var model=Api.json.readTree(r.body());
+            var response=model.path("response");
+            if(!response.isTextual()||!model.path("done").asBoolean())throw new IOException();
+            var intent=Api.json.readTree(response.asText());
+            // The provider schema is advisory. Enforce the contract again before
+            // any lookup so malformed, prompt-injected or multi-intent output is
+            // always reduced to the safe shortcut path.
+            if(!intent.isObject()||intent.size()!=2||!intent.has("tool")||!intent.has("keyword")
+                    ||!intent.get("tool").isTextual()||!intent.get("keyword").isTextual())throw new IOException();
+            String tool=intent.get("tool").asText(),word=intent.get("keyword").asText();
+            if(!TOOLS.contains(tool)||word.length()>60||(!word.isBlank()&&!q.contains(word)))throw new IOException();
+            String normalized=q.replaceAll("\\s+","");
+            if(normalized.matches(".*(不要|别|停止|取消分析|只是问问|怎么操作).*(查询|推荐|报名|取消|确认|加入).*"))tool="unknown";
+            if((normalized.contains("并且")||normalized.contains("同时")||normalized.contains("以及"))
+                    &&normalized.matches(".*(报名|取消|确认|加入).*(报名|取消|确认|加入).*"))tool="unknown";
             try(var c=Api.db("primary")){if(!Identity.identify(c,req).role().equals("student")){error(res,403,"学生身份已失效");return;}}
             Api.output(res,Map.of("tool",tool,"keyword",q.contains(word)&&word.length()<=60?word:"","model",model.path("model").asText()));
         }catch(Exception e){error(res,503,"本机模型暂时不可用，可使用快捷操作");}
