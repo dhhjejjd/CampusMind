@@ -47,6 +47,7 @@ final class PlanPage {
   if(!feedback.isEmpty())a.text(feedback,17,INK);
   a.text("北京时间 · "+a.stamp(s.now)+" 核对  /  第 "+s.revision+" 版",14,GRAY);
   a.text("计划仅用于安排时间，报名和电子票请到「日程」核对。",15,GRAY);
+  if(!s.journeyHint.isEmpty())a.text(s.journeyHint,16,INK);
   a.button("刷新计划",this::open);a.button("返回",back);
   if(s.items.isEmpty()){a.text("暂无计划",20,INK);a.text("请在网页端保存个人计划，再回到这里刷新。",16,GRAY);return;}
   if(s.reviewComplete)a.text("通勤与岗位核对 · "+a.stamp(s.reviewedAt)+"\n预留 "+s.gap+" 分钟"+(s.avoidSteps?" · 避开台阶":""),15,GRAY);

@@ -62,6 +62,7 @@ final class PlanApi {
  static final class Snapshot {
   final PlanApi source;
   final long revision,now;
+  final String journeyHint;
   final boolean eligible,preserve,avoidSteps;
   final int gap;
   final long reviewedAt;
@@ -70,6 +71,7 @@ final class PlanApi {
   final Map<Integer,Item> items=new LinkedHashMap<>();
   Snapshot(PlanApi source,JSONObject plan,JSONObject state)throws Exception{
    this.source=source;this.state=state;revision=plan.getLong("revision");now=state.getLong("updated")/1000;
+   if((plan.has("owner")||plan.has("journey"))&&!source.uid.equals(plan.optString("owner")))throw new SecurityException();
    eligible=plan.getBoolean("eligible");preserve=Boolean.TRUE.equals(plan.opt("preserve"));
    gap=plan.optInt("gap",-1);avoidSteps=plan.optBoolean("avoidSteps");
    reviewedAt=plan.optLong("reviewedAt");
@@ -126,6 +128,12 @@ final class PlanApi {
      else if(items.containsKey(other))a.conflicts.add("计划内 · "+b.getString("title"));
     }
    }
+   JSONObject journey=plan.optJSONObject("journey");
+   boolean stale=plan.optBoolean("journeyExpired");
+   for(Item item:items.values())if(item.changed||!item.retainable)stale=true;
+   if(journey==null)journeyHint=plan.optBoolean("journeyExpired")?"上次条件已过期，原安排仍保留。":"";
+   else if(stale||!eligible||journey.optLong("expires")<=now)journeyHint="上次安排已变化或过期，请重新核对。";
+   else journeyHint="网页行程 · "+journey.optString("label")+" · 转场 "+gap+" 分钟。点开下方场次核对安排。";
   }
   String blocked(int id){
    if(!items.containsKey(id))return "请刷新后重新选择场次";
@@ -143,7 +151,7 @@ final class PlanApi {
     ids.add(Integer.toString(item.id));versions.add(Integer.toString(item.original.getInt("revision")));
    }
    // A single compare-and-swap. Never retry a POST, even if its response was lost.
-   JSONObject receipt=api.post(PATH,"preserve","1","revision",Long.toString(seen.revision),"ids",ids.toString(),"versions",versions.toString());
+   JSONObject receipt=api.post(PATH,"expectedOwner",uid,"preserve","1","revision",Long.toString(seen.revision),"ids",ids.toString(),"versions",versions.toString());
    Snapshot fresh=read();
    StringJoiner actual=new StringJoiner(",");
    for(int remaining:fresh.items.keySet()){

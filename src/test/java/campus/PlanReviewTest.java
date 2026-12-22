@@ -110,6 +110,29 @@ class PlanReviewTest {
         assertNull(PlanReview.transfer(a,new PlanReview.Stop(2,"B","图书馆东馆",71990,75000),0,false,paths));
     }
 
+    @Test void handoffExpiresAtFirstStartOrMidnightAndRespectsEligibility()throws Exception{
+        try(var c=fixture()){
+            var old=Snapshot.read("[]");
+            var fields=Map.of("ids","1","versions","1","journey","tomorrow|下午|阅读|音乐|walk|999");
+            var next=Snapshot.read(json.writeValueAsString(save(c,old,fields)));
+            assertEquals("明天下午 · 阅读 · 避开音乐 · 少走路",next.journey().label());
+            assertTrue(next.response(1,true,1999).containsKey("journey"));
+            assertFalse(next.response(1,true,2000).containsKey("journey"));
+            assertFalse(next.response(1,false,1000).containsKey("journey"));
+            assertNull(save(c,next,Map.of("ids","","versions","","preserve","1")).journey());
+            assertEquals(next.journey(),save(c,next,Map.of("ids","1","versions","1")).journey());
+            assertNull(save(c,next,Map.of("ids","1","versions","1","journey","")).journey());
+            assertNull(save(c,next,Map.of("ids","2","versions","2")).journey());
+            assertThrows(Conflict.class,()->save(c,next,Map.of("ids","1","versions","2","journey",fields.get("journey"))));
+            assertThrows(IllegalArgumentException.class,()->save(c,next,Map.of("ids","1","journey","today||free text||walk|995")));
+            change(c,"UPDATE events SET starts=90000 WHERE id=1");
+            var late=update(c,old,true,Map.of("ids","1","journey","today||||margin|57599")::get,57599);
+            assertEquals(57600,late.journey().expires());
+            assertThrows(Conflict.class,()->update(c,old,true,Map.of("ids","1","journey","today||||margin|57599")::get,57600));
+            assertThrows(Conflict.class,()->save(c,next,Map.of("ids","1","journey","today||||walk|700")));
+        }
+    }
+
     @Test void scopedReviewAndTransferBoundary()throws Exception{
         try(var c=fixture()){
             var old=save(c,Snapshot.read("[]"),Map.of("ids","2","versions","2"));

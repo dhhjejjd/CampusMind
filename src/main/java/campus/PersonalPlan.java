@@ -11,8 +11,34 @@ import static campus.Workflow.*;
 public final class PersonalPlan {
     static final String DDL="CREATE TABLE IF NOT EXISTS personal_plan(student VARCHAR(64) PRIMARY KEY,revision INT NOT NULL,payload TEXT NOT NULL)";
 
+    // Only enumerated preferences travel with an itinerary. Never persist a conversation or calendar.
+    record Journey(String day,String period,String theme,String avoid,String strategy,long expires,String label) {
+        static final List<String> DAYS=List.of("all","today","tomorrow","after","weekend","mon","tue","wed","thu","fri","sat","sun");
+        static final List<String> LABELS=List.of("未来七天","今天","明天","后天","本周末","周一","周二","周三","周四","周五","周六","周日");
+        static final Set<String> THEMES=Set.of("","羽毛球","讲座","阅读","摄影","音乐","志愿","运动","能源","检索","科技","社团","校园");
+        static final Map<String,String> STRATEGIES=Map.of("interest","兴趣优先","walk","少走路","margin","转场从容");
+        static Journey create(String raw,long now,List<JsonNode> stops)throws Conflict {
+            if(raw==null)return null;
+            String[] part=raw.split("[|]",-1);
+            require(!stops.isEmpty()&&raw.length()<100&&part.length==6&&part[5].matches("[0-9]{1,12}"),"行程条件无效");
+            String day=part[0],period=part[1],theme=part[2],avoid=part[3],strategy=part[4];
+            require(DAYS.contains(day)&&Set.of("","上午","下午","晚上").contains(period)&&THEMES.contains(theme)
+                &&THEMES.contains(avoid)&&(theme.isEmpty()||!theme.equals(avoid))&&STRATEGIES.containsKey(strategy),"行程条件无效");
+            long midnight=((now+28800)/86400+1)*86400-28800;
+            long checked=Long.parseLong(part[5]);
+            if(checked<midnight-86400||checked>now+5||checked>=midnight||now-checked>=300)
+                throw new Conflict("行程条件已过期，请重新核对");
+            long expires=midnight;
+            for(var event:stops)expires=Math.min(expires,event.path("starts").asLong());
+            if(expires<=now)return null;
+            String label=LABELS.get(DAYS.indexOf(day))+period+(theme.isEmpty()?"":" · "+theme)
+                +(avoid.isEmpty()?"":" · 避开"+avoid)+" · "+STRATEGIES.get(strategy);
+            return new Journey(day,period,theme,avoid,strategy,expires,label);
+        }
+    }
+
     // Earlier releases persisted only the array. Migrate it lazily on a successful write.
-    record Snapshot(List<JsonNode> saved, int gap, boolean avoidSteps, List<Integer> lockedIds) {
+    record Snapshot(List<JsonNode> saved, int gap, boolean avoidSteps, List<Integer> lockedIds,Journey journey) {
         static Snapshot read(String payload) throws IOException {
             JsonNode root=json.readTree(payload);
             JsonNode items=root.isArray()?root:root.path("saved");
@@ -21,11 +47,20 @@ public final class PersonalPlan {
             items.forEach(stops::add);
             List<Integer> locks=new ArrayList<>();
             root.path("lockedIds").forEach(id->locks.add(id.asInt()));
-            return new Snapshot(stops,root.path("gap").asInt(15),root.path("avoidSteps").asBoolean(),locks);
+            return new Snapshot(stops,root.path("gap").asInt(15),root.path("avoidSteps").asBoolean(),locks,root.hasNonNull("journey")?json.treeToValue(root.get("journey"),Journey.class):null);
         }
         Map<String,Object> response(long revision, boolean eligible) {
-            return new LinkedHashMap<>(Map.of("revision",revision,"eligible",eligible,
+            return response(revision,eligible,now());
+        }
+        Map<String,Object> response(long revision, boolean eligible,long time) {
+            Map<String,Object> result=new LinkedHashMap<>(Map.of("revision",revision,"eligible",eligible,
                 "saved",saved,"gap",gap,"avoidSteps",avoidSteps,"lockedIds",lockedIds,"preserve",true));
+            result.put("journeySupported",true);
+            if(journey!=null){
+                if(eligible&&time<journey.expires())result.put("journey",journey);
+                else result.put("journeyExpired",true);
+            }
+            return result;
         }
     }
 
@@ -97,7 +132,19 @@ public final class PersonalPlan {
             if(!preserved.contains(id))require(event.path("starts").asLong()>time,"场次已开始");
             next.add(event);
         }
-        return new Snapshot(next,gap(form.apply("gap"),prior.gap()),flag(form.apply("avoidSteps"),prior.avoidSteps()),locks);
+        String raw=form.apply("journey");
+        Journey continuation=null;
+        if(raw==null&&prior.journey()!=null&&time<prior.journey().expires()&&next.size()==prior.saved().size()){
+            boolean same=true;
+            for(int i=0;i<next.size();i++){
+                var before=prior.saved().get(i);
+                var after=next.get(i);
+                if(before.path("id").asInt()!=after.path("id").asInt()||
+                   before.path("revision").asInt()!=after.path("revision").asInt())same=false;
+            }
+            if(same)continuation=prior.journey();
+        }else if(!removal&&raw!=null&&!raw.isEmpty())continuation=Journey.create(raw,time,next);
+        return new Snapshot(next,gap(form.apply("gap"),prior.gap()),flag(form.apply("avoidSteps"),prior.avoidSteps()),locks,continuation);
     }
 
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws IOException{
@@ -108,6 +155,8 @@ public final class PersonalPlan {
             allow(u.role().equals("student")&&u.scope().isEmpty());
             boolean write="POST".equals(r.getMethod());
             if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
+            String account=r.getParameter("expectedOwner");
+            if(account!=null&&!account.equals(u.uid()))throw new Conflict("登录账号已切换，请重新打开计划");
             if(LOCAL)change(c,DDL);
             c.setAutoCommit(false);
             if(write)scheduleLock(c);
@@ -118,6 +167,7 @@ public final class PersonalPlan {
             var prior=Snapshot.read(previous.isEmpty()?"[]":previous.get(0).get("payload").toString());
             if(!write){
                 var response=prior.response(rev,eligible);
+                response.put("owner",u.uid());
                 if(flag(r.getParameter("review"),false)){
                     int buffer=gap(r.getParameter("gap"),prior.gap());
                     boolean avoid=flag(r.getParameter("avoidSteps"),prior.avoidSteps());
@@ -138,7 +188,9 @@ public final class PersonalPlan {
             }
             Identity.audit(c,r,u,"plan.save",u.uid(),"ok","保存个人安排");
             c.commit();
-            output(res,next.response(rev+1,eligible));
+            var receipt=next.response(rev+1,eligible);
+            receipt.put("owner",u.uid());
+            output(res,receipt);
         }catch(Conflict e){res.setStatus(409);output(res,Map.of("error",e.getMessage()));}
         catch(SecurityException e){res.setStatus(403);output(res,Map.of("error","仅学生可管理自己的计划"));}
         catch(IllegalArgumentException e){res.setStatus(400);output(res,Map.of("error",Objects.toString(e.getMessage(),"输入无效")));}

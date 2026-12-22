@@ -2,7 +2,10 @@ import type { EventRow } from './store'
 import { newDeparture, type Distance } from './journey'
 
 export type SavedStop = Pick<EventRow, 'id'|'title'|'place'|'starts'|'ends'|'revision'>
-export interface PlanSnapshot { revision:number; saved:SavedStop[]; eligible:boolean; gap?:number; avoidSteps?:boolean; preserve?:boolean; lockedIds?:number[]; risks?:Record<string,string[]>; liveVersions?:Record<string,number> }
+export interface PlanSnapshot {
+ owner?:string; journeySupported?:boolean; journeyExpired?:boolean
+ journey?:{day:string;period:string;theme:string;avoid:string;strategy:import('./journey').Strategy;expires:number;label:string}
+ revision:number; saved:SavedStop[]; eligible:boolean; gap?:number; avoidSteps?:boolean; preserve?:boolean; lockedIds?:number[]; risks?:Record<string,string[]>; liveVersions?:Record<string,number> }
 export type Duty = {stage:string; phase:string; starts:number; ends:number}
 export type Ticket = {event_id:number; state:string; expires?:number}
 export function accepted(shifts:Duty[]){

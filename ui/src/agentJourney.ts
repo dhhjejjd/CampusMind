@@ -135,3 +135,16 @@ export function candidates(events:EventRow[],tickets:{event_id:number,state:stri
   a.place!==b.place&&(a.ends<=b.starts&&!newDeparture(a.ends,b.starts)||b.ends<=a.starts&&!newDeparture(b.ends,a.starts))&&distance(a.place,b.place)==null))
  return {...result,counts,conflicts,disconnected,fixed:stops.filter(x=>x.fixed).length}
 }
+
+// A continuation is a proposal, never an authorization to enroll.
+export function resumeJourney(plan:import('./planReview').PlanSnapshot,owner:string,revision:number,now:number,events:EventRow[]){
+ const j=plan.journey
+ if(!j||!plan.eligible||!owner||plan.owner!==owner||revision!==plan.revision||!plan.saved.length||
+    !(now>0&&j.expires>now)||!['interest','walk','margin'].includes(j.strategy))return
+ if(plan.saved.some(e=>!events.some(live=>live.id===e.id&&live.revision===e.revision&&live.phase==='live'&&live.starts>now&&
+   live.starts===e.starts&&live.ends===e.ends&&live.place===e.place)))return
+ try{
+  const constraints=merge(initial(15),{day:j.day,period:j.period||'all',theme:j.theme||'all',avoid:j.avoid||'all',gap:plan.gap})
+  return {constraints,strategy:j.strategy}
+ }catch{return}
+}
