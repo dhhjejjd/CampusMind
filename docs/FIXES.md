@@ -58,4 +58,5 @@
 |多端写入失败后状态必须一致|[多端HTTP验收](FIX301-http.md)|lab/help192.py|lab/help192.py|
 |私有计划响应不得跨账号缓存|[私有计划响应头](FIX302-303.md)|src/main/java/campus/PersonalPlan.java|lab/help192.py|
 |Docker构建429与缓存回归范围|[Docker与缓存修复](FIX306-docker.md)|Dockerfile|lab/help192.py|
+|未配置本地 AI 服务时刷脸入口探测连接默认地址或返回 500|[本机刷脸能力探测失败关闭](FIX317-face-probe.md)|src/main/java/campus/AiController.java|lab/entry183.py|
 |模型输出夹带额外字段或重复任务时可绕过部分契约检查|[Agent 工具契约严格复验](FIX318-agent-contract.md)|src/main/java/campus/StudentChat.java|lab/student_intent308.py|

@@ -22,7 +22,10 @@ import java.util.*;
 @Service
 class AiGateway {
     private final HttpClient http=HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(4)).build();
+    private final boolean configured=!Api.LOCAL||System.getenv("CAMPUS_AI_URL")!=null||
+        java.nio.file.Files.isRegularFile(java.nio.file.Path.of(System.getProperty("catalina.base","."),"conf","library.port"));
     private final URI base=endpoint();
+    boolean configured(){return configured;}
     private static URI endpoint(){
         if(Api.LOCAL){
             var file=java.nio.file.Path.of(System.getProperty("catalina.base","."),"conf","library.port");
@@ -84,10 +87,21 @@ class AiController {
     private final ObjectProvider<RedissonClient> redis;
     AiController(AiGateway ai,ObjectProvider<RedissonClient> redis){this.ai=ai;this.redis=redis;}
     static final String SCOPE="[A-Za-z0-9_-]{1,48}";
-    private boolean available()throws Exception{
+    static boolean serviceReady(AiGateway ai){
+        try{
+            var r=ai.send("GET","/internal/face-ready",null,null,null);
+            return r.getStatusCode().is2xxSuccessful()&&Api.json.readTree(r.getBody()).path("ready").asBoolean(false);
+        }catch(InterruptedException interrupted){
+            Thread.currentThread().interrupt();
+            return false;
+        }catch(Exception unavailable){
+            return false;
+        }
+    }
+    private boolean available(){
         if(!Api.LOCAL&&redis.getIfAvailable()==null)return false;
-        var r=ai.send("GET","/internal/face-ready",null,null,null);
-        return r.getStatusCode().is2xxSuccessful()&&Api.json.readTree(r.getBody()).path("ready").asBoolean(false);
+        if(!ai.configured())return false;
+        return serviceReady(ai);
     }
     private void requireFace()throws Exception{
         if(!available())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"刷脸登录暂时不可用");
