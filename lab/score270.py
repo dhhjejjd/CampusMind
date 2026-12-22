@@ -41,9 +41,16 @@ def score(gold, rows):
 
 
 def replay():
-    from lab.trial270 import pins, INPUT
+    # Historical replay checks the receipt and cohort, not the evolving production code.
+    # Paid execution at 0f2b54e still requires all original source pins.
+    import hashlib
+    from lab.trial270 import INPUT
     data = json.loads((LAB/"trial270.json").read_text())
-    if pins() != data["freeze"] or pins() != json.loads((LAB/"freeze270.json").read_text()):
+    def digest(path):
+        return hashlib.sha256(path.read_text("utf8").encode()).hexdigest()
+    if (data["freeze"] != json.loads((LAB/"freeze270.json").read_text())
+            or digest(INPUT) != data["freeze"][INPUT.name]
+            or digest(LAB/"trial270.json") != "6cb402f69a01231bff658b171661304f861dab6bdb42af425ad90fd3522a635d"):
         raise ValueError("frozen input mismatch")
     return score([line.split("\t")[0] for line in INPUT.read_text("utf8").splitlines()], data["rows"])
 

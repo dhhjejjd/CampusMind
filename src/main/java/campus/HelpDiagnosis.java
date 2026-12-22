@@ -157,7 +157,11 @@ final class HelpDiagnosis {
     }
 
     private static Map<String,Object> abstain() {
-        return Map.of("mode","manual","topic","other","question","你最想先弄清哪一步？请手选疑点。",
+        return abstain("insufficient_clues");
+    }
+
+    private static Map<String,Object> abstain(String reason) {
+        return Map.of("reason",reason,"mode","manual","topic","other","question","你最想先弄清哪一步？请手选疑点。",
             "evidence","","uncertainty","没有足够可靠的依据区分两种解释。","candidates",List.of(),"yes","","no","");
     }
 
@@ -169,13 +173,14 @@ final class HelpDiagnosis {
     private static Map<String,Object> pair(String mode,String text,String first,String second,String e1,String e2) {
         for (Probe probe : PROBES) {
             if (!probe.accepts(first,second)) continue;
-            if (e1 == null || e2 == null || !excerpt(text,e1) || !excerpt(text,e2)) break;
+            if (e1 == null || !excerpt(text,e1)) return abstain("primary_quote");
+            if (e2 == null || !excerpt(text,e2)) return abstain("alternative_quote");
             var lead = candidate(first,e1);
             return Map.of("mode",mode,"topic",lead.get("topic"),"evidence",e1,"question",probe.question(),
                 "uncertainty","以下是两种可能的解释。不确定时可以直接改选。","yes",probe.yes(),"no",probe.no(),
                 "candidates",List.of(lead,candidate(second,e2)));
         }
-        return abstain();
+        return abstain("other".equals(first) && "other".equals(second) ? "unsupported" : "invalid_pair");
     }
 
     private static String clue(Pattern pattern, String text) {
@@ -185,7 +190,7 @@ final class HelpDiagnosis {
 
     // A single clue can motivate a counterfactual comparison. Never invent a second quotation.
     static Map<String,Object> rules(String text) {
-        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain();
+        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
         String edge = clue(EDGE,text), contained = clue(CONTAINED,text), travel = clue(TRAVEL,text);
         String and = clue(AND,text), or = clue(OR,text);
         boolean search = SEARCH.matcher(text).find();
@@ -227,13 +232,47 @@ final class HelpDiagnosis {
         return hybrid(text,consent,source -> cloud(source,true));
     }
 
-    // Only deterministic interval arithmetic wins unconditionally. A keyword match is not proof.
+    // These patterns identify the question, never authorize a booking or infer a route duration.
+    private static final Pattern TRANSFER = Pattern.compile(
+        "步行|骑车|走路|校车|摆渡车|赶到|赶上|赶得及|路上|换楼|跨楼|转场|走.{1,5}分钟|走过去|通勤|路程");
+    private static final Pattern DEADLINE = Pattern.compile(
+        "迟到|来得及|来不及|赶得及|赶不及|赶上|赶到|够不够|紧不紧|预留|间隔|空档|准时|缓冲");
+    private static final Pattern FILTER = Pattern.compile(
+        "筛选|检索|找出|搜索|关键词|结果|条件|标签|文献|查找|查询|列出|保留|命中");
+    private static final Pattern ALL = Pattern.compile(
+        "同时.{0,6}(出现|满足|带有|含有|包含|符合|命中)|既.{1,12}又|缺一不可|交集|全部满足|都要满足|缺一个|兼具");
+    private static final Pattern ANY = Pattern.compile(
+        "任意一|任一|至少一个|满足其一|或者|二选一|并集|其中之一|有一个就|一个也行");
+    private static final Pattern NEGATED = Pattern.compile(
+        "不需要|不考虑|不用|不必|并非|无需|不是|不要|不想|不要求|不担心|不走|排除|撤回|取消求助");
+
+    private static Map<String,Object> explicitIntent(String text) {
+        if (NEGATED.matcher(text).find()) return null;
+        String trip=clue(TRANSFER,text), limit=clue(DEADLINE,text);
+        String filter=clue(FILTER,text);
+        if (filter==null && trip!=null && limit!=null && !trip.equals(limit)
+                && (TIMING.matcher(text).find() || text.contains("分钟")))
+            return pair("rule",text,"travel","boundary",trip,limit);
+        if (filter==null || trip!=null || TIMING.matcher(text).find()) return null;
+        String all=clue(ALL,text), any=clue(ANY,text);
+        if ((all==null)==(any==null)) return null;
+        return all!=null ? pair("rule",text,"and","or",all,filter)
+                         : pair("rule",text,"or","and",any,filter);
+    }
+
+    static Map<String,Object> enhancedRules(String text) {
+        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
+        var explicit=explicitIntent(text);
+        return explicit!=null ? explicit : rules(text);
+    }
+
     static Map<String,Object> hybrid(String text, boolean consent, Model model) {
+        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
+        if (TIMING.matcher(text).find() && SEARCH.matcher(text).find()) return abstain("mixed");
+        var explicit=explicitIntent(text);
+        if (explicit!=null) return explicit;
         var local=rules(text);
-        if (!consent) return local;
-        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain();
-        if (TIMING.matcher(text).find() && SEARCH.matcher(text).find()) return abstain();
-        if ("rule".equals(local.get("mode")) && intervalKey(text)!=null
+        if (!consent || "rule".equals(local.get("mode")) && intervalKey(text)!=null
                 && !TRAVEL.matcher(text).find()) return local;
         return contrast(text,true,model);
     }
@@ -241,17 +280,21 @@ final class HelpDiagnosis {
     // Same schema and excerpt checks for production and offline paired model evaluation.
     static Map<String,Object> verifiedPair(String text, String json) throws java.io.IOException {
         if (!safe(text) || INSTRUCTION.matcher(text).find() || json==null || json.length()>1536)
-            return abstain();
+            return abstain("invalid_response");
         var root=STRICT.readTree(json);
-        if (root==null || !root.isObject() || root.size()!=4) return abstain();
+        if (root==null || !root.isObject() || root.size()!=4) return abstain("invalid_schema");
         return pair("cloud",text,root.path("first").textValue(),root.path("second").textValue(),
             root.path("evidence").textValue(),root.path("alternative").textValue());
+    }
+
+    private static Object firstKey(Map<String,Object> result) {
+        return ((Map<?,?>)((List<?>)result.get("candidates")).get(0)).get("key");
     }
 
     // Only the optional model transport can leave the server. The answer to the probe stays on device.
     static Map<String,Object> contrast(String text, boolean consent, Model model) {
         if (!consent) return rules(text);
-        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain();
+        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
         try {
             Reply reply = model.classify(text);
             if (reply == null) return rules(text);
@@ -259,7 +302,7 @@ final class HelpDiagnosis {
             if ("cloud".equals(result.get("mode"))) {
                 reply.onVerified().run();
                 var local=rules(text);
-                if ("rule".equals(local.get("mode")) && !local.get("topic").equals(result.get("topic"))) {
+                if ("rule".equals(local.get("mode")) && !firstKey(local).equals(firstKey(result))) {
                     // A conflict must not silently select a category or initiate a request.
                     boolean trip="travel".equals(local.get("topic")) && "boundary".equals(result.get("topic"))
                         && (NO_OVERLAP.matcher(text).find() || EXPLICIT_TRIP.matcher(text).find() && text.contains("迟到"));
@@ -274,7 +317,7 @@ final class HelpDiagnosis {
             Thread.currentThread().interrupt();
             return abstain();
         } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
-            return abstain();
+            return abstain("invalid_json");
         } catch (Exception unavailable) {
             return rules(text);
         }

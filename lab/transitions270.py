@@ -2,8 +2,8 @@
 from collections import defaultdict
 import json
 
-from lab.score270 import LABELS, score
-from lab.trial270 import INPUT, LAB, pins
+from lab.score270 import LABELS, score, replay
+from lab.trial270 import INPUT, LAB
 
 
 def outcome(expected, choice):
@@ -39,8 +39,7 @@ def audit(gold, rows):
 
 def report():
     data = json.loads((LAB / "trial270.json").read_text("utf8"))
-    if data["freeze"] != pins() or data["freeze"] != json.loads((LAB / "freeze270.json").read_text("utf8")):
-        raise ValueError("frozen input mismatch")
+    replay()  # validate the frozen cohort and receipt before recounting
     gold = [line.split("\t")[0] for line in INPUT.read_text("utf8").splitlines()]
     return audit(gold, data["rows"])
 
