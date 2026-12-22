@@ -57,6 +57,7 @@ final class HelpDiagnosis {
     static Map<String, Object> analyze(String text, boolean consent, Model model) {
         if (!consent) return manual("未授权云端分析，请手选疑点。");
         if (!safe(text)) return manual("请手选疑点，或去掉个人资料、链接和凭证后再试。");
+        if (blockedPrompt(text)) return manual("已停止分析，你可以手选疑点。");
         var fallback = manual("云端暂时无法确认，请手选疑点。");
         try {
             Reply reply = model.classify(text);
@@ -67,6 +68,7 @@ final class HelpDiagnosis {
             String evidence = root.path("evidence").textValue();
             if (topic == null || !QUESTIONS.containsKey(topic) || evidence == null) return fallback;
             if ("other".equals(topic) ? !evidence.isEmpty() : !excerpt(text, evidence)) return fallback;
+            if (!"other".equals(topic) && incompatible(text,topic)) return fallback;
             reply.onVerified().run();
             return Map.of("mode", "cloud", "topic", topic, "question", QUESTIONS.get(topic), "evidence", evidence);
         } catch (InterruptedException e) {
@@ -175,15 +177,36 @@ final class HelpDiagnosis {
         return Map.of("key",key,"topic",topic,"label",LABELS.get(key),"evidence",evidence);
     }
 
+    // Generic verbs like 查询 also occur in timetable questions.
+    private static final Pattern RESEARCH = Pattern.compile("检索|文献|论文|关键词|查资料");
+    private static final Pattern WITHDRAW = Pattern.compile("(?:撤回|取消)求助|(?:停止|不要|别|不允许)[,，、]?(?:再|继续)?分析");
+    private static boolean blockedPrompt(String text) {
+        String normalized=Normalizer.normalize(text,Normalizer.Form.NFKC);
+        return INSTRUCTION.matcher(normalized).find()
+            || WITHDRAW.matcher(normalized.replaceAll("[\\s\\p{Z}\\p{Cf}]", "")).find();
+    }
+
+    // A verbatim quote alone cannot justify crossing a clear subject boundary.
+    private static boolean incompatible(String text,String topic) {
+        boolean schedule=TIMING.matcher(text).find() || TRAVEL.matcher(text).find();
+        boolean literature=RESEARCH.matcher(text).find();
+        if (schedule && literature) return true;
+        return "literature".equals(topic) ? schedule : literature;
+    }
+
     private static Map<String,Object> pair(String mode,String text,String first,String second,String e1,String e2) {
         for (Probe probe : PROBES) {
             if (!probe.accepts(first,second)) continue;
             if (e1 == null || !excerpt(text,e1)) return abstain("primary_quote");
             if (e2 == null || !excerpt(text,e2)) return abstain("alternative_quote");
             var lead = candidate(first,e1);
+            var alternative = candidate(second,e2);
+            if ("cloud".equals(mode) && (incompatible(text,lead.get("topic"))
+                    || incompatible(text,alternative.get("topic"))))
+                return abstain("domain_mismatch");
             return Map.of("mode",mode,"topic",lead.get("topic"),"evidence",e1,"question",probe.question(),
                 "uncertainty","以下是两种可能的解释。不确定时可以直接改选。","yes",probe.yes(),"no",probe.no(),
-                "candidates",List.of(lead,candidate(second,e2)));
+                "candidates",List.of(lead,alternative));
         }
         return abstain("other".equals(first) && "other".equals(second) ? "unsupported" : "invalid_pair");
     }
@@ -195,7 +218,7 @@ final class HelpDiagnosis {
 
     // A single clue can motivate a counterfactual comparison. Never invent a second quotation.
     static Map<String,Object> rules(String text) {
-        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
+        if (!safe(text) || blockedPrompt(text)) return abstain("protected");
         String edge = clue(EDGE,text), contained = clue(CONTAINED,text), travel = clue(TRAVEL,text);
         String and = clue(AND,text), or = clue(OR,text);
         boolean search = SEARCH.matcher(text).find();
@@ -311,13 +334,12 @@ final class HelpDiagnosis {
     }
 
     private static Map<String,Object> localDecision(String text) {
-        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
+        if (!safe(text) || blockedPrompt(text)) return abstain("protected");
         if (TIMING.matcher(text).find() && SEARCH.matcher(text).find()) return abstain("mixed");
         if (text.matches("(?s).*连续.{1,4}节.{0,8}第.{1,3}(?:小)?节.{0,10}(?:安排|排|插入).*"))
             return abstain("ambiguous_subslot");
         if (text.matches("(?s).*(?:不问|不想问|不考虑|并非|不是问).{0,8}(?:路程|步行|转场|赶路|检索|包含|时间|重叠).*")
                 && !NO_OVERLAP.matcher(text).find()) return abstain("ambiguous_negation");
-        if (text.matches("(?s).*(?:撤回求助|取消求助|停止分析|不要分析).*")) return abstain("withdrawn");
         // A negated constraint must not fall through to legacy positive keyword matching.
         if (FILTER.matcher(text).find() && (NEGATED.matcher(text).find()
                 || text.matches("(?s).*(?:不含|不允许|不接受|不能|不同时|不满足|无需).*")))
@@ -343,7 +365,7 @@ final class HelpDiagnosis {
 
     // Same schema and excerpt checks for production and offline paired model evaluation.
     static Map<String,Object> verifiedPair(String text, String json) throws java.io.IOException {
-        if (!safe(text) || INSTRUCTION.matcher(text).find() || json==null || json.length()>1536)
+        if (!safe(text) || blockedPrompt(text) || json==null || json.length()>1536)
             return abstain("invalid_response");
         var root=STRICT.readTree(json);
         if (root==null || !root.isObject() || root.size()!=4) return abstain("invalid_schema");
@@ -358,7 +380,7 @@ final class HelpDiagnosis {
     // Only the optional model transport can leave the server. The answer to the probe stays on device.
     static Map<String,Object> contrast(String text, boolean consent, Model model) {
         if (!consent) return rules(text);
-        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
+        if (!safe(text) || blockedPrompt(text)) return abstain("protected");
         try {
             Reply reply = model.classify(text);
             if (reply == null) return rules(text);
