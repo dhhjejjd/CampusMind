@@ -45,7 +45,8 @@ if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
         & $libraryPython -m ensurepip --upgrade
         if ($LASTEXITCODE) { throw 'Library pip bootstrap failed' }
     }
-    & $libraryPython -m pip install --disable-pip-version-check -r (Join-Path $PSScriptRoot 'ai-service/portable-requirements.txt')
+    $requirements = if ($env:CAMPUS_ENABLE_FACE -eq '1') { 'requirements.txt' } else { 'portable-requirements.txt' }
+    & $libraryPython -m pip install --disable-pip-version-check -r (Join-Path $PSScriptRoot ('ai-service/' + $requirements))
     if ($LASTEXITCODE) { throw 'Document service installation failed' }
     $env:CAMPUS_LIBRARY_PYTHON = $libraryPython
 }

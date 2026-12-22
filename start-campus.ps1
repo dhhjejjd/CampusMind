@@ -17,6 +17,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$env:CAMPUS_ENABLE_FACE = if ($env:CAMPUS_ENABLE_FACE) { $env:CAMPUS_ENABLE_FACE } else { '1' }
 $root = (Resolve-Path $PSScriptRoot).Path
 if (-not $DataDirectory) {
   $DataDirectory = if ($Port -eq 18088) { Join-Path $root 'local-data' } else { Join-Path $root ".runtime/local-data-$Port" }
