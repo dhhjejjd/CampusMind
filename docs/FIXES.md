@@ -52,3 +52,4 @@
 |移动端需要保留任务接续和语音入口|[移动端任务体验](FIX292-mobile.md)|android/src/PlanPage.java|lab/mobile_gate292.py|
 |真实场景需要和真实场馆及无障碍约束一致|[真实校园场景](FIX293-scenario.md)|src/main/webapp/assets/campus-config.json|lab/scenario_gate293.py|
 |决赛交付需要市场化和合规验收说明|[市场化验收](FIX294-market.md)|docs/MARKET294.md|lab/preflight206.py|
+|本地演示依赖需要可迁移配置|[本地环境启动](FIX295-environment.md)|tools/activate-campus.ps1|lab/preflight206.py|
