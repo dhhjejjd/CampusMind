@@ -63,6 +63,29 @@ class PlanReviewTest {
         }
     }
 
+    @Test void duplicateWriteParametersCannotSelectAnEmptyFirstValue(){
+        for(String field : List.of("ids","revision","expectedOwner","preserve"))
+            assertThrows(IllegalArgumentException.class,()->PersonalPlan.checkWriteParameters(
+                Map.of(field,new String[]{"","1"})));
+        PersonalPlan.checkWriteParameters(Map.of("ids",new String[]{""}));
+    }
+
+    @Test void partialSyncCannotSilentlyClearAnotherDevicesPlan()throws Exception{
+        try(var c=fixture()){
+            var saved=save(c,Snapshot.read("[]"),Map.of("ids","1","versions","1","lockedIds","1",
+                "journey","today||||walk|999"));
+            for(var missing:List.of(Map.of("gap","8"),Map.of("avoidSteps","1"),
+                    Map.of("ids","  "),Map.of("ids","\t","versions","","preserve","1"))){
+                assertThrows(IllegalArgumentException.class,()->save(c,saved,missing));
+            }
+            // Legacy clients clear with an explicit empty string, without versions.
+            var cleared=save(c,saved,Map.of("ids",""));
+            assertTrue(cleared.saved().isEmpty());
+            assertTrue(cleared.lockedIds().isEmpty());
+            assertNull(cleared.journey());
+        }
+    }
+
     @Test void rejectInvalidPreservation()throws Exception{
         try(var c=fixture()){
             var before=save(c,Snapshot.read("[]"),Map.of("ids","1,2","versions","1,2"));

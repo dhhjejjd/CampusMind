@@ -81,6 +81,11 @@ public final class PersonalPlan {
         require(value.matches("[0-9]{1,3}")&&Integer.parseInt(value)<=120,"缓冲应为 0 到 120 分钟");
         return Integer.parseInt(value);
     }
+    static void checkWriteParameters(Map<String,String[]> params) {
+        for (var values : params.values())
+            require(values != null && values.length == 1,"行程参数重复，请重新打开计划");
+    }
+
     static List<Integer> ids(String raw) {
         if(raw==null||raw.isBlank())return List.of();
         require(raw.length()<256,"场次过多");
@@ -96,13 +101,17 @@ public final class PersonalPlan {
 
     static Snapshot update(Connection c, Snapshot prior, boolean eligible, java.util.function.Function<String,String> form, long time)
             throws Exception {
-        List<Integer> selected=ids(form.apply("ids"));
+        // A partial sync must never be interpreted as a request to clear all devices.
+        // Both the Web and Android clients explicitly send ids="" to remove the last stop.
+        String selection=form.apply("ids");
+        require(selection!=null&&(selection.isEmpty()||!selection.isBlank()),"缺少行程列表，请刷新后再保存");
+        List<Integer> selected=ids(selection);
         boolean removal=flag(form.apply("preserve"),false);
         var old=new LinkedHashMap<Integer,JsonNode>();
         for(var e:prior.saved())old.put(e.path("id").asInt(),e);
         List<Integer> preserved=ids(form.apply("preserveIds"));
         if(removal){
-            require(form.apply("ids")!=null&&preserved.isEmpty(),"移除操作需指定保留项");
+            require(preserved.isEmpty(),"移除操作需指定保留项");
             require(old.keySet().stream().filter(selected::contains).toList().equals(selected),
                 "移除操作只能按原顺序保留已有场次");
             preserved=selected;
@@ -155,6 +164,7 @@ public final class PersonalPlan {
             allow(u.role().equals("student")&&u.scope().isEmpty());
             boolean write="POST".equals(r.getMethod());
             if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
+            if(write)checkWriteParameters(r.getParameterMap());
             String account=r.getParameter("expectedOwner");
             if(account!=null&&!account.equals(u.uid()))throw new Conflict("登录账号已切换，请重新打开计划");
             if(LOCAL)change(c,DDL);
