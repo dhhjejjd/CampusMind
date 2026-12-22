@@ -99,7 +99,7 @@ async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void
   try{
     const headers=await sessionHeaders()
     if(controller!==task||task.signal.aborted)throw Error()
-    if(['variant','memory','remember','forget'].includes(String(body?.action)))headers['X-Study-Account']=encodeURIComponent(owner.value)
+    if(['variant','memory','remember','forget','forgetOne'].includes(String(body?.action)))headers['X-Study-Account']=encodeURIComponent(owner.value)
     const response=await fetch('/study-help.jsp',{
       method:body?'POST':'GET',headers,body:body?form(body):undefined,
       cache:'no-store',signal:task.signal
@@ -112,7 +112,7 @@ async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void
     note.value=code===401||code===403?'当前身份无法操作，请重新登录学生本人账号。':
       body?.action==='contrast'?'暂时无法对照，请手动选择疑点。':
       body?.action==='variant'?'练习暂时不可用，请稍后重试。':
-      ['remember','forget','memory'].includes(String(body?.action))?
+      ['remember','forget','forgetOne','memory'].includes(String(body?.action))?
         (code===409?'复习记录已变化。请重新打开「复习本」核对后再练。':'未能同步复习本，请联网后再查看。'):
       code===409?'记录已变化或已选了另一种方式。请先核对我的求助，换方式前需撤回原记录。':
       body?'未能确认结果，请先查看我的求助。':'暂时无法读取，请联网后刷新。'
@@ -193,6 +193,14 @@ function remember(){
     memory.value=data
     recorded.value=true
     note.value='已保存到复习本。'
+  })
+}
+function forgetOne(key:Concept){
+  if(busy.value||!memory.value)return
+  void call<Memory>({action:'forgetOne',key,revision:memory.value.revision},data=>{
+    memory.value=data
+    confirmClear.value=false
+    note.value='已移除该知识点，其他复习安排不变。'
   })
 }
 function forget(){
@@ -282,6 +290,7 @@ function expires(seconds:number){
               <p>{{item.stage===0?'需要再巩固':'已通过第 '+item.stage+' 轮'}} · 上次练习 {{expires(item.reviewed)}}</p>
               <p>{{item.due_at<=memory.now?'已到复习时间':'建议复习'}} · {{expires(item.due_at)}}</p>
               <button :disabled="busy" @click="revisit(item.concept)">再练一遍</button>
+              <button :disabled="busy" @click="forgetOne(item.concept)">移除该知识点</button>
             </article>
             <button v-if="!confirmClear" :disabled="busy" @click="confirmClear=true">清空复习本</button>
             <aside v-else>

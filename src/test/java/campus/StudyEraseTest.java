@@ -6,6 +6,27 @@ import java.sql.DriverManager;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StudyEraseTest {
+    @Test void removeOneMemoryKeepsOtherConceptsAndRejectsStaleRevision() throws Exception {
+        String url="jdbc:h2:mem:removeOne296;MODE=MySQL;DATABASE_TO_LOWER=TRUE";
+        try(var c=DriverManager.getConnection(url)){
+            Api.change(c,"CREATE TABLE events(id INT PRIMARY KEY)");
+            for(String ddl:Files.readString(Path.of("src/main/webapp/WEB-INF/study-help.sql")).split(";")) if(!ddl.isBlank())Api.change(c,ddl);
+            Api.change(c,"CREATE TABLE identities(uid VARCHAR(64) PRIMARY KEY)"); Api.change(c,"INSERT INTO identities VALUES('a')");
+            c.setAutoCommit(false); String empty=StudyHelp.revision(c,"a");
+            StudyHelp.updateMemory(c,"a",empty,"travel","0",100); String rev=StudyHelp.revision(c,"a");
+            StudyHelp.updateMemory(c,"a",rev,"or","2",100); rev=StudyHelp.revision(c,"a");
+            final String stale=rev;
+            var after=StudyHelp.removeMemory(c,"a",rev,"travel",100);
+            assertEquals(1,((java.util.List<?>)after.get("items")).size());
+            assertThrows(StudyHelp.Changed.class,()->StudyHelp.removeMemory(c,"a",stale,"or",100));
+            assertThrows(SecurityException.class,()->StudyHelp.checkMemoryOwner("forgetOne",null,"a"));
+            var current=StudyHelp.revision(c,"a");
+            assertEquals(current,StudyHelp.removeMemory(c,"a",current,"travel",101).get("revision"));
+            assertThrows(IllegalArgumentException.class,()->StudyHelp.removeMemory(c,"a",current,"literature",101));
+            assertTrue(((java.util.List<?>)StudyHelp.removeMemory(c,"a",current,"or",101).get("items")).isEmpty());
+            c.rollback();
+        }
+    }
     @Test void competingDevicesMustRefreshBeforeSecondWrite() throws Exception {
         String url="jdbc:h2:mem:twoDevices285;MODE=MySQL;DATABASE_TO_LOWER=TRUE;LOCK_TIMEOUT=5000";
         try(var anchor=DriverManager.getConnection(url)){
@@ -85,7 +106,7 @@ class StudyEraseTest {
             Api.change(anchor,"INSERT INTO calendar_lock VALUES(1)");
             String emptyA=StudyHelp.revision(anchor,"a"),emptyB=StudyHelp.revision(anchor,"b");
             assertNotEquals(emptyA,emptyB);
-            for(String action:java.util.List.of("variant","memory","remember","forget")){
+            for(String action:java.util.List.of("variant","memory","remember","forget","forgetOne")){
                 assertThrows(SecurityException.class,()->StudyHelp.checkMemoryOwner(action,"a","b"));
                 StudyHelp.checkMemoryOwner(action,"a","a");
                 if(!action.equals("variant"))assertThrows(SecurityException.class,()->StudyHelp.checkMemoryOwner(action,null,"a"));

@@ -122,11 +122,14 @@ final class StudyHelp {
                                 fields(r,"action");
                                 yield memory(c,user.uid(),now());
                             }
-                            case "remember","forget" -> {
+                            case "remember","forget","forgetOne" -> {
                                 boolean save=action.equals("remember");
+                                boolean one=action.equals("forgetOne");
                                 if(save)fields(r,"action","key","choice","revision");
+                                else if(one)fields(r,"action","key","revision");
                                 else fields(r,"action","revision");
-                                yield updateMemory(c,user.uid(),field(r,"revision",36),
+                                yield one?removeMemory(c,user.uid(),field(r,"revision",36),field(r,"key",16),now()):
+                                    updateMemory(c,user.uid(),field(r,"revision",36),
                                     save?field(r,"key",16):null,save?field(r,"choice",1):null,now());
                             }
                             default -> write(c,r,user,action);
@@ -155,7 +158,7 @@ final class StudyHelp {
     static void checkMemoryOwner(String action,String expected,String uid){
         // Older clients can practice without a memory header, but cannot read or edit the notebook.
         if("variant".equals(action)&&expected==null)return;
-        if(Set.of("variant","memory","remember","forget").contains(action))allow(uid.equals(expected));
+        if(Set.of("variant","memory","remember","forget","forgetOne").contains(action))allow(uid.equals(expected));
     }
 
     private static String initialRevision(String uid){
@@ -177,6 +180,21 @@ final class StudyHelp {
         allow(rows(c,"SELECT uid FROM identities WHERE uid=? FOR UPDATE",uid).size()==1);
     }
 
+    static Map<String,Object> removeMemory(Connection c,String uid,String expected,String key,long at)throws Exception {
+        StudyBank.variant(key,null); // Exercise keys include and/or, unlike help request topics.
+        if(!revision(c,uid).equals(expected)) throw new Changed("复习记录已更新，请重新查看");
+        if(rows(c,"SELECT concept FROM study_memory WHERE student=? AND concept=?",uid,key).isEmpty())
+            return memory(c,uid,at);
+        change(c,"DELETE FROM study_memory WHERE student=? AND concept=?",uid,key);
+        return advanceMemory(c,uid,expected,at);
+    }
+
+    private static Map<String,Object> advanceMemory(Connection c,String uid,String expected,long at)throws Exception {
+        String next=UUID.randomUUID().toString();
+        if(expected.equals(initialRevision(uid))) change(c,"INSERT INTO study_memory_version(student,revision) VALUES(?,?)",uid,next);
+        else change(c,"UPDATE study_memory_version SET revision=? WHERE student=?",next,uid);
+        return memory(c,uid,at);
+    }
     // Caller holds the student's identity lock in the same transaction. Practice is ungraded.
     static Map<String,Object> updateMemory(Connection c,String uid,String expected,String key,
                                             String choice,long at)throws Exception{
@@ -203,10 +221,7 @@ final class StudyHelp {
             change(c,"INSERT INTO study_memory(student,concept,reviewed,due_at,stage) VALUES(?,?,?,?,?)",
                 uid,key,at,due,stage);
         }
-        String next=UUID.randomUUID().toString();
-        if(expected.equals(initialRevision(uid)))change(c,"INSERT INTO study_memory_version(student,revision) VALUES(?,?)",uid,next);
-        else change(c,"UPDATE study_memory_version SET revision=? WHERE student=?",next,uid);
-        return memory(c,uid,at);
+        return advanceMemory(c,uid,expected,at);
     }
 
     private static Object write(Connection c,HttpServletRequest r,Identity.User u,String action)throws Exception{

@@ -74,10 +74,33 @@ export function journeys(
     return fail('锁定场次已不在当前范围，请解除锁定')
   // All three orders are additive. For equal end stop and remaining budget,
   // extending two prefixes by the same suffix cannot reverse the first differing score.
-  const order=(a:Route,b:Route)=>(b.retained??0)-(a.retained??0)||
-    (strategy==='interest'?0:b.count-a.count)||
-    (strategy==='margin'?(a.tight??0)-(b.tight??0):0)||
-    (strategy==='walk'?a.walk-b.walk:0)||rank(a,b)
+  // Compare scores before allocating a path. In a dense graph most extensions
+  // cannot enter a full bucket. Keep tie keys local to this snapshot only.
+  const keys = new WeakMap<Route,string>()
+  function ids(route:Route) {
+    let key=keys.get(route)
+    if(key===undefined){
+      key=route.rows.map(row=>row.id).join(',')
+      keys.set(route,key)
+    }
+    return key
+  }
+  function compareScore(retained:number,count:number,tight:number,walk:number,benefit:number,meters:number,b:Route){
+    return (b.retained??0)-retained ||
+      (strategy==='interest'?0:b.count-count) ||
+      (strategy==='margin'?tight-(b.tight??0):0) ||
+      (strategy==='walk'?walk-b.walk:0) ||
+      b.benefit-benefit || walk-b.walk || meters-b.meters
+  }
+  const order=(a:Route,b:Route)=>compareScore(a.retained??0,a.count,a.tight??0,a.walk,a.benefit,a.meters,b)
+    || ids(a).localeCompare(ids(b),'en')
+  function keepBest(bucket:Route[],path:Route) {
+    let pos=bucket.length
+    while(pos>0 && order(path,bucket[pos-1])<0)pos--
+    if(pos>=k)return
+    bucket.splice(pos,0,path)
+    if(bucket.length>k)bucket.pop()
+  }
   const must = (x: Stop) => x.fixed || locked.includes(x.id)
   const empty: Route = { rows: [], benefit: 0, meters: 0, walk: 0, count: 0 }
   const allowance = Math.min(3,Math.max(0,20-existing.size))
@@ -112,9 +135,7 @@ export function journeys(
         const prior=group[cursor.index++]
         for(const path of reached.get(prior.id)??[]){
           const best=cursor.best[used.get(path)!]
-          best.push(path)
-          best.sort(order)
-          if(best.length>k)best.pop()
+          keepBest(best,path)
         }
       }
       for(const bucket of cursor.best)result.push(...bucket)
@@ -148,21 +169,22 @@ export function journeys(
         continue
       }
       const bucket=byLength[added]
-      const nextRoute = {
-        retained:(prev.retained??0)+Number(!e.fixed&&existing.has(e.id)),
-        tight:(prev.tight??0)+Number(!!last&&!reset&&e.starts-last.ends-walk-gap<300),
-        rows: [...prev.rows, e],
-        count,
-        benefit: prev.benefit + (e.fixed ? 0 : (e.points ?? 1)),
-        meters: prev.meters + meters,
-        walk: prev.walk + walk,
+      const retained=(prev.retained??0)+Number(!e.fixed&&existing.has(e.id))
+      const tight=(prev.tight??0)+Number(!!last&&!reset&&e.starts-last.ends-walk-gap<300)
+      const benefit=prev.benefit+(e.fixed?0:(e.points??1))
+      const totalMeters=prev.meters+meters, totalWalk=prev.walk+walk
+      if(bucket.length===k) {
+        const worst=bucket[k-1]
+        const cmp=compareScore(retained,count,tight,totalWalk,benefit,totalMeters,worst)
+        if(cmp>0)continue
+        if(cmp===0){
+          const key=last?ids(prev)+','+e.id:String(e.id)
+          if(key.localeCompare(ids(worst),'en')>=0)continue
+        }
       }
-      if(bucket.length===k&&order(nextRoute,bucket[k-1])>=0)continue
+      const nextRoute={retained,tight,rows:[...prev.rows,e],count,benefit,meters:totalMeters,walk:totalWalk}
       used.set(nextRoute,added)
-      const insert=bucket.findIndex(r=>order(nextRoute,r)<0)
-      if(insert===-1)bucket.push(nextRoute)
-      else bucket.splice(insert,0,nextRoute)
-      if(bucket.length>k)bucket.pop()
+      keepBest(bucket,nextRoute)
     }
     const next = byLength.flat()
     if (!next.length) {

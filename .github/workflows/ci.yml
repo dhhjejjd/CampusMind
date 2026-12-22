@@ -71,6 +71,13 @@ jobs:
           node lab/intent178.cjs
           node lab/calendar178.cjs
           node lab/calendar_ui178.cjs
+          python -B lab/ai_gate287.py --self-test
+          python -B lab/test_ai_gate287.py
+          python -B lab/agent_gate288.py
+          python -B lab/recommend_gate289.py
+          python -B lab/mobile_gate292.py
+          python -B lab/scenario_gate293.py
+          node ui/tests/perf296.cjs
           node lab/bench179.cjs
           node lab/notice186.cjs
           node lab/today180.cjs
@@ -250,9 +257,3 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/campus-ai-probe"
           "$RUNNER_TEMP/campus-ai-probe/bin/pip" install httpx==0.28.1
           "$RUNNER_TEMP/campus-ai-probe/bin/python" lab/ai_acceptance.py --base "$CAMPUS_URL" --user "$CAMPUS_TEST_USER" --dify --face-fixtures "$FACE_FIXTURES"
-          python -B lab/ai_gate287.py --self-test
-          python -B lab/test_ai_gate287.py
-          python -B lab/agent_gate288.py
-          python -B lab/recommend_gate289.py
-          python -B lab/mobile_gate292.py
-          python -B lab/scenario_gate293.py

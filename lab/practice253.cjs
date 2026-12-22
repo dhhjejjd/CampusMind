@@ -62,11 +62,16 @@ async function main(){
     if(fault==='topic')result.candidates[0].topic='other'
     return r.fulfill({json:result})
    }
-   if(['variant','memory','remember','forget'].includes(body.action)){
+   if(['variant','memory','remember','forget','forgetOne'].includes(body.action)){
     const account=await p.evaluate(()=>window.student.user)
     if(req.headers()['x-study-account']!==account)errors.push('account mismatch')
    }
    if(body.action==='memory')return r.fulfill({json:notebook})
+   if(body.action==='forgetOne'){
+    if(body.revision!==notebook.revision)return r.fulfill({status:409})
+    notebook={...notebook,revision:'removed',items:notebook.items.filter(x=>x.concept!==body.key)}
+    return r.fulfill({json:notebook})
+   }
    if(body.action==='remember'||body.action==='forget'){
     if(body.revision!==notebook.revision)return r.fulfill({status:409})
     notebook={...notebook,revision:body.action,items:body.action==='forget'?[]:
@@ -385,11 +390,17 @@ async function main(){
   await id('variant').waitFor()
   assert.deepEqual(posts.at(-1),{action:'variant',key:'or'})
   await p.getByTestId('memory-open').click()
+  await button('移除该知识点').click()
+  await p.getByText(/还没有记录/).waitFor()
+  assert.deepEqual(posts.at(-1),{action:'forgetOne',key:'or',revision:'remember'})
+  notebook={...notebook,items:[{concept:'travel',stage:0,reviewed:1799999000,due_at:1799999600}]}
+  await button('私密草稿').click()
+  await p.getByTestId('memory-open').click()
   await button('清空复习本').click()
   assert.equal(posts.filter(x=>x.action==='forget').length,0)
   await button('确认清空').click()
   await p.getByText(/还没有记录/).waitFor()
-  assert.deepEqual(posts.at(-1),{action:'forget',revision:'remember'})
+  assert.deepEqual(posts.at(-1),{action:'forget',revision:'removed'})
   await button('私密草稿').click()
   await manual('or')
   await start('or')
