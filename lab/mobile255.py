@@ -29,11 +29,15 @@ def compare(native, web):
     check(len(native) == len(web) == 120, 'missing cases')
     for number, (a, b) in enumerate(zip(native, web)):
         check(canonical(a) == canonical(b), f'semantic mismatch at {number}')
-    check(sum(x['mode'] == 'rule' for x in web) == 9 and
-          sum(x['mode'] == 'manual' for x in web) == 111, 'shared classifier regression')
+    check(sum(x['mode'] == 'rule' for x in web) == 12 and
+          sum(x['mode'] == 'manual' for x in web) == 108, 'shared classifier regression')
+    for case, response in zip(cases(), web, strict=True):
+        if response["mode"] == "rule":
+            check(response["candidates"][0]["key"] == case["gold"],
+                  "wrong first candidate at " + case["id"])
     # Frozen semantic output on the synthetic 244 corpus. This is not a correctness score.
     digest = hashlib.sha256(canonical(web).encode()).hexdigest()
-    check(digest == 'e0839db3fe7cc835c70914a670f25a54739bb5e4f78da358b841dea9e18eacdd',
+    check(digest == '595f81851fa10aa3b19ecf6cfd6beb1f592aadae20fb7ec886b996aa1eccbf56',
           'shared response drift: review both clients against the frozen cases')
 
 
@@ -44,12 +48,16 @@ def regression_checks(rows):
     candidate = next(row for row in coerced if row['mode'] == 'rule')
     check(type(candidate['clarify']) is bool, 'clarification flag must be boolean')
     candidate['clarify'] = int(candidate['clarify'])
+    wrong = deepcopy(rows)
+    first = next(row for row in wrong if row['mode'] == 'rule')
+    first['candidates'].reverse()
     changed = deepcopy(rows)
     changed[-1]['question'] += '!'
     abstain = [{'mode': 'manual'}] * 120
     for a, b, reason in ((rows, rows[:-1], 'missing cases'),
                          (rows, coerced, 'semantic mismatch'),
                          (abstain, abstain, 'shared classifier regression'),
+                         (wrong, wrong, 'wrong first candidate'),
                          (changed, changed, 'shared response drift')):
         try:
             compare(a, b)

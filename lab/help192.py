@@ -26,8 +26,10 @@ DIAGNOSIS = dict(action="diagnose", text="课程结束后立即值班，时间�
 TOPICS = {"boundary", "containment", "travel", "literature", "other"}
 
 
-def call(site, uid, form=None, expected=(200,), *, grant=None):
+def call(site, uid, form=None, expected=(200,), *, grant=None, owner=None):
     headers = {"Authorization": "Bearer " + site.tokens[uid]} if uid else {}
+    if owner is not None:
+        headers['X-Study-Account'] = parse.quote(owner)
     if grant is not None:
         headers["X-Campus-Grant"] = grant
     data = None if form is None else parse.urlencode(form, doseq=True).encode("ascii")
@@ -157,10 +159,53 @@ def check_browser(site):
     subprocess.run(["node", "lab/help192.cjs"], cwd=fixture.ROOT, check=True, timeout=180, env=env)
 
 
+def check_continuation(site):
+    # Two independent logins in the disposable teaching environment. No physical phone.
+    second = fixture.call(site.port, "/api/auth/login", form={
+        "user": A, "password": json.loads(site.vault.read_text("utf-8-sig"))[A]})[1]["token"]
+    state = site.call(A, "/api/state")
+    event = next(e for e in state["events"] if e["id"] == 1)
+    initial = site.call(A, fixture.PLAN)
+    now = state["updated"] // 1000
+    form = dict(ids=event["id"], versions=event["revision"], revision=initial["revision"],
+                expectedOwner=A, journey=f"today|下午|阅读||walk|{now}")
+    receipt = site.call(A, fixture.PLAN, form)
+    require(receipt["owner"] == A and receipt["journey"]["expires"] <= event["starts"], "bad continuation")
+    latest = fixture.call(site.port, fixture.PLAN+"?review=1", second)[1]
+    require(latest["owner"] == A and latest["journey"] == receipt["journey"], "second session mismatch")
+    fixture.call(site.port, fixture.PLAN, site.tokens[B], form, (409,))
+    fixture.call(site.port, fixture.PLAN, second, form, (409,))
+    cleared = fixture.call(site.port, fixture.PLAN, second, dict(ids="",revision=latest["revision"]))[1]
+    require("journey" not in cleared and not site.call(A, fixture.PLAN)["saved"], "clear not synchronized")
+    print("PASS two logins: journey round-trip, stale version, switched account, clear", flush=True)
+
+
+def check_memory(site):
+    query = dict(action="memory")
+    call(site, A, query, (403,))
+    call(site, B, query, (403,), owner=A)
+    issue = call(site, A, dict(action="variant", key="travel"), owner=A)
+    write = dict(action="remember", key="travel", choice="2", revision=issue["revision"])
+    call(site, B, write, (403,), owner=A)
+    call(site, B, write, (409,), owner=B)
+    saved = call(site, A, write, owner=A)
+    call(site, A, write, (409,), owner=A)
+    require(not call(site, B, query, owner=B)["items"], "foreign notebook")
+    record, = call(site, A, query, owner=A)["items"]
+    require(set(record) == {"concept","reviewed","due_at","stage"} and record["concept"] == "travel",
+            "unexpected review metadata")
+    cleared = call(site, A, dict(action="forget", revision=saved["revision"]), owner=A)
+    require(not cleared["items"], "clear failed")
+    call(site, A, write, (409,), owner=A)
+    print("PASS account-bound notebook, replay rejection, clear and stale write", flush=True)
+
+
 def verify(port, vault, browser):
     site = Campus(port, vault)
     before = unrelated(site)
     check_consent(site)
+    check_memory(site)
+    check_continuation(site)
     check_lifecycle(site)
     require(unrelated(site) == before, "private help changed tickets or published a wish")
     print("PASS student's ticket history and public wish IDs unchanged", flush=True)

@@ -1,3 +1,11 @@
+CREATE TABLE IF NOT EXISTS study_memory_version (
+ student VARCHAR(64) PRIMARY KEY, revision CHAR(36) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS study_memory (
+ student VARCHAR(64) NOT NULL, concept VARCHAR(16) NOT NULL,
+ reviewed BIGINT NOT NULL, due_at BIGINT NOT NULL, stage INT NOT NULL,
+ PRIMARY KEY(student,concept)
+);
 CREATE TABLE IF NOT EXISTS study_request (
  id CHAR(36) PRIMARY KEY, student VARCHAR(64) NOT NULL, topic VARCHAR(32) NOT NULL,
  channel VARCHAR(12) NOT NULL, created BIGINT NOT NULL, expires BIGINT NOT NULL,

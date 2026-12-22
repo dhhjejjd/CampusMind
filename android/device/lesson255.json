@@ -134,7 +134,7 @@
         {
           "evidence": "接在一起",
           "key": "boundary",
-          "label": "时段相接时是否重叠",
+          "label": "时段相接或部分重叠",
           "topic": "boundary"
         },
         {
@@ -157,7 +157,7 @@
         {
           "evidence": "接在一起",
           "key": "boundary",
-          "label": "时段相接时是否重叠",
+          "label": "时段相接或部分重叠",
           "topic": "boundary"
         },
         {
@@ -229,7 +229,7 @@
         {
           "evidence": "包含",
           "key": "boundary",
-          "label": "时段相接时是否重叠",
+          "label": "时段相接或部分重叠",
           "topic": "boundary"
         }
       ],
@@ -252,7 +252,7 @@
         {
           "evidence": "包含",
           "key": "boundary",
-          "label": "时段相接时是否重叠",
+          "label": "时段相接或部分重叠",
           "topic": "boundary"
         }
       ],
@@ -407,7 +407,7 @@
         {
           "evidence": "相接",
           "key": "boundary",
-          "label": "时段相接时是否重叠",
+          "label": "时段相接或部分重叠",
           "topic": "boundary"
         }
       ],
@@ -430,7 +430,7 @@
         {
           "evidence": "相接",
           "key": "boundary",
-          "label": "时段相接时是否重叠",
+          "label": "时段相接或部分重叠",
           "topic": "boundary"
         }
       ],
@@ -451,6 +451,7 @@
       "mode": "manual",
       "no": "",
       "question": "你最想先弄清哪一步？请手选疑点。",
+      "reason": "insufficient_clues",
       "topic": "other",
       "uncertainty": "没有足够可靠的依据区分两种解释。",
       "yes": ""
@@ -461,6 +462,7 @@
       "mode": "manual",
       "no": "",
       "question": "你最想先弄清哪一步？请手选疑点。",
+      "reason": "insufficient_clues",
       "topic": "other",
       "uncertainty": "没有足够可靠的依据区分两种解释。",
       "yes": ""

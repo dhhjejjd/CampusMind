@@ -36,6 +36,7 @@ async function main(){
    createApp(Desk).component('ElDrawer',ElDrawer).component('ElDialog',ElDialog).component('ElButton',ElButton).component('ElInput',ElInput).mount('main')`},
   bundle:true,write:false,platform:'browser',define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
  const browser=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
+ let notebook={now:1800000000,revision:'fresh',items:[]}
  const rows=[], errors=[], posts=[], origin='https://example.invalid/'
  const css=['node_modules/element-plus/dist/index.css','ui/src/theme.css','ui/src/style.css'].map(file=>fs.readFileSync(file,'utf8')).join('\n')
  let fault='', phase='startup', delayed
@@ -61,10 +62,21 @@ async function main(){
     if(fault==='topic')result.candidates[0].topic='other'
     return r.fulfill({json:result})
    }
+   if(['variant','memory','remember','forget'].includes(body.action)){
+    const account=await p.evaluate(()=>window.student.user)
+    if(req.headers()['x-study-account']!==account)errors.push('account mismatch')
+   }
+   if(body.action==='memory')return r.fulfill({json:notebook})
+   if(body.action==='remember'||body.action==='forget'){
+    if(body.revision!==notebook.revision)return r.fulfill({status:409})
+    notebook={...notebook,revision:body.action,items:body.action==='forget'?[]:
+      [{concept:body.key,stage:0,reviewed:1799999000,due_at:1799999600}]}
+    return r.fulfill({json:notebook})
+   }
    if(body.action==='variant'){
     const row=data[body.key]
     if(fault==='grade')return r.fulfill({json:row.issue})
-    return r.fulfill({json:body.choice===undefined?row.issue:row.answers[body.choice]})
+    return r.fulfill({json:body.choice===undefined?{...row.issue,revision:notebook.revision}:row.answers[body.choice]})
    }
    if(body.action==='request')return r.fulfill({json:{id:body.id}})
    errors.push('unexpected action')
@@ -358,6 +370,27 @@ async function main(){
   fault=''
   await tap('option-2')
   await id('explanation').waitFor()
+  await manual('or')
+  await start('or')
+  await tap('option-2')
+  await id('explanation').waitFor()
+  phase='review notebook'
+  assert.equal(posts.filter(x=>x.action==='remember').length,0)
+  await p.getByTestId('memory-save').click()
+  await p.getByText('已保存到复习本。').waitFor()
+  assert.deepEqual(posts.at(-1),{action:'remember',key:'or',choice:'2',revision:'fresh'})
+  await p.getByTestId('memory-open').click()
+  await p.getByText(/已到复习时间/).waitFor()
+  await button('再练一遍').click()
+  await id('variant').waitFor()
+  assert.deepEqual(posts.at(-1),{action:'variant',key:'or'})
+  await p.getByTestId('memory-open').click()
+  await button('清空复习本').click()
+  assert.equal(posts.filter(x=>x.action==='forget').length,0)
+  await button('确认清空').click()
+  await p.getByText(/还没有记录/).waitFor()
+  assert.deepEqual(posts.at(-1),{action:'forget',revision:'remember'})
+  await button('私密草稿').click()
   await manual('or')
   await start('or')
   await tap('option-2')

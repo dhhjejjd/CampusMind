@@ -185,6 +185,21 @@ def validate(sql):
             if names != expected or snapshot(db) != before:
                 raise ValueError(f"Schema or records changed unexpectedly {names ^ expected}")
             directory(db)
+            if step == 1:
+                sql(f"""USE {db};
+                  INSERT INTO study_memory_version(student,revision) VALUES('fixture207',UUID());
+                  INSERT INTO study_memory(student,concept,reviewed,due_at,stage)
+                  VALUES('fixture207','travel',100,700,0);""")
+            saved = sql(f"""USE {db};
+              SELECT m.concept,m.reviewed,m.due_at,m.stage,v.revision
+              FROM study_memory m JOIN study_memory_version v USING(student)
+              WHERE m.student='fixture207';""")
+            if step == 1:
+                if not saved.startswith("travel\t100\t700\t0\t") or len(saved.split("\t")[-1]) != 36:
+                    raise ValueError("Invalid review fixture")
+                notebook = saved
+            elif saved != notebook:
+                raise ValueError("Review record or revision changed on replay")
             current = signature(db)
             if reference is None:
                 reference = current

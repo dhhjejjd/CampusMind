@@ -29,9 +29,11 @@ const examples:Record<string,string>={
   or:'找资料时，只提到能源或者环境也能入选。'
 }
 type Diagnosis={clarify?:boolean;mode:'cloud'|'rule'|'manual';question:string;uncertainty:string;candidates:Candidate[];yes:string;no:string}
-type Variant={prompt:string;options:string[];answer?:number;why?:string}
+type Memory={revision:string;now:number;items:{concept:Concept;reviewed:number;due_at:number;stage:number}[]}
+const memory=ref<Memory>(),confirmClear=ref(false),exerciseRevision=ref(''),recorded=ref(false)
+type Variant={revision?:string;prompt:string;options:string[];answer?:number;why?:string}
 const picked=ref<Candidate>(),unsure=ref(false),variant=ref<Variant>(),attempt=ref<number>()
-const visible=ref(false), page=ref<'draft'|'review'|'mine'>('draft')
+const visible=ref(false), page=ref<'draft'|'review'|'mine'|'memory'>('draft')
 const text=ref(''), topic=ref<Topic>(), hint=ref(false), suggestion=ref<Diagnosis>()
 const items=ref<Item[]>([]), removal=ref(''), pending=ref<Pick<Item,'id'|'topic'|'channel'>>()
 const busy=ref(false), note=ref(''), saved=ref(false)
@@ -49,6 +51,8 @@ function reset(){
   busy.value=false
   saved.value=false
   clearDraft()
+  memory.value=undefined
+  confirmClear.value=false
   items.value=[]
   removal.value=note.value=''
   visible.value=false
@@ -95,6 +99,7 @@ async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void
   try{
     const headers=await sessionHeaders()
     if(controller!==task||task.signal.aborted)throw Error()
+    if(['variant','memory','remember','forget'].includes(String(body?.action)))headers['X-Study-Account']=encodeURIComponent(owner.value)
     const response=await fetch('/study-help.jsp',{
       method:body?'POST':'GET',headers,body:body?form(body):undefined,
       cache:'no-store',signal:task.signal
@@ -104,10 +109,12 @@ async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void
     if(controller===task)done(data)
   }catch(code){
     if(controller!==task)return
-    note.value=body?.action==='contrast'?'暂时无法对照，请手动选择疑点。':
+    note.value=code===401||code===403?'当前身份无法操作，请重新登录学生本人账号。':
+      body?.action==='contrast'?'暂时无法对照，请手动选择疑点。':
       body?.action==='variant'?'练习暂时不可用，请稍后重试。':
+      ['remember','forget','memory'].includes(String(body?.action))?
+        (code===409?'复习记录已变化。请重新打开「复习本」核对后再练。':'未能同步复习本，请联网后再查看。'):
       code===409?'记录已变化或已选了另一种方式。请先核对我的求助，换方式前需撤回原记录。':
-      code===401||code===403?'当前身份无法操作，请重新登录学生本人账号。':
       body?'未能确认结果，请先查看我的求助。':'暂时无法读取，请联网后刷新。'
   }finally{
     clearTimeout(alarm)
@@ -133,6 +140,8 @@ function choose(value?:Topic,retain=false){
   hint.value=false
   if(!retain)suggestion.value=undefined
   picked.value=!retain&&isConcept(value)?manualCandidate(value):undefined
+  exerciseRevision.value=''
+  recorded.value=false
   variant.value=undefined
   unsure.value=false
   attempt.value=undefined
@@ -165,9 +174,42 @@ function practice(choice?:number){
     if(choice!==undefined&&(!variant.value||data.prompt!==variant.value.prompt||
         data.options.some((o,i)=>o!==variant.value?.options[i])||
         ![0,1,2].includes(data.answer??-1)||typeof data.why!=='string'||!data.why.trim()))throw Error()
+    if(choice===undefined)exerciseRevision.value=data.revision??''
     variant.value=data
     attempt.value=choice
   })
+}
+function openMemory(){
+  if(busy.value)return
+  page.value='memory'
+  confirmClear.value=false
+  memory.value=undefined
+  void call<Memory>({action:'memory'},data=>{memory.value=data})
+}
+function remember(){
+  if(!exerciseRevision.value||recorded.value||!picked.value||attempt.value===undefined)return
+  const key=picked.value.key
+  void call<Memory>({action:'remember',key,choice:attempt.value,revision:exerciseRevision.value},data=>{
+    memory.value=data
+    recorded.value=true
+    note.value='已保存到复习本。'
+  })
+}
+function forget(){
+  if(!confirmClear.value||!memory.value)return
+  void call<Memory>({action:'forget',revision:memory.value.revision},data=>{
+    memory.value=data
+    confirmClear.value=false
+    choose()
+    note.value='已清空账号复习本。'
+  })
+}
+function revisit(key:Concept){
+  if(busy.value||!isConcept(key))return
+  choose(practiceTopic(key))
+  picked.value=manualCandidate(key)
+  page.value='draft'
+  practice()
 }
 function review(channel:Channel){
   if(!topic.value||busy.value)return
@@ -223,10 +265,34 @@ function expires(seconds:number){
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" @close="!saved&&reset()">
     <section v-if="visible" class="desk" data-testid="help-desk" :aria-busy="busy">
       <nav>
-        <button :aria-pressed="page!=='mine'" :disabled="busy" @click="page='draft';note=''">私密草稿</button>
+        <button :aria-pressed="page==='draft'||page==='review'" :disabled="busy" @click="page='draft';note=''">私密草稿</button>
         <button :aria-pressed="page==='mine'" data-testid="help-mine" :disabled="busy" @click="mine()">我的求助</button>
+        <button :aria-pressed="page==='memory'" data-testid="memory-open" :disabled="busy" @click="openMemory">复习本</button>
       </nav>
-      <template v-if="page==='draft'">
+      <template v-if="page==='memory'">
+        <div class="row"><h3>我的复习本</h3><button class="link" :disabled="busy" @click="openMemory">刷新</button></div>
+        <small>同一账号可跨设备查看。仅记录主动保存的知识点、复习阶段和时间，不保存题干或答案。时间为北京时间。</small>
+        <p role="status">{{busy?'正在同步…':note}}</p>
+        <template v-if="memory">
+          <p v-if="!memory.items.length">还没有记录。在私密草稿中练一题，再选择「加入复习本」。</p>
+          <template v-else>
+            <p>按建议复习时间排序。答错后 10 分钟重练，到期答对后间隔逐步延长，最长 30 天。提前答对不延后计划。</p>
+            <article v-for="item in memory.items" :key="item.concept">
+              <strong>{{exercises[item.concept].label}}</strong>
+              <p>{{item.stage===0?'需要再巩固':'已通过第 '+item.stage+' 轮'}} · 上次练习 {{expires(item.reviewed)}}</p>
+              <p>{{item.due_at<=memory.now?'已到复习时间':'建议复习'}} · {{expires(item.due_at)}}</p>
+              <button :disabled="busy" @click="revisit(item.concept)">再练一遍</button>
+            </article>
+            <button v-if="!confirmClear" :disabled="busy" @click="confirmClear=true">清空复习本</button>
+            <aside v-else>
+              <p>清空后所有设备上的账号复习记录都将删除，无法恢复。本机单独保存的练习不受影响。</p>
+              <button :disabled="busy" @click="forget">确认清空</button>
+              <button :disabled="busy" @click="confirmClear=false">取消</button>
+            </aside>
+          </template>
+        </template>
+      </template>
+      <template v-else-if="page==='draft'">
         <p class="muted"><LockKeyhole :size="15"/> 独立于小知会话。可以直接选疑点，也可以先写下问题。</p>
         <HelpReference v-if="owner" :key="owner" :owner="owner"/>
         <div class="editor">
@@ -294,6 +360,11 @@ function expires(seconds:number){
             <p v-if="attempt!==undefined&&variant.answer!==undefined" role="status" data-testid="help-explanation">
               <strong>{{attempt===variant.answer?'答对了':'再想想'}} · {{variant.options[variant.answer]}}</strong><br>{{variant.why}}
             </p>
+            <div v-if="attempt!==undefined&&exerciseRevision">
+              <small>可将知识点、复习阶段和时间保存到本人账号，跨设备复习，随时可清空。</small>
+              <button v-if="!recorded" data-testid="memory-save" :disabled="busy" @click="remember">加入复习本</button>
+              <button v-else :disabled="busy" @click="openMemory">查看复习计划</button>
+            </div>
           </div>
         </section>
         <Practice248 v-if="owner" :key="owner" :owner="owner" :concept="attempt!==undefined?picked?.key:undefined"/>
