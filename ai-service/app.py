@@ -197,14 +197,11 @@ def graph(q:str="",mode:Literal["local","global","hybrid"]="hybrid",uid=Depends(
 
 @app.get("/internal/face-ready")
 def face_ready():
-    if PORTABLE:
-        return {"ready":False}
     import face
     return {"ready":face.configured()}
 
 @app.get("/users/{uid}/face")
 def face_status(uid=Depends(owner)):
-    if PORTABLE:return {"enabled":False,"enrolled":False,"available":False}
     import face
     return face.status(uid)
 
@@ -243,12 +240,19 @@ async def login_face(request:Request):
     import face
     from PIL import UnidentifiedImageError
     from redis.asyncio import Redis
-    token=request.headers.get("Authorization","")
-    if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}",token):raise HTTPException(401)
-    async with Redis.from_url(os.getenv("CAMPUS_REDIS","redis://redis:6379"),socket_timeout=3) as redis:
-        uid=await redis.getdel("campus:face-login:"+hashlib.sha256(token[7:].encode()).hexdigest())
-    if not uid:raise HTTPException(401)
-    request.state.uid=uid.decode()
+    local_ticket=request.headers.get("X-Campus-Face-Ticket")
+    if local_ticket is not None:
+        import face_ticket
+        uid=request.headers.get("X-Campus-Face-User","")
+        if not face_ticket.consume_local(uid,local_ticket):raise HTTPException(401)
+    else:
+        token=request.headers.get("Authorization","")
+        if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}",token):raise HTTPException(401)
+        async with Redis.from_url(os.getenv("CAMPUS_REDIS","redis://redis:6379"),socket_timeout=3) as redis:
+            uid=await redis.getdel("campus:face-login:"+hashlib.sha256(token[7:].encode()).hexdigest())
+        if not uid:raise HTTPException(401)
+        uid=uid.decode()
+    request.state.uid=uid
     photo=await body(request,3*1024*1024)
     try:
         with inference_slot():result=await run_in_threadpool(face.verify,request.state.uid,photo)

@@ -39,10 +39,14 @@ class AiGateway {
         return URI.create(System.getenv().getOrDefault("CAMPUS_AI_URL","http://ai-service:8000"));
     }
     ResponseEntity<byte[]> send(String method,String path,byte[] body,String bearer,String consent)throws Exception{
+        return send(method,path,body,bearer,consent,Map.of());
+    }
+    ResponseEntity<byte[]> send(String method,String path,byte[] body,String bearer,String consent,Map<String,String> headers)throws Exception{
         var request=HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(path.endsWith("/ask")?140:65))
             .method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofByteArray(body));
         if(bearer!=null)request.header("Authorization",bearer);
         if(consent!=null)request.header("X-Consent",consent);
+        headers.forEach(request::header);
         if(path.endsWith("/ask")||path.endsWith("/edit")||path.endsWith("/tts"))request.header("Content-Type","application/json");
         var reply=http.send(request.build(),HttpResponse.BodyHandlers.ofByteArray());
         var response=ResponseEntity.status(reply.statusCode()).cacheControl(CacheControl.noStore());
@@ -81,7 +85,7 @@ class AiController {
     AiController(AiGateway ai,ObjectProvider<RedissonClient> redis){this.ai=ai;this.redis=redis;}
     static final String SCOPE="[A-Za-z0-9_-]{1,48}";
     private boolean available()throws Exception{
-        if(Api.LOCAL||redis.getIfAvailable()==null)return false;
+        if(!Api.LOCAL&&redis.getIfAvailable()==null)return false;
         var r=ai.send("GET","/internal/face-ready",null,null,null);
         return r.getStatusCode().is2xxSuccessful()&&Api.json.readTree(r.getBody()).path("ready").asBoolean(false);
     }
@@ -157,16 +161,30 @@ class AiController {
             hash=activeHash(c,uid);c.commit();
             Identity.limit(c,"facelogin:"+uid);c.commit();
         }
-        String nonce=Identity.secret();
-        redis.getObject().getBucket("campus:face-login:"+Identity.sha(nonce),StringCodec.INSTANCE).set(uid,Duration.ofSeconds(30));
-        var checked=ai.send("POST","/internal/face-check",photo,"Bearer "+nonce,null);
-        if(!checked.getStatusCode().is2xxSuccessful() || !Api.json.readTree(checked.getBody()).path("matched").asBoolean(false))
+        FaceDevice.LoginTicket localTicket=null;
+        String nonce=null;
+        if(Api.LOCAL){
+            try(var c=Api.db("primary")){
+                c.setAutoCommit(false);localTicket=FaceDevice.loginTicket(c,uid,Workflow.now());c.commit();
+            }
+        }else{
+            nonce=Identity.secret();
+            redis.getObject().getBucket("campus:face-login:"+Identity.sha(nonce),StringCodec.INSTANCE).set(uid,Duration.ofSeconds(30));
+        }
+        var checked=localTicket==null
+            ? ai.send("POST","/internal/face-check",photo,"Bearer "+nonce,null)
+            : ai.send("POST","/internal/face-check",photo,null,null,Map.of(
+                "X-Campus-Face-User",uid,"X-Campus-Face-Ticket",localTicket.token()));
+        if(!checked.getStatusCode().is2xxSuccessful() || !Api.json.readTree(checked.getBody()).path("matched").asBoolean(false)){
+            if(localTicket!=null)try(var c=Api.db("primary")){FaceDevice.cancelTicket(c,uid,localTicket);}
             throw new ResponseStatusException(checked.getStatusCode().is5xxServerError()?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.UNAUTHORIZED,"人脸核验未通过");
+        }
         try(var c=Api.db("primary")){
             c.setAutoCommit(false);
             var rows=Api.rows(c,"SELECT pw,base_role,status FROM identities WHERE uid=? FOR UPDATE",uid);
             if(rows.isEmpty()||!hash.equals(rows.get(0).get("pw"))||!"active".equals(rows.get(0).get("status")))throw new SecurityException();
             Api.allow(uid.equals(FaceDevice.owner(c,device,Workflow.now())));
+            if(localTicket!=null)FaceDevice.consumeTicket(c,uid,localTicket);
             String token=CampusTokens.issue(uid),role=rows.get(0).get("base_role").toString();
             SessionRegistry.issue(Identity.sha(token),uid);
             Api.change(c,"INSERT INTO login_sessions VALUES(?,?,?)",Identity.sha(token),uid,Workflow.now()+28800);

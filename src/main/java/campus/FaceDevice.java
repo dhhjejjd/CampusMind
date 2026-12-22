@@ -6,6 +6,8 @@ import java.security.interfaces.ECPublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.sql.Connection;
 import java.util.*;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import static campus.Api.*;
 import static campus.Workflow.number;
@@ -14,7 +16,9 @@ import static campus.Workflow.number;
 final class FaceDevice {
     private FaceDevice(){}
     static final long LIFETIME=90L*86400, WINDOW=60;
-    static final String DEVICE="face-device", CHALLENGE="face-use";
+    static final long LOGIN_WINDOW=30;
+    static final String DEVICE="face-device", CHALLENGE="face-use", LOGIN="face-login-check";
+    record LoginTicket(String nonce,long expires,String token){}
     static ECPublicKey parse(String encoded) {
         if(encoded==null||!encoded.matches("[A-Za-z0-9_-]{122}"))throw new SecurityException();
         try {
@@ -38,7 +42,7 @@ final class FaceDevice {
         return Long.parseUnsignedLong(Identity.sha("face-device/"+device+"/"+hash).substring(0,16),16);
     }
     static void clear(Connection c,String uid)throws Exception{
-        change(c,"DELETE FROM campus_time_action WHERE subject_id=? AND kind IN (?,?)",uid,DEVICE,CHALLENGE);
+        change(c,"DELETE FROM campus_time_action WHERE subject_id=? AND kind IN (?,?,?)",uid,DEVICE,CHALLENGE,LOGIN);
     }
     static void bind(Connection c,String uid,String pub,String pw,long now)throws Exception{
         parse(pub);
@@ -61,5 +65,26 @@ final class FaceDevice {
         String uid=owner(c,pub,Workflow.now());
         Identity.consume(c,nonce,CHALLENGE,uid,0,0,0);
         return uid;
+    }
+    static LoginTicket loginTicket(Connection c,String uid,long now)throws Exception{
+        return loginTicket(c,uid,now,System.getenv("CAMPUS_FACE_TICKET_KEY"));
+    }
+    static LoginTicket loginTicket(Connection c,String uid,long now,String encoded)throws Exception{
+        if(encoded==null)throw new IllegalStateException("local face ticket key unavailable");
+        byte[] key=Base64.getDecoder().decode(encoded);
+        if(key.length!=32)throw new IllegalStateException("invalid local face ticket key");
+        long expires=now+LOGIN_WINDOW;
+        String nonce=Identity.timed(c,LOGIN,uid,0,0,0,expires);
+        String deadline=Long.toString(expires);
+        Mac mac=Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key,"HmacSHA256"));
+        String proof=Identity.B64.encodeToString(mac.doFinal((uid+"\n"+nonce+"\n"+deadline).getBytes(StandardCharsets.UTF_8)));
+        return new LoginTicket(nonce,expires,nonce+"."+deadline+"."+proof);
+    }
+    static void consumeTicket(Connection c,String uid,LoginTicket ticket)throws Exception{
+        Identity.consume(c,ticket.nonce,LOGIN,uid,0,0,0);
+    }
+    static void cancelTicket(Connection c,String uid,LoginTicket ticket)throws Exception{
+        change(c,"DELETE FROM campus_time_action WHERE digest=? AND kind=? AND subject_id=?",Identity.sha(ticket.nonce),LOGIN,uid);
     }
 }
