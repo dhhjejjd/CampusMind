@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {badgeFor,pocketFor,pocketTabs,pocketAliases} from './ticketView'
+import {badgeFor,pocketFor,pocketTabs,pocketAliases,indexTickets,ticketDays} from './ticketView'
 import Arrival230 from './Arrival230.vue'
 import {preferences} from './preferences'
 import EventServices from './EventServices.vue'
@@ -74,8 +74,9 @@ onActivated(() => {
 })
 onDeactivated(() => clearInterval(clock))
 onUnmounted(() => clearInterval(clock))
+const ticketIndex = computed(() => indexTickets(s.tickets))
 function ticket(e: EventRow) {
-  return s.tickets.find((t) => t.event_id === e.id)
+  return ticketIndex.value.get(e.id)
 }
 const fileInput=ref<HTMLInputElement>()
 const media=window.matchMedia('(max-width: 760px)')
@@ -134,13 +135,14 @@ const monthStart=computed(()=>{
  const d=new Date((now.value+28800)*1000)
  return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+month.value,1)
 })
+const ticketCounts=computed(()=>ticketDays(s.catalog,ticketIndex.value,dayStamp))
 const days=computed(()=>{
  const start=monthStart.value
  const offset=(new Date(start).getUTCDay()+6)%7
  return Array.from({length:42},(_,i)=>{
  const d=new Date(start+(i-offset)*86400000),stamp=d.toISOString().slice(0,10)
  return {stamp,label:d.getUTCDate(),outside:d.getUTCMonth()!==new Date(start).getUTCMonth(),
- count:s.catalog.filter(e=>ticket(e)&&e.phase!=='cancelled'&&dayStamp(e.starts)===stamp).length}
+ count:ticketCounts.value.get(stamp)??0}
  })
 })
 async function shareEvent(e:EventRow){

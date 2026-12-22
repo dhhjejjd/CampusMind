@@ -78,6 +78,7 @@ jobs:
           python -B lab/mobile_gate292.py
           python -B lab/scenario_gate293.py
           node ui/tests/perf296.cjs
+          node ui/tests/wallet300.cjs
           node lab/bench179.cjs
           node lab/notice186.cjs
           node lab/today180.cjs
