@@ -35,6 +35,23 @@ if (!$H2Jar) {
     Get-VerifiedFile 'https://repo.maven.apache.org/maven2/com/h2database/h2/2.3.232/h2-2.3.232.jar' $H2Jar '8DAE62D22DB8982C3DCB3826EDB9C727C5D302063A67EEF7D63D82DE401F07D3'
 }
 if (!$DataDirectory) { $DataDirectory = Join-Path $PSScriptRoot 'local-data' }
+$faceRoot = Join-Path $runtime 'face-models'
+$padPath = Join-Path $faceRoot 'anti-spoof-mn3.onnx'
+if ($env:CAMPUS_ENABLE_FACE -eq '1') {
+    New-Item -ItemType Directory -Force $faceRoot | Out-Null
+    if (!(Test-Path $padPath)) {
+        & python (Join-Path $PSScriptRoot 'ops/fetch-pad.py') $faceRoot | Tee-Object -Variable padOutput
+        if ($LASTEXITCODE) { throw '防翻拍模型下载失败，未启动人脸服务' }
+        $padSha = ($padOutput | Select-String 'PAD_SHA256=' | Select-Object -Last 1).ToString().Split('=')[1].Trim()
+    } else { $padSha = (Get-FileHash $padPath -Algorithm SHA256).Hash.ToLowerInvariant() }
+    $env:FACE_MODELS = $faceRoot
+    $env:PAD_MODEL = $padPath
+    $env:PAD_SHA256 = $padSha
+    $env:FACE_ALLOW_MODEL_DOWNLOAD = '1'
+    if (!$env:FACE_AES_KEY) {
+        $env:FACE_AES_KEY = [Convert]::ToBase64String([byte[]](1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+    }
+}
 if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
     $libraryPython = Join-Path $runtime 'library-env/Scripts/python.exe'
     if (!(Test-Path -LiteralPath $libraryPython)) {

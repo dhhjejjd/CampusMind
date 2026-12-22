@@ -38,12 +38,15 @@ def models():
     root=Path(os.getenv("FACE_MODELS","/models/insightface"))
     files=root/"models"/"buffalo_l"
     if not all((files/f).is_file() for f in ("det_10g.onnx","w600k_r50.onnx")):
-        raise RuntimeError("recognition weights unavailable")
+        if os.getenv("FACE_ALLOW_MODEL_DOWNLOAD") != "1":
+            raise RuntimeError("recognition weights unavailable")
     pad=Path(os.getenv("PAD_MODEL","/models/anti-spoof-mn3.onnx"))
     if hashlib.sha256(pad.read_bytes()).hexdigest()!=os.environ["PAD_SHA256"].lower():
         raise RuntimeError("PAD digest mismatch")
     face=FaceAnalysis(name="buffalo_l",root=str(root),allowed_modules=["detection","recognition"],providers=["CPUExecutionProvider"])
     face.prepare(ctx_id=-1,det_size=(640,640))
+    if not all((files/f).is_file() for f in ("det_10g.onnx","w600k_r50.onnx")):
+        raise RuntimeError("recognition weights unavailable after official download")
     return face,ort.InferenceSession(str(pad),providers=["CPUExecutionProvider"])
 
 def configured():
