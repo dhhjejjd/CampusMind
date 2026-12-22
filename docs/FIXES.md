@@ -46,6 +46,6 @@
 |第285批移动端样本与分类器漂移|[CI修复与严格AI闸门](FIX286-ci.md)|lab/ai_gate287.py|lab/mobile255.py|
 |独立 AI 对照缺少严格留出闸门|[独立 AI 对照协议](FIX287-ai.md)|lab/independent287.py|lab/test_ai_gate287.py|
 |Agent 查询与业务执行边界需要固定|[可控 Agent 闭环](FIX288-agent.md)|src/main/java/campus/StudentIntent.java|lab/agent_gate288.py|
-|推荐结果缺少可解释原因和隐私暂停入口|[情境推荐可解释性](RECOMMEND289.md)|ui/src/Chat.vue|lab/recommend_gate289.py|
-|跨设备 Agent 任务需要版本和账号绑定|[跨设备 Agent 任务接续](HANDOFF290.md)|src/main/java/campus/PersonalPlan.java|ui/tests/handoff283.cjs|
-|复习记忆需要长期存储、并发和账号隔离验收|[长期学习记忆验收](MEMORY291.md)|src/main/java/campus/StudyHelp.java|src/test/java/campus/StudyEraseTest.java|
+|推荐结果缺少可解释原因和隐私暂停入口|[情境推荐可解释性](FIX289-recommend.md)|ui/src/Chat.vue|lab/recommend_gate289.py|
+|跨设备 Agent 任务需要版本和账号绑定|[跨设备 Agent 任务接续](FIX290-handoff.md)|src/main/java/campus/PersonalPlan.java|ui/tests/handoff283.cjs|
+|复习记忆需要长期存储、并发和账号隔离验收|[长期学习记忆验收](FIX291-memory.md)|src/main/java/campus/StudyHelp.java|src/test/java/campus/StudyEraseTest.java|
