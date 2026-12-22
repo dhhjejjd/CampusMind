@@ -1,7 +1,34 @@
-param([string]$Java = "java", [string]$TomcatHome, [string]$H2Jar, [int]$Port = 18088, [string]$DataDirectory, [string]$BindHost = '', [string]$RmiHost = '')
+param([string]$Java = "java", [string]$TomcatHome, [string]$H2Jar, [int]$Port = 18088, [int]$RmiPort = 12199, [int]$RmiServicePort = 12200, [string]$DataDirectory, [string]$BindHost = '', [string]$RmiHost = '')
 $ErrorActionPreference = 'Stop'
 $runtime = Join-Path $PSScriptRoot '.runtime'
 New-Item -ItemType Directory -Force $runtime | Out-Null
+function Initialize-PrivateKey([string]$Path, [string]$Name) {
+    $fromEnvironment = [Environment]::GetEnvironmentVariable($Name)
+    if ($fromEnvironment) {
+        try {
+            if ([Convert]::FromBase64String($fromEnvironment).Length -eq 32) { return }
+        } catch { }
+        throw "Environment variable $Name is not a valid 256-bit key"
+    }
+    if (Test-Path -LiteralPath $Path) {
+        try {
+            $candidate = (Get-Content -LiteralPath $Path -Raw -Encoding ASCII).Trim()
+            if ([Convert]::FromBase64String($candidate).Length -eq 32) {
+                [Environment]::SetEnvironmentVariable($Name, $candidate)
+                return
+            }
+        } catch { }
+        Remove-Item -LiteralPath $Path -Force
+    }
+    $bytes = [byte[]]::new(32)
+    $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $generator.GetBytes($bytes) } finally { $generator.Dispose() }
+    $generated = [Convert]::ToBase64String($bytes)
+    Set-Content -LiteralPath $Path -Value $generated -Encoding ASCII -NoNewline
+    $grant = $env:USERNAME + [char]58 + '(R,W)'
+    try { & icacls $Path /inheritance:r /grant:r $grant | Out-Null } catch { }
+    [Environment]::SetEnvironmentVariable($Name, $generated)
+}
 function Get-VerifiedFile($Url, $Destination, $Expected) {
     $tmp = "$Destination.download"
     for ($attempt = 1; $attempt -le 3; $attempt++) {
@@ -37,39 +64,27 @@ if (!$H2Jar) {
 if (!$DataDirectory) { $DataDirectory = Join-Path $PSScriptRoot 'local-data' }
 $faceRoot = Join-Path $runtime 'face-models'
 $padPath = Join-Path $faceRoot 'anti-spoof-mn3.onnx'
+$padExpected = 'c4c99af04603b62d7e44f6f4daeb33e0daeccc696008c0b1d62f6f5cebbb3262'
 if ($env:CAMPUS_ENABLE_FACE -eq '1') {
     New-Item -ItemType Directory -Force $faceRoot | Out-Null
-    $faceVault = Join-Path $runtime 'face-vault'
+    $faceVault = if ($env:CAMPUS_FACE_VAULT_DIR) { [IO.Path]::GetFullPath($env:CAMPUS_FACE_VAULT_DIR) } else { Join-Path $runtime 'face-vault' }
     $faceKeyFile = Join-Path $runtime 'face-aes.key'
+    $ticketKeyFile = Join-Path $runtime 'face-ticket.key'
     New-Item -ItemType Directory -Force $faceVault | Out-Null
     $env:FACE_VAULT = $faceVault
     if (!(Test-Path $padPath)) {
         & python (Join-Path $PSScriptRoot 'ops/fetch-pad.py') $faceRoot | Tee-Object -Variable padOutput
-        if ($LASTEXITCODE) { throw '防翻拍模型下载失败，未启动人脸服务' }
-        $padSha = ($padOutput | Select-String 'PAD_SHA256=' | Select-Object -Last 1).ToString().Split('=')[1].Trim()
-    } else { $padSha = (Get-FileHash $padPath -Algorithm SHA256).Hash.ToLowerInvariant() }
-    $env:FACE_MODELS = $faceRoot
+        if ($LASTEXITCODE) { throw 'Anti-spoof model download failed; face service was not started' }
+    }
+    $padSha = (Get-FileHash -LiteralPath $padPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($padSha -ne $padExpected) { throw 'Anti-spoof model verification failed; face service was not started' }
+    & python (Join-Path $PSScriptRoot 'ops/fetch-face.py') $runtime
+    if ($LASTEXITCODE) { throw 'Face model preparation or verification failed; face service was not started' }
+    $env:FACE_MODELS = $runtime
     $env:PAD_MODEL = $padPath
     $env:PAD_SHA256 = $padSha
-    $env:FACE_ALLOW_MODEL_DOWNLOAD = '1'
-    if (!$env:FACE_AES_KEY) {
-        if (Test-Path -LiteralPath $faceKeyFile) {
-            $env:FACE_AES_KEY = (Get-Content -LiteralPath $faceKeyFile -Raw -Encoding ASCII).Trim()
-            try {
-                if ([Convert]::FromBase64String($env:FACE_AES_KEY).Length -ne 32) { throw 'invalid length' }
-            } catch {
-                Remove-Item -LiteralPath $faceKeyFile -Force
-                $env:FACE_AES_KEY = $null
-            }
-        }
-        if (!$env:FACE_AES_KEY) {
-            $bytes = [byte[]]::new(32)
-            [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-            $env:FACE_AES_KEY = [Convert]::ToBase64String($bytes)
-            Set-Content -LiteralPath $faceKeyFile -Value $env:FACE_AES_KEY -Encoding ASCII -NoNewline
-            try { & icacls $faceKeyFile /inheritance:r /grant:r "$env:USERNAME:(R,W)" | Out-Null } catch { }
-        }
-    }
+    Initialize-PrivateKey $faceKeyFile 'FACE_AES_KEY'
+    Initialize-PrivateKey $ticketKeyFile 'CAMPUS_FACE_TICKET_KEY'
 }
 if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
     $libraryPython = Join-Path $runtime 'library-env/Scripts/python.exe'
@@ -88,5 +103,5 @@ if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
 }
 $effectiveBindHost = if ($BindHost) { $BindHost } elseif ($env:CAMPUS_BIND_HOST) { $env:CAMPUS_BIND_HOST } else { '127.0.0.1' }
 $effectiveRmiHost = if ($RmiHost) { $RmiHost } elseif ($env:CAMPUS_RMI_HOST) { $env:CAMPUS_RMI_HOST } elseif ($effectiveBindHost -eq '0.0.0.0') { '127.0.0.1' } else { $effectiveBindHost }
-& python (Join-Path $PSScriptRoot 'local_run.py') --tomcat $TomcatHome --h2 $H2Jar --java $Java --port $Port --bind-host $effectiveBindHost --rmi-host $effectiveRmiHost --data $DataDirectory --rmi-port 12199 --rmi-service-port 12200
+& python (Join-Path $PSScriptRoot 'local_run.py') --tomcat $TomcatHome --h2 $H2Jar --java $Java --port $Port --bind-host $effectiveBindHost --rmi-host $effectiveRmiHost --data $DataDirectory --rmi-port $RmiPort --rmi-service-port $RmiServicePort
 exit $LASTEXITCODE

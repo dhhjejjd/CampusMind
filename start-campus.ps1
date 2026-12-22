@@ -93,20 +93,18 @@ $startDemo = Join-Path $root 'start-demo.ps1'
 $runtimeReady = (Test-Path (Join-Path $tomcat 'bin/bootstrap.jar')) -and (Test-Path $h2)
 
 New-Item -ItemType Directory -Force (Split-Path $stdoutLog) | Out-Null
-if (-not $runtimeReady) {
-  Write-Host 'Preparing verified portable Tomcat and H2. Docker is not used.'
-  $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$startDemo,
-            '-Java','java','-Port',[string]$Port,'-BindHost',$effectiveBindHost,'-RmiHost',$effectiveRmiHost,'-DataDirectory',$DataDirectory)
-  Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null
+$rmi = Find-FreePort 12199
+$rmiService = Find-FreePort ($rmi + 1)
+$args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$startDemo,
+          '-Java','java','-Port',[string]$Port,'-RmiPort',[string]$rmi,
+          '-RmiServicePort',[string]$rmiService,'-BindHost',$effectiveBindHost,
+          '-RmiHost',$effectiveRmiHost,'-DataDirectory',$DataDirectory)
+if ($runtimeReady) {
+  $args += @('-TomcatHome',$tomcat,'-H2Jar',$h2)
 } else {
-  $open = Join-Path $root 'lab/open-local.ps1'
-  $rmi = Find-FreePort 12199
-  $rmiService = Find-FreePort ($rmi + 1)
-  $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$open,
-            '-Port',[string]$Port,'-RmiPort',[string]$rmi,
-            '-RmiServicePort',[string]$rmiService,'-BindHost',$effectiveBindHost,'-RmiHost',$effectiveRmiHost,'-DataDirectory',$DataDirectory,'-Foreground')
-  Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null
+  Write-Host 'Preparing verified portable Tomcat and H2. Docker is not used.'
 }
+Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null
 
 $deadline = (Get-Date).AddSeconds(120)
 do {

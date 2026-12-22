@@ -53,4 +53,13 @@ class FaceDeviceTest {
         Api.change(db,"UPDATE identities SET status='inactive'");
         assertThrows(SecurityException.class,()->FaceDevice.start(db,key,Workflow.now()));
     }
+    @Test void localTicketIsBoundToAccountAndSingleUse()throws Exception{
+        String encoded=java.util.Base64.getEncoder().encodeToString(new byte[32]);
+        long now=Workflow.now();
+        var ticket=FaceDevice.loginTicket(db,"subject",now,encoded);
+        assertEquals(now+FaceDevice.LOGIN_WINDOW,ticket.expires());
+        assertEquals(3,ticket.token().split("\\.").length);
+        FaceDevice.consumeTicket(db,"subject",ticket);
+        assertThrows(IllegalArgumentException.class,()->FaceDevice.consumeTicket(db,"subject",ticket));
+    }
 }

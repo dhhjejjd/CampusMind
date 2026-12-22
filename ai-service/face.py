@@ -24,6 +24,7 @@ def vault():
     c=sqlite3.connect(directory/"faces.db",timeout=30)
     c.execute("PRAGMA secure_delete=ON")
     c.execute("CREATE TABLE IF NOT EXISTS faces(uid TEXT PRIMARY KEY,ref TEXT,nonce BLOB,cipher BLOB)")
+    c.execute("CREATE TABLE IF NOT EXISTS face_vectors(uid TEXT PRIMARY KEY,ref TEXT,nonce BLOB,cipher BLOB)")
     return c
 
 def encrypted(uid,ref,raw,key):
@@ -31,22 +32,35 @@ def encrypted(uid,ref,raw,key):
     nonce=secrets.token_bytes(12)
     return nonce,AESGCM(key).encrypt(nonce,raw,(uid+"|"+ref).encode())
 
+def _sha256(path):
+    value=hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda:source.read(1024*1024),b""):
+            value.update(block)
+    return value.hexdigest()
+
+def portable():
+    return os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
+
 @lru_cache
 def models():
     import onnxruntime as ort
     from insightface.app import FaceAnalysis
     root=Path(os.getenv("FACE_MODELS","/models/insightface"))
     files=root/"models"/"buffalo_l"
-    if not all((files/f).is_file() for f in ("det_10g.onnx","w600k_r50.onnx")):
-        if os.getenv("FACE_ALLOW_MODEL_DOWNLOAD") != "1":
+    recognition={
+        "det_10g.onnx":(16923827,"5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91"),
+        "w600k_r50.onnx":(174383860,"4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43"),
+    }
+    for name,(size,expected) in recognition.items():
+        path=files/name
+        if not path.is_file() or path.stat().st_size!=size or _sha256(path)!=expected:
             raise RuntimeError("recognition weights unavailable")
     pad=Path(os.getenv("PAD_MODEL","/models/anti-spoof-mn3.onnx"))
     if hashlib.sha256(pad.read_bytes()).hexdigest()!=os.environ["PAD_SHA256"].lower():
         raise RuntimeError("PAD digest mismatch")
     face=FaceAnalysis(name="buffalo_l",root=str(root),allowed_modules=["detection","recognition"],providers=["CPUExecutionProvider"])
     face.prepare(ctx_id=-1,det_size=(640,640))
-    if not all((files/f).is_file() for f in ("det_10g.onnx","w600k_r50.onnx")):
-        raise RuntimeError("recognition weights unavailable after official download")
     return face,ort.InferenceSession(str(pad),providers=["CPUExecutionProvider"])
 
 def configured():
@@ -64,12 +78,15 @@ def feature(raw):
             raise Rejected("invalid capture")
         rgb=np.asarray(im.convert("RGB"))
     face,pad=models()
-    found=face.get(np.ascontiguousarray(rgb[:,:,::-1]))
+    bgr=np.ascontiguousarray(rgb[:,:,::-1])
+    found=face.get(bgr)
     if len(found)!=1 or found[0].det_score<.7:raise Rejected("one clear face required")
     x1,y1,x2,y2=found[0].bbox.astype(int)
     crop=rgb[max(y1,0):min(y2,rgb.shape[0]),max(x1,0):min(x2,rgb.shape[1])]
     if min(crop.shape[:2])<72:raise Rejected("face too small")
-    img=np.asarray(Image.fromarray(crop).resize((128,128),Image.Resampling.BILINEAR),dtype=np.float32)
+    # OMZ's converted anti-spoof-mn3 expects an aligned BGR 128x128 face.
+    from insightface.utils import face_align
+    img=np.asarray(face_align.norm_crop(bgr,landmark=found[0].kps,image_size=128),dtype=np.float32)
     img=(img-np.array([151.2405,119.5950,107.8395],dtype=np.float32))/np.array([63.0105,56.4570,55.0035],dtype=np.float32)
     prob=pad.run(None,{pad.get_inputs()[0].name:img.transpose(2,0,1)[None]})[0].reshape(-1)
     threshold=float(os.getenv("PAD_THRESHOLD","0.95"))
@@ -88,13 +105,19 @@ def enroll(uid,raw):
     key=base64.b64decode(os.environ["FACE_AES_KEY"],validate=True)
     ref=str(uuid.uuid4())
     nonce,cipher=encrypted(uid,ref,raw,key)
-    be.collection(be.FACES,512)
+    if not portable():
+        be.collection(be.FACES,512)
     with closing(vault()) as c, c:
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT 1 FROM faces WHERE uid=?",(uid,)).fetchone():raise Rejected("already enrolled")
-        # Stable point ID makes a retry overwrite any uncommitted vector.
-        point=str(uuid.uuid5(uuid.NAMESPACE_URL,"campus.face/"+uid))
-        be.put(be.FACES,[{"id":point,"vector":vec,"payload":{"owner_uid":uid,"scope":"face","ref":ref}}])
+        if portable():
+            raw_vector=np.asarray(vec,dtype="<f4").tobytes()
+            vector_nonce,vector_cipher=encrypted(uid,"vector:"+ref,raw_vector,key)
+            c.execute("INSERT INTO face_vectors VALUES(?,?,?,?)",(uid,ref,vector_nonce,vector_cipher))
+        else:
+            # Stable point ID makes a retry overwrite any uncommitted vector.
+            point=str(uuid.uuid5(uuid.NAMESPACE_URL,"campus.face/"+uid))
+            be.put(be.FACES,[{"id":point,"vector":vec,"payload":{"owner_uid":uid,"scope":"face","ref":ref}}])
         c.execute("INSERT INTO faces VALUES(?,?,?,?)",(uid,ref,nonce,cipher))
     return {"enrolled":True}
 
@@ -104,9 +127,22 @@ def verify(uid,raw):
         c.execute("BEGIN IMMEDIATE")
         row=c.execute("SELECT ref FROM faces WHERE uid=?",(uid,)).fetchone()
         if not row:raise Rejected("no enrollment")
-        hits=be.nearest(be.FACES,vec,be.filters(uid,"face",ref=row[0]),1)
         threshold=float(os.getenv("FACE_THRESHOLD","0.55"))
         if not 0<threshold<1:raise RuntimeError("invalid verification threshold")
+        if portable():
+            vector_row=c.execute("SELECT ref,nonce,cipher FROM face_vectors WHERE uid=?",(uid,)).fetchone()
+            if not vector_row or vector_row[0]!=row[0]:
+                return {"matched":False}
+            key=base64.b64decode(os.environ["FACE_AES_KEY"],validate=True)
+            try:
+                raw_vector=AESGCM(key).decrypt(vector_row[1],vector_row[2],(uid+"|vector:"+row[0]).encode())
+                stored=np.frombuffer(raw_vector,dtype="<f4")
+                query=np.asarray(vec,dtype="<f4")
+                score=float(np.dot(query,stored)) if stored.shape==(512,) and np.isfinite(stored).all() else -1.0
+            except Exception:
+                score=-1.0
+            return {"matched":bool(threshold<=score<=1.00001)}
+        hits=be.nearest(be.FACES,vec,be.filters(uid,"face",ref=row[0]),1)
         if not hits:
             return {"matched":False}
         hit=hits[0]
@@ -122,6 +158,8 @@ def erase(uid):
     with closing(vault()) as c,c:
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT 1 FROM faces WHERE uid=?",(uid,)).fetchone():
-            be.remove(be.FACES,be.filters(uid,"face"))
+            if not portable():
+                be.remove(be.FACES,be.filters(uid,"face"))
+            c.execute("DELETE FROM face_vectors WHERE uid=?",(uid,))
             c.execute("DELETE FROM faces WHERE uid=?",(uid,))
     return {"enrolled":False}

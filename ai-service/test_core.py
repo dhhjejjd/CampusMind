@@ -106,6 +106,23 @@ class ManifestTests(unittest.TestCase):
 
 
 class FaceIsolationTests(unittest.TestCase):
+    def test_portable_store_encrypts_vector_and_supports_revoke(self):
+        import base64
+        import face
+        unit=[1/(512**.5)]*512
+        env={"FACE_VAULT":tempfile.mkdtemp(),"FACE_THRESHOLD":"0.55","CAMPUS_LIBRARY_MODE":"portable",
+             "FACE_AES_KEY":base64.b64encode(os.urandom(32)).decode("ascii")}
+        try:
+            with patch.dict(os.environ,env), patch.object(face,"feature",return_value=unit):
+                self.assertTrue(face.enroll("alice",b"real-camera-fixture")["enrolled"])
+                self.assertTrue(face.verify("alice",b"real-camera-fixture")["matched"])
+                with self.assertRaises(face.Rejected):face.verify("bob",b"real-camera-fixture")
+                self.assertFalse(face.erase("alice")["enrolled"])
+                with self.assertRaises(face.Rejected):face.verify("alice",b"real-camera-fixture")
+        finally:
+            import shutil
+            shutil.rmtree(env["FACE_VAULT"],ignore_errors=True)
+
     def test_verification_requires_current_subject_scope_and_ref(self):
         import face
         from contextlib import closing
