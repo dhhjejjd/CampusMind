@@ -26,14 +26,7 @@ final class StudyHelp {
     }
     // The local profile creates optional tables lazily. Never run DDL during account closure.
     static void erase(Connection c,String uid) throws Exception {
-        for(String table:List.of("study_memory","study_memory_version")){
-            try(var tables=c.getMetaData().getTables(c.getCatalog(),null,table,null)){
-                while(tables.next())if(table.equalsIgnoreCase(tables.getString("TABLE_NAME"))){
-                    change(c,"DELETE FROM "+table+" WHERE student=?",uid);
-                    break;
-                }
-            }
-        }
+        StudyMemory.erase(c,uid);
         try (var tables=c.getMetaData().getTables(c.getCatalog(),null,"wish_short",null)) {
             if(tables.next())change(c,"DELETE FROM wish_short WHERE student=?",uid);
         }
@@ -154,74 +147,38 @@ final class StudyHelp {
         }
     }
 
-    // One version per student survives clearing so delayed writes cannot restore forgotten material.
-    static void checkMemoryOwner(String action,String expected,String uid){
-        // Older clients can practice without a memory header, but cannot read or edit the notebook.
-        if("variant".equals(action)&&expected==null)return;
-        if(Set.of("variant","memory","remember","forget","forgetOne").contains(action))allow(uid.equals(expected));
-    }
-
-    private static String initialRevision(String uid){
-        // A non-secret concurrency marker. Authorization always uses the authenticated student.
-        return UUID.nameUUIDFromBytes(("study-memory/"+uid).getBytes(StandardCharsets.UTF_8)).toString();
-    }
-
-    static String revision(Connection c,String uid)throws Exception{
-        var version=rows(c,"SELECT revision FROM study_memory_version WHERE student=?",uid);
-        return version.isEmpty()?initialRevision(uid):(String)version.get(0).get("revision");
-    }
-
-    static Map<String,Object> memory(Connection c,String uid,long at)throws Exception{
-        return Map.of("now",at,"revision",revision(c,uid),"items",rows(c,
-            "SELECT concept,reviewed,due_at,stage FROM study_memory WHERE student=? ORDER BY due_at,concept",uid));
-    }
-
     static void lockStudent(Connection c,String uid)throws Exception{
         allow(rows(c,"SELECT uid FROM identities WHERE uid=? FOR UPDATE",uid).size()==1);
     }
 
-    static Map<String,Object> removeMemory(Connection c,String uid,String expected,String key,long at)throws Exception {
-        StudyBank.variant(key,null); // Exercise keys include and/or, unlike help request topics.
-        if(!revision(c,uid).equals(expected)) throw new Changed("复习记录已更新，请重新查看");
-        if(rows(c,"SELECT concept FROM study_memory WHERE student=? AND concept=?",uid,key).isEmpty())
-            return memory(c,uid,at);
-        change(c,"DELETE FROM study_memory WHERE student=? AND concept=?",uid,key);
-        return advanceMemory(c,uid,expected,at);
+    // Keep the existing package API for callers that already own a transaction.
+    static void checkMemoryOwner(String action,String expected,String uid){
+        StudyMemory.checkMemoryOwner(action,expected,uid);
     }
 
-    private static Map<String,Object> advanceMemory(Connection c,String uid,String expected,long at)throws Exception {
-        String next=UUID.randomUUID().toString();
-        if(expected.equals(initialRevision(uid))) change(c,"INSERT INTO study_memory_version(student,revision) VALUES(?,?)",uid,next);
-        else change(c,"UPDATE study_memory_version SET revision=? WHERE student=?",next,uid);
-        return memory(c,uid,at);
+    static String revision(Connection c,String uid)throws Exception{
+        return StudyMemory.revision(c,uid);
     }
-    // Caller holds the student's identity lock in the same transaction. Practice is ungraded.
+
+    static Map<String,Object> memory(Connection c,String uid,long at)throws Exception{
+        return StudyMemory.memory(c,uid,at);
+    }
+
+    static Map<String,Object> removeMemory(Connection c,String uid,String expected,String key,long at)throws Exception{
+        try {
+            return StudyMemory.removeMemory(c,uid,expected,key,at);
+        } catch(StudyMemory.StaleRevision conflict) {
+            throw new Changed(conflict.getMessage());
+        }
+    }
+
     static Map<String,Object> updateMemory(Connection c,String uid,String expected,String key,
                                             String choice,long at)throws Exception{
-        if(!revision(c,uid).equals(expected))throw new Changed("复习记录已更新，请重新查看");
-        if(key==null){
-            change(c,"DELETE FROM study_memory WHERE student=?",uid);
-        }else{
-            boolean correct=StudyBank.variant(key,choice).get("answer").equals(Integer.valueOf(choice));
-            var old=rows(c,"SELECT stage,due_at FROM study_memory WHERE student=? AND concept=?",uid,key);
-            int stage=correct?1:0;
-            long[] delays={600,86400,3*86400,7*86400,14*86400,30*86400};
-            long due=at+delays[stage];
-            if(!old.isEmpty()){
-                var last=old.get(0);
-                long priorDue=((Number)last.get("due_at")).longValue();
-                if(correct){
-                    int previous=((Number)last.get("stage")).intValue();
-                    // Early repetition of the same exercise cannot advance the review interval.
-                    stage=priorDue>at?previous:Math.min(previous+1,delays.length-1);
-                    due=priorDue>at?priorDue:at+delays[stage];
-                }
-                change(c,"DELETE FROM study_memory WHERE student=? AND concept=?",uid,key);
-            }
-            change(c,"INSERT INTO study_memory(student,concept,reviewed,due_at,stage) VALUES(?,?,?,?,?)",
-                uid,key,at,due,stage);
+        try {
+            return StudyMemory.updateMemory(c,uid,expected,key,choice,at);
+        } catch(StudyMemory.StaleRevision conflict) {
+            throw new Changed(conflict.getMessage());
         }
-        return advanceMemory(c,uid,expected,at);
     }
 
     private static Object write(Connection c,HttpServletRequest r,Identity.User u,String action)throws Exception{
