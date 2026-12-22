@@ -39,6 +39,10 @@ $faceRoot = Join-Path $runtime 'face-models'
 $padPath = Join-Path $faceRoot 'anti-spoof-mn3.onnx'
 if ($env:CAMPUS_ENABLE_FACE -eq '1') {
     New-Item -ItemType Directory -Force $faceRoot | Out-Null
+    $faceVault = Join-Path $runtime 'face-vault'
+    $faceKeyFile = Join-Path $runtime 'face-aes.key'
+    New-Item -ItemType Directory -Force $faceVault | Out-Null
+    $env:FACE_VAULT = $faceVault
     if (!(Test-Path $padPath)) {
         & python (Join-Path $PSScriptRoot 'ops/fetch-pad.py') $faceRoot | Tee-Object -Variable padOutput
         if ($LASTEXITCODE) { throw '防翻拍模型下载失败，未启动人脸服务' }
@@ -49,7 +53,22 @@ if ($env:CAMPUS_ENABLE_FACE -eq '1') {
     $env:PAD_SHA256 = $padSha
     $env:FACE_ALLOW_MODEL_DOWNLOAD = '1'
     if (!$env:FACE_AES_KEY) {
-        $env:FACE_AES_KEY = [Convert]::ToBase64String([byte[]](1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+        if (Test-Path -LiteralPath $faceKeyFile) {
+            $env:FACE_AES_KEY = (Get-Content -LiteralPath $faceKeyFile -Raw -Encoding ASCII).Trim()
+            try {
+                if ([Convert]::FromBase64String($env:FACE_AES_KEY).Length -ne 32) { throw 'invalid length' }
+            } catch {
+                Remove-Item -LiteralPath $faceKeyFile -Force
+                $env:FACE_AES_KEY = $null
+            }
+        }
+        if (!$env:FACE_AES_KEY) {
+            $bytes = [byte[]]::new(32)
+            [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+            $env:FACE_AES_KEY = [Convert]::ToBase64String($bytes)
+            Set-Content -LiteralPath $faceKeyFile -Value $env:FACE_AES_KEY -Encoding ASCII -NoNewline
+            try { & icacls $faceKeyFile /inheritance:r /grant:r "$env:USERNAME:(R,W)" | Out-Null } catch { }
+        }
     }
 }
 if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
