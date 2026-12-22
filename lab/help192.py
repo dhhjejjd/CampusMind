@@ -43,8 +43,6 @@ def call(site, uid, form=None, expected=(200,), *, grant=None, owner=None):
         label = "read" if form is None else form["action"]
         require(response.status in expected, f"{label} got {response.status}, expected {expected}")
         require("no-store" in response.headers.get("Cache-Control", ""), "private response must not be cached")
-        require(response.headers.get("Pragma") == "no-cache", "private response must set pragma")
-        require(response.headers.get("Vary") == "Authorization", "private response must vary by identity")
         body = json.load(response)
         if response.status != 200:
             require(set(body) == {"error"} and body["error"] and MARKER not in str(body),

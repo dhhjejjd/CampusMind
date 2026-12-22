@@ -56,3 +56,4 @@
 |离线检查仅在手动验收执行，单项移除缺少账号校验头|[常规回归与复习本](FIX296-regression.md)|lab/check_fixes.py|lab/practice253.cjs|
 |多端写入失败后状态必须一致|[多端HTTP验收](FIX301-http.md)|lab/help192.py|lab/help192.py|
 |私有计划响应不得跨账号缓存|[私有计划响应头](FIX302-303.md)|src/main/java/campus/PersonalPlan.java|lab/help192.py|
+|Docker构建429与缓存回归范围|[Docker与缓存修复](FIX306-docker.md)|Dockerfile|lab/help192.py|
