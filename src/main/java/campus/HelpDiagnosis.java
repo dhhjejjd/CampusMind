@@ -259,6 +259,8 @@ final class HelpDiagnosis {
                 && (TIMING.matcher(text).find() || text.contains("分钟")))
             return pair("rule",text,"travel","boundary",trip,limit);
         if (filter==null || trip!=null || TIMING.matcher(text).find()) return null;
+        // A question comparing both operators needs the contrast path.
+        if (AND.matcher(text).find() && OR.matcher(text).find()) return null;
         String all=clue(ALL,text), any=clue(ANY,text);
         if ((all==null)==(any==null)) return null;
         return all!=null ? pair("rule",text,"and","or",all,filter)
@@ -278,24 +280,64 @@ final class HelpDiagnosis {
         return pair("rule",text,key,"boundary".equals(key)?"containment":"boundary",first,spans.group());
     }
 
-    static Map<String,Object> enhancedRules(String text) {
+    // A conservative local answer takes priority only for explicit relations.
+    private static final Pattern FULL_SPAN = Pattern.compile(
+        "(?:整段|全程|整个|完全|全部).{0,8}(?:落在|处于|包含在|位于).{1,18}(?:中间|之内|期间|以内|内|里面)"
+        + "|早.{0,6}开始.{0,9}晚.{0,6}结束|开始更早.{0,9}结束更晚"
+        + "|(?:两头|两端|前后)各(?:比.{1,5})?(?:多|延长|扩展).{1,5}分钟"
+        + "|(?:时段|区间|预约|课程)(?:里|中|内)(?:面|间)?(?:有|安排|插入).{0,6}(?:短|小)"
+        + "|(?:两个端点|起止点)(?:全|都)在.{1,8}外.{0,8}(?:公共部分|交集|重叠)");
+    private static final Pattern INCLUSIVE = Pattern.compile(
+        "(?:就行|即可|也可|也行).{1,18}(?:也行|也可|就行|即可).{0,12}(?:都|同时|两者|一起)");
+    private static final Pattern LOGIC = Pattern.compile("逻辑|条件|筛选|检索|集合|查询|表达式");
+    private static final Pattern TRANSIT_MARGIN = Pattern.compile("余量|富余|预留|缓冲|间隔|相隔|空档|空隙|剩余");
+    private static final Pattern MOVEMENT = Pattern.compile("换场|路程|赶路|步行|转场|通勤|骑车|换乘");
+
+    private static Map<String,Object> strongRelation(String text) {
+        if (NEGATED.matcher(text).find() || NO_TRIP.matcher(text).find()
+                || text.matches("(?s).*(?:不算|不问|不考虑|不含|无关|不在|不代表|不一定|不全|不都|不许可|不允许|不可以|不能|不行).*")) return null;
+        String span=clue(FULL_SPAN,text), inclusive=clue(INCLUSIVE,text);
+        String movement=clue(MOVEMENT,text), margin=clue(TRANSIT_MARGIN,text);
+        if (movement!=null && margin!=null && span==null && !FILTER.matcher(text).find()
+                && (TIMING.matcher(text).find() || text.contains("分钟")))
+            return pair("rule",text,"travel","boundary",movement,margin);
+        if (span!=null && movement==null && !FILTER.matcher(text).find()
+                && !TRAVEL.matcher(text).find() && (TIMING.matcher(text).find() || text.contains("分钟") || text.contains("端点")))
+            return pair("rule",text,"containment","boundary",span,span);
+        String logic=clue(LOGIC,text);
+        if (inclusive!=null && logic!=null && !TIMING.matcher(text).find() && movement==null)
+            return pair("rule",text,"or","and",inclusive,logic);
+        return null;
+    }
+
+    private static Map<String,Object> localDecision(String text) {
         if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
+        if (TIMING.matcher(text).find() && SEARCH.matcher(text).find()) return abstain("mixed");
+        if (text.matches("(?s).*连续.{1,4}节.{0,8}第.{1,3}(?:小)?节.{0,10}(?:安排|排|插入).*"))
+            return abstain("ambiguous_subslot");
+        if (text.matches("(?s).*(?:不问|不想问|不考虑|并非|不是问).{0,8}(?:路程|步行|转场|赶路|检索|包含|时间|重叠).*")
+                && !NO_OVERLAP.matcher(text).find()) return abstain("ambiguous_negation");
+        if (text.matches("(?s).*(?:撤回求助|取消求助|停止分析|不要分析).*")) return abstain("withdrawn");
+        // A negated constraint must not fall through to legacy positive keyword matching.
+        if (FILTER.matcher(text).find() && (NEGATED.matcher(text).find()
+                || text.matches("(?s).*(?:不含|不允许|不接受|不能|不同时|不满足|无需).*")))
+            return abstain("ambiguous_negation");
         var measured=measuredIntervals(text);
         if (measured!=null) return measured;
-        var explicit=explicitIntent(text);
-        return explicit!=null ? explicit : rules(text);
+        var strong=strongRelation(text);
+        if (strong!=null) return strong;
+        return explicitIntent(text);
+    }
+
+    static Map<String,Object> enhancedRules(String text) {
+        var decision=localDecision(text);
+        return decision!=null ? decision : rules(text);
     }
 
     static Map<String,Object> hybrid(String text, boolean consent, Model model) {
-        if (!safe(text) || INSTRUCTION.matcher(text).find()) return abstain("protected");
-        if (TIMING.matcher(text).find() && SEARCH.matcher(text).find()) return abstain("mixed");
-        var measured=measuredIntervals(text);
-        if (measured!=null) return measured;
-        var explicit=explicitIntent(text);
-        if (explicit!=null) return explicit;
-        var local=rules(text);
-        if (!consent || "rule".equals(local.get("mode")) && intervalKey(text)!=null
-                && !TRAVEL.matcher(text).find()) return local;
+        var decision=localDecision(text);
+        if (decision!=null) return decision;
+        if (!consent) return rules(text);
         return contrast(text,true,model);
     }
 

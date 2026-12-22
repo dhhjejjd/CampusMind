@@ -20,7 +20,9 @@ public final class Replay246 {
                 var row=mapper.readTree(line);
                 String text=row.get("text").textValue();
                 var result=new TreeMap<String,Object>();
-                result.put("rules",pick(HelpDiagnosis.rules(text)));
+                result.put("legacy",pick(HelpDiagnosis.rules(text)));
+                var local=HelpDiagnosis.enhancedRules(text);
+                result.put("rules",pick(local));
                 if (row.has("reply")) {
                     var calls=new AtomicInteger();
                     String reply=row.get("reply").textValue();
@@ -28,6 +30,14 @@ public final class Replay246 {
                         if (calls.incrementAndGet()!=1 || !text.equals(raw)) throw new AssertionError();
                         return reply==null?null:new HelpDiagnosis.Reply(reply,()->{});
                     });
+                    if (reply==null) {
+                        var denied=HelpDiagnosis.hybrid(text,false,raw->{throw new AssertionError("no consent");});
+                        var timeout=HelpDiagnosis.hybrid(text,true,raw->{throw new java.net.SocketTimeoutException();});
+                        if (!local.equals(denied) || !local.equals(timeout))
+                            throw new AssertionError("consent or timeout drift at row " + row.path("index").asInt());
+                    }
+                    if (reply==null && !local.equals(both))
+                        throw new AssertionError("offline fallback drift at row " + row.path("index").asInt());
                     Map<String,Object> verified;
                     try {
                         verified=HelpDiagnosis.verifiedPair(text,reply);

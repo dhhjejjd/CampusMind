@@ -24,7 +24,7 @@ def require(condition, message):
 
 def inputs(record):
     require(digest() == (ROOT/"lab/frozen244.sha256").read_text().strip(), "changed corpus")
-    rows = [{"text": x["text"]} for x in cases()]
+    rows = [{"text": x["text"], "index": i} for i,x in enumerate(cases())]
     if record is None:
         return rows
     require(record["corpus"] == digest() and record["source"] == SHA, "version mismatch")
@@ -60,7 +60,7 @@ def summarize(record):
     rows, gold = replay(inputs(record)), cases()
     out = {"source": SHA, "corpus": digest(), "cloud": "pending", "endToEnd": "pending"}
     metrics = {}
-    for name in (["rules"] if record is None else ["rules", "model", "hybrid"]):
+    for name in (["legacy","rules"] if record is None else ["legacy","rules", "model", "hybrid"]):
         scores = []
         for expected, prediction in zip(gold, rows):
             choice = prediction[name]
@@ -69,6 +69,12 @@ def summarize(record):
         out[name] = {key: scores.count(key) for key in ("correct", "wrong", "manual")}
         out[name]["errors"] = [r["id"] for r, score in zip(gold, scores) if score=="wrong"]
         out[name]["overreach"] = sum(1 for r, score in zip(gold, scores) if r["gold"]=="other" and score=="wrong")
+    out["localChanges"] = [r["id"] for r, row in zip(gold, rows) if row["legacy"] != row["rules"]]
+    out["byLabel"] = {
+        key: {v: sum(r["gold"] == key and score == v for r, score in zip(gold, metrics["rules"]))
+              for v in ("correct", "wrong", "manual")}
+        for key in sorted({r["gold"] for r in gold})
+    }
     if record is not None:
         out["cloud"] = "imported synthetic responses only"
         out["modelName"] = record["model"]
@@ -99,7 +105,7 @@ if __name__ == "__main__":
             dict(textHash=hashlib.sha256(x["text"].encode()).hexdigest(),reply=None,ms=0,cny=0) for x in cases()])
         data = summarize(fake)
         require(data["model"]["failed"] == 120 and data["model"]["manual"] == 120, "invented predictions")
-        require(data["correctDelta"] == [0,0,0] and 0 < data["hybrid"]["calls"] < 120, "gating")
+        require(data["correctDelta"] == data["wrongDelta"] == [0,0,0] and 0 < data["hybrid"]["calls"] < 120, "gating")
         fake["results"].reverse()
         try:
             inputs(fake)

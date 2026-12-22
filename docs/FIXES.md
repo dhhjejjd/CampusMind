@@ -35,6 +35,7 @@
 |测试文件名与流水线入口不一致时纠错索引检查失败|[在暂存版本内预检](FIX206-index.md)|lab/preflight206.py|lab/preflight206.py|
 |场馆目录与登录、审批入口更新后旧测试失效|[双节点验收](FIX206-directory.md)|lab/spring_smoke.py|lab/run_spring_checks.py|
 |学生手选或拒绝候选后无法开始练习|[按确认的概念取题](FIX253-manual.md)|ui/src/HelpDesk.vue|lab/practice253.cjs|
+|断网时错误地与旧规则比较，否定检索可能误派|[逐题核对本地回退](FIX283-routing.md)|src/main/java/campus/HelpDiagnosis.java|lab/replay246.py|
 
 ## 合并前
 
