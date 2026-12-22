@@ -252,3 +252,4 @@ jobs:
           "$RUNNER_TEMP/campus-ai-probe/bin/python" lab/ai_acceptance.py --base "$CAMPUS_URL" --user "$CAMPUS_TEST_USER" --dify --face-fixtures "$FACE_FIXTURES"
           python -B lab/ai_gate287.py --self-test
           python -B lab/test_ai_gate287.py
+          python -B lab/agent_gate288.py

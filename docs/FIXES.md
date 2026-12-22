@@ -45,3 +45,4 @@
 后续新增功能先确定谁能使用、默认状态、关闭方式、数据保留和失败后的退路。将内部名词留在文档和日志里。界面给出用户当前状态与下一步。
 |第285批移动端样本与分类器漂移|[CI修复与严格AI闸门](FIX286-ci.md)|lab/ai_gate287.py|lab/mobile255.py|
 |独立 AI 对照缺少严格留出闸门|[独立 AI 对照协议](FIX287-ai.md)|lab/independent287.py|lab/test_ai_gate287.py|
+|Agent 查询与业务执行边界需要固定|[可控 Agent 闭环](AGENT288.md)|src/main/java/campus/StudentIntent.java|lab/agent_gate288.py|
