@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {command as appCommand} from './applications'
+import PlanCoach from './PlanCoach.vue'
+import {readScenario} from './planCoach'
 import AssistantAlerts from './AssistantAlerts.vue'
 const alertsPanel=ref<InstanceType<typeof AssistantAlerts>>()
 import ChatMarkdown from './ChatMarkdown.vue'
@@ -430,7 +432,7 @@ import {preferences,persist,syncState} from './preferences'
 const prefs=computed(()=>preferences(s.user))
 const memoryOpen=ref(false)
 const memorySync=computed(()=>syncState(s.user))
-function updatePreference(change:{interest?:string;gap?:number;paused?:boolean}){
+function updatePreference(change:{interest?:string;gap?:number;paused?:boolean;quiet?:boolean}){
  Object.assign(prefs.value,change)
  persist(s.user)
 }
@@ -528,12 +530,44 @@ function skipStop(id:number){
  excluded.value.push(id)
 }
 const savingPlan=ref(false),savedPlan=ref<SavedStop[]>([]),planVisible=ref(false)
+const coach=ref<InstanceType<typeof PlanCoach>>()
+const lastCheck=ref(0)
+const planStale=computed(()=>!s.synced||!lastCheck.value||at.value<lastCheck.value||at.value-lastCheck.value>=300)
+const planReceipt=ref('')
+const pausedGoal=ref(false)
+const selectionKey=computed(()=>JSON.stringify(picks.value.map(e=>[e.id,e.revision,e.starts,e.ends,e.place])))
+const planContext=computed(()=>requestPlan.value&&distance.value?{
+ now:at.value,distance:distance.value,gap:requestPlan.value.gap,duties:duties.value,
+ busy:busySlots.value,window:{slots:slots.value,intent:exact.value}
+}:undefined)
+watch(requestPlan,v=>{if(!v){lastCheck.value=0;planReceipt.value='';pausedGoal.value=false}},{flush:'sync'})
+async function refreshPlan(){
+ if(!requestPlan.value||busy.value||savingPlan.value||acting.value||loading.value||s.role!=='student')return
+ const id=++sequence,user=s.user,thread=tid.value,selected=selectionKey.value,before=s.updated
+ const task=ctrl=new AbortController()
+ const current=()=>!task.signal.aborted&&id===sequence&&user===s.user&&thread===tid.value&&!!requestPlan.value
+ busy.value=true
+ stages.value=['重新核对活动、票夹和岗位']
+ try{
+  const [assignments]=await Promise.all([http.get<Duty[]>('/compat/shifts',{signal:task.signal}),s.load(true)])
+  if(!current())return
+  if(!s.synced||s.updated<before)throw Error()
+  duties.value=assignments.data
+  syncClock()
+  lastCheck.value=at.value
+  pausedGoal.value=false
+  ElMessage.info(selected===selectionKey.value?'已核对，当前建议未变化':'场次或安排有变化，请重新核对方案')
+ }catch{
+  if(current()){lastCheck.value=0;ElMessage.warning('暂时无法更新，原建议仅供参考')}
+ }finally{if(id===sequence){busy.value=false;stages.value=[]}}
+}
 async function personalPlan(write=false){
  if(savingPlan.value||s.role!=='student')return
  const user=s.user,thread=tid.value,base=priorPlan.value,delta=patchPlan.value
  const items=delta.rows.map(e=>({...e}))
  const policy=()=>JSON.stringify([blockedRoad.value,strategy.value,locked.value,avoidSteps.value,exact.value,slots.value,requestPlan.value,excluded.value,patchPlan.value.preserveIds])
  const seenPolicy=policy()
+ if(write&&(pausedGoal.value||planStale.value))return ElMessage.warning('请先重新核对行程')
  if(write&&blockedRoad.value)return ElMessage.warning('请恢复路网再保存实际行程')
  if(write&&delta.error)return ElMessage.warning(delta.error)
  if(write&&!items.length)return
@@ -577,6 +611,7 @@ async function personalPlan(write=false){
   window.dispatchEvent(new Event('zx-plan-changed'))
   if(latest.data.revision!==result.data.revision||fingerprint(latest.data.saved)!==fingerprint(items))
    return ElMessage.warning('其他窗口已更新计划，请核对最新内容')
+  if(requestPlan.value)planReceipt.value=fingerprint(items)
   ElMessage.success('个人计划已保存，尚未报名')
  }catch(err:any){
   if(user!==s.user||thread!==tid.value)return
@@ -591,6 +626,7 @@ async function personalPlan(write=false){
  finally{savingPlan.value=false}
 }
 function exportPlan(){
+ if(pausedGoal.value||planStale.value)return ElMessage.warning('请先重新核对行程')
  if(blockedRoad.value)return ElMessage.warning('请先恢复路网')
  if(!picks.value.length)return
  const stamp=(t:number)=>new Date(t*1000).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')
@@ -671,6 +707,8 @@ async function arrange(text:string,manual=false,revisit=false,precise?:PreciseIn
   via.value=precise?'本机核对精确时段':online?'已理解你的行程要求':revisit?'根据已保存计划重排':slot?'手动避开忙碌时段':'规则筛选'
   choice.value=0
   requestPlan.value=next
+  pausedGoal.value=false
+  lastCheck.value=at.value
   announce(picks.value.length?'建议参加'+picks.value.length+'场活动。'+picks.value.map(e=>e.title+'，'+e.place).join('。')+'。还没有报名。':'当前没有可新增的活动，请核对时间和地点。')
   if(!manual&&q.value.trim()===text)q.value=''
   requestAnimationFrame(()=>{
@@ -920,6 +958,21 @@ async function send() {
     if(/^(?:请|帮我|请帮我)?(?:重新安排|重排|检查并重排|重新规划)(?:已保存的|之前的|我的|原来的)?(?:行程|计划)[。！]?$/.test(input)){
      await arrange(input,false,true);return
     }
+    if(requestPlan.value&&/^(暂停安排|暂停行程规划|继续安排|继续行程规划)[。！]?$/.test(input)){
+      if(savingPlan.value)return
+      q.value=''
+      if(input.startsWith('继续'))await refreshPlan()
+      else pausedGoal.value=true
+      return
+    }
+    const scenario=readScenario(input)
+    if(scenario){
+     if(!requestPlan.value)return ElMessage.info('请先规划行程，例如“未来七天帮我排行程”')
+     if(pausedGoal.value||planStale.value)return ElMessage.info('请先重新核对行程，再查看时间变化')
+     if(!coach.value?.show(scenario))return ElMessage.info('请指定建议中的场次，例如“如果第一场延长半小时呢”')
+     q.value=''
+     return
+    }
     const parsed=parsePreciseIntent(input,at.value,exact.value?{...exact.value,avoidSteps:avoidSteps.value}:undefined)
     if(parsed.kind==='clarify'){status.value=parsed.question;announce(parsed.question);ElMessage.info(parsed.question);return}
     if(parsed.kind==='plan'){
@@ -1107,6 +1160,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         <strong>{{prefs.paused?'个性化已暂停':memorySync.enabled?'账号同步已开启':'偏好仅保存在此浏览器'}}</strong>
         <p>查询推荐时，校园服务会按当前设置排序。普通对话仍可使用本轮指定的筛选条件。</p>
         <button class="memory-toggle" :disabled="busy||memorySync.busy" @click="updatePreference({paused:!prefs.paused})">{{prefs.paused?'恢复个性化':'暂停个性化'}}</button>
+        <button class="memory-toggle" :disabled="busy||memorySync.busy" @click="updatePreference({quiet:!prefs.quiet})">{{prefs.quiet?'关闭夜间免打扰':'开启夜间免打扰'}}</button>
+        <p>夜间免打扰与个人中心共用。北京时间 22:00–08:00 隐藏余位和截止提示，仍会显示冲突。站内消息请在「自动提醒」中管理。</p>
         <h3>优先兴趣</h3>
         <p>先看有余位的活动，再优先展示你喜欢的主题。选择新主题会替换旧设置。</p>
         <div class="memory-choices"><button v-for="v in themes" :key="v" :disabled="busy||memorySync.busy" :aria-pressed="v===prefs.interest" @click="updatePreference({interest:v})">{{v}}</button></div>
@@ -1390,6 +1445,15 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         </section>
         <section v-if="requestPlan" ref="schedule" class="consult itinerary-chat" :aria-busy="busy">
           <header><strong>我的行程建议</strong><el-button link :disabled="busy" @click="requestPlan=undefined">收起建议</el-button></header>
+          <div v-if="pausedGoal" class="consult-actions">
+            <span>本轮条件暂存于当前对话，重新核对后继续。</span>
+            <el-button :disabled="busy||savingPlan||loading||acting" @click="refreshPlan">继续安排</el-button>
+          </div>
+          <template v-else>
+          <PlanCoach v-if="planContext" ref="coach" :rows="pickedRoute?.rows??[]" :picks="picks" :context="planContext"
+            :disabled="busy||savingPlan||acting||loading" :quiet="prefs.quiet" :locked="locked" :stale="planStale"
+            :interest="prefs.paused||requestPlan.theme?'':prefs.interest" :saved="!!planReceipt&&planReceipt===selectionKey"
+            @pause="pausedGoal=true" @preferences="memoryOpen=true" @refresh="refreshPlan" @reminder="alertsPanel?.open()" @skip="skipStop"/>
           <small>{{via}} · 校园系统核对余位与步行路线</small>
           <p>{{days[requestPlan.day]}} · {{requestPlan.period||'全天'}} · {{requestPlan.theme||'不限主题'}}{{requestPlan.avoid?'，排除'+requestPlan.avoid:''}} · 间隔 {{requestPlan.gap}} 分钟</p>
           <p v-if="!prefs.paused&&prefs.interest&&!requestPlan.theme">优先安排{{prefs.interest}}活动。</p>
@@ -1448,8 +1512,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             </div>
           </div>
           <div class="consult-actions">
-            <el-button v-if="picks.length" type="primary" plain :disabled="busy||!!blockedRoad" :loading="savingPlan" @click="personalPlan(true)">保存计划</el-button>
-            <el-button v-if="picks.length&&!blockedRoad" link @click="exportPlan">导出日历</el-button>
+            <el-button v-if="picks.length" type="primary" plain :disabled="busy||!!blockedRoad||planStale" :loading="savingPlan" @click="personalPlan(true)">保存计划</el-button>
+            <el-button v-if="picks.length&&!blockedRoad&&!planStale" link @click="exportPlan">导出日历</el-button>
             <el-button link @click="personalPlan(false)">查看个人计划</el-button>
           </div>
           <small>已避开接受的岗位时段。仅在确认后更新个人计划，不报名、不占座。未接入教务课表。</small>
@@ -1463,7 +1527,8 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             <p v-for="[label,count] in solutions?.counts" :key="label">{{label}} · {{count}} 场</p>
             <p>按北京时间的开始时段筛选，最多新增三场。间隔为步行之外的缓冲。跨日相隔至少四小时按重新出发计算。以每秒 1.2 米估算步行，入口或路径未核实时不拼接跨馆行程。已报名与有效预留作为固定日程，不替你取消。</p>
           </details>
-          <small>可以追问“改成下午”“间隔半小时”或“周五下午有课”。</small>
+          <small>可以追问“改成下午”“间隔半小时”“周五下午有课”或“如果第一场延长半小时呢”。</small>
+          </template>
         </section>
         <div class="runlog" v-if="busy" data-testid="chat-progress">
           <strong role="status">{{draft?'正在整理回答':stages.at(-1)||'正在处理问题'}}</strong>

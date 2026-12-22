@@ -1,0 +1,36 @@
+/* Run with node ui/tests/planCoach.cjs. Bundle in memory to test production functions. */
+const assert=require('node:assert/strict')
+const esbuild=require('esbuild')
+const source=esbuild.buildSync({entryPoints:['ui/src/planCoach.ts'],bundle:true,platform:'node',format:'cjs',write:false})
+const api={}
+new Function('module',source.outputFiles[0].text)(api)
+const {delayImpact,readScenario,cue,muted}=api.exports
+const now=Date.UTC(2026,10,20,0)/1000
+const rows=Object.freeze([Object.freeze({id:1,title:'阅读会',place:'甲',starts:now,ends:now+3600}),Object.freeze({id:2,title:'课',place:'乙',starts:now+4800,ends:now+5000,fixed:true})])
+const base={now,gap:5,distance:()=>360,busy:[],duties:[],window:{slots:[]}}
+const test=(minutes,options={})=>delayImpact(rows,1,minutes,{...base,...options})
+assert.equal(test(10).before,10)
+assert.equal(test(10).after,0)
+assert.deepEqual(test(10).issues,[])
+assert.equal(test(11).after,-1)
+assert.match(test(11).issues[0],/还差 1 分钟/)
+assert.match(test(10,{distance:()=>undefined}).issues[0],/待核实/)
+assert.equal(test(1,{distance:()=>361}).after,8)
+assert.match(test(5,{window:{slots:[{source:'ics',starts:now+3600,ends:now+3700}]}}).issues[0],/导入日程/)
+assert.match(test(5,{window:{slots:[],intent:{arriveBy:now+3650}}}).issues[0],/最晚/)
+assert.match(test(5,{duties:[{stage:'accepted',phase:'live',starts:now+3600,ends:now+3700}]}).issues[0],/岗位/)
+assert.match(test(5,{busy:[{day:'today',period:'上午'}]}).issues[0],/忙碌/)
+assert.equal(delayImpact(rows,2,5,base),undefined)
+for(const minutes of [0,-1,1.1,121,Infinity])assert.equal(test(minutes),undefined)
+assert.deepEqual(readScenario('如果第一场延长半小时呢？'),{index:0,minutes:30})
+assert.deepEqual(readScenario('第2场拖堂20分钟'),{index:1,minutes:20})
+for(const ask of ['第一场延长30分钟后帮我报名','第一场延长121分钟','报名第二场','第二场延长0分钟'])assert.equal(readScenario(ask),undefined)
+const row={starts:now+6000,deadline:now+4000,title:'阅读会',capacity:3,booked:1,offered:1}
+assert.match(cue([row],now),/仅余/)
+assert.match(cue([row],now+400),/截止/)
+assert.equal(cue([],now),'')
+assert.equal(muted(now,true),false)
+assert.equal(muted(now-1,true),true)
+assert.equal(muted(now+14*3600,true),true)
+assert.equal(muted(now+14*3600,false),false)
+console.log('PASS delay, buffers, calendar, duties, route gaps, exact windows, intent boundary, deadlines and quiet hours')
