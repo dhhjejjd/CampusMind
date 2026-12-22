@@ -74,7 +74,7 @@ jobs:
           python -B lab/ai_gate287.py --self-test
           python -B lab/test_ai_gate287.py
           python -B lab/test_runtime266.py
-          python -B -m unittest lab.student_intent308
+          python -B lab/student_intent308.py
           python -B lab/agent_gate288.py
           python -B lab/recommend_gate289.py
           python -B lab/mobile_gate292.py

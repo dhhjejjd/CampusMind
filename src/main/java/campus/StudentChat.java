@@ -22,6 +22,8 @@ public final class StudentChat {
     private static final Pattern ORDINAL=Pattern.compile("第\\s*([一二两三四五六123456])\\s*(?:个|场|项|条|次)?");
     private static final String THREADS="SELECT id,title,revision,updated_at FROM student_chat_thread WHERE owner_uid=? ORDER BY updated_at DESC,id";
     private static final String TURNS="SELECT t.seq,t.request_id,t.question,t.reply,t.facts,t.model_name,f.criteria,b.event_id,b.expires,b.status,b.ticket_ref FROM student_chat_turn t LEFT JOIN student_chat_filter f ON f.thread_id=t.thread_id AND f.seq=t.seq LEFT JOIN student_chat_booking b ON b.thread_id=t.thread_id AND b.seq=t.seq WHERE t.thread_id=? ORDER BY t.seq";
+    record ReadChoice(String tool,String keyword,String day,int position){}
+    record BatchChoice(String tool,String day){}
     private static final class Problem extends Exception {
         final int status;
         Problem(int status,String message){super(message);this.status=status;}
@@ -98,6 +100,41 @@ public final class StudentChat {
         }catch(InterruptedException stop){Thread.currentThread().interrupt();return Map.of();}
         catch(Exception ignored){return Map.of();}
     }
+    static ReadChoice checkedReadPlan(JsonNode selected){
+        if(selected==null||!selected.isObject()||selected.size()!=4
+                ||!selected.has("tool")||!selected.has("keyword")||!selected.has("day")||!selected.has("position")
+                ||!selected.get("tool").isTextual()||!selected.get("keyword").isTextual()
+                ||!selected.get("day").isTextual()||!selected.get("position").isInt())return null;
+        String tool=selected.get("tool").asText(),keyword=selected.get("keyword").asText(),day=selected.get("day").asText();
+        int position=selected.get("position").asInt();
+        if(!Set.of("catalog","reference","itinerary","recommend","general","unsupported").contains(tool)
+                ||keyword.length()>100||!Set.of("any","today","tomorrow","weekend").contains(day)
+                ||position<0||position>6)return null;
+        return new ReadChoice(tool,keyword,day,position);
+    }
+    static JsonNode checkedPlanNode(JsonNode selected){
+        var choice=checkedReadPlan(selected);
+        if(choice==null)return null;
+        var normalized=json.createObjectNode();
+        normalized.put("tool",choice.tool()).put("keyword",choice.keyword()).put("day",choice.day()).put("position",choice.position());
+        return normalized;
+    }
+    static List<BatchChoice> checkedTasks(JsonNode envelope,Map<String,String> tools,List<String> dates){
+        if(envelope==null||!envelope.isObject()||envelope.size()!=1||!envelope.has("tasks"))return null;
+        var tasks=envelope.get("tasks");
+        if(!tasks.isArray()||tasks.size()<2||tasks.size()>4)return null;
+        var allowedDays=Set.copyOf(dates);
+        var seen=new HashSet<String>();
+        var result=new ArrayList<BatchChoice>();
+        for(var task:tasks){
+            if(!task.isObject()||task.size()!=2||!task.has("tool")||!task.has("day")
+                    ||!task.get("tool").isTextual()||!task.get("day").isTextual())return null;
+            String tool=task.get("tool").asText(),day=task.get("day").asText();
+            if(!tools.containsKey(tool)||!allowedDays.contains(day)||!seen.add(tool+day))return null;
+            result.add(new BatchChoice(tool,day));
+        }
+        return List.copyOf(result);
+    }
     private static JsonNode plan(List<Map<String,Object>> turns,String q)throws Exception{
         var schema=Map.of("type","object","properties",Map.of(
             "tool",Map.of("type","string","enum",List.of("catalog","itinerary","reference","recommend","general","unsupported")),
@@ -116,12 +153,8 @@ public final class StudentChat {
         catch(com.fasterxml.jackson.core.JsonProcessingException malformed){
             return json.createObjectNode().put("tool","general");
         }
-        if(selected==null||!selected.isObject()||!Set.of("catalog","reference","itinerary","recommend","general","unsupported").contains(selected.path("tool").asText())
-          ||!selected.path("keyword").isTextual()||selected.path("keyword").asText().length()>100
-          ||!Set.of("any","today","tomorrow","weekend").contains(selected.path("day").asText())
-          ||!selected.path("position").isInt()||selected.path("position").asInt()<0||selected.path("position").asInt()>6)
-            return json.createObjectNode().put("tool","general");
-        return selected;
+        var checked=checkedPlanNode(selected);
+        return checked!=null?checked:json.createObjectNode().put("tool","general");
     }
     private static List<Map<String,Object>> facts(Connection c,String uid,JsonNode plan,String question,List<Map<String,Object>> turns)throws Exception{
         String tool=plan.path("tool").asText();
@@ -205,21 +238,19 @@ public final class StudentChat {
         frame(res,"status","正在拆分查询任务");
         var response=HTTP.send(modelRequest(body),HttpResponse.BodyHandlers.ofString());
         if(response.statusCode()!=200)throw new IOException("planner HTTP "+response.statusCode());
-        var tasks=json.readTree(CloudGateway.content(response.body())).path("tasks");
         var clarify=new Bundle("请分别说明要查的活动、行程或候补及日期。支持今天、明天、后天、未来七天。本次没有办理任何操作。",List.of());
-        if(!tasks.isArray()||tasks.size()<2||tasks.size()>4)return clarify;
-        var seen=new HashSet<String>();
-        for(var task:tasks){
-            String t=task.path("tool").asText(),d=task.path("day").asText();
-            if(task.size()!=2||!tools.containsKey(t)||!dates.contains(d)||!seen.add(t+d))return clarify;
-        }
+        JsonNode payload;
+        try{payload=json.readTree(CloudGateway.content(response.body()));}
+        catch(com.fasterxml.jackson.core.JsonProcessingException malformed){return clarify;}
+        var tasks=checkedTasks(payload,tools,dates);
+        if(tasks==null)return clarify;
         long now=Instant.now().getEpochSecond();
         LocalDate today=Instant.ofEpochSecond(now).atZone(ZONE).toLocalDate();
         var facts=new LinkedHashMap<Integer,Map<String,Object>>();
         var lines=new ArrayList<String>();
         int i=0;
         for(var task:tasks){
-            String t=task.path("tool").asText(),d=task.path("day").asText();
+            String t=task.tool(),d=task.day();
             String label=(++i)+" · "+tools.get(t)+" · "+(d.equals("不限")?"未结束":d);
             frame(res,"status","正在核对 "+label);
             String sql="SELECT e.id,e.title,e.place,e.starts,e.ends,t.state,e.capacity-(SELECT COUNT(*) FROM tickets p WHERE p.event_id=e.id AND p.state IN ('booked','in','offered')) AS remaining FROM events e LEFT JOIN tickets t ON t.event_id=e.id AND t.student=? WHERE "+PublicCatalog.PUBLISHED+" AND e.ends>?";
