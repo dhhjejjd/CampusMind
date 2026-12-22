@@ -21,6 +21,14 @@ class Diagnosis297Test {
         assertEquals("manual",legacy.get("mode"));
     }
 
+    @Test void alternativeCandidateCannotCrossIntoAnotherDomain() {
+        var result=HelpDiagnosis.hybrid("文献检索怎么做",true,t->new HelpDiagnosis.Reply(
+            "{\"first\":\"boundary\",\"second\":\"travel\",\"evidence\":\"文献\",\"alternative\":\"文献\"}",
+            ()->fail("invalid receipt")));
+        assertEquals("domain_mismatch",result.get("reason"));
+        assertEquals("manual",result.get("mode"));
+    }
+
     @Test void genericLookupDoesNotVetoATimetable() {
         var result=HelpDiagnosis.analyze("查询时间能否赶到",true,t->new HelpDiagnosis.Reply(
             "{\"topic\":\"travel\",\"evidence\":\"赶到\"}",()->{}));
