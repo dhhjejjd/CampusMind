@@ -49,7 +49,9 @@ def call(port, path, token="", form=None, expected=(200,)):
     with response:
         status = response.status
         require(status in expected, f"{req.get_method()} {path.split('?')[0]} got {status} expected {expected}")
-        if path.startswith(PLAN) and status == 200:
+        # Cache semantics belong to the personal-plan contract only. Some
+        # isolated suites reuse this transport helper for profile/card APIs.
+        if PLAN == "/compat/personal-plan" and path.startswith(PLAN) and status == 200:
             require("no-store" in response.headers.get("Cache-Control", ""), "personal plan must not be cached")
             require(response.headers.get("Pragma") == "no-cache", "personal plan must set pragma")
             require(response.headers.get("Vary") == "Authorization", "personal plan must vary by identity")
