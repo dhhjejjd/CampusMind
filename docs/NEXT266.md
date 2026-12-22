@@ -6,6 +6,7 @@
 
 - `python -B -m unittest lab.test_runtime266 lab.test_cost265 lab.test_pilot264`：9/9 通过。
 - 未提供真实双实例、MySQL 主从或 Android 设备测量，清单会保留 `pending_evidence`。
+- `measured` 项现在还必须提供有限、非负数值和非空来源。`NaN`、无穷、负数、布尔值或空来源会被拒绝。
 
 ## 未验证
 
