@@ -9,6 +9,7 @@ export type SceneOptions = { stats?: VenueStat[] }
 
 const DAY_WINDOW_EMISSIVE = .16
 const NIGHT_WINDOW_EMISSIVE = 1.15
+const BUSINESS_VENUES = new Set(['体育馆', '田径场', '图书馆总馆', '图书馆东馆', '讲堂群', '南教楼'])
 
 const styleFor = (name: string) => name.includes('体育') ? { wall: 0x64798b, roof: 0x1a4058, accent: 0xe3a43b, kind: 'arena' } : name.includes('田径') ? { wall: 0x4e9368, roof: 0x38704f, accent: 0xd85f47, kind: 'field' } : name.includes('图书馆') ? { wall: 0xced8dd, roof: 0x526e83, accent: 0x45a2b5, kind: 'library' } : name.includes('讲堂') ? { wall: 0xd9c7b2, roof: 0x78534b, accent: 0xd58d4f, kind: 'hall' } : { wall: 0xc9d3cc, roof: 0x536b61, accent: 0x55a983, kind: 'teaching' }
 const shape = (points: XY[]) => { const s = new T.Shape(); points.forEach(([x, z], i) => i ? s.lineTo(x, -z) : s.moveTo(x, -z)); s.closePath(); return s }
@@ -76,7 +77,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const stats = new Map((options.stats || []).map(s => [s.venue, s]))
   const label = (name: string, stat?: VenueStat) => { const c = document.createElement('canvas'); c.width = 640; c.height = 160; const x = c.getContext('2d')!; x.fillStyle = 'rgba(12,29,48,.92)'; x.roundRect(8, 8, 624, 144, 24); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 36px Microsoft YaHei'; x.fillText(name, 320, 55); x.fillStyle = '#b9e4e1'; x.font = '24px Microsoft YaHei'; x.fillText(stat ? `${stat.events} 场 · 余 ${Math.max(0, stat.capacity - stat.booked)} 席 · 报名/预留估算` : '今日暂无场次', 320, 105); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthTest: false })); s.scale.set(170, 43, 1); s.renderOrder = 30; return s }
   for (const [venueId, pts, floors] of g.buildings) {
-    const poi = g.pois.find(p => p.id === venueId), name = poi?.name, b = bounds(pts), [x, z] = center(pts)
+    const poi = g.pois.find(p => p.id === venueId), name = poi && BUSINESS_VENUES.has(poi.name) ? poi.name : undefined, b = bounds(pts), [x, z] = center(pts)
     // Only the six configured venues are business landmarks. Other footprints remain
     // as quiet context blocks and must never expose their source OSM ids as labels.
     const style = styleFor(name || ''), baseHeight = style.kind === 'field' ? 8 : style.kind === 'arena' ? 105 : style.kind === 'library' ? 125 : style.kind === 'hall' ? 92 : 48

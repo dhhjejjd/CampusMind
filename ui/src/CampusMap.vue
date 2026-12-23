@@ -149,7 +149,7 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
    <div class="venue-actions"><button v-if="rows.length" @click="emit('open',rows[0].id)">查看当日活动</button><button @click="compareVenue">换场比选</button></div>
    <small v-if="alternatives.length">可比较场地：{{alternatives.map(e=>displayCopy(e.place)).filter((x,i,a)=>a.indexOf(x)===i).join('、')}}</small>
   </section>
-  <svg v-else ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
+  <svg v-if="!three" ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
    @keydown.left.prevent="move(-48,0)" @keydown.right.prevent="move(48,0)" @keydown.up.prevent="move(0,-48)" @keydown.down.prevent="move(0,48)" :viewBox="bounds" class="space" :aria-label="campusLabel()+'道路与建筑'">
    <defs><pattern id="sea-ripple" width="90" height="65" patternUnits="userSpaceOnUse"><path d="M10 36 q10 10 20 0 t20 0" fill="none" stroke="#fff" stroke-opacity=".52" stroke-width="3"/></pattern></defs>
    <rect v-if="illustrated" x="-1200" y="-1200" width="4000" height="4000" fill="url(#sea-ripple)"/>
