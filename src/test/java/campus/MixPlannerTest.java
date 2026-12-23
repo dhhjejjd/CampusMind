@@ -1,11 +1,19 @@
 package campus;
 
-import campus.MixPlanner.Plan;
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
+import campus.service.MixPlanner.Plan;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
-import static campus.MixPlanner.solve;
+import static campus.service.MixPlanner.solve;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MixPlannerTest {

@@ -1,9 +1,17 @@
 package campus;
 
-import campus.WishSplit.Plan;
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
+import campus.service.WishSplit.Plan;
 import org.junit.jupiter.api.Test;
 
-import static campus.WishSplit.solve;
+import static campus.service.WishSplit.solve;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WishSplitTest {

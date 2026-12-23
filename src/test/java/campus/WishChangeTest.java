@@ -1,7 +1,15 @@
 package campus;
 
-import campus.MixPlanner.Plan;
-import campus.WishBudget.Voter;
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
+import campus.service.MixPlanner.Plan;
+import campus.service.WishBudget.Voter;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

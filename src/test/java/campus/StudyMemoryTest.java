@@ -1,6 +1,14 @@
 package campus;
 
-import campus.StudyMemory.Schedule;
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
+import campus.service.StudyMemory.Schedule;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 

@@ -1,5 +1,13 @@
 package campus;
 
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
 import static org.junit.jupiter.api.Assertions.*;
 import java.net.ConnectException;
 import org.junit.jupiter.api.Test;
@@ -10,7 +18,7 @@ class AiControllerTest {
         private final ResponseEntity<byte[]> reply;
         private final Exception failure;
         ProbeProxy(ResponseEntity<byte[]> reply,Exception failure){this.reply=reply;this.failure=failure;}
-        @Override ResponseEntity<byte[]> send(String method,String path,byte[] body,String bearer,String consent)throws Exception{
+        @Override public ResponseEntity<byte[]> send(String method,String path,byte[] body,String bearer,String consent)throws Exception{
             if(failure!=null)throw failure;
             return reply;
         }

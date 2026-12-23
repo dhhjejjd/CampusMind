@@ -1,13 +1,21 @@
 package campus;
 
-import campus.MixPlanner.Plan;
-import campus.WishBudget.Voter;
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
+import campus.service.MixPlanner.Plan;
+import campus.service.WishBudget.Voter;
 import java.nio.file.*;
 import java.sql.DriverManager;
 import java.util.*;
 import org.junit.jupiter.api.Test;
-import static campus.Api.*;
-import static campus.WishBudget.compare;
+import static campus.config.Api.*;
+import static campus.service.WishBudget.compare;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WishBudgetTest {

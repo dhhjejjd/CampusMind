@@ -1,14 +1,22 @@
 package campus;
 
-import campus.RehearsalSolver.Group;
-import campus.RehearsalSolver.Plan;
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
+import campus.service.RehearsalSolver.Group;
+import campus.service.RehearsalSolver.Plan;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import static campus.RehearsalSolver.solve;
+import static campus.service.RehearsalSolver.solve;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RehearsalSolverTest {

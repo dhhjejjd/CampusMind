@@ -1,5 +1,13 @@
 package campus;
 
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
 import jakarta.websocket.*;
 import java.lang.reflect.Proxy;
 import java.util.*;

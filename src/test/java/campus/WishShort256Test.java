@@ -1,5 +1,13 @@
 package campus;
 
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -9,7 +17,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import static campus.Api.*;
+import static campus.config.Api.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WishShort256Test {

@@ -1,10 +1,18 @@
 package campus;
 
+
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
-import static campus.RehearsalSnapshot.*;
+import static campus.service.RehearsalSnapshot.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RehearsalSnapshotTest {
