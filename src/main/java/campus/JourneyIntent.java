@@ -5,8 +5,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.net.http.*;
-import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.util.*;
@@ -87,14 +85,12 @@ final class JourneyIntent {
         corrected.put("day","all");
         return Map.copyOf(corrected);
     }
-    static Map<String,Object> resolve(HttpClient client,String q)throws Exception{
-        var base=CloudGateway.request(payload(q));
-        var request=HttpRequest.newBuilder(base,(key,value)->true).timeout(Duration.ofSeconds(15)).build();
-        var response=client.send(request,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    static Map<String,Object> resolve(String q)throws Exception{
+        var response=CloudGateway.sendString(CloudGateway.request(payload(q),Duration.ofSeconds(15)));
         if(response.statusCode()!=200)throw new IOException("planner HTTP "+response.statusCode());
         try{
             var filters=reconcile(q,parse(CloudGateway.content(response.body())));
-            CloudGateway.verified(request);
+            CloudGateway.verified(response.request());
             return filters;
         }catch(IOException invalid){throw new Rejected(502,"未能识别有效筛选条件，请换一种说法。");}
     }

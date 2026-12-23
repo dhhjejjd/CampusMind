@@ -4,7 +4,6 @@ import jakarta.servlet.http.*;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 import java.io.IOException;
-import java.net.http.*;
 import java.time.*;
 import static campus.Api.*;
 
@@ -16,7 +15,6 @@ public final class WorkAssistant {
         "gate",List.of("live","arrived","detail"));
     private static final Map<String,String> LABEL=Map.of("draft","待完善草稿","rejected","退回待修改","pending","待审批场次","live","已发布场次","waiting","有候补的场次","arrived","累计签到人数","detail","场次详情");
     private static final Semaphore SLOTS=new Semaphore(2);
-    private static final HttpClient HTTP=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private static String simple(String q){
         if(q.matches(".*(退回|驳回|待修改).*"))return "rejected";
         if(q.matches(".*(草稿|未提交|(?:未|没|没有)(?:递交|提交)).*"))return "draft";
@@ -43,7 +41,7 @@ public final class WorkAssistant {
                 +"只有所需类别超出可用选项、请求实际修改业务、或完全无关时才选以上都不适用。";
             var messages=List.of(Map.of("role","system","content",guide),Map.of("role","user","content","可用选项："+options.keySet()+"。我的问题："+q));
             var body=Map.of("model",StudentChat.MODEL,"messages",messages,"temperature",0,"max_tokens",32,"response_format",Map.of("type","json_schema","json_schema",Map.of("name","work_queue","strict",true,"schema",schema)));
-            var r=HTTP.send(StudentChat.modelRequest(body),HttpResponse.BodyHandlers.ofString());if(r.statusCode()!=200)throw new IOException();
+            var r=CloudGateway.sendString(CloudGateway.request(body));if(r.statusCode()!=200)throw new IOException();
             return options.getOrDefault(json.readTree(CloudGateway.content(r.body())).path("tool").asText(),"unsupported");
         }finally{SLOTS.release();}
     }

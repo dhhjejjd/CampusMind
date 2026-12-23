@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
-import java.net.http.*;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Duration;
@@ -47,8 +47,6 @@ class NoticeDraftController {
         assistants 仅限明确要求的助教或助理教师人数（如2名助教），不得将志愿者、工作人员或其他协助人员计入。必须保留资源名称、数量及单位，只有数字时留空。
         """;
     private static final Semaphore SLOTS = new Semaphore(2);
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
 
     @PostMapping(path = "/api/notice-draft", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> post(@AuthenticationPrincipal Identity.User actor, HttpServletRequest request) {
@@ -188,16 +186,14 @@ class NoticeDraftController {
                     throw e;
                 }
             }
-            var base = CloudGateway.request(payload(text));
-            var outbound = HttpRequest.newBuilder(base, (name, value) -> true).timeout(Duration.ofSeconds(15)).build();
-            var response = HTTP.send(outbound, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            var response = CloudGateway.sendString(CloudGateway.request(payload(text), Duration.ofSeconds(15)));
             if (response.statusCode() == 429) throw new Rejected(429, "云端整理繁忙，请稍后再试");
             if (response.statusCode() != 200) throw new Rejected(502, "云端未能整理通知，请稍后再试");
             try (var c = Api.db("primary")) {
                 if (!actor.equals(Identity.identify(c, request))) throw new Rejected(403, "登录身份已变化，请重新登录");
             }
             try {
-                return new Reply(CloudGateway.content(response.body()), () -> CloudGateway.verified(outbound));
+                return new Reply(CloudGateway.content(response.body()), () -> CloudGateway.verified(response.request()));
             } catch (IOException e) {
                 throw new Rejected(502, "云端返回的内容无法识别，请稍后再试");
             }

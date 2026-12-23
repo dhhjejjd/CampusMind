@@ -3,10 +3,6 @@ package campus;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.util.List;
@@ -40,8 +36,6 @@ final class HelpDiagnosis {
         .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Semaphore SLOTS = new Semaphore(2);
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
 
     static Map<String, Object> analyze(String text, boolean consent) {
         return analyze(text, consent, HelpDiagnosis::cloud);
@@ -425,14 +419,12 @@ final class HelpDiagnosis {
                 : Map.of("topic", Map.of("type", "string", "enum", QUESTIONS.keySet()),"evidence",quote);
             var schema = Map.of("type", "object", "properties", properties,
                 "required", properties.keySet(), "additionalProperties", false);
-            var base = CloudGateway.request(Map.of("model", CloudGateway.model, "temperature", 0, "max_tokens", 200,
+            var response = CloudGateway.sendString(CloudGateway.request(Map.of("model", CloudGateway.model, "temperature", 0, "max_tokens", 200,
                 "messages", List.of(Map.of("role", "system", "content", contrast ? CONTRAST : PROMPT), Map.of("role", "user", "content", text)),
                 "response_format", Map.of("type", "json_schema", "json_schema",
-                    Map.of("name", contrast?"help_contrast":"help_diagnosis", "strict", true, "schema", schema))));
-            var request = HttpRequest.newBuilder(base, (name, value) -> true).timeout(Duration.ofSeconds(15)).build();
-            var response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                    Map.of("name", contrast?"help_contrast":"help_diagnosis", "strict", true, "schema", schema))), Duration.ofSeconds(15)));
             if (response.statusCode() != 200) return null;
-            return new Reply(CloudGateway.content(response.body()), () -> CloudGateway.verified(request));
+            return new Reply(CloudGateway.content(response.body()), () -> CloudGateway.verified(response.request()));
         } finally {
             SLOTS.release();
         }

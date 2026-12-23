@@ -5,11 +5,16 @@ import java.security.MessageDigest;
 import java.net.*;
 import java.net.http.*;
 import java.time.Duration;
+import java.io.InputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import com.fasterxml.jackson.databind.JsonNode;
 import static campus.Api.json;
 
 final class CloudGateway {
+ private static final Duration DEFAULT_TIMEOUT=Duration.ofSeconds(75);
+ private static final HttpClient CLIENT=HttpClient.newBuilder()
+   .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
  static final String provider=System.getenv().getOrDefault("AI_PROVIDER","deepseek");
  static final boolean responses=provider.equals("openai");
  static final String model=System.getenv().getOrDefault("AI_MODEL","").isBlank()?(switch(provider){
@@ -47,6 +52,9 @@ final class CloudGateway {
    return Map.of("configured",ready,"provider",provider,"model",model,"lastSuccess",at);
  }
  static HttpRequest request(Map<String,Object> original)throws Exception{
+   return request(original,DEFAULT_TIMEOUT);
+ }
+ static HttpRequest request(Map<String,Object> original,Duration timeout)throws Exception{
    String key=readKey();
    if(!configured()||!key.matches("[!-~]{1,2048}"))throw new IOException("cloud not configured");
    Map<String,Object> b=new HashMap<>(original);
@@ -66,8 +74,14 @@ final class CloudGateway {
        b.put("messages",a);
      }
    }
-   return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(75)).header("Authorization","Bearer "+key)
+   return HttpRequest.newBuilder(URI.create(url)).timeout(Objects.requireNonNull(timeout,"timeout")).header("Authorization","Bearer "+key)
     .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(b))).build();
+ }
+ static HttpResponse<String> sendString(HttpRequest request)throws IOException,InterruptedException{
+   return CLIENT.send(request,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+ }
+ static HttpResponse<InputStream> sendStream(HttpRequest request)throws IOException,InterruptedException{
+   return CLIENT.send(request,HttpResponse.BodyHandlers.ofInputStream());
  }
  static String content(String raw)throws IOException{
   JsonNode n=json.readTree(raw);
