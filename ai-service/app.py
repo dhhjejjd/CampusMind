@@ -321,10 +321,9 @@ def stream_answer(q:Question,request:Request,uid=Depends(owner),scope=Depends(sc
                     text+=delta
                     if len(text)>32000:raise ValueError("answer too long")
                     yield event("delta",delta)
-                refs={int(n) for n in re.findall(r"\[(\d+)\]",text)}
-                if not refs or not refs.issubset(range(1,len(sources)+1)) or ctx["manifest"]!=store.ready(uid,scope):
-                    raise ValueError("unverified citation")
-                yield event("done",{"answer":text,"sources":[r for r in sources if r["ref"] in refs]})
+                if ctx["manifest"]!=store.ready(uid,scope):
+                    raise ValueError("index changed")
+                yield event("done",knowledge.verify_answer(text,sources))
         except Exception as error:
             log_failure(request,"stream",error)
             yield event("error","回复中断或引用未通过校验，请重试")

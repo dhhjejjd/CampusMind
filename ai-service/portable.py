@@ -53,8 +53,9 @@ def extract(uid,scope,question,doc=None,preview=False):
         if not terms:terms=set(content.keywords(question))
         hits=[]
         for row in rows:
-            text=(' '.join((row['name'] or '',row['heading'],row['text']))).lower()
-            score=sum(len(w) for w in terms if w in text)
+            title_text=(' '.join((row['name'] or '',row['heading'] or ''))).lower()
+            text=(title_text+' '+(row['text'] or '').lower()).strip()
+            score=sum(len(w)+(2 if w in title_text else 0) for w in terms if w in text)
             if preview or score or re.search('概要|总结|概括|提纲',question):
                 hits.append((score,dict(document=row['doc'],chunk=row['id'],version=row['version'],location=row['location'],heading=row['name'] or row['heading'],text=row['text'])))
                 if preview and len(hits)>=100:break
@@ -78,9 +79,9 @@ def document_graph(uid, scope, query):
                 AND d.id=x.doc AND d.version=x.version
               LEFT JOIN doc_name n ON n.owner=d.owner AND n.scope=d.scope AND n.id=d.id
               WHERE x.owner=? AND x.scope=? AND d.state='ready' AND d.body IS NOT NULL
-                AND (?='' OR instr(lower(x.text),lower(?))>0 OR instr(lower(n.name),lower(?))>0)
+                AND (?='' OR instr(lower(x.text),lower(?))>0 OR instr(lower(x.heading),lower(?))>0 OR instr(lower(n.name),lower(?))>0)
             ) WHERE ordinal<=6 ORDER BY added DESC,ordinal LIMIT 120
-        """, (uid, scope, query, query, query))
+        """, (uid, scope, query, query, query, query))
         for row in rows:
             title = row["heading"] or row["location"] or "正文"
             edges.append(dict(doc=row["doc"], chunk=row["id"], source=row["name"],

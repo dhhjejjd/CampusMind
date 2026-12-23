@@ -16,14 +16,17 @@
 
 | 验证项 | 类别 | 执行命令 | 当前结果与边界说明 |
 | :--- | :---: | :--- | :--- |
-| 盲审脱敏与凭据扫描 | **实测（本地）** | `python3 -B competition/blind-review/check.py` | 通过（`BLIND_REVIEW_CLEAN=7`），全后缀 fail-closed 扫描 8 项单测通过（`competition/test_blind_check.py`） |
+| 盲审脱敏与凭据扫描 | **实测（本地）** | `python3 -B competition/blind-review/check.py` | 通过（`BLIND_REVIEW_CLEAN=8`），全后缀 fail-closed 扫描 8 项单测通过（`competition/test_blind_check.py`） |
 | 文档导航与价值边界校验 | **实测（本地）** | `python3 -B lab/docs326.py` | 通过（检查所有本地链接有效性、5 类证据状态完整性与禁止夸大声明） |
 | GraphRAG 边召回与社区排序 | **实测（单测）** | `python3 -B ai-service/test_graph_rag_ranking.py` | 通过（验证实体/关系精确匹配覆盖率与社区 IDF 加权排序） |
+| RAG 引用核验与诚实拒答 | **实测（单测）** | `python3 -B ai-service/test_knowledge_citations.py` | 通过（验证标题感知重排、合法引用透传、越界/无依据拒收、证据不足诚实拒答） |
 | 30 题 RAG / GraphRAG 评分器 | **合成自检** | `python3 -B competition/daily-ai/eval_rag_graphrag.py --self-test` | `kind: self-test-only`，30 题（24 可答 + 6 拒答）评分逻辑通过；**不代表真实云模型成绩** |
 | 客观交互成本脚本校验 | **合成自检** | `node competition/daily-ai/path_cost_eval.cjs --self-test` | `kind: self-test-only`，验证 CSV/JSON 聚合逻辑；真实耗时需启动本地服务后加 `--base` 实测 |
 | 8 类 Agent 越权与注入拦截 | **合成回归** | 见 `competition/daily-ai/overreach-report.md` | 本地契约测试与源码路径验证通过（`AgentContract319Test`、`AgentActionCards319Test`） |
 | 云模型 30 题盲测 / 双节点压测 | **待验证** | `eval_rag_graphrag.py --base ...` / `lab/measure.py` | 需在目标硬件与已配置真实大模型/分布式拓扑环境运行后回填原始 JSON 与硬件配置 |
 | 真实学生效率对照 / 机构成本 | **阻断（无真人数据）** | 见 `competition/BUSINESS_VALUE.md` | 无获准真人试点与机构账本，严格保留待验证/阻断状态，绝不伪造问卷数据 |
+
+> 匿名盲审打包边界：盲审演示与提交仅使用 `?profile=blind-review` 及 `competition/blind-review/export.py` 导出的中性展示资产包，不包含含特定校区名称的探索性离线三维工程目录。
 
 ## 3. 评委快速复核路径
 
