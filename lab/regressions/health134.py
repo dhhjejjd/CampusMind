@@ -1,6 +1,6 @@
 import json,urllib.request,zipfile,hashlib,sys,time
 from pathlib import Path
-root=Path(__file__).resolve().parent
+root=Path(__file__).resolve().parents[2]
 def get(path):
  with urllib.request.urlopen('http://127.0.0.1:18088/'+path,timeout=3) as r:return r.read()
 def verify():

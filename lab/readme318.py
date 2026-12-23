@@ -7,11 +7,17 @@ readme = (ROOT / "README.md").read_text("utf-8")
 for required in (
     "# 知行校园 · CampusMind",
     "AI融入日常",
+    "## 核心体验",
+    "今日副驾驶",
+    "Action Card",
     "## 系统架构",
     "## 30 秒本地启动（Windows）",
     "## 可信 Agent 边界",
     "## 验证与边界",
     "## 盲审与匿名导出",
+    "competition/daily-ai/README.md",
+    "docs/credits.md",
+    "LICENSE",
 ):
     assert required in readme, required
 for stale in (
