@@ -2,11 +2,6 @@ package campus.service;
 
 
 
-import campus.controller.*;
-import campus.agent.*;
-import campus.security.*;
-import campus.config.*;
-import campus.model.*;
 /** Estimate attendance from disjoint groups of willing voters. Each person gets at most one seat. */
 public final class WishSplit {
     private WishSplit() {}

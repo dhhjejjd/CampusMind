@@ -2,11 +2,6 @@ package campus.service;
 
 
 
-import campus.controller.*;
-import campus.agent.*;
-import campus.security.*;
-import campus.config.*;
-import campus.model.*;
 /** Exact headcounts for two classes and one independently staffed short session. */
 public final class MixPlanner {
     private MixPlanner() {}
