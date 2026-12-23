@@ -1,5 +1,6 @@
 ﻿$ErrorActionPreference='Stop'
-Set-Location $PSScriptRoot
+$root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+Set-Location -LiteralPath $root
 $d='../campus-ui-preview/demo16'
 $env:CAMPUS_LIBRARY_PYTHON=(Resolve-Path ../campus-ai-check/Scripts/python.exe).Path
 $listener=Get-NetTCPConnection -LocalPort 18088 -State Listen -ErrorAction SilentlyContinue

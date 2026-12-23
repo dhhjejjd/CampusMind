@@ -1,6 +1,6 @@
 from pathlib import Path
 import unittest
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / "lab/plan_save175.py").read_text(encoding="utf-8")
 class HeaderScope(unittest.TestCase):
     def test_private_headers_are_scoped_to_plan_contract(self):
