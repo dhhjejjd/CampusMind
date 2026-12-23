@@ -1,9 +1,10 @@
-import time
-import threading
-from contextlib import contextmanager
+import logging
 import os
 import re
-from contextlib import asynccontextmanager
+import threading
+import time
+import traceback
+from contextlib import asynccontextmanager, contextmanager
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -19,21 +20,28 @@ import store
 @asynccontextmanager
 async def lifespan(app):
     store.init()
-    with store.db() as c:
-        c.execute("CREATE TABLE IF NOT EXISTS doc_meta(owner TEXT,scope TEXT,id TEXT,folder TEXT,favorite INT,tags TEXT, PRIMARY KEY(owner,scope,id))")
-    if PORTABLE:
-        import portable
-        stop=threading.Event()
-        thread=threading.Thread(target=portable.worker,args=(stop,),daemon=True)
-        thread.start()
-        try:yield
-        finally:stop.set();thread.join(3)
-    else:yield
+    client=httpx.AsyncClient(timeout=4.0,trust_env=False)
+    app.state.identity_client=client
+    try:
+        if PORTABLE:
+            import portable
+            stop=threading.Event()
+            thread=threading.Thread(target=portable.worker,args=(stop,),daemon=True)
+            thread.start()
+            try:yield
+            finally:
+                stop.set()
+                await run_in_threadpool(thread.join,3)
+        else:yield
+    finally:
+        await client.aclose()
 
 PORTABLE=os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
 app=FastAPI(title="知行校园 AI",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 latency=Histogram("campus_ai_request_seconds","HTTP service latency",["operation"])
 calls=Counter("campus_ai_requests","HTTP results",["operation","status"])
+LOGGER=logging.getLogger("campus.ai")
+_HTTP_METHODS={"GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"}
 
 inference_slots=threading.BoundedSemaphore(int(os.getenv("AI_CONCURRENCY","2")))
 
@@ -44,13 +52,34 @@ def inference_slot():
     try:yield
     finally:inference_slots.release()
 
+def log_failure(request,stage,error):
+    def safe(value,limit):
+        text="".join(ch if ch.isprintable() and ch not in "\r\n\t" else "?" for ch in str(value))
+        return text[:limit]
+    frames=[
+        f"{os.path.basename(frame.filename) or '<unknown>'}:{frame.lineno}:{frame.name}"
+        for frame in traceback.extract_tb(error.__traceback__)[-12:]
+    ]
+    route=request.scope.get("route")
+    LOGGER.error(
+        "request failed request_id=%s method=%s route=%s stage=%s exception=%s frames=%s",
+        safe(getattr(request.state,"trace_id","unknown"),64),
+        safe(request.method if request.method in _HTTP_METHODS else "OTHER",16),
+        safe(getattr(route,"path",None) or "unmatched",256),
+        safe(stage,32),
+        safe(type(error).__name__,128),
+        safe(",".join(frames) or "none",2048),
+    )
+
 @app.middleware("http")
 async def observe(request,call_next):
     trace=str(uuid4())
+    request.state.trace_id=trace
     started=time.monotonic()
     try:
         r=await call_next(request)
-    except Exception:
+    except Exception as error:
+        log_failure(request,"request",error)
         r=JSONResponse({"detail":"dependency unavailable"},status_code=503)
     op=getattr(request.scope.get("route"),"name","unknown")
     if op=="face_action" and request.path_params.get("action") in {"enroll","verify"}:
@@ -76,8 +105,8 @@ def metrics():return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)
 async def owner(request:Request,uid:str):
     token=request.headers.get("Authorization","")
     if not token.startswith("Bearer ") or len(token)>4096:raise HTTPException(401)
-    async with httpx.AsyncClient(timeout=4,trust_env=False) as client:
-        r=await client.get(os.getenv("IDENTITY_URL","http://web1:8080/api/auth/me"),headers={"Authorization":token})
+    r=await request.app.state.identity_client.get(
+        os.getenv("IDENTITY_URL","http://web1:8080/api/auth/me"),headers={"Authorization":token})
     if r.status_code in (401,403):raise HTTPException(401)
     r.raise_for_status()
     actual=r.json()["user"]
@@ -262,7 +291,7 @@ async def login_face(request:Request):
     return {"matched":matched}
 
 @app.post("/users/{uid}/scopes/{scope}/ask/stream")
-def stream_answer(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
+def stream_answer(q:Question,request:Request,uid=Depends(owner),scope=Depends(scope_name)):
     if PORTABLE:
         import portable,json
         with inference_slot():
@@ -296,7 +325,8 @@ def stream_answer(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
                 if not refs or not refs.issubset(range(1,len(sources)+1)) or ctx["manifest"]!=store.ready(uid,scope):
                     raise ValueError("unverified citation")
                 yield event("done",{"answer":text,"sources":[r for r in sources if r["ref"] in refs]})
-        except Exception:
+        except Exception as error:
+            log_failure(request,"stream",error)
             yield event("error","回复中断或引用未通过校验，请重试")
     return StreamingResponse(stream(),media_type="application/x-ndjson",headers={"X-Accel-Buffering":"no","Cache-Control":"private, no-store"})
 

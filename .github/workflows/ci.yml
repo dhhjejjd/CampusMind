@@ -99,6 +99,7 @@ jobs:
       - run: |
           pip install -r ai-service/test-requirements.txt
           python -m unittest discover -s ai-service -v
+          python ai-service/test_core.py -v
           mkdir -m 700 .private
           python lab/create_env.py .private/compose.env
           docker compose --env-file .private/compose.env --profile ai --profile ops config --format json | python -B lab/readiness218.py

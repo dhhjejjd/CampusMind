@@ -1,5 +1,6 @@
 import base64
 import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -16,6 +17,11 @@ class ManifestTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         ctx=patch.object(store,"ROOT",Path(tmp.name));ctx.start();self.addCleanup(ctx.stop)
         store.init()
+
+    def test_init_creates_document_metadata_table(self):
+        with store.db() as c:
+            tables={row["name"] for row in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertIn("doc_meta",tables)
 
     def test_change_visibility_and_atomic_outbox(self):
         for owner in ("a","b"):store.enqueue(owner,"s","d","txt",b"first")
@@ -86,21 +92,95 @@ class ManifestTests(unittest.TestCase):
         token="not-a-real-token"
         import httpx
         # Only the campus identity transport is substituted for these read-only requests.
+        created=[]
         class IdClient:
-            def __init__(self,**kw):pass
-            async def __aenter__(self):return self
-            async def __aexit__(self,*args):pass
+            def __init__(self,**kw):
+                self.calls=0
+                self.closed=0
+                created.append(self)
             async def get(self,url,headers):
+                self.calls+=1
                 self_token=headers["Authorization"]
                 assert self_token=="Bearer "+token
                 return httpx.Response(200,json={"user":"alice"},request=httpx.Request("GET",url))
-        with TestClient(app.app) as client,patch.object(app.httpx,"AsyncClient",IdClient):
-            target="/users/bob/scopes/course/documents/"+str(uuid.uuid4())
-            headers={"Authorization":"Bearer "+token}
-            self.assertEqual(client.get(target,headers=headers).status_code,403)
-            self.assertEqual(client.get("/users/bob/face",headers=headers).status_code,403)
-            self.assertEqual(client.get("/users/alice/face").status_code,401)
-            self.assertEqual(client.get(target.replace("/bob/","/alice/"),headers=headers).status_code,404)
+            async def aclose(self):
+                self.closed+=1
+        with tempfile.TemporaryDirectory() as folder, patch.object(store,"ROOT",Path(folder)), patch.object(app.httpx,"AsyncClient",IdClient):
+            with TestClient(app.app) as client:
+                target="/users/bob/scopes/course/documents/"+str(uuid.uuid4())
+                headers={"Authorization":"Bearer "+token}
+                self.assertEqual(client.get(target,headers=headers).status_code,403)
+                self.assertEqual(client.get("/users/bob/face",headers=headers).status_code,403)
+                self.assertEqual(client.get("/users/alice/face").status_code,401)
+                self.assertEqual(client.get(target.replace("/bob/","/alice/"),headers=headers).status_code,404)
+                self.assertEqual(len(created),1)
+                self.assertEqual(created[0].calls,3)
+                self.assertEqual(created[0].closed,0)
+            self.assertEqual(created[0].closed,1)
+
+    def test_identity_failure_logs_safe_context(self):
+        from fastapi.testclient import TestClient
+        import app
+        token="sentinel-bearer-token"
+        secret="sentinel-upstream-secret"
+        injected=type("Injected\nLogLine",(RuntimeError,),{})
+        created=[]
+        class FailingClient:
+            def __init__(self,**kw):
+                self.closed=0
+                created.append(self)
+            async def get(self,url,headers):
+                raise injected(secret+" Authorization: Bearer "+token)
+            async def aclose(self):
+                self.closed+=1
+        with tempfile.TemporaryDirectory() as folder, patch.object(store,"ROOT",Path(folder)), patch.object(app.httpx,"AsyncClient",FailingClient):
+            with self.assertLogs("campus.ai",level="ERROR") as captured:
+                with TestClient(app.app) as client:
+                    response=client.get("/users/alice/face",headers={"Authorization":"Bearer "+token})
+                    request_id=response.headers["X-Request-ID"]
+            self.assertEqual(response.status_code,503)
+            self.assertEqual(response.json(),{"detail":"dependency unavailable"})
+            self.assertNotIn(secret,response.text)
+            self.assertNotIn(token,response.text)
+            log="\n".join(captured.output)
+            self.assertIn("request_id="+request_id,log)
+            self.assertIn("method=GET",log)
+            self.assertIn("route=/users/{uid}/face",log)
+            self.assertIn("stage=request",log)
+            self.assertIn("exception=Injected?LogLine",log)
+            self.assertIn("test_core.py:",log)
+            self.assertNotIn("Injected\nLogLine",log)
+            for forbidden in (secret,token,"Authorization","/users/alice/"):
+                self.assertNotIn(forbidden,log)
+            self.assertEqual(created[0].closed,1)
+
+    def test_stream_failure_logs_same_request_id_without_secret(self):
+        from fastapi.testclient import TestClient
+        import app
+        import knowledge
+        token="sentinel-stream-token"
+        secret="sentinel-stream-secret"
+        app.app.dependency_overrides[app.owner]=lambda uid:uid
+        try:
+            with tempfile.TemporaryDirectory() as folder, patch.object(store,"ROOT",Path(folder)), patch.object(app,"PORTABLE",False), patch.object(knowledge,"retrieve",side_effect=RuntimeError(secret)):
+                with self.assertLogs("campus.ai",level="ERROR") as captured:
+                    with TestClient(app.app) as client:
+                        response=client.post("/users/alice/scopes/course/ask/stream",headers={"Authorization":"Bearer "+token},json={"question":"synthetic"})
+                        request_id=response.headers["X-Request-ID"]
+                self.assertEqual(response.status_code,200)
+                events=[json.loads(line) for line in response.text.splitlines()]
+                self.assertEqual(events[-1]["type"],"error")
+                self.assertNotIn(secret,response.text)
+                log="\n".join(captured.output)
+                self.assertIn("request_id="+request_id,log)
+                self.assertIn("route=/users/{uid}/scopes/{scope}/ask/stream",log)
+                self.assertIn("stage=stream",log)
+                self.assertIn("exception=RuntimeError",log)
+                self.assertIn("app.py:",log)
+                for forbidden in (secret,token,"Authorization","/users/alice/"):
+                    self.assertNotIn(forbidden,log)
+        finally:
+            app.app.dependency_overrides.pop(app.owner,None)
 
 
 
