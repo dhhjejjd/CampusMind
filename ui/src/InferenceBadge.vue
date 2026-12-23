@@ -4,7 +4,7 @@ import { decideInference, sourceHint, type InferenceSource } from './edgeRoute'
 const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 const source = ref<InferenceSource>(online.value ? '本机智能助手' : '离线只读')
 const hint = computed(() => sourceHint(decideInference('', online.value)))
-const label = computed(() => source.value === '云端 GraphRAG' ? '在线智能检索' : source.value === '离线缓存' ? '离线只读' : '本机智能助手')
+const label = computed(() => source.value)
 function sync() { online.value = navigator.onLine; if (!online.value) source.value = '离线只读' }
 function change(e: Event) { const text = String((e as CustomEvent).detail?.text || ''); const d = decideInference(text, online.value); source.value = d.source }
 onMounted(() => { addEventListener('online', sync); addEventListener('offline', sync); addEventListener('zx-inference-source', change) })
