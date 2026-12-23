@@ -35,6 +35,7 @@ import { localPatch } from './planPatch'
 import {assess,changes,type PlanSnapshot,type Duty,type SavedStop} from './planReview'
 import {resumeJourney,initial,merge,explicit,manualBlock,days,meterLookup,wantsPlan,candidates,type Constraints,type BusySlot} from './agentJourney'
 import {shanghai,themes} from './places'
+import { decideInference, isOnline, requiresLocalOnly } from './edgeRoute'
 function draftSource(){
  const excerpt=String(sources.value?.text||'').trim().replace(/\s+/g,' ').slice(0,154)
  if(!excerpt||!props.todo?.('新建待办'+excerpt)){ElMessage.info('请先处理正在编辑的待办');return}
@@ -1035,6 +1036,23 @@ async function send() {
   window.dispatchEvent(new Event('zx-stop-mic'))
   const announce=voice.begin()
   const input=q.value.trim()
+  const routeDecision = decideInference(input, isOnline())
+  window.dispatchEvent(new CustomEvent('zx-inference-source', { detail: { text: input } }))
+  // A sensitive question must never fall through to a cloud dialogue. Known
+  // local handlers above can still answer it from the already synchronised
+  // snapshot. Unknown sensitive questions stay as a visible, safe draft.
+  if (requiresLocalOnly(input) && mode.value !== 'local' && !parseSearch(input)) {
+    q.value = input
+    status.value = '这类内容仅在本机核对，未上传原文。请使用“本机核对”或打开已同步资料。'
+    ElMessage.info(status.value)
+    return
+  }
+  if (!routeDecision.online && mode.value !== 'regular') {
+    q.value = input
+    status.value = '当前离线，仅支持已同步内容；联网后再进行复杂检索。'
+    ElMessage.info(status.value)
+    return
+  }
   if(mode.value==='regular'&&reviewTask.value?.accept(input)){q.value='';return}
   if(s.role==='student'&&mode.value==='regular'&&!focusId.value&&!combined&&!/记住|^忘掉|待办|订阅/.test(input)){
     if(/^(?:请|帮我|请帮我)?(?:重新安排|重排|检查并重排|重新规划)(?:已保存的|之前的|我的|原来的)?(?:行程|计划)[。！]?$/.test(input)){

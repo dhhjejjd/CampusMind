@@ -58,7 +58,8 @@ public class Main extends Activity {
   final Api current=api;
   final PlanApi plans=new PlanApi(current,me.optString("user"));
   final PeerApi appointments=new PeerApi(current,me.optString("user"));
-  syncStatus.setText("正在核对网页计划与票夹…");
+   EdgeRoute.Decision route=EdgeRoute.decide("今日行程与票夹",true);
+   syncStatus.setText("正在核对网页计划与票夹 · "+EdgeRoute.label(route));
   final long started=SystemClock.elapsedRealtime();
   io.execute(()->{
    if(revision!=readSerial)return;
@@ -96,7 +97,7 @@ public class Main extends Activity {
     notice.plan(update);
     updateCard();
     syncStatus.setTextColor(GRAY);
-    syncStatus.setText((changed?"计划已更新。":"")+"停留首页每 60 秒更新，后台不保证提醒。");
+    syncStatus.setText((changed?"计划已更新。":"")+"推理源 · "+EdgeRoute.label(route)+" · 停留首页每 60 秒更新，后台不保证提醒。");
     ticker.postDelayed(reread,round.refreshAfterMs);
     // Optional suggestion must not delay publication of the verified snapshot.
     io.execute(()->{

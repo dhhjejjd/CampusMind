@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onActivated, onDeactivated, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onActivated, onDeactivated, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Upload, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -9,10 +9,17 @@ import Review229 from './Review229.vue'
 import ImageReader from './ImageReader.vue'
 import { BookOpen, FolderLock } from 'lucide-vue-next'
 import { roundRequestId } from './rounds'
+import { isOnline, pendingNotes, queueNote, removePendingNote } from './edgeRoute'
 const note=ref(''),noteName=ref(''),noteOpen=ref(false)
 function importNote(){
  const name=noteName.value.trim().replace(/[\\/:*?"<>|]/g,'_')
  if(!name||!note.value.trim())return
+ if (!isOnline()) {
+  queueNote({id: roundRequestId(), uid: s.user, body: note.value, baseRevision: 0})
+  note.value='';noteName.value='';noteOpen.value=false
+  ElMessage.info('已保存到本机待同步队列，联网后自动上传')
+  return
+ }
  start()
  const f=new File([note.value],name+'.txt',{type:'text/plain'})
  batch.value=[f];file.value=f;noteOpen.value=false;next()
@@ -71,6 +78,18 @@ function switchSection(key:Section){
   section.value=key
   tab.value='all'
   resetFilters()
+}
+async function flushOfflineNotes(){
+ if(!s.user||!isOnline())return
+ for(const item of pendingNotes(s.user)){
+  try{
+   await http.put('/api/knowledge/personal/'+item.id,new Blob(['# 离线笔记\n'+item.body]),{headers:{'Content-Type':'application/octet-stream'},params:{expectedVersion:item.baseRevision,format:'md',name:'离线笔记-'+item.id+'.md'}})
+   removePendingNote(item.id)
+  }catch(e:any){
+   if(e.response?.status===409)removePendingNote(item.id)
+   else break
+  }
+ }
 }
 const used=computed(()=>{
  const bytes=rows.value.reduce((n,r)=>n+Number(r.bytes||0),0)
@@ -151,6 +170,7 @@ async function read() {
   }
 }
 onActivated(() => {
+  void flushOfflineNotes()
   window.addEventListener('online',resumeSync)
   document.addEventListener('visibilitychange',resumeSync)
   generation++
@@ -166,6 +186,8 @@ onActivated(() => {
       read()
   }, 5000)
 })
+onMounted(() => addEventListener('online', flushOfflineNotes))
+onBeforeUnmount(() => removeEventListener('online', flushOfflineNotes))
 function stop(){
   clearPreview()
   generation++

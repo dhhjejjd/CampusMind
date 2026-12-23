@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { http, setToken, token } from './http'
 import { displayVenue, isBlindReview } from './campusProfile'
+import { isOnline, readEdgeSnapshot, saveEdgeSnapshot } from './edgeRoute'
 export type EventRow = {
   peer_topic?:string
   sample_intro?:string
@@ -117,6 +118,15 @@ export const useCampus = defineStore('campus', () => {
     const attempt=++request
     if(!quiet)busy.value = true
     try {
+      if (!isOnline()) {
+        const snapshot = readEdgeSnapshot(user.value)
+        if (snapshot) {
+          events.value = snapshot.events as EventRow[]
+          tickets.value = snapshot.tickets as any[]
+          reviews.value = Object.fromEntries((snapshot.notes as any[]).map(n => [n.event_id, n.body]))
+        }
+        return
+      }
       const [s, b] = await Promise.all([
         http.get('/api/state'),
         http.get('/api/board'),
@@ -137,6 +147,7 @@ export const useCampus = defineStore('campus', () => {
         notices.value = s.data.notices || []
         tickets.value = s.data.mine || []
         venues.value = (s.data.venues || b.data.venues || []).map((venue: Venue) => isBlindReview() ? { ...venue, name: displayVenue(venue.name) } : venue)
+        saveEdgeSnapshot({ uid: user.value, events: events.value, tickets: tickets.value, notes: s.data.reviewNotes || [] })
       }
     } finally {
       if (gen === epoch) busy.value = false
