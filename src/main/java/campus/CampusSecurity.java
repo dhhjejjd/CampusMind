@@ -40,6 +40,7 @@ class CampusSecurity {
     }
 }
 class ApiFilter extends OncePerRequestFilter {
+    private static final java.util.regex.Pattern SAFE_IP=java.util.regex.Pattern.compile("^[0-9a-fA-F:.]{2,64}$");
     private final org.springframework.beans.factory.ObjectProvider<RedissonClient> redis;
     private final Cache<String,Bucket> limits=CacheBuilder.newBuilder().maximumSize(16000)
         .expireAfterAccess(Duration.ofMinutes(3)).build();
@@ -47,6 +48,32 @@ class ApiFilter extends OncePerRequestFilter {
     @Override protected boolean shouldNotFilter(HttpServletRequest req){
         String path=req.getRequestURI().substring(req.getContextPath().length());
         return !path.startsWith("/api/") && !path.startsWith("/compat/") && !path.endsWith(".jsp");
+    }
+    static String clientIp(HttpServletRequest req){
+        String xff=req.getHeader("X-Forwarded-For");
+        if(xff!=null && !xff.isBlank()){
+            String first=xff.split(",")[0].trim();
+            if(SAFE_IP.matcher(first).matches())return first;
+        }
+        String realIp=req.getHeader("X-Real-IP");
+        if(realIp!=null){
+            String trimmed=realIp.trim();
+            if(SAFE_IP.matcher(trimmed).matches())return trimmed;
+        }
+        return Objects.toString(req.getRemoteAddr(),"unknown");
+    }
+    private boolean tryConsumeDistributed(String key,boolean board){
+        if(Api.LOCAL)return true;
+        try{
+            RedissonClient client=redis.getIfAvailable();
+            if(client==null)client=redis.getObject();
+            RRateLimiter limiter=client.getRateLimiter("campus:rl:"+key);
+            limiter.trySetRate(RateType.OVERALL,board?3600:180,Duration.ofMinutes(1));
+            limiter.expire(Duration.ofMinutes(3));
+            return limiter.tryAcquire(1);
+        }catch(Exception ex){
+            return true;
+        }
     }
     static void error(HttpServletResponse s,int code,String msg)throws IOException{
         s.setStatus(code);Api.output(s,new Result<>(false,null,msg));
@@ -65,10 +92,11 @@ class ApiFilter extends OncePerRequestFilter {
                 var auth=new UsernamePasswordAuthenticationToken(actor,null,List.of(new SimpleGrantedAuthority("ROLE_"+actor.role())));
                 SecurityContextHolder.getContext().setAuthentication(auth);
             }
-            String bucketKey=actor.uid().isEmpty()?"anon:"+r.getRemoteAddr():"uid:"+uid;
+            String bucketKey=actor.uid().isEmpty()?"anon:"+clientIp(r):"uid:"+uid;
             boolean board=path.equals("/api/board") && r.getMethod().equals("GET");
-            Bucket bucket=limits.get((board?"board:":"api:")+bucketKey,()->Bucket.builder().addLimit(Bandwidth.simple(board?3600:180,Duration.ofMinutes(1))).build());
-            if(!bucket.tryConsume(1)){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
+            String rateKey=(board?"board:":"api:")+bucketKey;
+            Bucket bucket=limits.get(rateKey,()->Bucket.builder().addLimit(Bandwidth.simple(board?3600:180,Duration.ofMinutes(1))).build());
+            if(!bucket.tryConsume(1) || !tryConsumeDistributed(rateKey,board)){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
             if(!Api.LOCAL && !actor.uid().isEmpty() && r.getMethod().equals("POST") &&
                 Set.of("/api/join","/api/confirm","/api/cancel","/api/chatJoin").contains(path)){
                 String id=Objects.toString(r.getParameter("id"),"1");
