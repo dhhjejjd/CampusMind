@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import {computed,ref,onActivated,onDeactivated,watch} from 'vue'
 import {useRouter} from 'vue-router'
 import {ScanText,CalendarDays,ArrowUpRight,RefreshCw,MapPin,Clock3,Search,ScanLine,ClipboardList,FilePenLine,MessagesSquare,Presentation,LayoutGrid,ChevronRight} from 'lucide-vue-next'
@@ -6,6 +7,7 @@ import {useCampus,type EventRow} from './store'
 import {shanghai} from './places'
 import {selected} from './applications'
 import PeerDesk from './PeerDesk.vue'
+import { campusLabel } from './campusProfile'
 const s=useCampus(),router=useRouter()
 const props=defineProps<{rows:EventRow[],now:number,date:string}>()
 const personal=()=>!sessionStorage.getItem('zx-grant')
@@ -75,7 +77,7 @@ function status(e:EventRow){return gate?flag(e):e.phase==='draft'?'草稿':e.pha
 <template>
  <div class="workbench">
   <header>
-   <div><small>{{date}} · 唐岛湾校区</small><h1>{{title}}</h1></div>
+   <div><small>{{date}} · {{ campusLabel() }}</small><h1>{{title}}</h1></div>
    <div class="new-event-actions">
    <PeerDesk v-if="s.role==='admin'&&personal()"/>
    <el-button v-if="club&&personal()" plain class="start" @click="router.push('/events?create=1&notice=1')"><ScanText :size="17"/>从通知填写</el-button>
@@ -101,9 +103,9 @@ function status(e:EventRow){return gate?flag(e):e.phase==='draft'?'草稿':e.pha
      <el-button v-if="filter!=='all'||query" @click="filter='all';query=''">显示全部</el-button>
     </div>
     <button class="task" v-for="e in results.slice(0,limit)" :key="e.id" @click="enter(e)">
-      <span class="task-head"><b>{{e.title}}</b><em :class="{active:gate&&hit(e,'open')}">{{status(e)}}</em></span>
+      <span class="task-head"><b>{{ displayCopy(e.title) }}</b><em :class="{active:gate&&hit(e,'open')}">{{status(e)}}</em></span>
       <span class="meta"><Clock3 :size="15"/>{{gate?shanghai(Number(e.gate_start))+' 至 '+shanghai(Number(e.gate_stop)):shanghai(e.starts)+' 开始'}}</span>
-      <span class="meta"><MapPin :size="15"/>{{e.place}}{{gate?' · '+(e.entrance||'未指定入口'):e.room_name?' · '+e.room_name:''}}</span>
+      <span class="meta"><MapPin :size="15"/>{{ displayCopy(e.place) }}{{gate?' · '+(e.entrance||'未指定入口'):e.room_name?' · '+e.room_name:''}}</span>
       <span v-if="!gate&&flag(e)" class="risk">{{flag(e)}}{{e.phase==='rejected'&&s.reviews[e.id]?' · '+s.reviews[e.id]:''}}</span>
       <span class="row"><small>{{gate?'累计签到 '+e.arrived+' 人':club?'容量 '+e.capacity+' 人':'主办账号 '+e.owner+' · '+e.capacity+' 人'}}</small>
        <span class="go">{{gate?(hit(e,'open')?'进入核验':'查看安排'):club?(e.phase==='pending'?'查看申请':'编辑申请'):'审核申请'}}<ChevronRight :size="15"/></span></span>

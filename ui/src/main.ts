@@ -31,41 +31,49 @@ import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import App from './App.vue'
 import { router } from './router'
+import { loadCampusProfile, profileName } from './campusProfile'
 import './style.css'
 document.documentElement.classList.toggle(
   'dark',
   localStorage.getItem('zx-theme') === 'dark',
 )
-const app = createApp(App).use(createPinia()).use(router)
-for (const component of [
-  ElBadge,
-  ElLoading,
-
-  ElButton,
-  ElCheckbox,
-  ElDialog,
-  ElDrawer,
-  ElEmpty,
-  ElIcon,
-  ElInput,
-  ElSkeleton,
-  ElConfigProvider,
-])
-  app.use(component)
 import './experience.css'
 import './shore.css'
 import './access.css'
 import './theme.css'
 document.documentElement.classList.toggle('no-guide',localStorage.getItem('zx-guide')==='off')
-// Pagination pulls in Select and Popper. Load it only on lists with multiple pages.
-app.component('ElPagination', defineAsyncComponent(async () => {
-  const [pagination] = await Promise.all([
-    import('element-plus/es/components/pagination/index.mjs'),
-    import('element-plus/es/components/pagination/style/css'),
+
+async function boot() {
+  await loadCampusProfile().catch(() => undefined)
+  document.documentElement.dataset.campusProfile = profileName()
+  const app = createApp(App).use(createPinia()).use(router)
+  for (const component of [
+    ElBadge,
+    ElLoading,
+
+    ElButton,
+    ElCheckbox,
+    ElDialog,
+    ElDrawer,
+    ElEmpty,
+    ElIcon,
+    ElInput,
+    ElSkeleton,
+    ElConfigProvider,
   ])
-  return pagination.ElPagination
-}))
-app.mount('#app')
-router.isReady().then(() => {
-  window.dispatchEvent(new Event('campus-ready'))
-}).catch(() => window.dispatchEvent(new Event('campus-entry-error')))
+    app.use(component)
+  // Pagination pulls in Select and Popper. Load it only on lists with multiple pages.
+  app.component('ElPagination', defineAsyncComponent(async () => {
+    const [pagination] = await Promise.all([
+      import('element-plus/es/components/pagination/index.mjs'),
+      import('element-plus/es/components/pagination/style/css'),
+    ])
+    return pagination.ElPagination
+  }))
+  app.mount('#app')
+  router.isReady().then(() => {
+    window.dispatchEvent(new Event('campus-ready'))
+  }).catch(() => window.dispatchEvent(new Event('campus-entry-error')))
+}
+
+void boot()

@@ -51,6 +51,11 @@ run(aapt,'link','-o',unsigned,'-I',lib,'--manifest','AndroidManifest.xml',out/'r
 with zipfile.ZipFile(unsigned,'a') as z:
  z.write('ZXing-LICENSE.txt','assets/ZXing-LICENSE.txt')
  z.write('Ocr200.md','assets/ocr/Ocr200.md',zipfile.ZIP_DEFLATED)
+ profile=os.environ.get('CAMPUS_PROFILE','standard')
+ if profile not in ('standard','blind-review','competition-demo'):raise SystemExit('Unsupported CAMPUS_PROFILE: '+profile)
+ profile_file=Path('assets/profiles')/(profile+'.json')
+ if not profile_file.is_file():raise SystemExit('Missing profile: '+str(profile_file))
+ z.write(profile_file,'assets/campus-profile.json',zipfile.ZIP_DEFLATED)
  for name,path in assets.items():z.write(path,'assets/ocr/'+name,zipfile.ZIP_DEFLATED)
  with zipfile.ZipFile(aar) as native:
   for abi in ('arm64-v8a','armeabi-v7a','x86','x86_64'):

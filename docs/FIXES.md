@@ -36,7 +36,7 @@
 |场馆目录与登录、审批入口更新后旧测试失效|[双节点验收](FIX206-directory.md)|lab/spring_smoke.py|lab/run_spring_checks.py|
 |学生手选或拒绝候选后无法开始练习|[按确认的概念取题](FIX253-manual.md)|ui/src/HelpDesk.vue|lab/practice253.cjs|
 |断网时错误地与旧规则比较，否定检索可能误派|[逐题核对本地回退](FIX283-routing.md)|src/main/java/campus/HelpDiagnosis.java|lab/replay246.py|
-|性能证据清单接受无效测量值|[生产同构证据清单](FIX266-runtime.md)|lab/runtime266.py|lab/test_runtime266.py|
+|性能证据清单接受无效测量值，并可能把合成、模拟或估算混作生产实测|[生产同构证据清单](FIX266-runtime.md)|lab/runtime266.py|lab/test_runtime266.py|
 |安卓练习样本与实际分流结果不同步|[逐题核对双端候选](FIX285-parity.md)|android/device/lesson255.json|lab/mobile255.py|
 
 ## 合并前

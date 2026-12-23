@@ -18,7 +18,7 @@ async function load() {
   error.value = ''
   try {
     const r = await http.get('/api/ai/graph', {
-      params: { scope: p.scope, mode: 'hybrid' },
+      params: { scope: p.scope, mode: 'hybrid', q: p.question.slice(0,1200) },
     })
     if (id === seq) graph.value = r.data
   } catch {
@@ -28,7 +28,7 @@ async function load() {
   }
 }
 watch(
-  () => [s.user, p.scope],
+  () => [s.user, p.scope, p.question],
   () => {
     graph.value = { nodes: [], links: [] }
     q.value=""

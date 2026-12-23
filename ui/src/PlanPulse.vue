@@ -9,6 +9,7 @@ import {meterLookup} from './agentJourney'
 import type {Geo} from './geo'
 import {dayAt,dueAt,outdated,today180,type Reviewed} from './today180'
 import {shanghai} from './places'
+import { campusLabel, displayVenue } from './campusProfile'
 const s=useCampus(),route=useRoute(),router=useRouter()
 const props=defineProps<{now:number}>()
 const emit=defineEmits<{review:[]}>()
@@ -37,7 +38,7 @@ const priority=computed(()=>{
 const urgent=computed(()=>today.value.invitations.find(i=>!i.inconsistent))
 const label=computed(()=>{
  const r=first.value
- if(!r)return '唐岛湾校区'
+ if(!r)return campusLabel()
  if(!valid.value)return '上次同步 · 待核对'
  if(!r.held)return r.offerUntil?'候补邀请':r.wallet?'票夹动态':'计划提醒'
  if(r.event.starts<=now.value)return '正在进行'
@@ -47,6 +48,7 @@ function detail(id:number,wallet:boolean){
  return {path:'/events',query:{id:String(id),...(wallet?{wallet:'1'}:{})}}
 }
 const hasPin=computed(()=>geo.value?.pois.some(p=>p.name===first.value?.event.place&&!!p.anchor))
+const venue=displayVenue
 let serial=0,timer=0,ticker=0,active=false
 let abort:AbortController|undefined
 function tick(){clock.value=performance.now()}
@@ -124,12 +126,12 @@ onBeforeUnmount(stop)
    <div class="time"><strong>{{dueAt(first.event.starts).slice(-8,-3)}}</strong><span>{{dueAt(first.event.starts).split(' ')[0]}} 开始</span></div>
    <div class="center">
     <h1>{{first.event.title}}</h1>
-    <p class="place"><MapPin :size="15"/>{{first.event.place}} {{first.live?.room_name||''}} · {{valid?first.status:'状态待核对'}}</p>
+    <p class="place"><MapPin :size="15"/>{{venue(first.event.place)}} {{first.live?.room_name||''}} · {{valid?first.status:'状态待核对'}}</p>
     <p v-if="valid&&first.hint&&!first.offerUntil">{{first.hint}}</p>
     <p v-if="valid&&first.departureChange" class="departure-change">{{first.departureChange}}</p>
     <p v-if="valid&&first.transfer" class="transfer"><Route :size="16"/>{{first.transfer}}</p>
     <p v-if="!stale&&warning" class="warn"><AlertTriangle :size="15"/>{{warning}}</p>
-    <p v-if="valid&&first.changed&&first.old" class="before">原计划 · {{shanghai(first.old.starts)}} · {{first.old.place}}</p>
+    <p v-if="valid&&first.changed&&first.old" class="before">原计划 · {{shanghai(first.old.starts)}} · {{venue(first.old.place)}}</p>
    </div>
    <div v-if="valid" class="actions">
     <router-link v-if="first.move" :class="{primary:priority==='move'}" to="/notices">核对新地点<ChevronRight :size="16"/></router-link>
@@ -166,9 +168,9 @@ onBeforeUnmount(stop)
      <time>{{shanghai(row.event.starts)}}</time>
      <div>
       <b>{{row.event.title}}{{plan?.lockedIds?.includes(row.id)?' · 已锁定':''}}</b>
-      <p>{{row.event.place}} · {{stale||row.inconsistent?'待同步':row.status}}</p>
-      <p v-if="row.changed&&row.old" class="before">原计划 · {{row.old.title}} · {{shanghai(row.old.starts)}} 至 {{shanghai(row.old.ends)}} · {{row.old.place}}</p>
-      <p v-if="row.changed&&!stale">调整后 · {{shanghai(row.event.starts)}} 至 {{shanghai(row.event.ends)}} · {{row.event.place}}</p>
+      <p>{{venue(row.event.place)}} · {{stale||row.inconsistent?'待同步':row.status}}</p>
+      <p v-if="row.changed&&row.old" class="before">原计划 · {{row.old.title}} · {{shanghai(row.old.starts)}} 至 {{shanghai(row.old.ends)}} · {{venue(row.old.place)}}</p>
+      <p v-if="row.changed&&!stale">调整后 · {{shanghai(row.event.starts)}} 至 {{shanghai(row.event.ends)}} · {{venue(row.event.place)}}</p>
       <template v-if="!stale">
        <p v-if="row.hint&&!row.inconsistent">{{row.hint}}</p>
        <p v-if="row.departureChange" class="departure-change">{{row.departureChange}}</p>

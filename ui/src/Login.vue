@@ -15,6 +15,7 @@ import { useCampus } from './store'
 import DeviceKey from './DeviceKey.vue'
 import FaceLogin from './FaceLogin.vue'
 import { ScanFace } from 'lucide-vue-next'
+import { campusLabel } from './campusProfile'
 
 const s = useCampus(),
   router = useRouter(),
@@ -117,7 +118,7 @@ async function submit() {
         <i class="brandmark"><img src="/assets/shore-mark.svg" width="38" alt=""/></i> ZHIXING CAMPUS
       </div>
       <div class="photofoot"><strong>知行校园</strong>
-        <el-icon><Location /></el-icon> 中国石油大学（华东） · 唐岛湾校区
+        <el-icon><Location /></el-icon> {{ campusLabel() }}
       </div>
     </section>
     <section class="authside">

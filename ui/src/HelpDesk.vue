@@ -82,7 +82,7 @@ function receiveDraft(author:string,incoming:string){
   note.value='尚未发送。可以修改问题，再选择分析方式。'
   return true
 }
-defineExpose({receiveDraft})
+defineExpose({receiveDraft, showMemory(){ if (!busy.value) {open();openMemory()} }})
 function stash(){
   choose(topic.value)
   saved.value=true

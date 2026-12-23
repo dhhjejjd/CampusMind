@@ -11,7 +11,7 @@ async function main(){
  try{
   const p=await b.newPage({serviceWorkers:'block',viewport:{width:390,height:900}})
   p.setDefaultTimeout(9500)
-  p.on('pageerror',e=>errors.push(e.name))
+  p.on('pageerror',e=>errors.push({name:e.name,message:e.message,stack:e.stack}))
   await p.goto(origin+'/#/login')
   await p.getByPlaceholder('输入校园账号').fill('s001')
   await p.getByPlaceholder('输入密码',{exact:true}).fill(accounts.s001)
@@ -29,7 +29,10 @@ async function main(){
     const form=new URLSearchParams(r.postData()||'')
     const analysis=r.url()===origin+'/study-help.jsp'&&form.get('action')==='contrast'&&form.get('consent')==='1'
     if(!analysis&&[r.url(),r.postData()||''].some(s=>s.includes(sample)||s.includes(encodeURIComponent(sample))))leaks.push('text')
-    if(r.method()==='POST'&&r.url()===origin+'/study-help.jsp')writes.push(form.get('action'))
+    if(r.method()==='POST'&&r.url()===origin+'/study-help.jsp'){
+      if(form.get('action')==='memory')assert.equal(form.toString(),'action=memory')
+      else writes.push(form.get('action'))
+    }
   })
   await p.locator('.learn-entry').click()
   await p.locator('.lesson [data-testid="help-open"]').click()

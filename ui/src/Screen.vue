@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { FullScreen, Back, Connection } from '@element-plus/icons-vue'
@@ -7,6 +8,7 @@ import CampusMap from './CampusMap.vue'
 import { useWebSocket } from './useWebSocket'
 import { token } from './http'
 import type { EventRow } from './store'
+import { campusLabel } from './campusProfile'
 const clock=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'})
 const router = useRouter(),
   data = ref<any>({ events: [], entries: [], trend: [], recent: [] }),
@@ -132,7 +134,7 @@ async function toggleFull() {
       </button>
       <div>
         <small>知行校园</small>
-        <h1>唐岛湾校区 · 活动概览</h1>
+        <h1>{{ campusLabel() }} · 活动概览</h1>
       </div>
       <button aria-label="切换全屏" @click="toggleFull"><FullScreen /></button>
     </header>
@@ -176,7 +178,7 @@ async function toggleFull() {
         <p v-if="!rank.length">{{last?'暂无报名数据':'等待报名数据'}}</p>
         <h3 class="tw-list-heading">{{focus?"本场馆活动":"按活动找场馆"}}</h3>
         <div class="tw-locations"><button v-for="e in visible" :key="e.id" @click="focus===e.place?router.push('/events?id='+e.id):select(e.place)">
-          <b>{{e.title}}</b><small>{{e.place}}</small></button></div>
+          <b>{{ displayCopy(e.title) }}</b><small>{{ displayCopy(e.place) }}</small></button></div>
       </section>
       <section ref="mapPanel" class="darkpanel map">
         <h2>{{ focus || "校园活动分布" }}</h2>

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import {ref,computed,onActivated,onDeactivated,nextTick} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import CampusMap from './CampusMap.vue'
 import {useCampus} from './store'
 import {shanghai} from './places'
+import { campusLabel } from './campusProfile'
 const s=useCampus(),r=useRoute(),router=useRouter(),query=ref(''),focus=ref(''),view=ref<InstanceType<typeof CampusMap>>(),active=ref(false)
 const now=ref(0)
 let timer=0
@@ -36,13 +38,13 @@ async function plan(){
    </button>
   </nav>
   <p v-if="!choices.length">没有匹配的场馆或近期活动。</p>
-  <p class="muted">唐岛湾校区 · 近期活动</p>
+  <p class="muted">{{ campusLabel() }} · 近期活动</p>
   <button v-for="e in events.filter(e=>!focus||e.place===focus).filter(e=>(e.title+e.place).includes(query.trim()))" :key="e.id" class="event" @click="router.push('/events?id='+e.id)">
-    <b>{{e.title}}</b><small>{{shanghai(e.starts)}} · {{e.place}}</small>
+    <b>{{ displayCopy(e.title) }}</b><small>{{shanghai(e.starts)}} · {{ displayCopy(e.place) }}</small>
   </button>
  </aside>
  <section>
-  <div class="line"><h2>{{focus||'唐岛湾校区'}}</h2><button v-if="view?.canRoute" @click="plan">规划步行路线</button></div>
+  <div class="line"><h2>{{ displayCopy(focus||campusLabel()) }}</h2><button v-if="view?.canRoute" @click="plan">规划步行路线</button></div>
   <button v-if="s.role==='club'&&selected?.availability==='open'" class="host-here" @click="router.push({path:'/events',query:{create:'1',venue:focus}})">在{{focus}}发起活动 <span>上限 {{selected.seats}} 人 ›</span></button>
   <p v-else-if="selected?.availability==='maintenance'">此处暂不接受新活动。</p>
   <CampusMap v-if="active" ref="view" :initial-three="r.query.view==='3d'" :initial-avoid="r.query.avoid==='1'" :focus="focus" :events="events" @select="select" @open="router.push('/events?id='+$event)"/>

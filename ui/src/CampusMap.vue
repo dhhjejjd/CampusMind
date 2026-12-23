@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch} from 'vue'
 import {walk,type Geo,type XY} from './geo'
 import type {EventRow} from './store'
+import { campusLabel } from './campusProfile'
 const p=defineProps<{events:EventRow[],focus:string,initialThree?:boolean,initialAvoid?:boolean}>()
 const emit=defineEmits<{select:[name:string],open:[id:number]}>()
 const geo=shallowRef<Geo>(),host=ref<HTMLElement>(),three=ref(!!p.initialThree),fail=ref(''),from=ref('北门'),dest=ref(''),avoid=ref(!!p.initialAvoid)
@@ -128,7 +130,7 @@ onBeforeUnmount(()=>controller.abort())
  <template v-if="geo">
   <div v-if="three" class="space" ref="host"></div>
   <svg v-else ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
-   @keydown.left.prevent="move(-48,0)" @keydown.right.prevent="move(48,0)" @keydown.up.prevent="move(0,-48)" @keydown.down.prevent="move(0,48)" :viewBox="bounds" class="space" aria-label="唐岛湾校区道路与建筑">
+   @keydown.left.prevent="move(-48,0)" @keydown.right.prevent="move(48,0)" @keydown.up.prevent="move(0,-48)" @keydown.down.prevent="move(0,48)" :viewBox="bounds" class="space" :aria-label="campusLabel()+'道路与建筑'">
    <defs><pattern id="sea-ripple" width="90" height="65" patternUnits="userSpaceOnUse"><path d="M10 36 q10 10 20 0 t20 0" fill="none" stroke="#fff" stroke-opacity=".52" stroke-width="3"/></pattern></defs>
    <rect v-if="illustrated" x="-1200" y="-1200" width="4000" height="4000" fill="url(#sea-ripple)"/>
    <path :d="line(geo.boundary)" fill="#cbdcc7" stroke="#94b896" stroke-width="4"/>
@@ -148,7 +150,7 @@ onBeforeUnmount(()=>controller.abort())
    <g v-for="{v,dx,dy,width,scale} in captions" :key="v.name" :transform="'translate('+(v.pos[0]+dx)+' '+(v.pos[1]+dy)+') scale('+scale+')'" tabindex="0" role="button" :aria-label="v.name" @click="emit('select',v.name)" @keydown.space.prevent="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
     <rect :x="-width/2" y="-22" :width="width" height="44" fill="transparent"/>
     <rect class="plate" :class="{chosen:v.name===focus}" :x="-width/2" y="-15" :width="width" height="30" rx="8" fill="#203348"/>
-    <text text-anchor="middle" y="5" fill="white" font-size="14">{{v.name}}</text>
+    <text text-anchor="middle" y="5" fill="white" font-size="14">{{ displayCopy(v.name) }}</text>
    </g>
   </svg>
   <div v-if="!three" class="tools">
@@ -156,7 +158,7 @@ onBeforeUnmount(()=>controller.abort())
    <button aria-label="缩小地图" :disabled="zoom<=0.5" @click="zoom=Math.max(0.5,zoom/1.5)">−</button>
    <button @click="reset();dest='';emit('select','')">复位</button>
    <select aria-label="定位到校园地点" :value="focus" @change="reset();dest='';emit('select',($event.target as HTMLSelectElement).value)">
-    <option value="">定位地点</option><option v-for="v in geo.pois" :key="v.name">{{v.name}}</option>
+    <option value="">定位地点</option><option v-for="v in geo.pois" :key="v.name">{{ displayCopy(v.name) }}</option>
    </select>
   </div>
   <small v-if="!three">可拖动或按方向键平移 · 圆点为地点，连线指向名称 · 红环为跑道<span v-if="route"> · 蓝线为步行参考路线</span></small><br/>
@@ -166,12 +168,12 @@ onBeforeUnmount(()=>controller.abort())
   <p v-if="focus&&!pin">「{{focus}}」尚未确认对应建筑，暂不提供定位。</p>
   <label v-if="focus&&focus!=='田径场'&&focus!=='游泳馆'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in 3" :key="i" :value="i">{{i}} 楼</option></select></label>
   <p v-if="focus&&!rows.length">暂无符合条件的活动</p>
-  <div v-if="focus" class="matches"><button v-for="e in rows" :key="e.id" @click="emit('open',e.id)">{{e.title}} {{e.room_name}} · 已签到 {{e.arrived}} 人 ›</button></div>
+  <div v-if="focus" class="matches"><button v-for="e in rows" :key="e.id" @click="emit('open',e.id)">{{ displayCopy(e.title) }} {{e.room_name}} · 已签到 {{e.arrived}} 人 ›</button></div>
   <details ref="navigation">
    <summary @click="!dest&&pin&&(dest=pin.name)">查看步行路线</summary>
    <div class="route">
-    <label>从<select v-model="from"><option v-for="v in geo.pois" :key="v.name">{{v.name}}</option></select></label>
-    <label>到<select v-model="dest"><option value="">选择地点</option><option v-for="v in geo.pois" :key="v.name">{{v.name}}</option></select></label>
+    <label>从<select v-model="from"><option v-for="v in geo.pois" :key="v.name">{{ displayCopy(v.name) }}</option></select></label>
+    <label>到<select v-model="dest"><option value="">选择地点</option><option v-for="v in geo.pois" :key="v.name">{{ displayCopy(v.name) }}</option></select></label>
     <label class="stairs"><input type="checkbox" v-model="avoid"/>避开已标注台阶</label>
    </div>
    <p v-if="dest&&dest!==from" class="route-warning" data-testid="route-warning">此路线尚未实地核验。{{avoid?'仅避开地图中标注的台阶，不能保证全程无障碍。':'请核对实际入口、开放时间与临时封路。'}}</p>

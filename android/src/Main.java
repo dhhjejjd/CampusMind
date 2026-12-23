@@ -22,6 +22,7 @@ public class Main extends Activity {
  private RoundPage rounds;
  private PeerPage peers;
  private int awaitingPeer;
+ private JSONObject dailyPick;
  private long lastPeerTime;
  private Button peerReminder;
  private HelpPage help;
@@ -91,17 +92,34 @@ public class Main extends Activity {
     }
     boolean changed=today!=null&&today.snapshot.revision!=update.snapshot.revision;
     awaitingPeer=round.held;lastPeerTime=peer.now;
-    today=update;state=update.snapshot.state;syncError="";
+    dailyPick=null;today=update;state=update.snapshot.state;syncError="";
     notice.plan(update);
     updateCard();
     syncStatus.setTextColor(GRAY);
     syncStatus.setText((changed?"计划已更新。":"")+"停留首页每 60 秒更新，后台不保证提醒。");
     ticker.postDelayed(reread,round.refreshAfterMs);
+    // Optional suggestion must not delay publication of the verified snapshot.
+    io.execute(()->{
+     try{
+      JSONArray picks=current.get("/student-chat.jsp?view=today&paused=1").getJSONArray("picks");
+      JSONObject pick=picks.optJSONObject(0);
+      if(pick==null)return;
+      JSONObject event=TicketAction.find(update.snapshot.state,"events","id",pick.optInt("id"));
+      if(event==null||event.optLong("starts")!=pick.optLong("epoch"))return;
+      runOnUiThread(()->{
+       if(current!=api||target!=col||revision!=readSerial||!foreground||today!=update)return;
+       dailyPick=event;updateTodayCards();
+      });
+     }catch(Exception unavailable){ /* Keep the verified next event. */ }
+    });
    });
   });
  }
  // Keep the controls mounted across foreground reads. Replacing the page would lose focus.
  private TextView change,impact,detailsText;
+ private TextView copilotTimeTitle,copilotTimeDetail,copilotConflictTitle,copilotConflictDetail;
+ private TextView copilotPendingTitle,copilotPendingDetail,copilotReviewTitle,copilotReviewDetail;
+ private Button copilotTimeAction,copilotConflictAction,copilotPendingAction,copilotReviewAction;
  private LinearLayout details;
  private Button primary,expand;
  private HomeCard card;
@@ -110,6 +128,10 @@ public class Main extends Activity {
  private void resetCard(){
   confirmChangedAction=false;targetId=targetVersion=0;
   change=impact=detailsText=null;primary=expand=peerReminder=null;details=null;card=null;
+  dailyPick=null;
+  copilotTimeTitle=copilotTimeDetail=copilotConflictTitle=copilotConflictDetail=null;
+  copilotPendingTitle=copilotPendingDetail=copilotReviewTitle=copilotReviewDetail=null;
+  copilotTimeAction=copilotConflictAction=copilotPendingAction=copilotReviewAction=null;
  }
  private void updateCard(){
   if(primary==null)return;
@@ -132,13 +154,14 @@ public class Main extends Activity {
   if(valid!=null&&valid.next!=null){
    JSONObject e=valid.next;
    info.append("下一场 · ").append(e.optString("title")).append('\n').append(valid.status)
-    .append(" · ").append(stamp(e.optLong("starts"))).append(" · ").append(e.optString("place")).append('\n');
+    .append(" · ").append(stamp(e.optLong("starts"))).append(" · ").append(CampusProfile.current().venue(e.optString("place"))).append('\n');
   }
   int waiting=ResumeTasks.pending(uid,data).size();
   if(waiting>0)info.append("日程中有 ").append(waiting).append(" 项待核对。\n");
   if(valid!=null)info.append("上次同步 · ").append(stamp(valid.snapshot.now)).append(" 北京时间\n");
   info.append("回到首页或返回前台时核对，停留首页每 60 秒更新。后台不保证提醒。");
   detailsText.setText(info);
+  updateTodayCards();
   showReminder();
  }
  private void primaryAction(){
@@ -187,6 +210,68 @@ public class Main extends Activity {
   PeerPage.secondary(button("重新同步",this::readToday));
   col=outer;
   updateCard();
+  buildTodayCards();
+  updateTodayCards();
+ }
+ private TextView[] copilotCard(String label,Runnable action,Button[] buttonOut){
+  LinearLayout outer=col;LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+  card.setPadding(dp(12),dp(10),dp(12),dp(10));
+  GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(14));bg.setColor(0xffffffff);bg.setStroke(dp(1),0xffdedad4);
+  card.setBackground(bg);col.addView(card,new LinearLayout.LayoutParams(-1,-2));
+  col=card;text(label,13,BRAND);
+  TextView title=text("",17,INK),detail=text("",14,GRAY);
+  Button button=PeerPage.secondary(button("",action));buttonOut[0]=button;
+  col=outer;return new TextView[]{title,detail};
+ }
+ private void buildTodayCards(){
+  if(copilotTimeTitle!=null||!isStudent())return;
+  Button[] b=new Button[1];
+  TextView[] time=copilotCard("时间窗推荐",()->{if(dailyPick!=null)show(dailyPick);else if(today!=null&&today.next!=null)show(today.next);else{tab=1;home();}},b);
+  copilotTimeTitle=time[0];copilotTimeDetail=time[1];copilotTimeAction=b[0];
+  TextView[] conflict=copilotCard("冲突预警",this::openPlan,b);
+  copilotConflictTitle=conflict[0];copilotConflictDetail=conflict[1];copilotConflictAction=b[0];
+  TextView[] pending=copilotCard("待确认通知",()->{if(awaitingPeer>0)openPeers();else reminders();},b);
+  copilotPendingTitle=pending[0];copilotPendingDetail=pending[1];copilotPendingAction=b[0];
+  TextView[] review=copilotCard("复习笔记续读",this::openHelp,b);
+  copilotReviewTitle=review[0];copilotReviewDetail=review[1];copilotReviewAction=b[0];
+ }
+ private void updateTodayCards(){
+  if(copilotTimeTitle==null)return;
+  JSONObject next=dailyPick!=null?dailyPick:today==null?null:today.next;
+  if(next!=null){
+   copilotTimeTitle.setText(next.optString("title"));copilotTimeDetail.setText(stamp(next.optLong("starts"))+" · "+CampusProfile.current().venue(next.optString("place")));
+   copilotTimeAction.setText(dailyPick==null?"查看场次":"查看空档推荐");
+  }else{
+   copilotTimeTitle.setText("当前没有已确认的下一场");copilotTimeDetail.setText("可以让小知按兴趣和时间窗寻找活动。");copilotTimeAction.setText("发现活动");
+  }
+  String warning=today==null?"":today.warning();
+  if(warning.isEmpty()){copilotConflictTitle.setText("当前未发现已同步冲突");copilotConflictDetail.setText("仅检查已同步的报名与计划，不替代个人日历核对。");copilotConflictAction.setText("检查我的计划");}
+  else{copilotConflictTitle.setText("计划需要核对");copilotConflictDetail.setText(warning);copilotConflictAction.setText("查看计划");}
+  if(awaitingPeer>0){copilotPendingTitle.setText(awaitingPeer+" 个互助预约待确认");copilotPendingDetail.setText("请在保留期内核对，确认前不会占用席位。");copilotPendingAction.setText("核对预约");}
+  else{copilotPendingTitle.setText("目前没有待确认事项");copilotPendingDetail.setText("任何报名、改签和删除都需要你亲自确认。");copilotPendingAction.setText("查看提醒");}
+  copilotReviewTitle.setText("继续上次复习");copilotReviewDetail.setText("打开学习求助与复习本，资料不会出现在首页。");copilotReviewAction.setText("打开复习本");
+ }
+ private void askAgent(String text){
+  if(!isStudent()||text==null||text.trim().isEmpty())return;
+  chatDraft=text.trim();
+  tab=2;home();
+ }
+ private void todayBubbles(){
+  if(!isStudent())return;
+  text("一键情境",17,INK);
+  HorizontalScrollView scroll=new HorizontalScrollView(this);
+  scroll.setHorizontalScrollBarEnabled(false);
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+  for(String prompt:new String[]{"帮我安排今天","检查下一场冲突","推荐适合我的活动","继续上次复习","处理待确认邀请"}){
+   Button bubble=new Button(this);bubble.setAllCaps(false);bubble.setText(prompt);bubble.setTextSize(14);bubble.setTextColor(BRAND);
+   bubble.setMinHeight(dp(44));bubble.setPadding(dp(14),dp(6),dp(14),dp(6));bubble.setSingleLine(true);
+   GradientDrawable shape=new GradientDrawable();shape.setCornerRadius(dp(22));shape.setColor(0xffeeeaf9);bubble.setBackground(shape);
+   bubble.setOnClickListener(v->askAgent(prompt));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(8);row.addView(bubble,lp);
+  }
+  scroll.addView(row,new LinearLayout.LayoutParams(-2,-2));
+  col.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
+  text("这些入口只把问题带入小知；任何报名、改签或删除都需要你在详情页确认。",13,GRAY);
  }
  private void openPlan(){
   if(!isStudent())return;
@@ -423,6 +508,7 @@ public class Main extends Activity {
  int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
  public void onCreate(Bundle b){
   super.onCreate(b);notice=new TaskNotice(this,io);
+  CampusProfile.load(this);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   getWindow().setStatusBarColor(INK);
   login(false);acceptShare(getIntent());
@@ -647,7 +733,7 @@ public class Main extends Activity {
   boolean assistant=ChatTurn.supported(me);
   if((tab==2&&!assistant)||(tab==3&&!student&&!gate))tab=0;
   String[] labels={"首页","发现","小知",gate?"核验":"日程","我的"};
-  page(new String[]{gate?"现场工作台":"校园今天","发现活动","问问小知",gate?"我的核验场次":"日程与电子票","个人中心"}[tab]);
+  page(new String[]{gate?"现场工作台":student?"今日副驾驶":"校园今天","发现活动","问问小知",gate?"我的核验场次":"日程与电子票","个人中心"}[tab]);
   LinearLayout nav=new LinearLayout(this);
   for(int n=0;n<5;n++){
    if((n==2&&!assistant)||(n==3&&!student&&!gate))continue;
@@ -675,6 +761,7 @@ public class Main extends Activity {
   }
   if(tab==2){chat();return;}
   if(isStudent()&&tab==0){
+   todayBubbles();
    nextCard();
    if(foreground)ticker.postDelayed(reread,update?0L:60000L);
    return;
@@ -711,7 +798,7 @@ public class Main extends Activity {
    View rule=new View(this);rule.setBackgroundColor(0xffdedad4);
    LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,dp(1));
    divider.topMargin=dp(16);divider.bottomMargin=dp(4);col.addView(rule,divider);
-   text(stamp(e.optLong("starts"))+"   /   "+e.optString("place")+"  "+ticket(e),14,GRAY);
+   text(stamp(e.optLong("starts"))+"   /   "+CampusProfile.current().venue(e.optString("place"))+"  "+ticket(e),14,GRAY);
    TextView card=text(e.optString("title")+"   ›",18,INK);card.setMinHeight(dp(54));card.setOnClickListener(v->{if(!working)show(e);});
    if(tab==3){
     if(!gate&&!TicketAction.moveNotice(state,e).isEmpty())text("场地已调整 · 待回执",15,0xff924012);
@@ -741,11 +828,11 @@ public class Main extends Activity {
      home();note("场次有变化，请重新查看");return;
     }
     new AlertDialog.Builder(this).setTitle("交给系统日历？")
-     .setMessage(e.optString("title")+" · "+e.optString("place")+"\n"+stamp(e.optLong("starts"))+"\n仅传递标题、地点和起止时间。请在日历内核对并保存。改址后需自行更新。")
+     .setMessage(e.optString("title")+" · "+CampusProfile.current().venue(e.optString("place"))+"\n"+stamp(e.optLong("starts"))+"\n仅传递标题、地点和起止时间。请在日历内核对并保存。改址后需自行更新。")
      .setNegativeButton("取消",null).setPositiveButton("打开日历",(d,w)->{
       Intent intent=new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
        .putExtra(CalendarContract.Events.TITLE,e.optString("title"))
-       .putExtra(CalendarContract.Events.EVENT_LOCATION,e.optString("place"))
+       .putExtra(CalendarContract.Events.EVENT_LOCATION,CampusProfile.current().venue(e.optString("place")))
        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,e.optLong("starts")*1000L)
        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME,e.optLong("ends")*1000L);
       try{startActivity(intent);}catch(android.content.ActivityNotFoundException|SecurityException ex){note("没有可用的日历应用，请手动记录时间");}
@@ -775,7 +862,7 @@ public class Main extends Activity {
   LinearLayout source=col;
   String label=TicketAction.label(ticket,accept);
   ticketConfirm=new AlertDialog.Builder(this).setTitle(label+"？")
-   .setMessage(e.optString("title")+"\n"+e.optString("place")+" · "+stamp(e.optLong("starts"))+
+   .setMessage(e.optString("title")+"\n"+CampusProfile.current().venue(e.optString("place"))+" · "+stamp(e.optLong("starts"))+
      (accept?"\n确认后将占用一个正式席位。":"\n取消后可能失去队伍资格，名额也可能立即递补给他人。"))
    .setNegativeButton("返回",null).setPositiveButton(label,(d,w)->{
     if(working||d!=ticketConfirm||api!=origin||col!=source)return;
@@ -841,7 +928,7 @@ public class Main extends Activity {
   final ResumeTasks.Task task=ResumeTasks.move(uid,displayed,id);
   if(task==null){note("票据或场次已变化，请刷新日程。");return;}
   ticketConfirm=new AlertDialog.Builder(this).setTitle(ResumeTasks.label(choice))
-   .setMessage(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+e.optString("place")+
+   .setMessage(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+CampusProfile.current().venue(e.optString("place"))+
     "\n仅向组织者反馈，发送后不能更改。不会签到、退票或安排替代。已添加的系统日历需自行更新。")
    .setNegativeButton("返回",null).setPositiveButton("发送回执",(dialog,which)->{
     if(working||!foreground||dialog!=ticketConfirm||api!=origin||col!=source||readSerial!=epoch)return;
@@ -900,7 +987,7 @@ public class Main extends Activity {
      for(JSONObject e:options.subList(0,Math.min(8,options.size()))){
       Button row=new Button(this);row.setAllCaps(false);row.setSingleLine(false);
       row.setMinHeight(dp(56));row.setTextSize(16);row.setTextColor(INK);
-      row.setText(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+e.optString("place")+" · 核对日程");
+      row.setText(e.optString("title")+"\n"+stamp(e.optLong("starts"))+" · "+CampusProfile.current().venue(e.optString("place"))+" · 核对日程");
       row.setOnClickListener(v->{if(!working&&poster==capture&&draft.contentEquals(words.getText()))checkSchedule(e,row);});
       matches.addView(row,new LinearLayout.LayoutParams(-1,-2));
      }
@@ -933,7 +1020,7 @@ public class Main extends Activity {
  private void show(JSONObject e){show(e,null);}
  private void show(JSONObject e,PlanApi.Snapshot current){
   detail=true;page(e.optString("title"));
-  text(e.optString("place"),21,BRAND);text(stamp(e.optLong("starts"))+" — "+stamp(e.optLong("ends")),16,INK);
+  text(CampusProfile.current().venue(e.optString("place")),21,BRAND);text(stamp(e.optLong("starts"))+" — "+stamp(e.optLong("ends")),16,INK);
   text("名额 "+e.optInt("capacity")+" 人 · 已确认 "+e.optInt("booked")+" 人",16,GRAY);
   text("报名截止 "+stamp(e.optLong("deadline"))+"  "+ticket(e),16,GRAY);
   if(isStudent()&&ScheduleCheck.visible(e,state.optLong("updated")/1000)){

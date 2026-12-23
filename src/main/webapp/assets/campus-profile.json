@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "default": "standard",
+  "profiles": {
+    "standard": {
+      "label": "校园模式",
+      "brand": "知行校园",
+      "campus": "唐岛湾校区",
+      "documentTitle": "知行校园 · 校园工作台",
+      "venueAliases": {},
+      "showSchoolName": true,
+      "showSourceLinks": true
+    },
+    "blind-review": {
+      "label": "匿名评审",
+      "brand": "知行校园",
+      "campus": "示范校园",
+      "documentTitle": "知行校园 · 匿名评审演示",
+      "venueAliases": {
+        "体育馆": "示范体育馆",
+        "田径场": "示范运动场",
+        "图书馆总馆": "示范学习中心",
+        "图书馆东馆": "示范学习分馆",
+        "讲堂群": "示范讲堂",
+        "南教楼": "示范教学楼"
+      },
+      "showSchoolName": false,
+      "showSourceLinks": false
+    },
+    "competition-demo": {
+      "label": "竞赛演示",
+      "brand": "知行校园",
+      "campus": "示范校园",
+      "documentTitle": "知行校园 · 竞赛演示",
+      "venueAliases": {
+        "体育馆": "示范体育馆",
+        "田径场": "示范运动场",
+        "图书馆总馆": "示范学习中心",
+        "图书馆东馆": "示范学习分馆",
+        "讲堂群": "示范讲堂",
+        "南教楼": "示范教学楼"
+      },
+      "showSchoolName": false,
+      "showSourceLinks": false
+    }
+  }
+}

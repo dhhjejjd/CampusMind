@@ -40,7 +40,15 @@ public final class StudentChat {
     private static List<Map<String,Object>> history(Connection c,String id)throws Exception{
         var turns=rows(c,TURNS,id);
         for(var turn:turns){
-            turn.put("facts",json.readTree(turn.get("facts").toString()));
+            JsonNode storedFacts=json.readTree(turn.get("facts").toString());
+            turn.put("facts",storedFacts);
+            @SuppressWarnings("unchecked")
+            var evidence=new ArrayList<Map<String,Object>>();
+            if(storedFacts.isArray())for(JsonNode fact:storedFacts)
+                evidence.add((Map<String,Object>)(Map<?,?>)json.convertValue(fact,Map.class));
+            String storedQuestion=Objects.toString(turn.get("question"),"");
+            turn.put("actionCards",AgentActionCards.build(storedQuestion,null,evidence,
+                storedQuestion.matches("(?s).*(推荐|适合|换哪|换场|改场|比选|替换).*")));
             Number event=(Number)turn.remove("event_id"),expires=(Number)turn.remove("expires"),ticket=(Number)turn.remove("ticket_ref");
             String status=(String)turn.remove("status");
             if(event!=null)turn.put("booking",StudentBooking.view(event.intValue(),expires.longValue(),status,ticket.longValue()));
@@ -308,6 +316,17 @@ public final class StudentChat {
             if(staff&&!RoleAgent.ROLES.containsKey(principal.role()))throw new Problem(403,"请先登录工作账号");
             String uid=staff?RoleAgent.owner(principal,req.getHeader("X-Campus-Grant")):owner(c,req),id=req.getParameter("thread");
             if("GET".equals(req.getMethod())){
+                if("today".equals(req.getParameter("view"))){
+                    if(staff || !"student".equals(principal.role()) || !principal.scope().isEmpty() ||
+                        req.getHeader("X-Campus-Grant")!=null)throw new Problem(403,"仅限本人查看");
+                    long now=Instant.now().getEpochSecond();
+                    var preference=StudentRecommendations.Preference.read("",req.getParameter("gap"),req.getParameter("paused"));
+                    var matches=StudentRecommendations.query(c,uid,"推荐今天有余位的活动",List.of(),now,preference);
+                    var picks=matches.facts().stream().filter(f->Boolean.TRUE.equals(f.get("open")) &&
+                        Boolean.FALSE.equals(f.get("registered")) && Boolean.FALSE.equals(f.get("conflict")) &&
+                        StudentRecommendations.num(f,"free")>0).limit(1).toList();
+                    output(res,Map.of("now",now,"picks",picks));return;
+                }
                 if("status".equals(req.getParameter("cloud"))){output(res,CloudGateway.info());return;}
                 if(id==null){output(res,Map.of("threads",rows(c,THREADS,uid),"cloud",CloudGateway.info()));return;}
                 id=uuid(id);int rev=revision(c,id,uid);output(res,Map.of("revision",rev,"turns",history(c,id)));return;
@@ -450,7 +469,7 @@ public final class StudentChat {
                     change(c,"INSERT INTO student_chat_turn VALUES(?,?,?,?,?,?,?)",id,rev+1,rid,q,responseText,json.writeValueAsString(evidence),MODEL);
                     c.commit();
                 }catch(Exception e){c.rollback();throw e;}
-                frame(res,"done",Map.of("seq",rev+1,"request_id",rid,"question",q,"reply",responseText,"model_name",MODEL,"facts",evidence));
+                frame(res,"done",Map.of("seq",rev+1,"request_id",rid,"question",q,"reply",responseText,"model_name",MODEL,"facts",evidence,"actionCards",List.of()));
                 return;
             }
             boolean bookingRequest=StudentBooking.requested(q);
@@ -528,6 +547,7 @@ public final class StudentChat {
                 Map.of("type","openSchedule","label","进入我的行程","requiresConfirmation",false) :
                 Map.of("type","none","label","继续提问","requiresConfirmation",false);
             var completed=new LinkedHashMap<String,Object>(Map.of("seq",rev+1,"request_id",rid,"question",q,"reply",reply,"facts",result,"model_name",responder,"nextAction",nextAction));
+            completed.put("actionCards",AgentActionCards.build(q,plan,result,recommend));
             if(bookingRequest&&booking.event()>0)completed.put("booking",StudentBooking.view(booking.event(),booking.until(),"pending",0));
             if(recommend)completed.put("filters",recommendation.filters());
             frame(res,"done",completed);

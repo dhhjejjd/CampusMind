@@ -124,7 +124,10 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       await page
         .getByPlaceholder('搜索活动、场馆、私有文档或功能')
         .press('Enter')
-      await page.getByRole('heading', { name: '湿地声景分享会' }).waitFor()
+      await page
+        .locator('.el-drawer:visible')
+        .getByRole('heading', { name: '湿地声景分享会', exact: true })
+        .waitFor()
     })
     await check('poster and calendar downloads', async () => {
       for (const [button, ext] of [

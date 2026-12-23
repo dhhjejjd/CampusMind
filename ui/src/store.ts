@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { http, setToken, token } from './http'
+import { displayVenue, isBlindReview } from './campusProfile'
 export type EventRow = {
   peer_topic?:string
   sample_intro?:string
@@ -130,12 +131,12 @@ export const useCampus = defineStore('campus', () => {
             s.data.mine?.some(
               (ticket: { event_id: number }) => ticket.event_id === e.id,
             ),
-        )
+        ).map((e: EventRow) => isBlindReview() ? { ...e, place: displayVenue(e.place) } : e)
         reviews.value=Object.fromEntries((s.data.reviewNotes||[]).map((n:any)=>[n.event_id,n.body]))
         moves.value=s.data.moveTasks||[];moveReceipts.value=s.data.moveReceipts||[];changes.value=s.data.changes||[];updated.value=Number(s.data.updated)
         notices.value = s.data.notices || []
         tickets.value = s.data.mine || []
-        venues.value = s.data.venues || b.data.venues || []
+        venues.value = (s.data.venues || b.data.venues || []).map((venue: Venue) => isBlindReview() ? { ...venue, name: displayVenue(venue.name) } : venue)
       }
     } finally {
       if (gen === epoch) busy.value = false
