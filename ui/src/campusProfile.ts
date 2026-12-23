@@ -114,7 +114,6 @@ export function displayVenue(name: string) {
 // Only format rendered labels. Route keys, coordinates, forms and POST bodies stay canonical.
 export function displayCopy(text: string) {
   if (!isBlindReview() || !text) return text
-  return text.replace(/中国石油大学(?:[（(]华东[）)])?|唐岛湾(?:校区)?/g, '示范校园')
-    .replace(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*upc\.edu\.cn[^\s，。]*/gi,'校园资讯')
-    .replace(/体育馆|田径场|图书馆总馆|图书馆东馆|讲堂群|南教楼/g,(key,offset)=>text.slice(offset-2,offset)==='示范'?key:displayVenue(key))
+  return text.replace(/体育馆|田径场|图书馆总馆|图书馆东馆|讲堂群|南教楼/g,
+    (key, offset) => text.slice(offset - 2, offset) === '示范' ? key : displayVenue(key))
 }
