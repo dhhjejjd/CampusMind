@@ -13,7 +13,7 @@ import org.springframework.boot.web.servlet.support.SpringBootServletInitializer
 import org.springframework.web.servlet.config.annotation.DefaultServletHandlerConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = "campus")
 public class CampusApplication extends SpringBootServletInitializer implements WebMvcConfigurer {
     // External Tomcat may otherwise parse a form before Spring's filters run.
     @Override public void onStartup(jakarta.servlet.ServletContext context)

@@ -10,6 +10,11 @@ java_packages = {"controller", "service", "agent", "security", "config", "model"
 assert not list(JAVA.glob("*.java")), "production Java files leaked into campus root"
 assert {p.name for p in JAVA.iterdir() if p.is_dir()} == java_packages
 
+application = (JAVA / "config/CampusApplication.java").read_text("utf-8")
+assert '@SpringBootApplication(scanBasePackages = "campus")' in application, (
+    "the moved application entry point must retain component scanning across every campus package"
+)
+
 java_counts = {}
 for source in JAVA.rglob("*.java"):
     relative = source.relative_to(JAVA)
