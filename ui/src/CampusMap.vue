@@ -21,6 +21,7 @@ const endpoint=computed(()=>geo.value?.pois.find(x=>x.name===dest.value))
 defineExpose({beginRoute,canRoute})
 const pin=computed(()=>geo.value?.pois.find(x=>x.name===p.focus))
 const illustrated=ref(false)
+const performanceMode=ref(false)
 const floor=ref(0)
 const rows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus&&(!floor.value||Number(e.floor_no)===floor.value)))
 const svg=ref<SVGSVGElement>()
@@ -111,6 +112,7 @@ const line=(pts:XY[])=>'M'+pts.join('L')
 const roads=computed(()=>geo.value?.roads.map(([a,b])=>line([geo.value!.points[a],geo.value!.points[b]])).join(''))
 const controller=new AbortController()
 onMounted(async()=>{
+ if ((navigator.hardwareConcurrency || 8) <= 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { performanceMode.value=true; three.value=false; fail.value='已启用性能保护，当前设备使用清晰平面导览。可在设备性能充足时切换 3D 校园。' }
  try{
   const r=await fetch('/assets/upc-geo.json',{signal:controller.signal})
   if(!r.ok)throw Error()
@@ -134,7 +136,8 @@ onBeforeUnmount(()=>controller.abort())
   <div class="modes">
   <button :aria-pressed="!three&&!illustrated" @click="three=false;illustrated=false">平面分布</button>
   <button :aria-pressed="illustrated&&!three" @click="three=false;illustrated=true">插画导览</button>
-  <button :aria-pressed="three" @click="three=true">3D 校园</button>
+  <button :aria-pressed="three" :disabled="performanceMode" @click="three=true">3D 校园</button>
+  <button v-if="performanceMode" aria-pressed="true" @click="performanceMode=false; three=true; fail=''">启用 3D</button>
    <button v-if="three" :aria-pressed="night" @click="toggleNight">{{night?'日间光照':'夜间光照'}}</button>
   <button v-if="p.focus||dest" @click="emit('select','');dest=''">全校</button>
  </div>
