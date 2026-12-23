@@ -1,5 +1,6 @@
 import time
 import threading
+import logging
 from contextlib import contextmanager
 import os
 import re
@@ -16,19 +17,30 @@ from starlette.concurrency import run_in_threadpool
 
 import store
 
+logger=logging.getLogger(__name__)
+identity_client:httpx.AsyncClient|None=None
+
 @asynccontextmanager
 async def lifespan(app):
+    global identity_client
     store.init()
-    with store.db() as c:
-        c.execute("CREATE TABLE IF NOT EXISTS doc_meta(owner TEXT,scope TEXT,id TEXT,folder TEXT,favorite INT,tags TEXT, PRIMARY KEY(owner,scope,id))")
-    if PORTABLE:
-        import portable
-        stop=threading.Event()
-        thread=threading.Thread(target=portable.worker,args=(stop,),daemon=True)
-        thread.start()
-        try:yield
-        finally:stop.set();thread.join(3)
-    else:yield
+    client=httpx.AsyncClient(timeout=4,trust_env=False)
+    identity_client=client
+    stop=thread=None
+    try:
+        if PORTABLE:
+            import portable
+            stop=threading.Event()
+            thread=threading.Thread(target=portable.worker,args=(stop,),daemon=True)
+            thread.start()
+        yield
+    finally:
+        if stop is not None:
+            stop.set()
+            thread.join(3)
+        await client.aclose()
+        if identity_client is client:
+            identity_client=None
 
 PORTABLE=os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
 app=FastAPI(title="知行校园 AI",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -51,6 +63,7 @@ async def observe(request,call_next):
     try:
         r=await call_next(request)
     except Exception:
+        logger.exception("request failed",extra={"request_id":trace})
         r=JSONResponse({"detail":"dependency unavailable"},status_code=503)
     op=getattr(request.scope.get("route"),"name","unknown")
     if op=="face_action" and request.path_params.get("action") in {"enroll","verify"}:
@@ -76,8 +89,8 @@ def metrics():return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)
 async def owner(request:Request,uid:str):
     token=request.headers.get("Authorization","")
     if not token.startswith("Bearer ") or len(token)>4096:raise HTTPException(401)
-    async with httpx.AsyncClient(timeout=4,trust_env=False) as client:
-        r=await client.get(os.getenv("IDENTITY_URL","http://web1:8080/api/auth/me"),headers={"Authorization":token})
+    if identity_client is None:raise HTTPException(503,"identity service unavailable")
+    r=await identity_client.get(os.getenv("IDENTITY_URL","http://web1:8080/api/auth/me"),headers={"Authorization":token})
     if r.status_code in (401,403):raise HTTPException(401)
     r.raise_for_status()
     actual=r.json()["user"]

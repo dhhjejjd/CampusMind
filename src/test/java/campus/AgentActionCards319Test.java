@@ -23,7 +23,20 @@ class AgentActionCards319Test {
         var actions=(List<Map<String,Object>>)cards.get(0).get("actions");
         assertTrue(actions.stream().allMatch(a->Set.of("openEvent","addToCalendar","openGraph","reviewBooking").contains(a.get("type"))));
         assertTrue(actions.stream().filter(a->"addToCalendar".equals(a.get("type"))).allMatch(a->Boolean.TRUE.equals(a.get("requiresConfirmation"))));
+        assertEquals(actions.stream().anyMatch(a->Boolean.TRUE.equals(a.get("requiresConfirmation"))),
+            cards.get(0).get("requiresConfirmation"));
         assertTrue(actions.stream().noneMatch(a->"execute".equals(a.get("type"))));
+    }
+
+    @Test void cardConfirmationIsDerivedFromItsActions() {
+        var readOnly=AgentActionCards.card("read:event","recommendation","查看活动","只读",List.of(
+            Map.of("requiresConfirmation",false)));
+        assertEquals(false,readOnly.get("requiresConfirmation"));
+        var mixed=AgentActionCards.card("review:event","recommendation","核对活动","包含待确认动作",List.of(
+            Map.of("requiresConfirmation",false),Map.of("requiresConfirmation",true)));
+        assertEquals(true,mixed.get("requiresConfirmation"));
+        assertThrows(IllegalArgumentException.class,()->AgentActionCards.card(
+            "bad:event","recommendation","错误类型","不是布尔值",List.of(Map.of("requiresConfirmation","true"))));
     }
 
     @Test void conflictAndNoteAreReadOnlyEntryPoints()throws Exception {

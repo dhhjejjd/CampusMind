@@ -33,7 +33,7 @@ export function normalizedCards(message: any): ActionCard[] {
   const seen = new Set<string>()
   return message.actionCards.slice(0,5).filter((c: any) => {
     if (!exact(c,'actions,id,kind,requiresConfirmation,summary,title') ||
-        c.requiresConfirmation !== true || typeof c.title !== 'string' || typeof c.summary !== 'string' ||
+        typeof c.requiresConfirmation !== 'boolean' || typeof c.title !== 'string' || typeof c.summary !== 'string' ||
         !Array.isArray(c.actions) || seen.has(c.id)) return false
     let expected: [string,ActionType,string,boolean,string][]
     if (c.kind === 'conflictReview' && c.id === 'conflict:schedule')
@@ -53,7 +53,9 @@ export function normalizedCards(message: any): ActionCard[] {
       ]
     }
     seen.add(c.id)
-    return c.actions.length === expected.length && expected.every(([id,type,label,confirm,target],i) => {
+    const requiresConfirmation = expected.some(([, , , confirm]) => confirm)
+    return c.requiresConfirmation === requiresConfirmation &&
+      c.actions.length === expected.length && expected.every(([id,type,label,confirm,target],i) => {
       const a = c.actions[i]
       return exact(a,'id,label,requiresConfirmation,target,type') && a.id === id && a.type === type &&
         a.label === label && a.requiresConfirmation === confirm && a.target === target

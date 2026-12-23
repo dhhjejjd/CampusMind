@@ -27,6 +27,8 @@ def init():
         CREATE TABLE IF NOT EXISTS doc(owner TEXT,scope TEXT,id TEXT,version INTEGER,
           state TEXT,ext TEXT,body BLOB,PRIMARY KEY(owner,scope,id));
         CREATE TABLE IF NOT EXISTS doc_name(owner TEXT,scope TEXT,id TEXT,name TEXT NOT NULL,PRIMARY KEY(owner,scope,id));
+        CREATE TABLE IF NOT EXISTS doc_meta(owner TEXT,scope TEXT,id TEXT,folder TEXT,favorite INT,tags TEXT,
+          PRIMARY KEY(owner,scope,id));
         CREATE TABLE IF NOT EXISTS job(id TEXT PRIMARY KEY,owner TEXT,scope TEXT,doc TEXT,
           version INTEGER,sent INTEGER DEFAULT 0,tries INTEGER DEFAULT 0);
         CREATE INDEX IF NOT EXISTS pending ON job(sent);

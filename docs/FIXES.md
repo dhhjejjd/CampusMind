@@ -66,3 +66,6 @@
 |StudentIntent 与 PlanAssistant 仍各自构造模型请求和客户端|[剩余模型调用统一传输](FIX319-model-transport.md)|src/main/java/campus/ModelService.java|lab/model_transport318.py|
 |学生聊天、工作台与云端整理仍各自持有 HTTP 客户端|[云端模型传输统一](FIX320-cloud-transport.md)|src/main/java/campus/CloudGateway.java|lab/cloud_transport320.py|
 |集成测试遇到 Maven Central 429 时直接失败，未复用打包步骤的有界重试|[集成测试 Maven 限流重试](FIX321-ci-maven-retry.md)|lab/run_maven_ci.sh|lab/ci_maven_retry321.py|
+|匿名材料扫描漏掉源码后缀、学校简称与常见凭证|[匿名材料扫描覆盖代码与凭证](FIX322-blind-review.md)|competition/blind-review/check.py|lab/p0_hardening322.py|
+|AI 服务身份校验每次新建连接且异常 503 缺少请求编号日志|[AI 服务身份连接池与异常记录](FIX322-ai-runtime.md)|ai-service/app.py|lab/p0_hardening322.py|
+|Action Card 卡片级确认标记固定为真，前端拒绝合法只读卡片|[Action Card 确认标记与动作一致](FIX322-action-cards.md)|src/main/java/campus/AgentActionCards.java|lab/p0_hardening322.py|

@@ -30,6 +30,12 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) FROM job").fetchone()[0],4)
             self.assertIsNone(c.execute("SELECT body FROM doc WHERE owner='a'").fetchone()[0])
 
+    def test_store_init_owns_document_metadata_schema(self):
+        with store.db() as c:
+            self.assertIsNotNone(c.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='doc_meta'"
+            ).fetchone())
+
     def test_identical_retry_reuses_pending_job(self):
         event=store.enqueue("a","course","d","md",b"body")
         self.assertEqual(event,store.enqueue("a","course","d","md",b"body"))
@@ -87,20 +93,50 @@ class ManifestTests(unittest.TestCase):
         import httpx
         # Only the campus identity transport is substituted for these read-only requests.
         class IdClient:
-            def __init__(self,**kw):pass
-            async def __aenter__(self):return self
-            async def __aexit__(self,*args):pass
+            instances=[]
+            def __init__(self,**kw):
+                self.closed=False
+                self.__class__.instances.append(self)
+            async def aclose(self):self.closed=True
             async def get(self,url,headers):
                 self_token=headers["Authorization"]
                 assert self_token=="Bearer "+token
                 return httpx.Response(200,json={"user":"alice"},request=httpx.Request("GET",url))
-        with TestClient(app.app) as client,patch.object(app.httpx,"AsyncClient",IdClient):
+        with patch.object(app.httpx,"AsyncClient",IdClient),TestClient(app.app) as client:
             target="/users/bob/scopes/course/documents/"+str(uuid.uuid4())
             headers={"Authorization":"Bearer "+token}
             self.assertEqual(client.get(target,headers=headers).status_code,403)
             self.assertEqual(client.get("/users/bob/face",headers=headers).status_code,403)
             self.assertEqual(client.get("/users/alice/face").status_code,401)
             self.assertEqual(client.get(target.replace("/bob/","/alice/"),headers=headers).status_code,404)
+            self.assertEqual(1,len(IdClient.instances))
+        self.assertTrue(IdClient.instances[0].closed)
+
+    def test_identity_client_fails_closed_without_lifespan(self):
+        from fastapi.testclient import TestClient
+        import app
+        with patch.object(app,"identity_client",None),patch.object(app.store,"audit"):
+            client=TestClient(app.app)
+            try:
+                response=client.get("/users/alice/face",headers={"Authorization":"Bearer synthetic"})
+            finally:
+                client.close()
+        self.assertEqual(503,response.status_code)
+
+    def test_middleware_logs_request_id_when_dependency_fails(self):
+        import asyncio
+        from starlette.requests import Request
+        import app
+        request=Request({
+            "type":"http","method":"GET","path":"/failure","headers":[],
+            "query_string":b"","scheme":"http","server":("test",80),"client":("test",1),
+            "root_path":"",
+        })
+        async def fail(_):raise RuntimeError("private dependency detail")
+        with patch.object(app.store,"audit"),self.assertLogs(app.logger,level="ERROR") as captured:
+            response=asyncio.run(app.observe(request,fail))
+        self.assertEqual(503,response.status_code)
+        self.assertEqual(captured.records[0].request_id,response.headers["X-Request-ID"])
 
 
 

@@ -1,4 +1,5 @@
 """python -B -m unittest competition.test_candidate206"""
+import importlib.util
 import io
 from pathlib import Path
 import tempfile
@@ -6,6 +7,12 @@ import unittest
 import zipfile
 
 from competition import candidate206 as candidate
+
+SPEC = importlib.util.spec_from_file_location(
+    "blind_review_candidate_check", candidate.ROOT / "competition/blind-review/check.py"
+)
+BLIND = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BLIND)
 
 
 class CandidateTest(unittest.TestCase):
@@ -73,6 +80,16 @@ class CandidateTest(unittest.TestCase):
         self.assertFalse(result["publishable"])
         self.assertIn("third_party_licenses_and_redistribution", result["blockers"])
         self.assertIn("team_consent_and_competition_clearance", result["blockers"])
+
+    def test_sanitized_candidate_passes_broad_blind_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with zipfile.ZipFile(io.BytesIO(self.blob)) as archive:
+                archive.extractall(root)
+            self.assertEqual([], BLIND.findings([root]))
+            shore = self.parts["ui/src/shore.css"].decode("utf-8")
+            self.assertNotIn("./bay.webp", shore)
+            self.assertIn("./placeholder.svg", shore)
 
 
 if __name__ == "__main__":
