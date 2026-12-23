@@ -23,6 +23,8 @@ class CandidateTest(unittest.TestCase):
             self.assertIn(name, self.parts)
         self.assertNotIn(b"INSERT INTO", self.parts["init.sql"])
         self.assertEqual(b"# No accounts supplied.\n", self.parts["src/main/resources/demo-accounts.tsv"])
+        self.assertFalse(any(name.lower().endswith(".glb") for name in self.parts))
+        self.assertIn("运行时资产仍需单独授权和核验", self.parts["README.md"].decode("utf-8"))
         for name in self.parts:
             self.assertNotRegex(name.lower(), r"(^|/)(work|outputs|target|node_modules|\.private|\.git)/|\.(p12|pass|jks|war|apk|jar|pem|map|jpg|webp|log|db)$")
 

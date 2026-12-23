@@ -30,6 +30,9 @@ function sourceIssues(current) {
   need(scene.includes('glass.userData.dayEmissiveIntensity = DAY_WINDOW_EMISSIVE'), 'day window state')
   need(scene.includes('glass.userData.nightEmissiveIntensity = NIGHT_WINDOW_EMISSIVE'), 'night window state')
   need(scene.includes('night ? Number(m.userData.nightEmissiveIntensity) : m.userData.dayEmissiveIntensity'), 'window switch')
+  need(scene.includes('m.emissive.getHex() !== 0') && scene.includes('m.userData.dayEmissiveIntensity = m.emissiveIntensity'), 'generated window material state')
+  need(scene.includes('applyNight(asset)'), 'apply current lighting to loaded asset')
+  need(scene.includes('applyNight(root)'), 'shared night lighting update')
   need(scene.includes('webglcontextlost') && scene.includes('webglcontextrestored'), 'context recovery')
   need(scene.includes('visibilitychange') && scene.includes('IntersectionObserver'), 'visibility pause')
   need(
@@ -58,6 +61,8 @@ const regressions = [
   ['ray target duplicate', {...sources, scene: sources.scene.replace('intersectObjects(clickables, false)', 'intersectObjects(clickables, true)')}],
   ['route rebuilds renderer', {...sources, map: sources.map.replace('watch([three,geo,host],async', 'watch([three,geo,host,route],async')}],
   ['context loss ignored', {...sources, scene: sources.scene.replaceAll('webglcontextlost', 'ignored')}],
+  ['generated windows lose night state', {...sources, scene: sources.scene.replace('m.emissive.getHex() !== 0', 'false')}],
+  ['loaded asset ignores current night', {...sources, scene: sources.scene.replace('applyNight(asset);', '')}],
 ]
 for (const [name, changed] of regressions) {
   assert.ok(sourceIssues(changed).length, `negative case was not rejected: ${name}`)
@@ -110,6 +115,28 @@ assert.equal(fs.readFileSync('src/main/webapp/assets/campus-geo.json').compare(
   fs.readFileSync('src/main/webapp/assets/upc-geo.json'),
 ), 0)
 
+const assetMapping = [...sources.scene.match(/const VENUE_ASSETS:[\s\S]*?= \{([^}]+)\}/)?.[1].matchAll(/'([^']+)': '([^']+)'/g) || []]
+assert.equal(assetMapping.length, 6, 'six generated venue asset mappings')
+const expectedAssets = assetMapping.map(match => `${match[2]}.glb`).sort()
+const assetDir = 'src/main/webapp/assets/twin-models'
+assert.deepEqual(fs.readdirSync(assetDir).filter(name => name.endsWith('.glb')).sort(), expectedAssets)
+for (const name of expectedAssets) {
+  const bytes = fs.readFileSync(path.join(assetDir, name))
+  assert.equal(bytes.toString('ascii', 0, 4), 'glTF', `${name} magic`)
+  assert.equal(bytes.readUInt32LE(4), 2, `${name} version`)
+  assert.equal(bytes.readUInt32LE(8), bytes.length, `${name} declared length`)
+  const jsonLength = bytes.readUInt32LE(12)
+  assert.equal(bytes.toString('ascii', 16, 20), 'JSON', `${name} JSON chunk`)
+  const model = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength))
+  assert.ok(model.scenes?.length && model.nodes?.length && model.meshes?.length && model.materials?.length, `${name} scene content`)
+  assert.ok(!model.images?.length && !(model.buffers || []).some(buffer => buffer.uri), `${name} self-contained binary`)
+  const binaryLength = bytes.readUInt32LE(20 + jsonLength)
+  assert.equal(bytes.toString('ascii', 24 + jsonLength, 28 + jsonLength), 'BIN\0', `${name} binary chunk`)
+  assert.equal(28 + jsonLength + binaryLength, bytes.length, `${name} bounded chunks`)
+  const text = JSON.stringify(model)
+  for (const term of ['tdw-', 'upc', '唐岛湾', '中国石油大学']) assert.ok(!text.includes(term), `${name} neutral metadata`)
+}
+
 const campus = JSON.parse(read('src/main/webapp/assets/campus-config.json'))
 const extensions = JSON.parse(read('ui/src/venueExtensions.json'))
 assert.ok(campus.venues.every(v => v.id.startsWith('tdw-')))
@@ -120,4 +147,4 @@ for (const from of campus.venues)
   for (const to of campus.venues)
     assert.ok(shortest(twinNetwork, from.id, to.id), `missing route: ${from.id} -> ${to.id}`)
 
-console.log('PASS map327 scene, visibility, neutral UI assets, executed crowding stats, twin routes and 5 negative regressions')
+console.log('PASS map327 scene, generated GLB assets, visibility, neutral UI assets, executed crowding stats, twin routes and 7 negative regressions')
