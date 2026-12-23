@@ -1,16 +1,38 @@
-"""Pure-Python unit tests for heading-aware reranking and citation/abstention verification."""
-import re
-import types
+"""Unit tests for heading-aware reranking and citation/abstention verification."""
+import importlib.util
 import sys
+import types
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-for stub_name in ("backends", "graph_rag", "store"):
-    if stub_name not in sys.modules:
-        sys.modules[stub_name] = types.ModuleType(stub_name)
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 
-import knowledge  # noqa: E402
+
+def _load_knowledge():
+    try:
+        import knowledge
+        return knowledge
+    except ModuleNotFoundError:
+        saved = {name: sys.modules.get(name) for name in ("backends", "graph_rag", "store")}
+        try:
+            for name in ("backends", "graph_rag", "store"):
+                if name not in sys.modules:
+                    sys.modules[name] = types.ModuleType(name)
+            spec = importlib.util.spec_from_file_location("_knowledge_standalone", HERE / "knowledge.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+        finally:
+            for name, old in saved.items():
+                if old is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = old
+
+
+knowledge = _load_knowledge()
 
 
 class KnowledgeCitationTests(unittest.TestCase):
