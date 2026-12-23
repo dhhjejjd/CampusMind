@@ -165,7 +165,6 @@ async function loadMemory() {
 let generation = 0
 function clearMemory(){generation++;pick.value=undefined;memory.value=null;memoryFailed.value=false}
 watch(()=>[s.user,s.role],()=>{clearMemory()},{flush:'sync'})
-onActivated(()=>undefined)
 onDeactivated(clearMemory)
 onBeforeUnmount(clearMemory)
 </script>
@@ -337,4 +336,3 @@ onBeforeUnmount(clearMemory)
   }
 }
 </style>
-
