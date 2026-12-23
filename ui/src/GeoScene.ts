@@ -33,11 +33,18 @@ function facadeDetails(parent: T.Group, width: number, depth: number, height: nu
     box(parent, [1.4, height * .72, 1.8], [x, height * .46, -depth / 2 - 1.35], sill)
     box(parent, [1.4, height * .72, 1.8], [x, height * .46, depth / 2 + 1.35], sill)
   }
+  const sideBays = Math.max(2, Math.min(5, Math.round(depth / 22)))
+  for (let i = 0; i < sideBays; i++) {
+    const z = -depth / 2 + depth * (i + .5) / sideBays
+    box(parent, [1.2, height * .42, Math.max(4, depth / sideBays * .44)], [-width / 2 - 1.1, height * .48, z], glass)
+    box(parent, [1.2, height * .42, Math.max(4, depth / sideBays * .44)], [width / 2 + 1.1, height * .48, z], glass)
+  }
   box(parent, [Math.min(width * .42, 48), 3, 7], [0, height * .28, -depth / 2 - 4], trim)
   box(parent, [Math.min(width * .42, 48), 1.2, 7], [0, height * .28 - 4, -depth / 2 - 4], glass)
   const roofRail = material(style.roof, { roughness: .38, metalness: .45 })
   box(parent, [width * 1.02, 2.2, 2.2], [0, height + 4.5, -depth / 2], roofRail)
   box(parent, [width * 1.02, 2.2, 2.2], [0, height + 4.5, depth / 2], roofRail)
+  box(parent, [Math.min(width * .5, 58), 2, 2], [0, height + 6.8, 0], roofRail)
 }
 function ornamentalTrees(parent: T.Group, patches: XY[][]) {
   const trunk = material(0x6b4d39, { roughness: .9 })
@@ -61,7 +68,7 @@ function ornamentalTrees(parent: T.Group, patches: XY[][]) {
 
 export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select: (name: string) => void, options: SceneOptions = {}) {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || (navigator.hardwareConcurrency || 8) <= 2
-  const renderer = new T.WebGLRenderer({ antialias: !reduced, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = !reduced; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; el.append(renderer.domElement)
+  const renderer = new T.WebGLRenderer({ antialias: !reduced, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = !reduced; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.24; el.append(renderer.domElement)
   const scene = new T.Scene(); scene.background = new T.Color(0xc9d4d6); scene.fog = new T.FogExp2(0xc9d4d6, .00026)
   const camera = new T.PerspectiveCamera(42, 1, 1, 6000), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = .07; controls.minDistance = 120; controls.maxDistance = 3200; controls.maxPolarAngle = 1.42
   const points = [...g.boundary, ...g.pois.map(p => p.pos)], xs = points.map(p => p[0]), zs = points.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)); controls.target.set(cx, 30, cz); camera.position.set(cx + span * .52, span * .58, cz + span * .68); controls.update()
@@ -71,11 +78,11 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   flat(g.boundary, groundMat, -2)
   for (const green of g.green) { flat(green, material(0x73a678, { roughness: 1 }), -.4); const [x, z] = center(green), tree = new T.InstancedMesh(new T.ConeGeometry(8, 29, 7), material(0x2d765b, { roughness: 1 }), 10); for (let i = 0; i < 10; i++) { const o = new T.Object3D(); o.position.set(x + ((i * 31) % 70) - 35, 13, z + ((i * 47) % 70) - 35); o.scale.setScalar(.58 + (i % 3) * .13); o.updateMatrix(); tree.setMatrixAt(i, o.matrix) }; tree.instanceMatrix.needsUpdate = true; tree.castShadow = !reduced; register(tree) }
   ornamentalTrees(root, g.green)
-  const water = new T.Mesh(new T.PlaneGeometry(span * .95, span * .22, 24, 8), new T.MeshStandardMaterial({ color: 0x4d9fb3, roughness: .18, metalness: .4, transparent: true, opacity: .68 })); water.rotation.x = -Math.PI / 2; water.position.set(cx, -1.1, Math.max(...zs) + span * .35); register(water)
+  const water = new T.Mesh(new T.PlaneGeometry(span * .48, span * .11, 24, 8), new T.MeshStandardMaterial({ color: 0x4d9fb3, roughness: .18, metalness: .4, transparent: true, opacity: .42 })); water.rotation.x = -Math.PI / 2; water.position.set(cx + span * .12, -1.1, Math.max(...zs) + span * .18); register(water)
   for (const [a, b, kind] of g.roads) { const p = g.points[a], q = g.points[b], dx = q[0] - p[0], dz = q[1] - p[1], length = Math.hypot(dx, dz), angle = Math.atan2(dz, dx); const road = new T.Mesh(new T.PlaneGeometry(length, kind === 'footway' ? 4.5 : 10).rotateX(-Math.PI / 2).rotateY(-angle), kind === 'footway' ? pathMat : roadMat); road.position.set((p[0] + q[0]) / 2, .1, (p[1] + q[1]) / 2); road.receiveShadow = true; register(road) }
   if (g.track) { const outer = new T.Mesh(new T.ShapeGeometry(shape(g.track.outer)), material(0xc65545, { roughness: .85 })); outer.rotation.x = -Math.PI / 2; outer.position.y = .35; register(outer, '田径场'); const inner = flat(g.track.inner, material(0x4c9a6c, { roughness: .9 }), .5); inner.userData.venue = '田径场'; clickables.push(inner) }
   const stats = new Map((options.stats || []).map(s => [s.venue, s]))
-  const label = (name: string, stat?: VenueStat) => { const c = document.createElement('canvas'); c.width = 560; c.height = 124; const x = c.getContext('2d')!; x.fillStyle = 'rgba(10,27,47,.86)'; x.strokeStyle = 'rgba(152,216,224,.76)'; x.lineWidth = 4; x.roundRect(8, 8, 544, 108, 22); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 31px Microsoft YaHei'; x.fillText(name, 280, 48); x.fillStyle = '#c4edf0'; x.font = '20px Microsoft YaHei'; x.fillText(stat ? `${stat.events} 场 · 余 ${Math.max(0, stat.capacity - stat.booked)} 席` : '今日暂无场次', 280, 87); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthTest: false })); s.scale.set(126, 28, 1); s.renderOrder = 30; return s }
+  const label = (name: string, stat?: VenueStat) => { const c = document.createElement('canvas'); c.width = 560; c.height = 124; const x = c.getContext('2d')!; x.fillStyle = 'rgba(10,27,47,.86)'; x.strokeStyle = 'rgba(152,216,224,.76)'; x.lineWidth = 4; x.roundRect(8, 8, 544, 108, 22); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 31px Microsoft YaHei'; x.fillText(name, 280, 48); x.fillStyle = '#c4edf0'; x.font = '20px Microsoft YaHei'; x.fillText(stat ? `${stat.events} 场 · 余 ${Math.max(0, stat.capacity - stat.booked)} 席` : '今日暂无场次', 280, 87); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthTest: false })); s.scale.set(150, 33, 1); s.renderOrder = 30; return s }
   let venueLabelIndex = 0
   for (const [venueId, pts, floors] of g.buildings) {
     const poi = g.pois.find(p => p.id === venueId), name = poi && BUSINESS_VENUES.has(poi.name) ? poi.name : undefined, b = bounds(pts), [x, z] = center(pts)
