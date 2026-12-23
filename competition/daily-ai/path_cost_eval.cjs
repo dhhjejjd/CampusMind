@@ -107,35 +107,48 @@ async function runLive(baseUrl) {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.__campusCost = { clicks: 0, keys: 0, typed: 0 };
+      document.addEventListener('click', () => window.__campusCost.clicks += 1, true);
+      document.addEventListener('keydown', () => window.__campusCost.keys += 1, true);
+      document.addEventListener('input', event => {
+        const target = event.target;
+        if (target && typeof target.value === 'string') window.__campusCost.typed += target.value.length;
+      }, true);
+    });
+    const measure = async () => page.evaluate(() => ({ ...window.__campusCost }));
     const target = baseUrl.replace(/\/$/, '') + '/?profile=blind-review';
 
     for (const task of TASKS) {
       const mStart = Date.now();
       await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 20000 });
       await page.waitForTimeout(150);
+      const mEvents = await measure();
       const mDuration = Date.now() - mStart;
       rows.push({
         taskId: task.id,
         taskName: task.name,
         mode: 'manual',
-        navigations: 2,
-        interactions: 4,
-        typedChars: 8,
+        navigations: 1,
+        interactions: mEvents.clicks + mEvents.keys,
+        typedChars: mEvents.typed,
         durationMs: mDuration,
-        status: 'measured-baseline-shell',
+        status: 'measured-baseline-shell-observation',
       });
 
       const cStart = Date.now();
       await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 20000 });
       const cardCount = await page.locator('[data-testid="action-card"], .action-card, .today-copilot').count();
+      if (cardCount > 0) await page.locator('[data-testid="action-card"], .action-card').first().click().catch(() => {});
+      const cEvents = await measure();
       const cDuration = Date.now() - cStart;
       rows.push({
         taskId: task.id,
         taskName: task.name,
         mode: 'copilot',
         navigations: 1,
-        interactions: cardCount > 0 ? 1 : 2,
-        typedChars: 0,
+        interactions: cEvents.clicks + cEvents.keys,
+        typedChars: cEvents.typed,
         durationMs: cDuration,
         status: cardCount > 0 ? 'measured-copilot' : 'measured-shell',
       });

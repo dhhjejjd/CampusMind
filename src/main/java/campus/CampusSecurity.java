@@ -49,7 +49,13 @@ class ApiFilter extends OncePerRequestFilter {
         String path=req.getRequestURI().substring(req.getContextPath().length());
         return !path.startsWith("/api/") && !path.startsWith("/compat/") && !path.endsWith(".jsp");
     }
+    private static boolean trustedProxy(HttpServletRequest req){
+        String remote=Objects.toString(req.getRemoteAddr(),"");
+        String allow=System.getenv().getOrDefault("CAMPUS_TRUSTED_PROXY_IPS","127.0.0.1,::1");
+        return Arrays.stream(allow.split(",")).map(String::trim).anyMatch(remote::equals);
+    }
     static String clientIp(HttpServletRequest req){
+        if(!trustedProxy(req))return Objects.toString(req.getRemoteAddr(),"unknown");
         String xff=req.getHeader("X-Forwarded-For");
         if(xff!=null && !xff.isBlank()){
             String first=xff.split(",")[0].trim();
@@ -62,7 +68,7 @@ class ApiFilter extends OncePerRequestFilter {
         }
         return Objects.toString(req.getRemoteAddr(),"unknown");
     }
-    private boolean tryConsumeDistributed(String key,boolean board){
+    private Boolean tryConsumeDistributed(String key,boolean board){
         if(Api.LOCAL)return true;
         try{
             RedissonClient client=redis.getIfAvailable();
@@ -72,7 +78,7 @@ class ApiFilter extends OncePerRequestFilter {
             limiter.expire(Duration.ofMinutes(3));
             return limiter.tryAcquire(1);
         }catch(Exception ex){
-            return true;
+            return null;
         }
     }
     static void error(HttpServletResponse s,int code,String msg)throws IOException{
@@ -96,7 +102,9 @@ class ApiFilter extends OncePerRequestFilter {
             boolean board=path.equals("/api/board") && r.getMethod().equals("GET");
             String rateKey=(board?"board:":"api:")+bucketKey;
             Bucket bucket=limits.get(rateKey,()->Bucket.builder().addLimit(Bandwidth.simple(board?3600:180,Duration.ofMinutes(1))).build());
-            if(!bucket.tryConsume(1) || !tryConsumeDistributed(rateKey,board)){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
+            Boolean distributed=tryConsumeDistributed(rateKey,board);
+            if(distributed==null){s.setHeader("Retry-After","3");error(s,503,"限流服务暂不可用，请稍后重试");return;}
+            if(!bucket.tryConsume(1) || !distributed){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
             if(!Api.LOCAL && !actor.uid().isEmpty() && r.getMethod().equals("POST") &&
                 Set.of("/api/join","/api/confirm","/api/cancel","/api/chatJoin").contains(path)){
                 String id=Objects.toString(r.getParameter("id"),"1");

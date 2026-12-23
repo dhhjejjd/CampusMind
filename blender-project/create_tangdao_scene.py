@@ -17,7 +17,7 @@ def mat(name, color, rough=.7, metallic=0.0, emission=None):
     if emission:
         bs.inputs['Emission Color'].default_value=(*emission,1); bs.inputs['Emission Strength'].default_value=2.0
     return m
-mat_ground=mat('Lawn',(0.19,.38,.24),.95); mat_path=mat('Paving',(0.57,.57,.52),.9); mat_road=mat('Asphalt',(.06,.075,.075),.92); mat_line=mat('Road Marking',(.82,.78,.56),.7); mat_wall=mat('Context Building',(.5,.56,.55),.82); mat_roof=mat('Context Roof',(.08,.14,.14),.72); mat_trunk=mat('Tree Trunk',(.23,.13,.07),.95); mat_leaf=mat('Tree Canopy',(.07,.32,.16),.9); mat_lamp=mat('Lamp Metal',(.08,.1,.12),.35,.7); mat_glow=mat('Lamp Glow',(.8,.55,.18),.3,0,(1.0,.35,.08)); mat_water=mat('Tangdao Water',(.04,.25,.32),.22,.35)
+mat_ground=mat('Lawn',(0.19,.38,.24),.95); mat_path=mat('Paving',(0.57,.57,.52),.9); mat_road=mat('Asphalt',(.06,.075,.075),.92); mat_line=mat('Road Marking',(.82,.78,.56),.7); mat_wall=mat('Context Building',(.5,.56,.55),.82); mat_roof=mat('Context Roof',(.08,.14,.14),.72); mat_glass=mat('Context Window',(.08,.32,.42),.22,.25); mat_trim=mat('Facade Trim',(.78,.68,.43),.46,.15); mat_trunk=mat('Tree Trunk',(.23,.13,.07),.95); mat_leaf=mat('Tree Canopy',(.07,.32,.16),.9); mat_lamp=mat('Lamp Metal',(.08,.1,.12),.35,.7); mat_glow=mat('Lamp Glow',(.8,.55,.18),.3,0,(1.0,.35,.08)); mat_water=mat('Tangdao Water',(.04,.25,.32),.22,.35)
 # helpers
 def cube(name, loc, scale, material, bevel=0):
     bpy.ops.mesh.primitive_cube_add(location=loc); o=bpy.context.object; o.name=name; o.scale=scale; bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(material)
@@ -33,6 +33,22 @@ def road(p,q,width=9):
     x1,y1=p; x2,y2=q; dx=x2-x1;dy=y2-y1; L=math.hypot(dx,dy); o=cube('CampusRoad',((x1+x2)/2,(y1+y2)/2,-.4),(L/2,width/2,.2),mat_road,.6); o.rotation_euler[2]=math.atan2(dy,dx); return o
 def path(p,q,width=3):
     x1,y1=p; x2,y2=q; dx=x2-x1;dy=y2-y1; L=math.hypot(dx,dy); o=cube('Walkway',((x1+x2)/2,(y1+y2)/2,.1),(L/2,width/2,.08),mat_path,.3); o.rotation_euler[2]=math.atan2(dy,dx); return o
+def facade_detail(cx,cy,w,d,h,idx):
+    # Lightweight repeated facade elements provide depth without pretending to
+    # be surveyed architectural details.
+    count=max(2,min(8,int(w/12)))
+    for side in (-1,1):
+        y=cy+side*(d/2+.035)
+        for i in range(count):
+            x=cx-w/2+(i+.5)*w/count
+            cube('FacadeWindow',(x,y,h*.56),(min(2.4,w/count*.23),.08,max(1.4,h*.10)),mat_glass,.08)
+    count2=max(2,min(8,int(d/12)))
+    for side in (-1,1):
+        x=cx+side*(w/2+.035)
+        for i in range(count2):
+            y=cy-d/2+(i+.5)*d/count2
+            cube('FacadeWindow',(x,y,h*.56),(.08,min(2.4,d/count2*.23),max(1.4,h*.10)),mat_glass,.08)
+    cube('RoofTrim',(cx,cy,h+.52),(w/2+.45,d/2+.45,.12),mat_trim,.12)
 # map coordinates -> blender XY, metres scale .55
 S=.55
 def xy(p): return (p[0]*S, p[1]*S)
@@ -50,7 +66,8 @@ for a,b,kind in geo.get('roads',[])[:520]:
 # context buildings from footprints, preserve real six as imported later
 for bid, poly, floors in geo['buildings']:
     p=[xy(v) for v in poly]; cx=sum(v[0] for v in p)/len(p); cy=sum(v[1] for v in p)/len(p); w=max(v[0] for v in p)-min(v[0] for v in p); d=max(v[1] for v in p)-min(v[1] for v in p); h=max(5,(floors or 2)*2.8)
-    cube('ContextBlock_%s'%bid,(cx,cy,h/2),(max(w/2,2),max(d/2,2),h/2),mat_wall,.8); cube('ContextRoof_%s'%bid,(cx,cy,h+.25),(max(w/2+.3,2),max(d/2+.3,2),.25),mat_roof,.4)
+    w=max(w,4); d=max(d,4)
+    cube('ContextBlock_%s'%bid,(cx,cy,h/2),(w/2,d/2,h/2),mat_wall,.8); cube('ContextRoof_%s'%bid,(cx,cy,h+.25),(w/2+.3,d/2+.3,.25),mat_roof,.4); facade_detail(cx,cy,w,d,h,bid)
 # trees on green polygons deterministic grid
 for patch in geo.get('green',[])[:30]:
     p=[xy(v) for v in patch]; cx=sum(v[0] for v in p)/len(p); cy=sum(v[1] for v in p)/len(p)
