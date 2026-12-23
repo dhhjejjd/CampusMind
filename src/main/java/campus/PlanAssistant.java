@@ -3,7 +3,6 @@ package campus;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import java.net.URI;
 import java.net.http.*;
 import java.sql.Connection;
 import java.time.Duration;
@@ -13,7 +12,6 @@ import java.util.concurrent.*;
 public final class PlanAssistant {
     private static final Set<String> THEMES=Set.of("阅读交流","校园讲座","体育体验","社团招新","摄影展览");
     private static final String MODEL=ModelService.model();
-    private static final HttpClient HTTP=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
     private static final Map<String,Object> LINES=Map.of("type","array","items",Map.of("type","string"),"minItems",1,"maxItems",3);
     private static final Map<String,Object> SCHEMA=Map.of("type","object","properties",Map.of("agenda",LINES,"materials",LINES,"tasks",LINES),"required",List.of("agenda","materials","tasks"),"additionalProperties",false);
 
@@ -71,8 +69,7 @@ public final class PlanAssistant {
             String prompt="你为大学社团拟定待审核的中文活动策划草稿。主题："+theme+"。预计 "+people+" 人。agenda、materials、tasks 各提供1至3个具体短句，每句少于45字。仅写建议；设备及人员均待确认。不要声称已预约、审批、通知或签到。";
             int timeout=Math.max(5,Math.min(120,Integer.getInteger("campus.modelTimeoutSeconds",90)));
             var body=Map.of("model",MODEL,"prompt",Identity.safePrompt(prompt),"format",SCHEMA,"stream",false,"options",Map.of("temperature",0.2,"num_predict",360,"num_ctx",2048));
-            var request=HttpRequest.newBuilder(ModelService.generationEndpoint()).timeout(Duration.ofSeconds(timeout)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(Api.json.writeValueAsString(body))).build();
-            future=HTTP.sendAsync(request,HttpResponse.BodyHandlers.ofString());
+            future=ModelService.sendAsync(ModelService.request(ModelService.generationEndpoint(),body,Duration.ofSeconds(timeout)));
             while(!future.isDone()){
                 try{future.get(1,TimeUnit.SECONDS);}catch(TimeoutException pending){
                     try(var c=Api.db("primary")){

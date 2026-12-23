@@ -56,4 +56,20 @@ class ModelServiceTest {
             assertEquals(1,calls.get());
         }finally{http.stop(0);}
     }
+
+    @Test void syncAndAsyncRequestsShareOneConnection()throws Exception{
+        var calls=new AtomicInteger();
+        var ports=ConcurrentHashMap.<Integer>newKeySet();
+        var http=server(200,"{\"response\":\"ok\",\"done\":true}",calls,ports);
+        try{
+            var endpoint=URI.create("http://127.0.0.1:"+http.getAddress().getPort()+"/api/generate");
+            var body=Map.<String,Object>of("prompt","test","stream",false);
+            var first=ModelService.post(endpoint,body,Duration.ofSeconds(3));
+            var second=ModelService.sendAsync(ModelService.request(endpoint,body,Duration.ofSeconds(3))).get();
+            assertEquals(200,first.statusCode());
+            assertEquals(first.body(),second.body());
+            assertEquals(2,calls.get());
+            assertEquals(1,ports.size(),"sync and async calls should reuse the pooled HTTP connection");
+        }finally{http.stop(0);}
+    }
 }

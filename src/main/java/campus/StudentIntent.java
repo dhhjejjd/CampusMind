@@ -2,8 +2,6 @@ package campus;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
@@ -11,7 +9,6 @@ import java.util.concurrent.Semaphore;
 public final class StudentIntent {
     private static final Semaphore SLOTS=new Semaphore(1);
     private static final Set<String> TOOLS=Set.of("find","recommend","mine","invites","waiting","detail","ticket","join","cancel","confirm","unknown");
-    private static final HttpClient CLIENT=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     record IntentChoice(String tool,String keyword){}
     static IntentChoice checkedIntent(String q,JsonNode intent)throws IOException{
         // The provider schema is advisory. Enforce the contract again before
@@ -40,8 +37,7 @@ public final class StudentIntent {
             acquired=SLOTS.tryAcquire();if(!acquired){error(res,429,"模型忙，请使用快捷操作");return;}
             var schema=Map.of("type","object","properties",Map.of("tool",Map.of("type","string","enum",TOOLS),"keyword",Map.of("type","string")),"required",List.of("tool","keyword"),"additionalProperties",false);
             var body=Map.of("model",ModelService.model(),"stream",false,"format",schema,"system","你是校园活动意图分类器。tool为单一意图。mine是我的日程，waiting是我的候补，invites是待确认邀请。keyword只提取原话中连续出现的活动名、场馆或主题，未提供则为空。否定、假设、询问如何操作或不明确的写请求选unknown。只分类，不执行。","prompt",q,"options",Map.of("temperature",0,"num_predict",80));
-            var r=CLIENT.send(HttpRequest.newBuilder(ModelService.generationEndpoint()).timeout(Duration.ofSeconds(45)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(Api.json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
-            if(r.statusCode()!=200)throw new IOException();
+            var r=ModelService.post(body,Duration.ofSeconds(45));
             var model=Api.json.readTree(r.body());
             var response=model.path("response");
             if(!response.isTextual()||!model.path("done").asBoolean())throw new IOException();

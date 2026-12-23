@@ -63,3 +63,4 @@
 |模型请求每次新建客户端并重复构造|[模型传输复用](FIX318-model-transport.md)|src/main/java/campus/ModelService.java|lab/model_transport318.py|
 |竞赛 README 仍指向旧课程版、过期 WAR 和冲突的刷脸部署说明|[竞赛门面校正](FIX318-readme.md)|README.md|lab/readme318.py|
 |无引用的历史脚本散落根目录，主入口与一次性回归难区分|[根目录归档清理](FIX319-root-cleanup.md)|lab/regressions/plan_save310_regression.py|lab/root_cleanup319.py|
+|StudentIntent 与 PlanAssistant 仍各自构造模型请求和客户端|[剩余模型调用统一传输](FIX319-model-transport.md)|src/main/java/campus/ModelService.java|lab/model_transport318.py|
