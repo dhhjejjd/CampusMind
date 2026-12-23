@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import {badgeFor,pocketFor,pocketTabs,pocketAliases,indexTickets,ticketDays} from './ticketView'
 import Arrival230 from './Arrival230.vue'
 import {preferences} from './preferences'
@@ -575,15 +576,15 @@ function calendar() {
       <button v-for="e in filtered.slice((page-1)*10,page*10)" :key="e.id" :aria-label="e.title" :aria-describedby="'state-'+e.id" @click="open(e)">
         <template v-if="wallet">
           <span class="pass-top" :class="group(e)"><span><CalendarRange :size="16"/> {{date(e.starts)}}</span><b :id="'state-'+e.id" class="event-state" :class="tone(e)">{{state(e).split(' · ')[0]}}</b></span>
-          <span class="pass-main"><strong>{{e.title}}</strong><small><MapPin :size="15"/> {{e.place}}</small></span>
+          <span class="pass-main"><strong>{{ displayCopy(e.title) }}</strong><small><MapPin :size="15"/> {{ displayCopy(e.place) }}</small></span>
           <span class="pass-tail">
             <span v-if="group(e)==='offered'">{{date(ticket(e).expires)}} 前确认</span>
             <span v-else>{{ticket(e)?.state==='in'?'已签到':terminal(e)?'历史记录':group(e)==='waiting'?'等待空余席位':'活动详情'}}</span>
             <b>{{group(e)==='offered'?'处理邀请':group(e)==='booked'?'查看票据':'查看详情'}} →</b>
           </span>
         </template><template v-else>
-        <span class="session-heading"><b>{{e.title}}</b><small :id="'state-'+e.id" class="event-state" :class="tone(e)">{{state(e)}}</small></span>
-        <span><template v-if="e.sample_intro">体验活动 · </template>{{e.place}}<template v-if="!wallet"> · {{date(e.starts)}}</template></span>
+        <span class="session-heading"><b>{{ displayCopy(e.title) }}</b><small :id="'state-'+e.id" class="event-state" :class="tone(e)">{{state(e)}}</small></span>
+        <span><template v-if="e.sample_intro">体验活动 · </template>{{ displayCopy(e.place) }}<template v-if="!wallet"> · {{date(e.starts)}}</template></span>
         <EventCover v-if="!wallet && !gate && !queue && !listMode" :id="e.id" :version="versions[e.id]" wide />
         <span v-if="s.role==='student'&&!wallet && available(e)&&!ticket(e)&&!full(e)" class="places">余 {{Math.max(0,e.capacity-Number(e.booked)-Number(e.offered||0))}} 席</span>
         <span v-if="gate">累计签到 {{e.arrived}} 人 · {{e.entrance}} · 核验 {{date(e.gate_start!)}} 至 {{date(e.gate_stop!)}}</span>
@@ -596,9 +597,7 @@ function calendar() {
       @row-click="open"
       ><el-table-column label="活动" min-width="210"
         ><template #default="{ row }"
-          ><div class="event-cell"><EventCover v-if="!gate" :id="row.id" :version="versions[row.id]" /><el-button link type="primary" @click.stop="open(row)">{{
-            row.title
-          }}</el-button></div></template
+          ><div class="event-cell"><EventCover v-if="!gate" :id="row.id" :version="versions[row.id]" /><el-button link type="primary" @click.stop="open(row)">{{ displayCopy(row.title) }}</el-button></div></template
         ></el-table-column
       ><el-table-column
         prop="place"
@@ -639,7 +638,7 @@ function calendar() {
     ><template v-if="current"
       ><header class="detail-title">
         <span class="event-state" :class="tone(current)">{{state(current)}}</span>
-        <h1>{{current.title}}</h1>
+        <h1>{{ displayCopy(current.title) }}</h1>
       </header>
       <section v-if="current.sample_intro" class="sample-intro">
         <strong>活动安排</strong>
@@ -651,7 +650,7 @@ function calendar() {
 
       <div v-if="!gate" class="detail-facts">
         <div><CalendarRange :size="18"/><span>{{date(current.starts)}} — {{dayStamp(current.starts)===dayStamp(current.ends)?date(current.ends).slice(-5):date(current.ends)}}</span></div>
-        <div><MapPin :size="18"/><span>{{current.place}} <template v-if="current.floor_no"> · {{current.floor_no}}F {{current.room_name}}</template></span></div>
+        <div><MapPin :size="18"/><span>{{ displayCopy(current.place) }} <template v-if="current.floor_no"> · {{current.floor_no}}F {{current.room_name}}</template></span></div>
         <div class="seat-line"><span>已确认 <b>{{current.booked}}</b> / {{current.capacity}}</span><span v-if="current.offered">预留 {{current.offered}}</span><span>候补 {{current.waiting}}</span>
           <strong v-if="available(current)&&!mine">{{full(current)?'名额已满':'余 '+Math.max(0,current.capacity-current.booked-Number(current.offered||0))+' 席'}}</strong>
         </div>
@@ -684,7 +683,7 @@ function calendar() {
         !(mine.state==='offered' && mine.expires<=now)" class="timing">{{cancelBlock}}</p>
       <p v-if="s.role === 'gate' && !current.can_checkin">本场签到已关闭</p>
       <section v-if="gate && current.can_checkin" class="gate-brief">
-        <h3>{{current.place}} · {{current.entrance||'授权入口'}}</h3>
+        <h3>{{ displayCopy(current.place) }} · {{current.entrance||'授权入口'}}</h3>
         <p>核验时间 · {{date(current.gate_start!)}} 至 {{date(current.gate_stop!)}}</p>
         <strong>累计签到 {{current.arrived}} 人</strong>
         <p role="status" v-if="now<Number(current.gate_start)">距离开放还有 {{gateWait(Number(current.gate_start)-now)}}，开放后可进入核验。</p>

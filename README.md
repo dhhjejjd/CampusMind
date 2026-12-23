@@ -2,6 +2,8 @@
 
 **协作开发请先读 [团队交接手册](docs/HANDOVER.md)** · [批次记录](CHANGELOG.md) · [跨端计划验收](docs/PLAN176.md) · [地图核查](docs/MAP176.md) · [Android 0.4](android/README.md)
 
+匿名评审或竞赛演示时使用 [匿名评审展示版](README.blind-review.md)，并在页面地址追加 `?profile=blind-review`；该模式只替换展示名称，不修改数据库、账号、权限或 AI 服务。
+
 学生、社团、校方、签到、大屏使用同一个网关。系统管理员 operations 和审计员 reviewer 从账户工作台进入。教学账号独立于学校统一认证。HTML、脚本、图表与二维码依赖均随 WAR 部署；浏览器摄像头需要 localhost 或受信 HTTPS 和用户许可。
 
 ## 在 Windows 打开便携演示

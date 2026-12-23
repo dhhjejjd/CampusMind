@@ -25,6 +25,7 @@ import { roleNames, useCampus } from './store'
 import { form, http, sessionHeaders } from './http'
 import {available,remember} from './applications'
 import {MapPin,LayoutGrid} from 'lucide-vue-next'
+import { brandName } from './campusProfile'
 const icons = {MapPin,LayoutGrid,
   DocumentChecked,
   House,
@@ -36,6 +37,7 @@ const icons = {MapPin,LayoutGrid,
   Monitor,
   User,
 } as Record<string, any>
+const productName = computed(() => brandName())
 const s = useCampus(),
   r = useRoute(),
   router = useRouter(),
@@ -65,6 +67,8 @@ const section = computed(() =>
 const allowed = computed(() =>
   pages.filter(p=>available(s.role).some(a=>a.path===p.path)&&['/home','/events','/planning','/knowledge','/chat','/map','/screen','/ops','/audit','/profile','/apps'].includes(p.path)).sort((a,b)=>Number(b.path==='/home')-Number(a.path==='/home')||Number(a.path==='/apps')-Number(b.path==='/apps')),
 )
+const workPages = computed(()=>allowed.value.filter(p=>['/planning','/ops','/audit'].includes(p.path)))
+const primaryPages = computed(()=>allowed.value.filter(p=>!workPages.value.includes(p)))
 const results = computed(() =>
   [
     ...available(s.role).filter(a=>!term.value||(a.name+a.hint).includes(term.value)).map(a=>({name:a.name,type:'导航',to:a.path})),
@@ -239,11 +243,11 @@ onUnmounted(() => window.removeEventListener('keydown', key))
       <aside id="campus-nav" ref="rail" class="rail" :inert="drawer && !mobile" :aria-label="'主要导航'">
         <button v-if="mobile" class="close-nav" @click="mobile=false">关闭菜单</button>
         <a class="brand" href="#/home" @click="mobile=false"
-          ><i class="brandmark"><img src="/assets/shore-mark.svg" width="38" alt=""/></i><b>知行校园</b></a
+          ><i class="brandmark"><img src="/assets/shore-mark.svg" width="38" alt=""/></i><b>{{ productName }}</b></a
         >
         <nav>
           <button
-            v-for="p in allowed"
+            v-for="p in primaryPages"
             :key="p.path"
             :title="p.label" :aria-label="p.label"
             :class="{ selected: r.path === p.path }"
@@ -252,6 +256,12 @@ onUnmounted(() => window.removeEventListener('keydown', key))
             <el-icon><component :is="icons[p.icon]" /></el-icon
             ><span>{{ p.label }}</span>
           </button>
+          <details v-if="workPages.length" class="work-pages" :open="workPages.some(p=>p.path===r.path)">
+            <summary aria-label="工作台"><el-icon><LayoutGrid/></el-icon><span>工作台</span></summary>
+            <button v-for="p in workPages" :key="p.path" :aria-label="p.label" :class="{selected:r.path===p.path}" @click="go(p.path)">
+              <el-icon><component :is="icons[p.icon]"/></el-icon><span>{{p.label}}</span>
+            </button>
+          </details>
         </nav>
         <div class="railfoot">
           <button aria-label="退出登录" @click="logout">
@@ -261,7 +271,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
       </aside>
       <div class="workspace" :inert="mobile">
         <header class="top">
- <a class="wordmark" href="#/home"><i class="brandmark"><img src="/assets/shore-mark.svg" width="38" alt=""/></i>知行校园</a>
+ <a class="wordmark" href="#/home"><i class="brandmark"><img src="/assets/shore-mark.svg" width="38" alt=""/></i>{{ productName }}</a>
  <nav v-if="s.role==='student'" class="coast-nav">
  <button v-for="p in allowed.filter(x=>!['/profile','/screen'].includes(x.path))" :key="p.path" :aria-current="r.path===p.path?'page':undefined" @click="go(p.path)">
  <component :is="icons[p.icon]" :size="18"/>{{({'/home':'首页','/map':'校园地图','/events':'活动','/knowledge':'资料','/chat':'小知','/apps':'应用'} as Record<string,string>)[p.path]||p.label}}
@@ -421,4 +431,11 @@ onUnmounted(() => window.removeEventListener('keydown', key))
 .notification-item:hover:not(:disabled) b {
   text-decoration: underline;
 }
+</style>
+
+<style scoped>
+.work-pages summary{cursor:pointer;display:flex;align-items:center;gap:10px;min-height:44px;padding-inline:12px}
+.work-pages summary span::after{content:' ＋'}
+.work-pages[open] summary span::after{content:' −'}
+.work-pages button{width:100%}
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import {computed,ref,watch,onActivated} from 'vue'
 import {useRouter} from 'vue-router'
 import {useCampus} from './store'
@@ -29,8 +30,8 @@ const list=computed(()=>plan(s.events,s.tickets,p.now,p.day,gap.value,interest.v
  <p>已避开已报名、有效预留和建议之间的时间冲突。间隔为预留时间，未计算实际路程。可在个人中心管理偏好同步。</p>
  <article v-for="e in list" :key="e.id">
  <time>{{shanghai(e.starts)}} — {{shanghai(e.ends)}}</time>
- <strong>{{e.title}}</strong>
- <span>{{e.place}} · {{interest===themes[topic(e.title)]?'符合兴趣 · ':''}}余 {{e.capacity-e.booked-Number(e.offered||0)}} 席</span>
+ <strong>{{ displayCopy(e.title) }}</strong>
+ <span>{{ displayCopy(e.place) }} · {{interest===themes[topic(e.title)]?'符合兴趣 · ':''}}余 {{e.capacity-e.booked-Number(e.offered||0)}} 席</span>
  <div><el-button link type="primary" @click="router.push('/events?id='+e.id)">查看详情</el-button>
  <el-button link type="primary" @click="router.push('/chat?event='+e.id)">问小知</el-button>
  <el-button link @click="skip.push(e.id)">换掉这场</el-button></div>

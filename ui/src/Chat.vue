@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import {command as appCommand} from './applications'
 import PlanCoach from './PlanCoach.vue'
 import {readScenario} from './planCoach'
 import AssistantAlerts from './AssistantAlerts.vue'
 const alertsPanel=ref<InstanceType<typeof AssistantAlerts>>()
 import ChatMarkdown from './ChatMarkdown.vue'
+import ActionCards from './ActionCards.vue'
+import { normalizedCards, type ActionCard, type AgentAction } from './actionCards'
 import {closeRoad,midpoint,type BlockedSegment} from './transfers'
 import TransferReview from './TransferReview.vue'
 import type {Stop,Strategy} from './journey'
@@ -18,7 +21,7 @@ import {helpHandoff} from './helpHandoff216'
 const helpDesk=ref<InstanceType<typeof HelpDesk>>()
 import Dictation from './Dictation.vue'
 import {useSpeech} from './speech'
-import { ref, shallowRef, computed, onActivated, onDeactivated, watch } from 'vue'
+import { nextTick, ref, shallowRef, computed, onActivated, onDeactivated, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage,ElMessageBox } from 'element-plus'
 import { useCampus } from './store'
@@ -207,6 +210,54 @@ function preview(id: number) {
   q.value = '帮我报名 #' + id
   send()
 }
+function eventCalendar(id: number) {
+  const event = s.events.find((row) => row.id === id && row.phase === 'live')
+  if (!event) return ElMessage.warning('活动已变化，请重新核对')
+  const stamp = (value: number) =>
+    new Date(value * 1000).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+  const esc = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, '\\$&')
+  download(
+    new Blob([
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//CampusMind//Daily Copilot//ZH',
+        'BEGIN:VEVENT',
+        `UID:event-${event.id}@${location.host}`,
+        `DTSTAMP:${stamp(Date.now() / 1000)}`,
+        `DTSTART:${stamp(event.starts)}`,
+        `DTEND:${stamp(event.ends)}`,
+        `SUMMARY:${esc(event.title)}`,
+        `LOCATION:${esc(event.place)}`,
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    ], { type: 'text/calendar;charset=utf-8' }),
+    `活动-${event.id}.ics`,
+  )
+  ElMessage.success('日历文件已生成，请在系统日历中确认导入')
+}
+function runActionCard(card: ActionCard, action: AgentAction) {
+  if (action.type === 'openEvent' || action.type === 'reviewSchedule' || action.type === 'openKnowledge') {
+    router.push(action.target)
+    return
+  }
+  if (action.type === 'openGraph') {
+    graph.value = true
+    router.replace({ path: '/chat', query: { graph: '1', event: action.target.split('event=')[1] || '' } })
+    return
+  }
+  if (action.type === 'addToCalendar') {
+    const id = Number(action.target.replace(/^event:/, ''))
+    if (Number.isInteger(id) && id > 0) eventCalendar(id)
+    return
+  }
+  if (action.type === 'reviewBooking') {
+    const id = Number(action.target.replace(/^event:/, ''))
+    if (Number.isInteger(id) && id > 0) preview(id)
+  }
+}
 async function decide(turn: any, dismiss: boolean) {
   if (
     acting.value ||
@@ -381,13 +432,24 @@ onActivated(() => {
   enterRoute()
 })
 watch(()=>route.fullPath,()=>{
- if(route.path==='/chat'&&(route.query.event||route.query.venue||route.query.scope)){
+ if(route.path==='/chat'&&(route.query.event||route.query.venue||route.query.scope||route.query.memory||route.query.graph)){
   if(busy.value||acting.value){ElMessage.warning('请等待当前操作完成后再切换场次');return}
   enterRoute()
  }
 })
 function enterRoute(){
   focusId.value=0
+  if(s.role==='student' && route.query.memory==='1'){
+    graph.value=false
+    mode.value='regular'
+    void nextTick(()=>helpDesk.value?.showMemory())
+    return
+  }
+  if(s.role==='student' && route.query.graph){
+    graph.value=true
+    mode.value='regular'
+    return
+  }
   if(s.role==='student' && route.query.event){
     if(q.value.trim()){ElMessage.warning('已保留原草稿，未切换活动');return}
     graph.value=false
@@ -1248,13 +1310,13 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
       v-if="graph" 
       :scope="scope"
       :hits="hits"
-      :question="question"
+      :question="s.catalog.find(e=>e.id===Number(route.query.event))?.title || question"
     /><WorkQueue v-else-if="mode==='work'" :key="s.user+s.role"/><template v-else
       ><div class="conversation">
         <section v-if="focusId && mode==='regular'" class="consult">
           <header><strong>当前场次</strong><el-button link @click="unpinContext">移除场次</el-button></header>
           <template v-if="target">
-            <h3>{{target.title}}</h3>
+            <h3>{{ displayCopy(target.title) }}</h3>
             <div v-if="linked.length" class="event-trail">
               <label>本场记录
                 <select aria-label="本场记录" :value="tid" :disabled="busy||loading||acting||!!q" @change="resumeEvent(($event.target as HTMLSelectElement).value)">
@@ -1263,7 +1325,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
                 </select>
               </label>
             </div>
-            <p>{{shanghai(target.starts)}} · {{target.place}}</p>
+            <p>{{shanghai(target.starts)}} · {{ displayCopy(target.place) }}</p>
             <p>{{mySeat?'已有参与记录':at<Number(target.register_at||0)?'报名尚未开放':at>=target.deadline?'报名已截止':seats?'剩余 '+seats+' 席':'名额已满'}} · 报名截止 {{shanghai(target.deadline)}}</p>
             <div class="fact-picker" aria-label="查本场活动">
               <button v-for="key in ['时间','地点','截止','余位','冲突']" :key="key" :aria-pressed="quick===key" @click="answerEvent(key)">{{key}}</button>
@@ -1339,6 +1401,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
               @click="router.push('/events?wallet=1&calendar=1')"
             >{{ m.nextAction.label }}</el-button>
           </div>
+          <ActionCards v-if="!staffMode && mode==='regular'" :cards="normalizedCards(m)" @action="runActionCard" />
           <el-button link v-if="m.reply" @click="speak(m.reply,i)">{{reading===i?'停止朗读':'朗读回答'}}</el-button>
           <el-button link v-if="m.reply"  @click="copyReply(m.reply)">复制回答</el-button>
           <el-button link v-if="m.question" :disabled="busy||!!q" @click="q=m.question">重新编辑</el-button>
@@ -1349,7 +1412,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
               class="assistant-event"
             >
               <div>
-                <strong>{{ fact.title }}</strong>
+                <strong>{{ displayCopy(fact.title) }}</strong>
                 <el-button v-if="fact.place" type="primary" link @click.stop="router.push({path:'/map',query:{venue:fact.place}})">查看位置</el-button>
                 <template v-if="fact.reason">
                   <p>{{ fact.reason }} · {{ fact.schedule }}</p>
@@ -1367,7 +1430,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
                   </p>
                 </template>
                 <p>
-                  {{ fact.place }} · {{ fact.starts }}
+                  {{ displayCopy(fact.place) }} · {{ fact.starts }}
                   <span v-if="fact.ends">至 {{ fact.ends }}</span>
                 </p>
               </div>
@@ -1465,7 +1528,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           <p v-else-if="savedSnapshot?.journeyExpired||savedSnapshot?.journey">上次条件已失效，仍可查看原安排。</p>
           <el-button v-if="savedPlan.length" :disabled="busy||!!q||savingPlan" @click="arrange('重排已保存的计划',true,true)">检查并重排</el-button>
           <p v-if="!savedPlan.length">还没有保存的活动计划。</p>
-          <p v-for="e in savedPlan" :key="e.id">{{e.title}} · {{shanghai(e.starts)}} · {{e.place}}
+          <p v-for="e in savedPlan" :key="e.id">{{ displayCopy(e.title) }} · {{shanghai(e.starts)}} · {{ displayCopy(e.place) }}
             <small v-if="!s.catalog.some(x=>x.id===e.id&&x.revision===e.revision&&x.phase==='live'&&x.starts>at)">（已变化或已开始，请重新核对）</small>
           </p>
         </section>
@@ -1524,12 +1587,12 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           </div>
           <div v-if="pickedRoute && solutions?.fixed" class="fixed-line">
             已避开报名及有效预留
-            <span v-for="e in pickedRoute.rows.filter(x=>x.fixed)" :key="e.id">{{shanghai(e.starts)}} · {{e.title}}</span>
+            <span v-for="e in pickedRoute.rows.filter(x=>x.fixed)" :key="e.id">{{shanghai(e.starts)}} · {{ displayCopy(e.title) }}</span>
           </div>
           <p v-if="!picks.length" role="status">暂无符合条件的场次。{{solutions?.error}}</p>
           <div v-for="(e,index) in picks" :key="e.id" class="pick">
             <small>第 {{index+1}} 场 · 余 {{e.capacity-e.booked-Number(e.offered||0)}} 席</small>
-            <h3><strong>{{e.title}}</strong></h3><p>{{shanghai(e.starts)}} — {{shanghai(e.ends)}} · {{e.place}}</p>
+            <h3><strong>{{ displayCopy(e.title) }}</strong></h3><p>{{shanghai(e.starts)}} — {{shanghai(e.ends)}} · {{ displayCopy(e.place) }}</p>
             <div class="consult-actions">
               <el-button type="primary" :disabled="!!q||s.busy||loading||acting||busy" @click="preview(e.id)">预览报名</el-button>
               <el-button @click="router.push('/events?id='+e.id)">查看详情</el-button>
@@ -1579,12 +1642,12 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
             </template>
           </div>
           <div class="result-row" v-for="(e,i) in rescue.links" :key="e.id">
-            <button @click="router.push('/events?id='+e.id)">{{i+1}}. {{e.title}}&nbsp;→<span v-if="tripPlan" class="trip-note">{{tripPlan.notes.get(e.id)||"已不可见，请重新查询"}}</span></button>
+            <button @click="router.push('/events?id='+e.id)">{{i+1}}. {{ displayCopy(e.title) }}&nbsp;→<span v-if="tripPlan" class="trip-note">{{tripPlan.notes.get(e.id)||"已不可见，请重新查询"}}</span></button>
             <button :disabled="busy" @click="checkListed(i)">查余位</button>
           </div>
           <section v-if="inspected" class="selected-session">
-            <small v-if="recognized">{{recognized}}</small><strong>{{inspected.title}} · {{inspected.place}}</strong>
-            <p>{{inspected.summary}}</p>
+            <small v-if="recognized">{{recognized}}</small><strong>{{ displayCopy(inspected.title) }} · {{ displayCopy(inspected.place) }}</strong>
+            <p>{{ displayCopy(inspected.summary) }}</p>
             <el-button @click="router.push('/events?id='+inspected.id)">活动详情</el-button>
             <el-button type="primary" @click="preview(inspected.id)">报名预览</el-button>
             <small>预览不会提交报名</small>

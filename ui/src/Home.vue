@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { displayCopy } from "./campusProfile"
 import Learning185 from './Learning185.vue'
-import PlanPulse from './PlanPulse.vue'
 import TodoPanel from './TodoPanel.vue'
+import TodayCopilot from './TodayCopilot.vue'
+import { campusLabel } from './campusProfile'
 const personalDesk=!sessionStorage.getItem('zx-grant')
 import RoleDesk from "./RoleDesk.vue"
 
@@ -213,7 +215,7 @@ function deskRoute(id: number) {
   <template v-else>
   <div v-if="s.role!=='student'" class="pagetitle">
     <div>
-      <p class="kicker">{{ date }} · 唐岛湾校区</p>
+      <p class="kicker">{{ date }} · {{ campusLabel() }}</p>
       <h1>{{s.role==='student'?'我的校园':roleNames[s.role]}}</h1>
     </div>
   </div>
@@ -222,11 +224,11 @@ function deskRoute(id: number) {
    <p>{{desk[3]}}</p></div>
    <el-button type="primary" @click="router.push(desk[1])">{{desk[0]}} <el-icon><ArrowRight/></el-icon></el-button>
   </section>
-  <PlanPulse v-else-if="personalDesk" :key="s.user" :now="now" @review="reviewSaved"/>
+  <TodayCopilot v-else-if="personalDesk" :key="s.user" :now="now" @review="reviewSaved"/>
   <section v-else class="hero focus13 campus-welcome">
     <span v-if="s.role==='student'" class="shore-guide" aria-hidden="true"></span>
     <div>
-      <span class="campus-date">{{date}} · 唐岛湾校区</span>
+      <span class="campus-date">{{date}} · {{ campusLabel() }}</span>
       <h1>{{nextTrip?.title||'今天，想去哪儿？'}}</h1>
       <p>{{ desk[3] }}</p>
       <el-button v-if="s.role==='student'" @click="router.push(nextTrip?'/events?id='+nextTrip.id:'/events')">{{nextTrip?'查看行程':'浏览活动'}}</el-button>
@@ -270,9 +272,9 @@ function deskRoute(id: number) {
       >
         <EventCover :id="e.id" :version="versions[e.id]" />
         <span
-          ><b>{{ e.title }}</b
+          ><b>{{ displayCopy(e.title) }}</b
           ><small
-            >{{ s.role === 'gate' ? e.entrance || e.place : e.place }} ·
+            >{{ displayCopy(s.role === 'gate' ? e.entrance || e.place : e.place) }} ·
             {{
               stamp(s.role === 'gate' ? Number(e.gate_start) : e.starts)
             }}</small
