@@ -12,12 +12,12 @@ python -B competition/blind-review/check.py <材料目录>
 
 ## 海岸意象素材人工复核
 
-2026-12-23 实际查看了 `ui/src/bay.webp` 与 `ui/src/bay-217.webp`。两张图均为蓝天、云、山脉、校园建筑、海湾与帆船的风格化俯瞰图，没有可辨认的校名、校徽、门牌或人物。海岸、山体和建筑布局仍可能让熟悉特定校园的人产生地点联想，因此不能认定为完全中性，也不应原样进入匿名提交包。
+2026-12-23 实际查看了 `ui/src/assets/images/bay.webp` 与 `ui/src/assets/images/bay-217.webp`。两张图均为蓝天、云、山脉、校园建筑、海湾与帆船的风格化俯瞰图，没有可辨认的校名、校徽、门牌或人物。海岸、山体和建筑布局仍可能让熟悉特定校园的人产生地点联想，因此不能认定为完全中性，也不应原样进入匿名提交包。
 
-`ui/src/shore.css` 是样式文本，不含学校词，但使用 `./bay.webp` 作为首页背景。`candidate206.py` 已排除原始图片，并把该引用改写为 `./placeholder.svg`；回归测试验证导出候选不再引用 `bay.webp`。
+`ui/src/assets/styles/shore.css` 是样式文本，不含学校词，但使用 `../images/bay.webp` 作为首页背景。`candidate206.py` 已排除原始图片，并把该引用改写为 `../placeholder.svg`；回归测试验证导出候选不再引用 `bay.webp`。
 
 复核版本：
 
-- `ui/src/bay.webp`：`79c9769f0965db61aa33905436f2691eb4680c595f766511bcbffbc816327fa8`
-- `ui/src/bay-217.webp`：`dec69c72b0ed8e90213ec6e36bebc4017a043db7cee703766b18f489fcf53a61`
-- `ui/src/shore.css`：`cc5d7e69e89cb3a64d38e3b78c7b8ab0e09be2a03d891fceb5420d3cb565ef08`
+- `ui/src/assets/images/bay.webp`：`79c9769f0965db61aa33905436f2691eb4680c595f766511bcbffbc816327fa8`
+- `ui/src/assets/images/bay-217.webp`：`dec69c72b0ed8e90213ec6e36bebc4017a043db7cee703766b18f489fcf53a61`
+- `ui/src/assets/styles/shore.css`：`a9b2938b2ab70c829ed41fd04459c49ed9d781a236ae97f22ac108cd67992f89`

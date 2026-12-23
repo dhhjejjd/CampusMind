@@ -6,7 +6,7 @@ const mod = { exports: {} }
 new Function(
   'module',
   buildSync({
-    entryPoints: [path.join(__dirname, '../ui/src/notice186.ts')],
+    entryPoints: [path.join(__dirname, '../ui/src/services/notice.ts')],
     platform: 'node',
     bundle: true,
     write: false,

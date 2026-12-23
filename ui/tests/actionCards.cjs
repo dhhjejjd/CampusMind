@@ -1,7 +1,7 @@
 /* Run with node ui/tests/actionCards.cjs. Bundle in memory to test the production validator. */
 const assert=require('node:assert/strict')
 const esbuild=require('esbuild')
-const source=esbuild.buildSync({entryPoints:['ui/src/actionCards.ts'],bundle:true,platform:'node',format:'cjs',write:false})
+const source=esbuild.buildSync({entryPoints:['ui/src/services/actionCards.ts'],bundle:true,platform:'node',format:'cjs',write:false})
 const api={}
 new Function('module',source.outputFiles[0].text)(api)
 const {normalizedCards}=api.exports

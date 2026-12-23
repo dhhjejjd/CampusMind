@@ -1,6 +1,6 @@
 const a=require('node:assert/strict')
 const box={exports:{}}
-require('node:vm').runInNewContext(require('esbuild').transformSync(require('node:fs').readFileSync('ui/src/arrival230.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:box})
+require('node:vm').runInNewContext(require('esbuild').transformSync(require('node:fs').readFileSync('ui/src/services/arrival.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:box})
 const check=(end,speed=1.2,distance=720,now=0)=>box.exports.arrival({starts:3600,ends:4400,place:'体育馆'},[{starts:60,ends:end,place:'南教楼'}],()=>distance,speed,5,now)
 a.equal(check(3601).type,'overlap')
 a.equal(check(3600).margin,-15)

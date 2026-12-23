@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AssistantDock from './AssistantDock.vue' 
+import AssistantDock from './components/AssistantDock.vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -20,12 +20,12 @@ import {
   Reading,
   ArrowRight,
 } from '@element-plus/icons-vue'
-import { pages } from './router'
-import { roleNames, useCampus } from './store'
-import { form, http, sessionHeaders } from './http'
-import {available,remember} from './applications'
+import { pages } from './services/router'
+import { roleNames, useCampus } from './services/store'
+import { form, http, sessionHeaders } from './services/http'
+import {available,remember} from './services/applications'
 import {MapPin,LayoutGrid} from 'lucide-vue-next'
-import { brandName } from './campusProfile'
+import { brandName } from './services/campusProfile'
 const icons = {MapPin,LayoutGrid,
   DocumentChecked,
   House,

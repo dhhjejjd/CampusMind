@@ -12,7 +12,7 @@
 
 ## 接续与上线
 
-- 查看 [计划接口](../src/main/java/campus/PersonalPlan.java)、[路线与岗位](../src/main/java/campus/PlanReview.java)、[票务策略](../src/main/java/campus/TicketActions.java) 与 [局部更新](../ui/src/planPatch.ts)。GET personal-plan?review=1 返回 risks、liveVersions 和 reviewedAt。POST 采用 revision，preserve=1 表示仅保留按原顺序选定的旧项，混合写入使用 preserveIds 与有序 versions。
+- 查看 [计划接口](../src/main/java/campus/service/PersonalPlan.java)、[路线与岗位](../src/main/java/campus/service/PlanReview.java)、[票务策略](../src/main/java/campus/model/TicketActions.java) 与 [局部更新](../ui/src/services/planPatch.ts)。GET personal-plan?review=1 返回 risks、liveVersions 和 reviewedAt。POST 采用 revision，preserve=1 表示仅保留按原顺序选定的旧项，混合写入使用 preserveIds 与有序 versions。
 - 表结构不变。个人计划 payload 从数组兼容读取，成功写入时改为含 saved、gap、avoidSteps 和 lockedIds 的对象。正式双节点升级须先留存受控数据备份，同步切换所有读写节点。存在新版记录时不可直接回滚到只读旧数组的程序，应先停写，校验并导出 saved 及独立偏好备份，使用兼容读取器。禁止将备份提交到仓库。
 - 在已安装依赖的独立副本执行 npm run build、mvn -B clean package、node lab/next177.cjs、python -B lab/check176.py。最后一项沿用前批入口，依赖 Edge、Tomcat、H2、Android 构建工具目录，使用一次性合成账号。Android APK 的签名和 JVM 专项见移动验收文档。
 - [离线回归](../lab/next177.cjs) 核对 4、6、20 场，旧快照、锁定、避阶、跨午夜。JUnit [计划](../src/test/java/campus/PlanReviewTest.java) 与 [票务](../src/test/java/campus/TicketActionsTest.java) 覆盖变更与到期边界。浏览器测试的另一客户端由 HTTP 驱动，不能替代手机实拍。

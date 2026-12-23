@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const path=require('node:path'), fs=require('node:fs')
-const dir=fs.existsSync(path.join(__dirname,'calendarImport.ts'))?__dirname:path.resolve(__dirname,'../ui/src')
+const dir=fs.existsSync(path.join(__dirname,'calendarImport.ts'))?__dirname:path.resolve(__dirname,'../ui/src/services')
 const {buildSync}=require('esbuild')
 const out={exports:{}}
 new Function('module',buildSync({entryPoints:[path.join(dir,'calendarImport.ts')],bundle:true,platform:'node',write:false}).outputFiles[0].text)(out)

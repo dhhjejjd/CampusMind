@@ -7,7 +7,7 @@ os.chdir(root)
 dest=root/'outputs/contest182'
 dest.mkdir(parents=True,exist_ok=True)
 files=['competition/planner/'+s for s in ['entry.ts','Studio.vue','browser.cjs','study.cjs','bridge179.cjs','build.mjs']]
-files+=['ui/src/'+s for s in ['JourneyChoices.vue','journey.ts','geo.ts']]
+files+=['ui/src/components/JourneyChoices.vue','ui/src/services/journey.ts','ui/src/services/geo.ts']
 files+=['competition/study.html']
 def load(p):
     s=root/p

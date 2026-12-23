@@ -17,21 +17,23 @@ from starlette.concurrency import run_in_threadpool
 
 import store
 
-logger=logging.getLogger(__name__)
-identity_client:httpx.AsyncClient|None=None
+logger = logging.getLogger(__name__)
+identity_client: httpx.AsyncClient | None = None
+
 
 @asynccontextmanager
 async def lifespan(app):
     global identity_client
     store.init()
-    client=httpx.AsyncClient(timeout=4,trust_env=False)
-    identity_client=client
-    stop=thread=None
+    client = httpx.AsyncClient(timeout=4, trust_env=False)
+    identity_client = client
+    stop = thread = None
     try:
         if PORTABLE:
             import portable
-            stop=threading.Event()
-            thread=threading.Thread(target=portable.worker,args=(stop,),daemon=True)
+
+            stop = threading.Event()
+            thread = threading.Thread(target=portable.worker, args=(stop,), daemon=True)
             thread.start()
         yield
     finally:
@@ -40,325 +42,562 @@ async def lifespan(app):
             thread.join(3)
         await client.aclose()
         if identity_client is client:
-            identity_client=None
+            identity_client = None
 
-PORTABLE=os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
-app=FastAPI(title="知行校园 AI",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
-latency=Histogram("campus_ai_request_seconds","HTTP service latency",["operation"])
-calls=Counter("campus_ai_requests","HTTP results",["operation","status"])
 
-inference_slots=threading.BoundedSemaphore(int(os.getenv("AI_CONCURRENCY","2")))
+PORTABLE = os.getenv("CAMPUS_LIBRARY_MODE") == "portable"
+app = FastAPI(
+    title="知行校园 AI",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
+latency = Histogram("campus_ai_request_seconds", "HTTP service latency", ["operation"])
+calls = Counter("campus_ai_requests", "HTTP results", ["operation", "status"])
+
+inference_slots = threading.BoundedSemaphore(int(os.getenv("AI_CONCURRENCY", "2")))
+
 
 @contextmanager
 def inference_slot():
     if not inference_slots.acquire(blocking=False):
-        raise HTTPException(429,"inference capacity busy",headers={"Retry-After":"2"})
-    try:yield
-    finally:inference_slots.release()
+        raise HTTPException(
+            429, "inference capacity busy", headers={"Retry-After": "2"}
+        )
+    try:
+        yield
+    finally:
+        inference_slots.release()
+
 
 @app.middleware("http")
-async def observe(request,call_next):
-    trace=str(uuid4())
-    started=time.monotonic()
+async def observe(request, call_next):
+    trace = str(uuid4())
+    started = time.monotonic()
     try:
-        r=await call_next(request)
+        r = await call_next(request)
     except Exception:
-        logger.exception("request failed",extra={"request_id":trace})
-        r=JSONResponse({"detail":"dependency unavailable"},status_code=503)
-    op=getattr(request.scope.get("route"),"name","unknown")
-    if op=="face_action" and request.path_params.get("action") in {"enroll","verify"}:
-        op="face_"+request.path_params["action"]
-    if op not in ("health","metrics"):
-        calls.labels(op,str(r.status_code)).inc()
-        latency.labels(op).observe(time.monotonic()-started)
-        await run_in_threadpool(store.audit,getattr(request.state,"uid","anonymous"),op,
-            str(r.status_code)+":"+getattr(request.state,"outcome","ok" if r.status_code<400 else "denied" if r.status_code<500 else "unavailable"),
-            str(request.path_params.get("uid","")),trace)
-    r.headers["X-Request-ID"]=trace
-    r.headers["Cache-Control"]="private, no-store"
+        logger.exception("request failed", extra={"request_id": trace})
+        r = JSONResponse({"detail": "dependency unavailable"}, status_code=503)
+    op = getattr(request.scope.get("route"), "name", "unknown")
+    if op == "face_action" and request.path_params.get("action") in {
+        "enroll",
+        "verify",
+    }:
+        op = "face_" + request.path_params["action"]
+    if op not in ("health", "metrics"):
+        calls.labels(op, str(r.status_code)).inc()
+        latency.labels(op).observe(time.monotonic() - started)
+        await run_in_threadpool(
+            store.audit,
+            getattr(request.state, "uid", "anonymous"),
+            op,
+            str(r.status_code)
+            + ":"
+            + getattr(
+                request.state,
+                "outcome",
+                (
+                    "ok"
+                    if r.status_code < 400
+                    else "denied" if r.status_code < 500 else "unavailable"
+                ),
+            ),
+            str(request.path_params.get("uid", "")),
+            trace,
+        )
+    r.headers["X-Request-ID"] = trace
+    r.headers["Cache-Control"] = "private, no-store"
     return r
+
 
 @app.get("/health")
 def health():
-    with store.db() as c:c.execute("SELECT 1").fetchone()
-    return {"status":"ok"}
+    with store.db() as c:
+        c.execute("SELECT 1").fetchone()
+    return {"status": "ok"}
+
 
 @app.get("/metrics")
-def metrics():return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
-async def owner(request:Request,uid:str):
-    token=request.headers.get("Authorization","")
-    if not token.startswith("Bearer ") or len(token)>4096:raise HTTPException(401)
-    if identity_client is None:raise HTTPException(503,"identity service unavailable")
-    r=await identity_client.get(os.getenv("IDENTITY_URL","http://web1:8080/api/auth/me"),headers={"Authorization":token})
-    if r.status_code in (401,403):raise HTTPException(401)
+
+async def owner(request: Request, uid: str):
+    token = request.headers.get("Authorization", "")
+    if not token.startswith("Bearer ") or len(token) > 4096:
+        raise HTTPException(401)
+    if identity_client is None:
+        raise HTTPException(503, "identity service unavailable")
+    r = await identity_client.get(
+        os.getenv("IDENTITY_URL", "http://web1:8080/api/auth/me"),
+        headers={"Authorization": token},
+    )
+    if r.status_code in (401, 403):
+        raise HTTPException(401)
     r.raise_for_status()
-    actual=r.json()["user"]
-    request.state.uid=actual
-    if actual!=uid:raise HTTPException(403)
-    if request.method not in ("GET","HEAD"):
+    actual = r.json()["user"]
+    request.state.uid = actual
+    if actual != uid:
+        raise HTTPException(403)
+    if request.method not in ("GET", "HEAD"):
         if PORTABLE:
             import portable
+
             portable.limit(actual)
             return actual
         from redis.asyncio import Redis
         import hashlib
-        bucket="ai-budget:"+hashlib.sha256(actual.encode()).hexdigest()
-        async with Redis.from_url(os.getenv("CAMPUS_REDIS","redis://redis:6379"),socket_timeout=3) as redis:
-            count=await redis.eval("local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('expire',KEYS[1],60) end; return n",1,bucket)
-        if count>30:raise HTTPException(429,"request budget exceeded")
+
+        bucket = "ai-budget:" + hashlib.sha256(actual.encode()).hexdigest()
+        async with Redis.from_url(
+            os.getenv("CAMPUS_REDIS", "redis://redis:6379"), socket_timeout=3
+        ) as redis:
+            count = await redis.eval(
+                "local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('expire',KEYS[1],60) end; return n",
+                1,
+                bucket,
+            )
+        if count > 30:
+            raise HTTPException(429, "request budget exceeded")
     return actual
 
-def scope_name(scope:str):
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}",scope):raise HTTPException(422,"invalid scope")
+
+def scope_name(scope: str):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}", scope):
+        raise HTTPException(422, "invalid scope")
     return scope
 
-async def body(request,limit):
-    data=bytearray()
+
+async def body(request, limit):
+    data = bytearray()
     async for piece in request.stream():
-        if len(data)+len(piece)>limit:raise HTTPException(413)
+        if len(data) + len(piece) > limit:
+            raise HTTPException(413)
         data.extend(piece)
-    if not data:raise HTTPException(422,"empty body")
+    if not data:
+        raise HTTPException(422, "empty body")
     return bytes(data)
 
+
 @app.exception_handler(store.VersionConflict)
-async def conflict(request,exc):
-    return JSONResponse({"detail":"文档状态已变化，请刷新列表后再操作"},status_code=409)
+async def conflict(request, exc):
+    return JSONResponse(
+        {"detail": "文档状态已变化，请刷新列表后再操作"}, status_code=409
+    )
 
-DOC="/users/{uid}/scopes/{scope}/documents/{doc}"
-@app.put(DOC,status_code=202)
-async def upload(doc:UUID,format:Literal["pdf","doc","docx","xls","xlsx","txt","md"],request:Request,
-                 uid=Depends(owner),scope=Depends(scope_name),expectedVersion:int|None=None):
-    data=await body(request,8*1024*1024)
-    name=request.query_params.get("name","").strip()
-    if len(name)>180 or any(ord(ch)<32 for ch in name):raise HTTPException(422,"invalid name")
-    try:return await run_in_threadpool(store.enqueue,uid,scope,str(doc),format,data,name,expectedVersion)
-    except store.QuotaExceeded:raise HTTPException(413,"document quota exceeded")
 
-@app.delete(DOC,status_code=202)
-def delete(doc:UUID,uid=Depends(owner),scope=Depends(scope_name),expectedVersion:int|None=None):
-    try:return store.enqueue(uid,scope,str(doc),"",None,expected=expectedVersion)
-    except KeyError:raise HTTPException(404)
+DOC = "/users/{uid}/scopes/{scope}/documents/{doc}"
 
-@app.post(DOC+"/retry",status_code=202)
-def retry_index(doc:UUID,expectedVersion:int,uid=Depends(owner),scope=Depends(scope_name)):
-    try:return store.retry(uid,scope,str(doc),expectedVersion)
-    except KeyError:raise HTTPException(404)
+
+@app.put(DOC, status_code=202)
+async def upload(
+    doc: UUID,
+    format: Literal["pdf", "doc", "docx", "xls", "xlsx", "txt", "md"],
+    request: Request,
+    uid=Depends(owner),
+    scope=Depends(scope_name),
+    expectedVersion: int | None = None,
+):
+    data = await body(request, 8 * 1024 * 1024)
+    name = request.query_params.get("name", "").strip()
+    if len(name) > 180 or any(ord(ch) < 32 for ch in name):
+        raise HTTPException(422, "invalid name")
+    try:
+        return await run_in_threadpool(
+            store.enqueue, uid, scope, str(doc), format, data, name, expectedVersion
+        )
+    except store.QuotaExceeded:
+        raise HTTPException(413, "document quota exceeded")
+
+
+@app.delete(DOC, status_code=202)
+def delete(
+    doc: UUID,
+    uid=Depends(owner),
+    scope=Depends(scope_name),
+    expectedVersion: int | None = None,
+):
+    try:
+        return store.enqueue(uid, scope, str(doc), "", None, expected=expectedVersion)
+    except KeyError:
+        raise HTTPException(404)
+
+
+@app.post(DOC + "/retry", status_code=202)
+def retry_index(
+    doc: UUID, expectedVersion: int, uid=Depends(owner), scope=Depends(scope_name)
+):
+    try:
+        return store.retry(uid, scope, str(doc), expectedVersion)
+    except KeyError:
+        raise HTTPException(404)
+
 
 @app.get(DOC)
-def status(doc:UUID,uid=Depends(owner),scope=Depends(scope_name)):
-    with store.db() as c:r=c.execute("SELECT version,state FROM doc WHERE owner=? AND scope=? AND id=?",(uid,scope,str(doc))).fetchone()
-    if not r:raise HTTPException(404)
+def status(doc: UUID, uid=Depends(owner), scope=Depends(scope_name)):
+    with store.db() as c:
+        r = c.execute(
+            "SELECT version,state FROM doc WHERE owner=? AND scope=? AND id=?",
+            (uid, scope, str(doc)),
+        ).fetchone()
+    if not r:
+        raise HTTPException(404)
     return dict(r)
+
 
 @app.get("/users/{uid}/documents")
 def documents(uid=Depends(owner)):
     with store.db() as c:
-        return [dict(row,portable=PORTABLE) for row in c.execute("""SELECT d.id,d.scope,d.ext,d.state,d.version,length(d.body)+coalesce((SELECT sum(length(h.body)) FROM file_revision h WHERE h.owner=d.owner AND h.scope=d.scope AND h.id=d.id),0) bytes,
+        return [
+            dict(row, portable=PORTABLE)
+            for row in c.execute(
+                """SELECT d.id,d.scope,d.ext,d.state,d.version,length(d.body)+coalesce((SELECT sum(length(h.body)) FROM file_revision h WHERE h.owner=d.owner AND h.scope=d.scope AND h.id=d.id),0) bytes,
             (SELECT group_concat(h.version) FROM file_revision h WHERE h.owner=d.owner AND h.scope=d.scope AND h.id=d.id) history,m.folder,m.favorite,m.tags,
             coalesce(n.name,d.id || '.' || d.ext) name FROM doc d LEFT JOIN doc_meta m USING(owner,scope,id) LEFT JOIN doc_name n
-            ON d.owner=n.owner AND d.scope=n.scope AND d.id=n.id WHERE d.owner=? AND d.body IS NOT NULL ORDER BY d.rowid DESC""",(uid,))]
+            ON d.owner=n.owner AND d.scope=n.scope AND d.id=n.id WHERE d.owner=? AND d.body IS NOT NULL ORDER BY d.rowid DESC""",
+                (uid,),
+            )
+        ]
+
 
 class Question(BaseModel):
-    model_config=ConfigDict(extra="forbid")
-    question:str=Field(min_length=1,max_length=1200)
-    mode:Literal["rag","local","global","hybrid"]="hybrid"
-    workflow:bool=False
-    document:UUID|None=None
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=1200)
+    mode: Literal["rag", "local", "global", "hybrid"] = "hybrid"
+    workflow: bool = False
+    document: UUID | None = None
+
 
 class TtsRequest(BaseModel):
-    model_config=ConfigDict(extra="forbid")
-    text:str=Field(min_length=1,max_length=420)
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=420)
+
 
 @app.post("/users/{uid}/scopes/{scope}/ask")
-def ask(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
+def ask(q: Question, uid=Depends(owner), scope=Depends(scope_name)):
     if PORTABLE:
         import portable
-        return portable.extract(uid,scope,q.question,str(q.document) if q.document else None)
+
+        return portable.extract(
+            uid, scope, q.question, str(q.document) if q.document else None
+        )
     import knowledge
-    with inference_slot():return knowledge.answer(uid,scope,q.question,q.mode,q.workflow)
+
+    with inference_slot():
+        return knowledge.answer(uid, scope, q.question, q.mode, q.workflow)
+
 
 @app.post("/users/{uid}/tts")
-async def tts(q:TtsRequest,uid=Depends(owner)):
+async def tts(q: TtsRequest, uid=Depends(owner)):
     import tts as voice
+
     with inference_slot():
-        audio=await run_in_threadpool(voice.synthesize,q.text)
-    return Response(audio,media_type="audio/wav",headers={"Content-Disposition":"inline","Cache-Control":"private, no-store"})
+        audio = await run_in_threadpool(voice.synthesize, q.text)
+    return Response(
+        audio,
+        media_type="audio/wav",
+        headers={"Content-Disposition": "inline", "Cache-Control": "private, no-store"},
+    )
+
 
 @app.get("/users/{uid}/scopes/{scope}/graph")
-def graph(q:str="",mode:Literal["local","global","hybrid"]="hybrid",uid=Depends(owner),scope=Depends(scope_name)):
-    if len(q)>1200:raise HTTPException(422)
-    snapshot=store.ready(uid,scope)
+def graph(
+    q: str = "",
+    mode: Literal["local", "global", "hybrid"] = "hybrid",
+    uid=Depends(owner),
+    scope=Depends(scope_name),
+):
+    if len(q) > 1200:
+        raise HTTPException(422)
+    snapshot = store.ready(uid, scope)
     if PORTABLE:
         import portable
-        result=portable.document_graph(uid,scope,q)
+
+        result = portable.document_graph(uid, scope, q)
     else:
         import graph_rag
-        result=graph_rag.search(uid,scope,snapshot,q,mode)
-    if snapshot!=store.ready(uid,scope):raise HTTPException(409,"document changed")
-    nodes={}
-    links=[]
+
+        result = graph_rag.search(uid, scope, snapshot, q, mode)
+    if snapshot != store.ready(uid, scope):
+        raise HTTPException(409, "document changed")
+    nodes = {}
+    links = []
     for edge in result["edges"]:
-        pair=[]
-        for key in ("source","target"):
-            label=edge[key]
-            ident=store.point_id(uid,scope,edge["doc"],snapshot[edge["doc"]],label)
-            nodes[ident]={"id":ident,"label":label,"document":edge["doc"]}
+        pair = []
+        for key in ("source", "target"):
+            label = edge[key]
+            ident = store.point_id(
+                uid, scope, edge["doc"], snapshot[edge["doc"]], label
+            )
+            nodes[ident] = {"id": ident, "label": label, "document": edge["doc"]}
             pair.append(ident)
-        links.append({"source":pair[0],"target":pair[1],"label":edge["relation"],"chunk":edge["chunk"]})
-    return {**result,"nodes":list(nodes.values()),"links":links}
+        links.append(
+            {
+                "source": pair[0],
+                "target": pair[1],
+                "label": edge["relation"],
+                "chunk": edge["chunk"],
+            }
+        )
+    return {**result, "nodes": list(nodes.values()), "links": links}
+
 
 @app.get("/internal/face-ready")
 def face_ready():
     import face
-    return {"ready":face.configured()}
+
+    return {"ready": face.configured()}
+
 
 @app.get("/users/{uid}/face")
 def face_status(uid=Depends(owner)):
     import face
+
     return face.status(uid)
+
 
 @app.delete("/users/{uid}/face")
 def face_delete(uid=Depends(owner)):
     import face
+
     return face.erase(uid)
 
+
 @app.post("/users/{uid}/face/{action}")
-async def face_action(action:Literal["enroll","verify"],request:Request,uid=Depends(owner)):
+async def face_action(
+    action: Literal["enroll", "verify"], request: Request, uid=Depends(owner)
+):
     import face
     from PIL import UnidentifiedImageError
-    if action=="enroll" and request.headers.get("X-Consent")!="face-enrollment-v1":
-        raise HTTPException(422,"explicit enrollment consent required")
-    data=await body(request,3*1024*1024)
+
+    if action == "enroll" and request.headers.get("X-Consent") != "face-enrollment-v1":
+        raise HTTPException(422, "explicit enrollment consent required")
+    data = await body(request, 3 * 1024 * 1024)
     try:
         with inference_slot():
-            result=await run_in_threadpool(face.enroll if action=="enroll" else face.verify,uid,data)
-        request.state.outcome=("consent-v1" if action=="enroll" else "matched" if result["matched"] else "not-matched")
+            result = await run_in_threadpool(
+                face.enroll if action == "enroll" else face.verify, uid, data
+            )
+        request.state.outcome = (
+            "consent-v1"
+            if action == "enroll"
+            else "matched" if result["matched"] else "not-matched"
+        )
         return result
-    except (face.Rejected,UnidentifiedImageError):
-        request.state.outcome="rejected"
-        raise HTTPException(422,"capture or enrollment rejected")
+    except (face.Rejected, UnidentifiedImageError):
+        request.state.outcome = "rejected"
+        raise HTTPException(422, "capture or enrollment rejected")
 
-@app.get(DOC+"/content")
-def download(doc:UUID,uid=Depends(owner),scope=Depends(scope_name)):
+
+@app.get(DOC + "/content")
+def download(doc: UUID, uid=Depends(owner), scope=Depends(scope_name)):
     with store.db() as c:
-        row=c.execute("SELECT ext,body FROM doc WHERE owner=? AND scope=? AND id=? AND body IS NOT NULL",(uid,scope,str(doc))).fetchone()
-    if not row:raise HTTPException(404)
-    return Response(bytes(row["body"]),media_type="application/octet-stream",
-                    headers={"Content-Disposition":f'attachment; filename="{doc}.{row["ext"]}"'})
+        row = c.execute(
+            "SELECT ext,body FROM doc WHERE owner=? AND scope=? AND id=? AND body IS NOT NULL",
+            (uid, scope, str(doc)),
+        ).fetchone()
+    if not row:
+        raise HTTPException(404)
+    return Response(
+        bytes(row["body"]),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{doc}.{row["ext"]}"'},
+    )
+
 
 @app.post("/internal/face-check")
-async def login_face(request:Request):
+async def login_face(request: Request):
     import hashlib
     import face
     from PIL import UnidentifiedImageError
     from redis.asyncio import Redis
-    local_ticket=request.headers.get("X-Campus-Face-Ticket")
+
+    local_ticket = request.headers.get("X-Campus-Face-Ticket")
     if local_ticket is not None:
         import face_ticket
-        uid=request.headers.get("X-Campus-Face-User","")
-        if not face_ticket.consume_local(uid,local_ticket):raise HTTPException(401)
+
+        uid = request.headers.get("X-Campus-Face-User", "")
+        if not face_ticket.consume_local(uid, local_ticket):
+            raise HTTPException(401)
     else:
-        token=request.headers.get("Authorization","")
-        if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}",token):raise HTTPException(401)
-        async with Redis.from_url(os.getenv("CAMPUS_REDIS","redis://redis:6379"),socket_timeout=3) as redis:
-            uid=await redis.getdel("campus:face-login:"+hashlib.sha256(token[7:].encode()).hexdigest())
-        if not uid:raise HTTPException(401)
-        uid=uid.decode()
-    request.state.uid=uid
-    photo=await body(request,3*1024*1024)
+        token = request.headers.get("Authorization", "")
+        if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}", token):
+            raise HTTPException(401)
+        async with Redis.from_url(
+            os.getenv("CAMPUS_REDIS", "redis://redis:6379"), socket_timeout=3
+        ) as redis:
+            uid = await redis.getdel(
+                "campus:face-login:" + hashlib.sha256(token[7:].encode()).hexdigest()
+            )
+        if not uid:
+            raise HTTPException(401)
+        uid = uid.decode()
+    request.state.uid = uid
+    photo = await body(request, 3 * 1024 * 1024)
     try:
-        with inference_slot():result=await run_in_threadpool(face.verify,request.state.uid,photo)
-    except (face.Rejected,UnidentifiedImageError):raise HTTPException(422)
-    matched=bool(result["matched"])
-    request.state.outcome="matched" if matched else "not-matched"
-    return {"matched":matched}
+        with inference_slot():
+            result = await run_in_threadpool(face.verify, request.state.uid, photo)
+    except (face.Rejected, UnidentifiedImageError):
+        raise HTTPException(422)
+    matched = bool(result["matched"])
+    request.state.outcome = "matched" if matched else "not-matched"
+    return {"matched": matched}
+
 
 @app.post("/users/{uid}/scopes/{scope}/ask/stream")
-def stream_answer(q:Question,uid=Depends(owner),scope=Depends(scope_name)):
+def stream_answer(q: Question, uid=Depends(owner), scope=Depends(scope_name)):
     if PORTABLE:
-        import portable,json
+        import portable, json
+
         with inference_slot():
-            result=portable.extract(uid,scope,q.question,str(q.document) if q.document else None)
-        return Response(json.dumps({"type":"done","data":result},ensure_ascii=False)+"\n",media_type="application/x-ndjson")
+            result = portable.extract(
+                uid, scope, q.question, str(q.document) if q.document else None
+            )
+        return Response(
+            json.dumps({"type": "done", "data": result}, ensure_ascii=False) + "\n",
+            media_type="application/x-ndjson",
+        )
     import knowledge
     import json
     from fastapi.responses import StreamingResponse
-    def event(kind,data):
-        return json.dumps({"type":kind,"data":data},ensure_ascii=False)+"\n"
+
+    def event(kind, data):
+        return json.dumps({"type": kind, "data": data}, ensure_ascii=False) + "\n"
+
     def stream():
         try:
             with inference_slot():
-                yield event("status","正在检索当前知识域")
+                yield event("status", "正在检索当前知识域")
                 if q.workflow:
-                    yield event("status","正在执行 Dify 工作流")
-                    answer=knowledge.answer(uid,scope,q.question,q.mode,True)
-                    yield event("done",answer)
+                    yield event("status", "正在执行 Dify 工作流")
+                    answer = knowledge.answer(uid, scope, q.question, q.mode, True)
+                    yield event("done", answer)
                     return
-                ctx=knowledge.retrieve(uid,scope,q.question,q.mode)
+                ctx = knowledge.retrieve(uid, scope, q.question, q.mode)
                 if "answer" in ctx:
-                    yield event("done",ctx);return
-                sources=ctx["sources"]
-                text=""
-                for delta in knowledge.be.generate_stream(knowledge.SYSTEM,ctx["prompt"]):
-                    if ctx["manifest"]!=store.ready(uid,scope):raise ValueError("index changed")
-                    text+=delta
-                    if len(text)>32000:raise ValueError("answer too long")
-                    yield event("delta",delta)
-                refs={int(n) for n in re.findall(r"\[(\d+)\]",text)}
-                if not refs or not refs.issubset(range(1,len(sources)+1)) or ctx["manifest"]!=store.ready(uid,scope):
+                    yield event("done", ctx)
+                    return
+                sources = ctx["sources"]
+                text = ""
+                for delta in knowledge.be.generate_stream(
+                    knowledge.SYSTEM, ctx["prompt"]
+                ):
+                    if ctx["manifest"] != store.ready(uid, scope):
+                        raise ValueError("index changed")
+                    text += delta
+                    if len(text) > 32000:
+                        raise ValueError("answer too long")
+                    yield event("delta", delta)
+                refs = {int(n) for n in re.findall(r"\[(\d+)\]", text)}
+                if (
+                    not refs
+                    or not refs.issubset(range(1, len(sources) + 1))
+                    or ctx["manifest"] != store.ready(uid, scope)
+                ):
                     raise ValueError("unverified citation")
-                yield event("done",{"answer":text,"sources":[r for r in sources if r["ref"] in refs]})
+                yield event(
+                    "done",
+                    {
+                        "answer": text,
+                        "sources": [r for r in sources if r["ref"] in refs],
+                    },
+                )
         except Exception:
-            yield event("error","回复中断或引用未通过校验，请重试")
-    return StreamingResponse(stream(),media_type="application/x-ndjson",headers={"X-Accel-Buffering":"no","Cache-Control":"private, no-store"})
+            yield event("error", "回复中断或引用未通过校验，请重试")
 
-@app.get(DOC+"/preview")
-def preview(doc:UUID,uid=Depends(owner),scope=Depends(scope_name)):
+    return StreamingResponse(
+        stream(),
+        media_type="application/x-ndjson",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "private, no-store"},
+    )
+
+
+@app.get(DOC + "/preview")
+def preview(doc: UUID, uid=Depends(owner), scope=Depends(scope_name)):
     import portable
-    key=str(doc)
-    version=store.ready(uid,scope).get(key)
+
+    key = str(doc)
+    version = store.ready(uid, scope).get(key)
     if version is None:
-        raise HTTPException(404,"资料不可用")
-    result=portable.extract(uid,scope,"",key,True)
-    if not result["sources"] or store.ready(uid,scope).get(key)!=version or any(
-            item["version"]!=version or item["document"]!=key for item in result["sources"]):
-        raise HTTPException(404,"资料不可用")
+        raise HTTPException(404, "资料不可用")
+    result = portable.extract(uid, scope, "", key, True)
+    if (
+        not result["sources"]
+        or store.ready(uid, scope).get(key) != version
+        or any(
+            item["version"] != version or item["document"] != key
+            for item in result["sources"]
+        )
+    ):
+        raise HTTPException(404, "资料不可用")
     return result
 
-class Edit(BaseModel):
-    model_config=ConfigDict(extra="forbid")
-    action:Literal["edit","trash","restore","history"]
-    previous:int=0
-    version:int=Field(ge=1)
-    name:str=Field(default="",max_length=180)
-    folder:str=Field(default="",max_length=100)
-    favorite:bool=False
-    tags:str=Field(default="",max_length=120)
 
-@app.post(DOC+"/edit")
-def edit(doc:UUID,edit:Edit,uid=Depends(owner),scope=Depends(scope_name)):
-    key=(uid,scope,str(doc))
+class Edit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["edit", "trash", "restore", "history"]
+    previous: int = 0
+    version: int = Field(ge=1)
+    name: str = Field(default="", max_length=180)
+    folder: str = Field(default="", max_length=100)
+    favorite: bool = False
+    tags: str = Field(default="", max_length=120)
+
+
+@app.post(DOC + "/edit")
+def edit(doc: UUID, edit: Edit, uid=Depends(owner), scope=Depends(scope_name)):
+    key = (uid, scope, str(doc))
     with store.db() as c:
         c.execute("BEGIN IMMEDIATE")
-        old=c.execute("SELECT version,state,ext FROM doc WHERE owner=? AND scope=? AND id=? AND body IS NOT NULL",key).fetchone()
-        if not old:raise HTTPException(404)
-        if old['version']!=edit.version:raise HTTPException(409)
-        if edit.action=="history":
-            h=c.execute("SELECT body,ext FROM file_revision WHERE owner=? AND scope=? AND id=? AND version=?",(*key,edit.previous)).fetchone()
-            if not h:raise HTTPException(404)
-            return Response(bytes(h["body"]),media_type="application/octet-stream",headers={"Content-Disposition":f'attachment; filename="{doc}-v{edit.previous}.{h["ext"]}"'})
-        if edit.action=="edit":
-            name=edit.name.strip()
-            if not name.lower().endswith("."+old['ext']) or any(ord(ch)<32 or ch in "/\\" for ch in name):raise HTTPException(422)
-            c.execute("INSERT OR REPLACE INTO doc_name VALUES(?,?,?,?)",(*key,name))
-            c.execute("INSERT OR REPLACE INTO doc_meta VALUES(?,?,?,?,?,?)",(*key,edit.folder.strip(),int(edit.favorite),edit.tags.strip()))
+        old = c.execute(
+            "SELECT version,state,ext FROM doc WHERE owner=? AND scope=? AND id=? AND body IS NOT NULL",
+            key,
+        ).fetchone()
+        if not old:
+            raise HTTPException(404)
+        if old["version"] != edit.version:
+            raise HTTPException(409)
+        if edit.action == "history":
+            h = c.execute(
+                "SELECT body,ext FROM file_revision WHERE owner=? AND scope=? AND id=? AND version=?",
+                (*key, edit.previous),
+            ).fetchone()
+            if not h:
+                raise HTTPException(404)
+            return Response(
+                bytes(h["body"]),
+                media_type="application/octet-stream",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{doc}-v{edit.previous}.{h["ext"]}"'
+                },
+            )
+        if edit.action == "edit":
+            name = edit.name.strip()
+            if not name.lower().endswith("." + old["ext"]) or any(
+                ord(ch) < 32 or ch in "/\\" for ch in name
+            ):
+                raise HTTPException(422)
+            c.execute("INSERT OR REPLACE INTO doc_name VALUES(?,?,?,?)", (*key, name))
+            c.execute(
+                "INSERT OR REPLACE INTO doc_meta VALUES(?,?,?,?,?,?)",
+                (*key, edit.folder.strip(), int(edit.favorite), edit.tags.strip()),
+            )
         else:
-            if not PORTABLE:raise HTTPException(409)
-            if (edit.action=="restore")!=(old['state']=="trash"):raise HTTPException(409)
-            state="trash" if edit.action=="trash" else "pending"
-            c.execute("UPDATE doc SET version=version+1,state=? WHERE owner=? AND scope=? AND id=?",(state,*key))
-            c.execute("DELETE FROM chunk WHERE owner=? AND scope=? AND doc=?",key)
-            if state=="pending":
-                c.execute("INSERT INTO job(id,owner,scope,doc,version) VALUES(?,?,?,?,?)",(str(uuid4()),*key,edit.version+1))
-    return {"ok":True}
+            if not PORTABLE:
+                raise HTTPException(409)
+            if (edit.action == "restore") != (old["state"] == "trash"):
+                raise HTTPException(409)
+            state = "trash" if edit.action == "trash" else "pending"
+            c.execute(
+                "UPDATE doc SET version=version+1,state=? WHERE owner=? AND scope=? AND id=?",
+                (state, *key),
+            )
+            c.execute("DELETE FROM chunk WHERE owner=? AND scope=? AND doc=?", key)
+            if state == "pending":
+                c.execute(
+                    "INSERT INTO job(id,owner,scope,doc,version) VALUES(?,?,?,?,?)",
+                    (str(uuid4()), *key, edit.version + 1),
+                )
+    return {"ok": True}

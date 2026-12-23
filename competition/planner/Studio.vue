@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import JourneyChoices from '../../ui/src/JourneyChoices.vue'
-import { walk, type Geo } from '../../ui/src/geo'
-import type { Stop } from '../../ui/src/journey'
+import JourneyChoices from '../../ui/src/components/JourneyChoices.vue'
+import { walk, type Geo } from '../../ui/src/services/geo'
+import type { Stop } from '../../ui/src/services/journey'
 const locations = ['教学楼', '运动馆', '书院', '报告厅']
 const places = [
   [54, 60],

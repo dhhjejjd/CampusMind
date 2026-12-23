@@ -3,7 +3,7 @@ const {transformSync}=require('esbuild')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const box={exports:{}}
-require('node:vm').runInNewContext(transformSync(fs.readFileSync('ui/src/helpHandoff216.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:box})
+require('node:vm').runInNewContext(transformSync(fs.readFileSync('ui/src/services/helpHandoff.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:box})
 const {helpHandoff}=box.exports
 for(const prefix of ['学习求助：','转为求助草稿: ','帮我找同学讲解 ']){
   const next=helpHandoff(prefix+'我没听懂')

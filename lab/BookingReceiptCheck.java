@@ -1,4 +1,11 @@
 package campus;
+
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
 import java.sql.*;
 /** Read-only reconciliation of one completed duplicate-confirmation test on its isolated H2 database. */
 public class BookingReceiptCheck{

@@ -22,9 +22,9 @@ def execute(folder, rows, paid):
     require(servlet.is_file())
     cp+=os.pathsep+str(servlet)
     if not paid:
-        src=Path('src/main/java/campus/HelpDiagnosis.java').read_text('utf8')
+        src=Path('src/main/java/campus/service/HelpDiagnosis.java').read_text('utf8')
         require(sha256(src.encode()).hexdigest()=='372f86822ca806ec4af7dcaf077b1a7fe0b726af268b7f1f11bca77ae3ab452f')
-        require(sha256(Path('src/main/java/campus/CloudGateway.java').read_text('utf8').encode()).hexdigest()=='7ddd93ab4614ce6d611322b2478766ac3958a8bab5c84bb385c259dcf859e1c7')
+        require(sha256(Path('src/main/java/campus/security/CloudGateway.java').read_text('utf8').encode()).hexdigest()=='7ddd93ab4614ce6d611322b2478766ac3958a8bab5c84bb385c259dcf859e1c7')
         path=folder/'HelpDiagnosis.java'
         path.write_text(src.replace('var response = HTTP.send','Route215.guard(request); var response = HTTP.send')
             .replace('if (response.statusCode()', 'Route215.meter(response); if (response.statusCode()')

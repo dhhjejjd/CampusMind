@@ -78,7 +78,7 @@ async function actionCard(page){
       browser:browser.version(),
       viewport:'1100x760',
       runs,
-      component:'ui/src/ActionCards.vue',
+      component:'ui/src/components/ActionCards.vue',
       fixture:'ui/path-cost-fixture.html',
       paths:{
         conventional_list_flow:{interactions:5,...summary(baselineMs)},

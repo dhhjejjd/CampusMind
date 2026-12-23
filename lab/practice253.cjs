@@ -25,11 +25,11 @@ async function main(){
  const keys=['boundary','containment','travel','and','or']
  const answers=[0,1,2,1,2]
  const mock={name:'synthetic',setup(b){
-  b.onResolve({filter:/^\.\/(store|http)$/},()=>({path:'synthetic',namespace:'stub'}))
-  b.onLoad({filter:/.*/,namespace:'stub'},()=>({resolveDir:path.resolve('ui/src'),contents:"import {reactive} from 'vue';const student=window.student=reactive({role:'student',user:'fixture'});export const useCampus=()=>student,sessionHeaders=async()=>({}),form=x=>new URLSearchParams(x)"}))
+  b.onResolve({filter:/^\.\.\/services\/(store|http)$/},()=>({path:'synthetic',namespace:'stub'}))
+  b.onLoad({filter:/.*/,namespace:'stub'},()=>({resolveDir:path.resolve('ui/src/services'),contents:"import {reactive} from 'vue';const student=window.student=reactive({role:'student',user:'fixture'});export const useCampus=()=>student,sessionHeaders=async()=>({}),form=x=>new URLSearchParams(x),http={},setToken=()=>{},token=()=>''"}))
  }}
  const js=(await build({plugins:[mock,require('./child240.cjs')(style,readSource)],stdin:{
-  resolveDir:path.resolve('ui/src'),loader:'ts',
+  resolveDir:path.resolve('ui/src/components'),loader:'ts',
   contents:`import {createApp} from 'vue'
    import {ElDrawer, ElDialog, ElButton, ElInput} from 'element-plus'
    import Desk from './HelpDesk.vue'
@@ -38,7 +38,7 @@ async function main(){
  const browser=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
  let notebook={now:1800000000,revision:'fresh',items:[]}
  const rows=[], errors=[], posts=[], origin='https://example.invalid/'
- const css=['node_modules/element-plus/dist/index.css','ui/src/theme.css','ui/src/style.css'].map(file=>fs.readFileSync(file,'utf8')).join('\n')
+ const css=['node_modules/element-plus/dist/index.css','ui/src/assets/styles/theme.css','ui/src/assets/styles/style.css'].map(file=>fs.readFileSync(file,'utf8')).join('\n')
  let fault='', phase='startup', delayed
  try{
   const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})

@@ -2,11 +2,11 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const os=require('node:os'),cp=require('node:child_process')
 const {buildSync}=require('esbuild')
-const venues=require('../ui/src/venueExtensions.json')
+const venues=require('../ui/src/assets/data/venueExtensions.json')
 const geo=require('../src/main/webapp/assets/upc-geo.json')
 function moduleFor(name){
  const m={exports:{}}
- new Function('module',buildSync({entryPoints:['ui/src/'+name+'.ts'],bundle:true,write:false,platform:'node'}).outputFiles[0].text)(m)
+ new Function('module',buildSync({entryPoints:['ui/src/services/'+name+'.ts'],bundle:true,write:false,platform:'node'}).outputFiles[0].text)(m)
  return m.exports
 }
 const {parseICS}=moduleFor('calendarImport'),{parsePreciseIntent}=moduleFor('preciseIntent'),{walk}=moduleFor('geo')
@@ -27,8 +27,8 @@ for(const v of venues){
 }
 assert.equal(walk(geo,'南门','未核实场所',false),null)
 assert.equal(walk(geo,'南门','图书馆东馆',false),null)
-assert.ok(read('ui/src/store.ts').includes('s.data.venues'))
-assert.ok(read('src/main/java/campus/EventQueries.java').includes('SELECT id,name FROM campus_venues ORDER BY name'))
+assert.ok(read('ui/src/services/store.ts').includes('s.data.venues'))
+assert.ok(read('src/main/java/campus/service/EventQueries.java').includes('SELECT id,name FROM campus_venues ORDER BY name'))
 console.log('PASS 4 matching map features, roads, calendar locations, natural language departures, SQL parity and private directory')
 if(process.argv.includes('--h2')){
  const jar=process.env.CM_H2||path.join(os.homedir(),'.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar')

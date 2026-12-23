@@ -8,10 +8,10 @@
 
 |职责|入口与约束|
 |---|---|
-|学生鉴权|[StudentChat.java](../src/main/java/campus/StudentChat.java) 的 POST /student-chat.jsp，action=journey。需要学生本人会话、当前模型授权、会话和请求 UUID。按现有频率和并发预算执行。审计写处理结果，不把本次规划写成普通问答历史。|
-|意图提取|[JourneyIntent.java](../src/main/java/campus/JourneyIntent.java) 只向现有云网关发送系统约束与当轮偏好。拒绝写操作和部分敏感输入。返回值只允许日期、时段、主题、排除项和额外间隔，服务端附模型标识。keep 或 -1 表示保留上轮条件，all 表示清空该筛选。普通问答有独立的数据与授权范围。|
-|可行性|[agentJourney.ts](../ui/src/agentJourney.ts) 基于服务端时间、可见活动、已报名和有效预留、手动忙碌时段核算。使用 [journey.ts](../ui/src/journey.ts) 和校园路网，步行按 1.2 米/秒加额外缓冲。最多三套候选，每套最多新增三场。到达路径不明时不将两个场馆强行串联。|
-|确认与持久化|[Chat.vue](../ui/src/Chat.vue) 在确认后重拉活动，校验账号、会话、场次版本、时间地点。向 [PersonalPlan.java](../src/main/java/campus/PersonalPlan.java) 提交 revision、ids、versions，再回读。只保留本次选定的新增场次，会替换旧计划。票夹中的已确认或预留项用来约束时间。|
+|学生鉴权|[StudentChat.java](../src/main/java/campus/agent/StudentChat.java) 的 POST /student-chat.jsp，action=journey。需要学生本人会话、当前模型授权、会话和请求 UUID。按现有频率和并发预算执行。审计写处理结果，不把本次规划写成普通问答历史。|
+|意图提取|[JourneyIntent.java](../src/main/java/campus/agent/JourneyIntent.java) 只向现有云网关发送系统约束与当轮偏好。拒绝写操作和部分敏感输入。返回值只允许日期、时段、主题、排除项和额外间隔，服务端附模型标识。keep 或 -1 表示保留上轮条件，all 表示清空该筛选。普通问答有独立的数据与授权范围。|
+|可行性|[agentJourney.ts](../ui/src/services/agentJourney.ts) 基于服务端时间、可见活动、已报名和有效预留、手动忙碌时段核算。使用 [journey.ts](../ui/src/services/journey.ts) 和校园路网，步行按 1.2 米/秒加额外缓冲。最多三套候选，每套最多新增三场。到达路径不明时不将两个场馆强行串联。|
+|确认与持久化|[Chat.vue](../ui/src/views/Chat.vue) 在确认后重拉活动，校验账号、会话、场次版本、时间地点。向 [PersonalPlan.java](../src/main/java/campus/service/PersonalPlan.java) 提交 revision、ids、versions，再回读。只保留本次选定的新增场次，会替换旧计划。票夹中的已确认或预留项用来约束时间。|
 
 ## 复跑顺序
 

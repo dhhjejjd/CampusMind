@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs')
 const { transformSync } = require('esbuild')
 const { reactive, computed } = require('vue')
 const mod = {exports:{}}
-new Function('module', transformSync(readFileSync('ui/src/ticketView.ts','utf8'),
+new Function('module', transformSync(readFileSync('ui/src/services/ticketView.ts','utf8'),
   {loader:'ts',format:'cjs'}).code)(mod)
 const { indexTickets, ticketDays } = mod.exports
 const stamp = t => new Date((t+28800)*1000).toISOString().slice(0,10)

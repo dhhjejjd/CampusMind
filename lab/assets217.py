@@ -5,7 +5,7 @@ from PIL import Image
 root = Path(__file__).resolve().parents[1]
 ui = root / "ui/src"
 assets = root / "src/main/webapp/assets"
-topics = ui / "topics217"
+topics = ui / "assets" / "topics"
 topics.mkdir(exist_ok=True)
 
 

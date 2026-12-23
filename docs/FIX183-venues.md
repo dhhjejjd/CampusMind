@@ -17,7 +17,7 @@
 
 - 校园地图支持选取已核对的建筑和场地。社团进入场馆后，点“在此发起活动”对应按钮直达表单。自动带入地点和报名上限，已有草稿优先保留，场馆维护中禁止新建。容量变化由服务端再次校验。
 - 目录仅在登录后补充报名人数上限和场馆是否可用。公共大屏保持原字段。管理员动态场地可正常创建活动，未核对地图的地点不参与导航。图书馆东馆继续保留原有保守处理。
-- 新增地点先核实用途和建筑轮廓，再编辑 ui/src/venueExtensions.json。运行 python lab/upc_geo.py work/map176/osm.json 生成地图，复核参考点、许可和几何。若地点需要指定楼层，同步检查 Planning.vue 与 PhaseController.java。步行最后一段和真实台阶仍须实地复核。
+- 新增地点先核实用途和建筑轮廓，再编辑 ui/src/assets/data/venueExtensions.json。运行 python lab/upc_geo.py work/map176/osm.json 生成地图，复核参考点、许可和几何。若地点需要指定楼层，同步检查 Planning.vue 与 PhaseController.java。步行最后一段和真实台阶仍须实地复核。
 - 仅升级目录时，在已建表的测试环境运行 lab/venue183.sql；相同名称或编号的原记录跳过。初装和常规升级分别在 init.sql 和 lab/venue-migration.sql 载入。保留管理员手动限额、维护状态和版本号。
 - 执行 node lab/venues183.cjs --h2 验证目录、模拟日历、助手和 H2 重复导入，node lab/map176.cjs work/map176/osm.json 用原始地图和独立最短路径对照。已核实普通步行 156 个有向组合可达。避开台阶模式 132 个可达、24 个涉及体育馆的方向无已知路线，均保持无路线。H2 使用 MySQL 模式，未以此代替生产 MySQL 实测。
 

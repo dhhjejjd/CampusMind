@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const {buildSync} = require('esbuild')
 function load(entry){
   const mod={exports:{}}
-  const bundle=buildSync({entryPoints:['ui/src/'+entry+'.ts'],bundle:true,write:false,platform:'node'})
+  const bundle=buildSync({entryPoints:['ui/src/services/'+entry+'.ts'],bundle:true,write:false,platform:'node'})
   new Function('module',bundle.outputFiles[0].text)(mod)
   return mod.exports
 }

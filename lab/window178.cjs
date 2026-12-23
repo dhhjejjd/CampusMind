@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict')
 const load=(name)=>{
  const m={exports:{}}
- new Function('module',require('esbuild').buildSync({entryPoints:['ui/src/'+name+'.ts'],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
+ new Function('module',require('esbuild').buildSync({entryPoints:['ui/src/services/'+name+'.ts'],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
  return m.exports
 }
 const {conflict}=load('timeWindow')

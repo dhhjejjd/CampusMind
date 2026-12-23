@@ -114,7 +114,7 @@ def main():
         check("concurrent refund commits",refund.result().ok and finalize.result().status_code in (200,409))
     result=requests.get(node+event,headers=host).json()["data"]["teams"][0]
     check("cross-node refund wins against finalization",result["members"]==1 and result["stage"]=="forming")
-    additions=json.loads((pathlib.Path(__file__).resolve().parents[1]/"ui/src/venueExtensions.json").read_text("utf8"))
+    additions=json.loads((pathlib.Path(__file__).resolve().parents[1]/"ui/src/assets/data/venueExtensions.json").read_text("utf8"))
     points=requests.get(assets+"upc-geo.json").json()["pois"]
     def keys(items):
         return {(v["id"],v["name"]) for v in items}

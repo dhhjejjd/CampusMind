@@ -1,5 +1,11 @@
 package campus;
 
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
 /** Optional live probe with three author-written synthetic questions. No user data. */
 public class StudyCloud192 {
     public static void main(String[] args) {

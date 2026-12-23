@@ -36,7 +36,12 @@ export default defineConfig(({ command }) => ({
       enforce: 'pre',
       transform(source,id) {
         if(!id.endsWith('/shore.css')&&!id.endsWith('/PersonalCard.vue'))return
-        return source.replace(/\.\/(guide|bay)\.webp/g,'./$1-217.webp')
+        const rewritten=source.replace(
+          /((?:(?:\.\.\/)+|\.\/|\/)(?:assets\/)?images\/)(guide|bay)\.webp/g,
+          '$1$2-217.webp',
+        )
+        if(/\b(?:guide|bay)\.webp\b/.test(rewritten))this.error('Unconverted responsive artwork: '+id)
+        return rewritten
       }
     },
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),

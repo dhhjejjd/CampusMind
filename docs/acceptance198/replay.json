@@ -2,8 +2,8 @@
   "kind": "synthetic_offline_replay",
   "reproduce": "python -B lab/replay198.py",
   "sources": [
-    "src/main/java/campus/MixPlanner.java",
-    "src/main/java/campus/WishSplit.java",
+    "src/main/java/campus/service/MixPlanner.java",
+    "src/main/java/campus/service/WishSplit.java",
     "lab/Replay198.java"
   ],
   "scope": "只统计尚未安排的独立合成需求。预演不分配个人席位，不更改预约。实际完成、等待和学习效果均未测量。",

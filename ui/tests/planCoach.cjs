@@ -1,7 +1,7 @@
 /* Run with node ui/tests/planCoach.cjs. Bundle in memory to test production functions. */
 const assert=require('node:assert/strict')
 const esbuild=require('esbuild')
-const source=esbuild.buildSync({entryPoints:['ui/src/planCoach.ts'],bundle:true,platform:'node',format:'cjs',write:false})
+const source=esbuild.buildSync({entryPoints:['ui/src/services/planCoach.ts'],bundle:true,platform:'node',format:'cjs',write:false})
 const api={}
 new Function('module',source.outputFiles[0].text)(api)
 const {delayImpact,readScenario,cue,muted}=api.exports

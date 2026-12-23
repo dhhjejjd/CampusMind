@@ -17,8 +17,8 @@
 |---|---|---|
 |0–1|产品负责人说明目标用户、错过互助和排班浪费的场景。学生能否拒绝推荐？|可手动改选、撤销授权。[双评协议](EVAL201.md)|
 |1–2|移动端负责人演示拒绝摄像头后键入。怎样防止新求助继承上次预约？|[安卓端模型](../android/Ocr200.md)、[跨端请求编号](FIX200-request.md)|
-|2–3|智能交互负责人区分站内规则、云模型建议、手选和弃答。隐私段落送到哪里？|[本地对照组件](../ui/src/HelpReference.vue)、[前端验收](../lab/help201.cjs)|
-|3–4|算法负责人解释资源组合、已有预约、授课预算、平局顺序。让评委改变一个约束。|[求解器](../src/main/java/campus/WishBudget.java)、[穷举复核](../src/test/java/campus/WishBudgetTest.java)|
+|2–3|智能交互负责人区分站内规则、云模型建议、手选和弃答。隐私段落送到哪里？|[本地对照组件](../ui/src/components/HelpReference.vue)、[前端验收](../lab/help201.cjs)|
+|3–4|算法负责人解释资源组合、已有预约、授课预算、平局顺序。让评委改变一个约束。|[求解器](../src/main/java/campus/service/WishBudget.java)、[穷举复核](../src/test/java/campus/WishBudgetTest.java)|
 |4–5|教学负责人演示只变一个条件的题、首答锁定和申诉。能否仅看签到量？|[学习回执](NEXT203.md)、[试点协议](PILOT204.md)|
 |5–6|工程负责人说明断网、并发、账号隔离与回退。说明哪些是替身测试。|[恢复记录](RECOVERY205.md)、[故障注入测试](../src/test/java/campus/CatalogRecoveryTest.java)|
 |6–7|运营负责人解释谁付费、哪项成本可降、何时停止试用。|[单学院单学期核算](ECONOMICS205.md)。目前没有实付成本与续用数据。|

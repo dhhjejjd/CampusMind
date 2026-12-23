@@ -1,4 +1,4 @@
-import type { EventRow } from '../store'
+import type { EventRow } from './store'
 
 type Ticket = { event_id: number; state: string; expires?: number }
 export type BusyTime = { starts: number; ends: number; source: string }

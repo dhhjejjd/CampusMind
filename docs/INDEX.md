@@ -15,6 +15,7 @@
 
 | 主题 | 入口 |
 | --- | --- |
+| Java 与 Vue 职责分层、命名和结构门禁 | [STRUCTURE.md](STRUCTURE.md) |
 | 严格 Agent 契约与越权负例 | [FIX318-agent-contract.md](FIX318-agent-contract.md)、[AGENT288.md](AGENT288.md) |
 | 独立 AI 对照协议 | [AI287.md](AI287.md) |
 | RAG / GraphRAG 题集与评分 | [daily-ai/README.md](../competition/daily-ai/README.md)、[SCORECARD.md](../competition/SCORECARD.md) |

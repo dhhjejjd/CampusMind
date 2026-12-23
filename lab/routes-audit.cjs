@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
-const code=require('esbuild').buildSync({entryPoints:['ui/src/geo.ts'],bundle:true,platform:'node',write:false}).outputFiles[0].text
+const code=require('esbuild').buildSync({entryPoints:['ui/src/services/geo.ts'],bundle:true,platform:'node',write:false}).outputFiles[0].text
 const m={exports:{}}
 new Function('module',code)(m)
 const g=JSON.parse(fs.readFileSync('src/main/webapp/assets/upc-geo.json'))

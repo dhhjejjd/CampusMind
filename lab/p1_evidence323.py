@@ -74,7 +74,7 @@ path_cost = json.loads(
 assert path_cost["kind"] == "controlled-browser-interaction-benchmark"
 assert "not a field user study" in path_cost["disclaimer"]
 assert path_cost["runs"] >= 10
-assert path_cost["component"] == "ui/src/ActionCards.vue"
+assert path_cost["component"] == "ui/src/components/ActionCards.vue"
 assert path_cost["paths"]["conventional_list_flow"]["interactions"] == 5
 assert path_cost["paths"]["controlled_action_card"]["interactions"] == 2
 assert path_cost["comparison"]["interaction_reduction_percent"] == 60

@@ -3,7 +3,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 const {compileTemplate,compileStyle}=require('vue/compiler-sfc')
 const {buildSync}=require('esbuild')
-const chat=fs.readFileSync('ui/src/Chat.vue','utf8')
+const chat=fs.readFileSync('ui/src/views/Chat.vue','utf8')
 const html=chat.match(/<section class="read-aloud"[\s\S]+?<\/section>/)[0]
 const template=compileTemplate({filename:'Chat.vue',source:html,id:'data-v-suite',compilerOptions:{expressionPlugins:['typescript']}})
 assert.deepEqual(template.errors,[])
@@ -12,7 +12,7 @@ assert.deepEqual(style.errors,[])
 assert.match(chat,/id !== sequence \|\| ok \|\| ctrl\?\.signal\.aborted/)
 assert.match(chat,/if\(regular&&typeof .*announce\(f\.data\.reply/)
 const src=template.code+'\n'+
-  "import {createApp,ref,computed} from 'vue';import {useSpeech,narration,localChinese} from './ui/src/speech';"+
+  "import {createApp,ref,computed} from 'vue';import {useSpeech,narration,localChinese} from './ui/src/services/speech';"+
   "import {Play,Pause,AudioLines,Square} from 'lucide-vue-next';"+
   "const owner=ref('synthetic-student'),app=createApp({render,setup(){"+
   "const voicePanel=ref(false),voice=useSpeech(computed(()=>owner.value)),mode=ref('regular');"+

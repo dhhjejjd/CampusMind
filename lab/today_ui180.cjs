@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {parse,compileScript,compileStyle}=require('vue/compiler-sfc'),{build}=require('esbuild')
 const {chromium}=require('playwright-core')
-const dir=path.resolve(__dirname,'../ui/src'),filename=path.join(dir,'PlanPulse.vue'),id='data-v-cm180'
+const dir=path.resolve(__dirname,'../ui/src/components'),filename=path.join(dir,'PlanPulse.vue'),id='data-v-cm180'
 const {descriptor,errors}=parse(fs.readFileSync(filename,'utf8'),{filename})
 assert.equal(errors.length,0)
 const compiled=compileScript(descriptor,{id,inlineTemplate:true,genDefaultAs:'Pulse'})
@@ -34,7 +34,7 @@ Pulse.__scopeId='data-v-cm180'
 router.push('/home').then(()=>createApp({render:()=>h(Pulse,{now:t,onReview:()=>window.reviews++})}).use(router).mount('main'))
 `
 async function main(){
- const app=(await build({plugins:[require('./child240.cjs')(style)],stdin:{resolveDir:dir,loader:'ts',contents:compiled.content.replace(/import [^\n]+ from ['"]\.\/(store|http)['"]/g,'')+'\n'+mock},
+ const app=(await build({plugins:[require('./child240.cjs')(style)],stdin:{resolveDir:dir,loader:'ts',contents:compiled.content.replace(/import [^\n]+ from ['"](?:\.\.\/services\/)?(store|http)['"]/g,'')+'\n'+mock},
  bundle:true,platform:'browser',write:false,define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
  const b=await chromium.launch({...(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})})
  try{

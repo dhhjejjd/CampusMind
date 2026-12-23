@@ -71,7 +71,7 @@ for name,i in [('体育馆',924350769),('南教楼',856247224),('讲堂群',9243
  if note:poi['note']=note
  pois.append(poi)
 # Additional reviewed buildings and pitches. Retain source geometry, never use legacy pins.
-extensions=json.loads((pathlib.Path(__file__).resolve().parents[1]/'ui/src/venueExtensions.json').read_text('utf8'))
+extensions=json.loads((pathlib.Path(__file__).resolve().parents[1]/'ui/src/assets/data/venueExtensions.json').read_text('utf8'))
 pitches=[]
 for item in extensions:
  name=item['name']; identifiers=item['ways']; shapes=[]

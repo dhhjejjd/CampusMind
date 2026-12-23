@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const {buildSync}=require('esbuild')
 function bundle(name){
- const {outputFiles}=buildSync({entryPoints:['ui/src/'+name+'.ts'],platform:'node',bundle:true,write:false})
+ const {outputFiles}=buildSync({entryPoints:['ui/src/services/'+name+'.ts'],platform:'node',bundle:true,write:false})
  const out={exports:{}}
  new Function('module',outputFiles[0].text)(out)
  return out.exports

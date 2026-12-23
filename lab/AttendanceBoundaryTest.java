@@ -1,5 +1,11 @@
 package campus;
 
+import campus.controller.*;
+import campus.agent.*;
+import campus.security.*;
+import campus.config.*;
+import campus.model.*;
+import campus.service.*;
 import java.time.*;
 public final class AttendanceBoundaryTest {
     static long at(long millis){return Clock.fixed(Instant.ofEpochMilli(millis),ZoneOffset.UTC).instant().getEpochSecond();}

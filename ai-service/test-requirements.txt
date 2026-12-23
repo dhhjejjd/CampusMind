@@ -8,5 +8,6 @@ python-docx==1.2.0
 pypdf==5.9.0
 openpyxl==3.1.5
 defusedxml==0.7.1
+black==25.9.0
 
 neo4j==5.28.1

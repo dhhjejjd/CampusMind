@@ -25,7 +25,7 @@ def cohort():
 def compile_trial(tmp):
     cp = os.pathsep.join([str(tmp), "target/classes", "target/ROOT/WEB-INF/lib/*",
                           ".runtime/apache-tomcat-10.1.34/lib/servlet-api.jar"])
-    legacy = subprocess.check_output(["git","show","bee3952:src/main/java/campus/HelpDiagnosis.java"])
+    legacy = subprocess.check_output(["git","show","bee3952:src/main/java/campus/service/HelpDiagnosis.java"])
     if hashlib.sha256(legacy).hexdigest() != json.loads((LAB/"freeze270.json").read_text())["HelpDiagnosis.java"]:
         raise ValueError("baseline drift")
     (tmp/"Legacy270.java").write_text(legacy.decode().replace("HelpDiagnosis","Legacy270"),encoding="utf8")

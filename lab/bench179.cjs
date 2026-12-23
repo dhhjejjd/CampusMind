@@ -2,7 +2,7 @@
 const {buildSync}=require('esbuild'),assert=require('node:assert/strict')
 function unit(file){
  const m={exports:{}}
- new Function('module',buildSync({entryPoints:['ui/src/'+file+'.ts'],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
+ new Function('module',buildSync({entryPoints:['ui/src/services/'+file+'.ts'],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
  return m.exports
 }
 const {journeys}=unit('journey'),{legs,midpoint,closeRoad}=unit('transfers')

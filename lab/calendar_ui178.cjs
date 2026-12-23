@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {parse,compileScript,compileStyle}=require('vue/compiler-sfc'),{build}=require('esbuild')
 const {chromium}=require('playwright-core')
-const dir=fs.existsSync(path.join(__dirname,'CalendarImport.vue'))?__dirname:path.resolve(__dirname,'../ui/src')
+const dir=fs.existsSync(path.join(__dirname,'CalendarImport.vue'))?__dirname:path.resolve(__dirname,'../ui/src/components')
 const filename=path.join(dir,'CalendarImport.vue'),id='data-v-cm178'
 const {descriptor,errors}=parse(fs.readFileSync(filename,'utf8'),{filename})
 assert.equal(errors.length,0)

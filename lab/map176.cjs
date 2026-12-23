@@ -81,7 +81,7 @@ function reference(start,noStairs) {
   return {costs,segments}
 }
 async function run() {
-  const code = transformSync(fs.readFileSync(path.join(__dirname,'../ui/src/geo.ts'),'utf8'),{loader:'ts',format:'esm'}).code
+  const code = transformSync(fs.readFileSync(path.join(__dirname,'../ui/src/services/geo.ts'),'utf8'),{loader:'ts',format:'esm'}).code
   const {walk} = await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
   let routed=0,disconnected=0
   for (const noStairs of [false,true]) for (const from of map.pois) {

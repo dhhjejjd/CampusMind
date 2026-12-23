@@ -12,8 +12,8 @@ function compile(code) {
   vm.runInNewContext(js,{module:box,exports:box.exports})
   return box.exports
 }
-const {walk} = compile(fs.readFileSync('ui/src/geo.ts','utf8'))
-const {journeys} = compile(fs.readFileSync('ui/src/journey.ts','utf8'))
+const {walk} = compile(fs.readFileSync('ui/src/services/geo.ts','utf8'))
+const {journeys} = compile(fs.readFileSync('ui/src/services/journey.ts','utf8'))
 const setup = fs.readFileSync('competition/planner/Studio.vue','utf8')
   .split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*$/gm,'')
 const {studio} = compile([

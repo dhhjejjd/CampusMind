@@ -127,9 +127,9 @@ stop 后需重新启动才能继续联调。现有卷与原 .private/compose.env
 
 |谁负责|优先阅读|联调时核对|
 |---|---|---|
-|学生体验与 Web|ui/src/router.ts、applications.ts、store.ts、http.ts、Home.vue、Events.vue|入口、角色守卫、凭证更新、服务端返回、列表过滤和详情一致|
-|时空规划与地图|ui/src/journey.ts、geo.ts、RoadPlans.vue、competition/planner/|起止时刻、步行秒数、锁定项、断路与无解原因。学校路网和匿名样例分开|
-|对话与可信办理|ui/src/Chat.vue、ReviewTask.vue，Java 的 StudentChat、RoleAgent、Identity、Workflow|授权汇总、候选申请、本人确认、版本检查、事务及结果回查。不能让模型直接写库|
+|学生体验与 Web|ui/src/services/router.ts、applications.ts、store.ts、http.ts、Home.vue、Events.vue|入口、角色守卫、凭证更新、服务端返回、列表过滤和详情一致|
+|时空规划与地图|ui/src/services/journey.ts、geo.ts、RoadPlans.vue、competition/planner/|起止时刻、步行秒数、锁定项、断路与无解原因。学校路网和匿名样例分开|
+|对话与可信办理|ui/src/views/Chat.vue、ReviewTask.vue，Java 的 StudentChat、RoleAgent、Identity、Workflow|授权汇总、候选申请、本人确认、版本检查、事务及结果回查。不能让模型直接写库|
 |报名、票务与签到|Java 的 BookingController、EventCommands、Attendance，android/src/EntryPass.java、GateProtocol.java、CameraScan.java|同一活动、入口、票据与服务端时间。并发后对账有效记录、回执和大屏|
 |资料与隐私|android/src/Library.java、LibraryApi.java，ai-service/portable.py、knowledge.py、graph_rag.py|文档归属、引用、索引延迟和删除后不可检索|
 |移动端与系统集成|android/src/Main.java、Api.java、TaskNotice.java，AndroidManifest.xml|会话切换、权限拒绝、回前台、通知去重、系统返回。离线时先回查写入结果|

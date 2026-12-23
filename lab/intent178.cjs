@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const path=require('node:path'),fs=require('node:fs')
-const dir=fs.existsSync(path.join(__dirname,'preciseIntent.ts'))?__dirname:path.resolve(__dirname,'../ui/src')
+const dir=fs.existsSync(path.join(__dirname,'preciseIntent.ts'))?__dirname:path.resolve(__dirname,'../ui/src/services')
 const mod={exports:{}}
 new Function('module',require('esbuild').buildSync({entryPoints:[path.join(dir,'preciseIntent.ts')],bundle:true,write:false,platform:'node'}).outputFiles[0].text)(mod)
 const {parsePreciseIntent:parse}=mod.exports

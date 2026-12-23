@@ -13,7 +13,7 @@ module.exports=function children(style, readSource=path=>fs.readFileSync(path,'u
     if(css.errors.length)throw css.errors[0]
     style.code+='\n'+css.code
    }
-   const code=script.content.replace(/import \{useCampus\} from '\.\/store'/,"const useCampus=()=>({user:'fixture',role:'student'})")
+   const code=script.content.replace(/import \{useCampus\} from '(?:\.\.\/services\/|\.\/)store'/,"const useCampus=()=>({user:'fixture',role:'student'})")
    return {loader:'ts',contents:code+"\nChild.__scopeId='"+id+"';export default Child"}
   })
  }}

@@ -4,4 +4,4 @@
 
 现在默认范围覆盖 `src/`、`ui/`、`ai-service/`、`android/`、`competition/` 与 `docs/`，递归检查代码、配置、样式、文档与数据库文本，并检查文件名。`dist/`、`build/` 与 `outputs/` 不再整体跳过，避免进入交付包的构建产物绕过检查；依赖目录、虚拟环境和构建缓存仍被排除。命中结果只输出文件、行号与类别，不回显敏感值。`competition/test_blind_review.py` 用临时 Java、Vue、YAML、Python、TypeScript、JSON、Dockerfile 与构建产物验证新增范围和凭证规则；匿名导出测试还会解压真实候选并确认其通过扩展扫描。
 
-人工查看了 `ui/src/bay.webp` 与 `ui/src/bay-217.webp`。图片没有可见校名、校徽或人物，但海岸、山体与校园布局仍可能引发地点联想，不能认定为完全中性。匿名导出继续排除原图，并把 `shore.css` 中的 `bay.webp` 引用替换为占位图；详细记录与版本哈希见 `competition/blind-review/README.md`。自动扫描和候选测试不替代官方匿名审查。
+人工查看了 `ui/src/assets/images/bay.webp` 与 `ui/src/assets/images/bay-217.webp`。图片没有可见校名、校徽或人物，但海岸、山体与校园布局仍可能引发地点联想，不能认定为完全中性。匿名导出继续排除原图，并把 `shore.css` 中的 `bay.webp` 引用替换为占位图；详细记录与版本哈希见 `competition/blind-review/README.md`。自动扫描和候选测试不替代官方匿名审查。

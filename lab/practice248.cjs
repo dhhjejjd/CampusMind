@@ -6,10 +6,10 @@ const path=require('node:path')
 async function main(){
  const style={code:''}
  const js=(await build({plugins:[require('./child240.cjs')(style)],stdin:{
-   resolveDir:path.resolve(__dirname,'../ui/src'),loader:'ts',
+   resolveDir:path.resolve(__dirname,'../ui/src/components'),loader:'ts',
    contents:`import {createApp,h,ref} from 'vue'
-   import Practice from './Practice248.vue'
-   import {exercises,deviceKey} from './practice248'
+   import Practice from './Practice.vue'
+   import {exercises,deviceKey} from '../services/practice'
    const owner=ref('mockA'), concept=ref('boundary')
    window.switchTo=(who,key)=>{owner.value=who;concept.value=key}
    window.exercises=exercises

@@ -7,15 +7,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 const entry=path.resolve('ui/src/fixture183.js')
 const bundle=await build({configFile:false,logLevel:'warn',define:{'process.env.NODE_ENV':'"production"'},
- plugins:[vue(),{name:'offline-fixture',enforce:'pre',resolveId(id){if([entry,'./store','./http'].includes(id))return id},load(id){
- if(id==='./store')return 'export const useCampus=()=>window.mock'
- if(id==='./http')return 'export const http={},form=()=>{throw Error("No writes")}'
+ plugins:[vue(),{name:'offline-fixture',enforce:'pre',resolveId(id){if([entry,'./store','./http','../services/store','../services/http'].includes(id))return id},load(id){
+ if(id==='./store'||id==='../services/store')return 'export const useCampus=()=>window.mock'
+ if(id==='./http'||id==='../services/http')return 'export const http={},form=()=>{throw Error("No writes")}'
  if(id===entry)return `
  import {createApp,h,KeepAlive} from 'vue'
  import {createRouter,createMemoryHistory,RouterView} from 'vue-router'
- import MapPage from './Map.vue'
- import Edit from './ReviewActions.vue'
- import places from './venueExtensions.json'
+ import MapPage from './views/Map.vue'
+ import Edit from './components/ReviewActions.vue'
+ import places from './assets/data/venueExtensions.json'
  import ElementPlus from 'element-plus'
  import 'element-plus/dist/index.css'
  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/map',component:MapPage},{path:'/events',component:Edit}]})

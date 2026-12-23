@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict')
-const {outputFiles}=require('esbuild').buildSync({entryPoints:['ui/src/agentJourney.ts'],bundle:true,platform:'node',format:'cjs',write:false})
+const {outputFiles}=require('esbuild').buildSync({entryPoints:['ui/src/services/agentJourney.ts'],bundle:true,platform:'node',format:'cjs',write:false})
 const api={}
 new Function('module',outputFiles[0].text)(api)
 const event={id:1,revision:3,starts:2000,ends:2500,place:'体育馆',phase:'live'}

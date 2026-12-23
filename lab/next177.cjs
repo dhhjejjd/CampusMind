@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const {buildSync} = require('esbuild')
 function load(file){
  const mod={exports:{}}
- const js=buildSync({entryPoints:['ui/src/'+file+'.ts'],platform:'node',bundle:true,write:false})
+ const js=buildSync({entryPoints:['ui/src/services/'+file+'.ts'],platform:'node',bundle:true,write:false})
  new Function('module',js.outputFiles[0].text)(mod)
  return mod.exports
 }

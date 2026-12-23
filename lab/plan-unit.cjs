@@ -1,6 +1,6 @@
 const ts=require('typescript'),fs=require('fs'),assert=require('node:assert/strict')
 const load=(name)=>{
- const source=fs.readFileSync('ui/src/'+name+'.ts','utf8')
+ const source=fs.readFileSync('ui/src/services/'+name+'.ts','utf8')
  const x={}
  new Function('exports','require',ts.transpile(source,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}))(x,()=>load('places'))
  return x

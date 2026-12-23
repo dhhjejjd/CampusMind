@@ -5,7 +5,7 @@ const {execFileSync}=require('node:child_process')
 const {readFileSync}=require('node:fs')
 const {transformSync}=require('esbuild')
 const {cpus}=require('node:os')
-const file='ui/src/journey.ts', pin='14f7cc143cbfa6f7b118725f55a7613a4221f9ca'
+const file='ui/src/services/journey.ts', pin='14f7cc143cbfa6f7b118725f55a7613a4221f9ca'
 function compile(source){
  const box={exports:{}}
  new Function('module',transformSync(source,{loader:'ts',format:'cjs'}).code)(box)

@@ -21,7 +21,7 @@ def run():
                 if p.startswith(("WEB-INF/classes/","WEB-INF/lib/")) and not p.endswith("/"):
                     war.extract(p,tmp)
         cp=os.pathsep.join([".","WEB-INF/classes","WEB-INF/lib/*"])
-        source="src/main/java/campus/HelpDiagnosis.java"
+        source="src/main/java/campus/service/HelpDiagnosis.java"
         for arm in ("batch-218.6","current"):
             body=(ROOT/source).read_bytes() if arm=="current" else subprocess.check_output(
                 ["git","show",arm+":"+source],cwd=ROOT)

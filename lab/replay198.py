@@ -15,7 +15,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("src/main/java/campus/MixPlanner.java", "src/main/java/campus/WishSplit.java",
+SOURCES = ("src/main/java/campus/service/MixPlanner.java", "src/main/java/campus/service/WishSplit.java",
            "lab/Replay198.java")
 METHODS = ("fcfs", "wish_split", "mix")
 MASKS = {1: "A", 2: "B", 3: "AB", 6: "B+short", 7: "AB+short"}

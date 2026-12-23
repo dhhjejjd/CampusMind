@@ -13,7 +13,7 @@ import zipfile
 from frozen244 import cases, digest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src/main/java/campus/HelpDiagnosis.java"
+SOURCE = ROOT / "src/main/java/campus/service/HelpDiagnosis.java"
 SHA = hashlib.sha256(SOURCE.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 

@@ -15,11 +15,11 @@
 
 |入口|实现|状态与权限|
 |---|---|---|
-|学生首页|[PlanPulse.vue](../ui/src/PlanPulse.vue)、[planReview.ts](../ui/src/planReview.ts)|页面激活、重新聚焦、同页收到保存通知、点击同步或可见时约每分钟读取。非实时推送。检查本人票夹、活动、剩余席位、已接受岗位和转场。未接入教务课表。|
-|行程重排|[Chat.vue](../ui/src/Chat.vue)、[agentJourney.ts](../ui/src/agentJourney.ts)|优先保留可衔接的原活动，仍需满足各项约束。原场次加 20 分，兴趣命中 4 分，普通场次 1 分。最多三场时，保留一项的权重高于全部普通偏好分之和。|
-|计划工作台|[CampusPlan.vue](../ui/src/services/CampusPlan.vue)、[ServicePage.vue](../ui/src/ServicePage.vue)|显式传入布尔值触发加载。使用当前登录态，编辑和清空确认期间不把旧草稿静默升级为新版本。出现冲突后重新读取。愿望墙、找搭子同类入口也已修正。|
+|学生首页|[PlanPulse.vue](../ui/src/components/PlanPulse.vue)、[planReview.ts](../ui/src/services/planReview.ts)|页面激活、重新聚焦、同页收到保存通知、点击同步或可见时约每分钟读取。非实时推送。检查本人票夹、活动、剩余席位、已接受岗位和转场。未接入教务课表。|
+|行程重排|[Chat.vue](../ui/src/views/Chat.vue)、[agentJourney.ts](../ui/src/services/agentJourney.ts)|优先保留可衔接的原活动，仍需满足各项约束。原场次加 20 分，兴趣命中 4 分，普通场次 1 分。最多三场时，保留一项的权重高于全部普通偏好分之和。|
+|计划工作台|[CampusPlan.vue](../ui/src/components/services/CampusPlan.vue)、[ServicePage.vue](../ui/src/views/ServicePage.vue)|显式传入布尔值触发加载。使用当前登录态，编辑和清空确认期间不把旧草稿静默升级为新版本。出现冲突后重新读取。愿望墙、找搭子同类入口也已修正。|
 |Android|[PlanPage.java](../android/src/PlanPage.java)、[PlanApi.java](../android/src/PlanApi.java)|0.4 可读取、核对、查看详情和确认移除。移动端没有实现完整的网页重排编辑器。手机与网页独立登录，分别持有会话。|
-|持久化|[PersonalPlan.java](../src/main/java/campus/PersonalPlan.java)|现有 /compat/personal-plan 和转发入口 /personal-plan.jsp 使用同一主库表。身份由会话决定。保存携带计划 revision 和有序的 ids、versions。旧版本返回 409。没有新增表。|
+|持久化|[PersonalPlan.java](../src/main/java/campus/service/PersonalPlan.java)|现有 /compat/personal-plan 和转发入口 /personal-plan.jsp 使用同一主库表。身份由会话决定。保存携带计划 revision 和有序的 ids、versions。旧版本返回 409。没有新增表。|
 
 ## 边界
 

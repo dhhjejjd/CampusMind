@@ -38,6 +38,7 @@ jobs:
           python -B lab/ci_maven_retry321.py
           python -B lab/p0_hardening322.py
           python -B lab/p1_evidence323.py
+          python -B lab/structure324.py
           python -B lab/preflight206.py
           python -B lab/test_economics205.py
           python -B lab/economics205.py
@@ -98,6 +99,7 @@ jobs:
           python -B competition/audit/check.py outputs/contest173/CampusMind.html --report contest-ui-audit.json
       - run: |
           pip install -r ai-service/test-requirements.txt
+          black --check ai-service/app.py
           python -m unittest discover -s ai-service -v
           mkdir -m 700 .private
           python lab/create_env.py .private/compose.env

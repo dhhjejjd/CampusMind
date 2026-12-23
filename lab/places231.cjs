@@ -1,9 +1,9 @@
 // Compare the shipped A* with an independent non-heuristic shortest path.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const g=require('../src/main/webapp/assets/upc-geo.json')
-const extensions=require('../ui/src/venueExtensions.json')
+const extensions=require('../ui/src/assets/data/venueExtensions.json')
 const box={}
-new Function('module',require('esbuild').transformSync(fs.readFileSync('ui/src/geo.ts','utf8'),{loader:'ts',format:'cjs'}).code)(box)
+new Function('module',require('esbuild').transformSync(fs.readFileSync('ui/src/services/geo.ts','utf8'),{loader:'ts',format:'cjs'}).code)(box)
 const {walk}=box.exports
 const names=['体育馆','南教楼','讲堂群','图书馆总馆','田径场','南门','北门','东门','西北门',...extensions.map(e=>e.name)]
 assert.deepEqual(g.pois.map(p=>p.name).sort(),names.sort())

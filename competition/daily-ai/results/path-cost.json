@@ -5,7 +5,7 @@
   "browser": "159.0.8154.110",
   "viewport": "1100x760",
   "runs": 10,
-  "component": "ui/src/ActionCards.vue",
+  "component": "ui/src/components/ActionCards.vue",
   "fixture": "ui/path-cost-fixture.html",
   "paths": {
     "conventional_list_flow": {

@@ -7,8 +7,8 @@ const { buildSync } = require('esbuild')
 const { chromium } = require('playwright-core')
 const dir = path.resolve(__dirname,'../ui/src')
 const read = f => fs.readFileSync(path.join(dir,f),'utf8')
-const plan = read('services/CampusPlan.vue')
-const events = read('Events.vue')
+const plan = read('components/services/CampusPlan.vue')
+const events = read('views/Events.vue')
 const pick = (s,re) => {const m=s.match(re); assert(m);return m[0]}
 const nav = pick(events,/<nav class="pocket-tabs"[\s\S]*?<\/nav>/)
 const controls = pick(plan,/<div class="plan-window">[\s\S]*?<\/div>/)
@@ -18,7 +18,7 @@ const bundle = buildSync({
  stdin:{resolveDir:dir,loader:'ts',contents:`
  import { createApp } from 'vue/dist/vue.esm-bundler.js'
  import { ElDatePicker,ElTimePicker } from 'element-plus'
- import { pocketTabs,pocketFor,badgeFor } from './ticketView'
+ import { pocketTabs,pocketFor,badgeFor } from './services/ticketView'
  window.classify=pocketFor; window.badge=badgeFor
  const app=createApp({components:{ElDatePicker,ElTimePicker},
  data:()=>({date:'2026-12-15',days:7,begin:'08:00',end:'22:00',duration:90,
@@ -34,7 +34,7 @@ async function main(){
  page.setDefaultTimeout(5000)
  await page.setContent('<main class="business"></main>')
  await page.addStyleTag({path:require.resolve('element-plus/dist/index.css')})
- await page.addStyleTag({content:[read('style.css'),read('services.css'),style].join('\n')})
+ await page.addStyleTag({content:[read('assets/styles/style.css'),read('assets/styles/services.css'),style].join('\n')})
  await page.addScriptTag({content:bundle})
  assert.deepEqual(await page.evaluate(()=>['booked','offered','waiting','in','expired','cancelled'].map(s=>classify(s,false))),['upcoming','waiting','waiting','done','all','all'])
  assert.deepEqual(await page.evaluate(()=>['booked','in','offered'].map(s=>classify(s,true))),['all','done','all'])

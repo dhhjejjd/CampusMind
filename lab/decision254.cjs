@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {createHash}=require('node:crypto')
 const {build,buildSync}=require('esbuild'),{chromium}=require('playwright-core')
 const box={exports:{}}
-const source=buildSync({stdin:{contents:"export * from './decision254';export * from './arrival230'",loader:'ts',resolveDir:path.resolve('ui/src')},platform:'node',format:'cjs',bundle:true,write:false})
+const source=buildSync({stdin:{contents:"export * from './decision';export * from './arrival'",loader:'ts',resolveDir:path.resolve('ui/src/services')},platform:'node',format:'cjs',bundle:true,write:false})
 new Function('module',source.outputFiles[0].text)(box)
 const {readFacts,decide,availablePeer,arrival}=box.exports
 const starts=Date.parse('2027-01-08T14:00:00+08:00')/1000,now=starts-480
@@ -119,14 +119,14 @@ const replay=paired()
 async function browserTest(){
  const style={code:''}
  const stub={name:'fixtures',setup(b){
-  b.onResolve({filter:/^\.\/(store|http)$/},()=>({path:'demo',namespace:'demo'}))
+  b.onResolve({filter:/^\.\.\/services\/(store|http)$/},()=>({path:'demo',namespace:'demo'}))
   b.onLoad({filter:/.*/,namespace:'demo'},()=>({contents:'export const useCampus=()=>window.fixture,sessionHeaders=async()=>({}),http={},form=()=>{}'}))
  }}
  const js=(await build({plugins:[stub,require('./child240.cjs')(style)],
-  stdin:{resolveDir:path.resolve('ui/src'),loader:'ts',contents:`
+  stdin:{resolveDir:path.resolve('ui/src/components'),loader:'ts',contents:`
    import {createApp,h,reactive} from 'vue'
    import {ElDialog,ElInput,ElButton,ElCheckbox} from 'element-plus'
-   import Card from './Arrival230.vue'
+   import Card from './ArrivalView.vue'
    const s=window.fixture=reactive({user:'fixture',role:'student',updated:window.time*1000,synced:1,events:[window.record],tickets:[],now:window.time})
    createApp({render(){return h(Card,{event:s.events[0],now:s.now,gap:2,meters:()=>864})}})
     .component('RouterLink',{props:['to'],render(){return h('a',{href:this.to},this.$slots.default())}})
@@ -140,7 +140,7 @@ async function browserTest(){
   const p=await browser.newPage({viewport:{width:320,height:760},reducedMotion:'reduce'})
   p.setDefaultTimeout(4200)
   p.on('pageerror',e=>errors.push(e.message))
-  const css=['node_modules/element-plus/dist/index.css','ui/src/theme.css','ui/src/style.css'].map(x=>fs.readFileSync(x,'utf8')).join('\n')
+  const css=['node_modules/element-plus/dist/index.css','ui/src/assets/styles/theme.css','ui/src/assets/styles/style.css'].map(x=>fs.readFileSync(x,'utf8')).join('\n')
   await p.route('**/*',async r=>{
    const req=r.request()
    if(req.url()===origin)return r.fulfill({contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><style>'+css+style.code+'</style><main></main>'})

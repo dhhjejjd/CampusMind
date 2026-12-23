@@ -2,7 +2,7 @@
 const fs = require('node:fs'), assert = require('node:assert/strict'), ts = require('typescript')
 function load(name){
  const x={}
- const code=ts.transpile(fs.readFileSync('ui/src/'+name+'.ts','utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022})
+ const code=ts.transpile(fs.readFileSync('ui/src/services/'+name+'.ts','utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022})
  new Function('exports','require',code)(x,path=>load(path.slice(2)))
  return x
 }

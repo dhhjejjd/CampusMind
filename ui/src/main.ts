@@ -30,17 +30,17 @@ import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import App from './App.vue'
-import { router } from './router'
-import { loadCampusProfile, profileName } from './campusProfile'
-import './style.css'
+import { router } from './services/router'
+import { loadCampusProfile, profileName } from './services/campusProfile'
+import './assets/styles/style.css'
 document.documentElement.classList.toggle(
   'dark',
   localStorage.getItem('zx-theme') === 'dark',
 )
-import './experience.css'
-import './shore.css'
-import './access.css'
-import './theme.css'
+import './assets/styles/experience.css'
+import './assets/styles/shore.css'
+import './assets/styles/access.css'
+import './assets/styles/theme.css'
 document.documentElement.classList.toggle('no-guide',localStorage.getItem('zx-guide')==='off')
 
 async function boot() {

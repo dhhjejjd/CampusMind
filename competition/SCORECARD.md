@@ -52,7 +52,7 @@ python -B competition/daily-ai/eval_rag_graphrag.py `
 
 ## 交互成本输出
 
-`path-cost_eval.cjs` 启动隔离 Vite 服务，在无头 Chrome 中加载 `ui/path-cost-fixture.html`。右侧挂载真实生产组件 `ui/src/ActionCards.vue`，左侧是同一合成任务的五步传统列表流程。10 次测量的交互次数是确定性计数，毫秒数包含 Playwright 动作调度开销，只作辅助信息。
+`path-cost_eval.cjs` 启动隔离 Vite 服务，在无头 Chrome 中加载 `ui/path-cost-fixture.html`。右侧挂载真实生产组件 `ui/src/components/ActionCards.vue`，左侧是同一合成任务的五步传统列表流程。10 次测量的交互次数是确定性计数，毫秒数包含 Playwright 动作调度开销，只作辅助信息。
 
 本次本地运行的浏览器版本为 Chrome `159.0.8154.110`，视口 `1100×760`：
 

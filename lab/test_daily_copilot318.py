@@ -25,13 +25,13 @@ class DailyCopilot318Test(unittest.TestCase):
         self.assertNotIn("唐岛湾", json.dumps(blind, ensure_ascii=False))
 
     def test_web_home_uses_daily_copilot_and_action_cards(self):
-        home = (ROOT / "ui/src/Home.vue").read_text(encoding="utf-8")
-        chat = (ROOT / "ui/src/Chat.vue").read_text(encoding="utf-8")
+        home = (ROOT / "ui/src/views/Home.vue").read_text(encoding="utf-8")
+        chat = (ROOT / "ui/src/views/Chat.vue").read_text(encoding="utf-8")
         self.assertIn("TodayCopilot", home)
         self.assertIn("ActionCards", chat)
         self.assertIn("normalizedCards", chat)
-        self.assertIn("今日副驾驶", (ROOT / "ui/src/TodayCopilot.vue").read_text(encoding="utf-8"))
-        self.assertIn("requiresConfirmation", (ROOT / "ui/src/actionCards.ts").read_text(encoding="utf-8"))
+        self.assertIn("今日副驾驶", (ROOT / "ui/src/components/TodayCopilot.vue").read_text(encoding="utf-8"))
+        self.assertIn("requiresConfirmation", (ROOT / "ui/src/services/actionCards.ts").read_text(encoding="utf-8"))
 
     def test_android_has_profile_assets_and_quick_bubbles(self):
         main = (ROOT / "android/src/Main.java").read_text(encoding="utf-8")

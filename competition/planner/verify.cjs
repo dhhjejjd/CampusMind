@@ -5,7 +5,7 @@ function load(n) {
   const exports = {}
   new Function(
     'exports',
-    ts.transpile(fs.readFileSync('ui/src/' + n + '.ts', 'utf8'), {
+    ts.transpile(fs.readFileSync('ui/src/services/' + n + '.ts', 'utf8'), {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ES2022,
     }),

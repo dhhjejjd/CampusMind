@@ -23,9 +23,9 @@ class CandidateTest(unittest.TestCase):
 
     def test_build_inputs_only(self):
         for name in ("pom.xml", "package-lock.json", "build-ui.cjs",
-                     "src/main/java/campus/StudyLab.java", "src/main/java/campus/WishBudget.java",
+                     "src/main/java/campus/controller/StudyLab.java", "src/main/java/campus/service/WishBudget.java",
                      "src/main/webapp/WEB-INF/study-help.sql", "src/test/java/campus/StudyReviewTest.java",
-                     "ui/src/HelpDesk.vue", "ui/twin/panel.js", "android/AndroidManifest.xml",
+                     "ui/src/components/HelpDesk.vue", "ui/twin/panel.js", "android/AndroidManifest.xml",
                      "android/src/Main.java", "android/tools/bootstrap.py", "android/tools/Sign.java"):
             self.assertIn(name, self.parts)
         self.assertNotIn(b"INSERT INTO", self.parts["init.sql"])
@@ -69,7 +69,7 @@ class CandidateTest(unittest.TestCase):
                        "someone@example.com", "1"+"3"*10, "https://test.edu.invalid/upc.edu.cn",
                        "唐岛湾", r"\u5510\u5c9b\u6e7e", "sk-"+"X"*40, "\x00"):
             with self.assertRaises(ValueError):
-                candidate.inspect("ui/src/Login.vue", sample)
+                candidate.inspect("ui/src/views/Login.vue", sample)
         checked = candidate.redact("ui/index.html", "中国石油大学（华东） · 唐岛湾校区 /assets/upc-geo.json")
         self.assertEqual(checked, "示例校园 · 示例校区 /assets/example-geo.json")
         candidate.inspect("ui/index.html", checked)
@@ -87,9 +87,9 @@ class CandidateTest(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(self.blob)) as archive:
                 archive.extractall(root)
             self.assertEqual([], BLIND.findings([root]))
-            shore = self.parts["ui/src/shore.css"].decode("utf-8")
-            self.assertNotIn("./bay.webp", shore)
-            self.assertIn("./placeholder.svg", shore)
+            shore = self.parts["ui/src/assets/styles/shore.css"].decode("utf-8")
+            self.assertNotIn("bay.webp", shore)
+            self.assertIn("../placeholder.svg", shore)
 
 
 if __name__ == "__main__":

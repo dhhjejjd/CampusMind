@@ -2,8 +2,8 @@
 from pathlib import Path
 import unittest
 
-SOURCE = (Path(__file__).resolve().parents[1] / "src/main/java/campus/StudentIntent.java").read_text(encoding="utf-8")
-CHAT = (Path(__file__).resolve().parents[1] / "src/main/java/campus/StudentChat.java").read_text(encoding="utf-8")
+SOURCE = (Path(__file__).resolve().parents[1] / "src/main/java/campus/agent/StudentIntent.java").read_text(encoding="utf-8")
+CHAT = (Path(__file__).resolve().parents[1] / "src/main/java/campus/agent/StudentChat.java").read_text(encoding="utf-8")
 CONTRACT_TEST = (Path(__file__).resolve().parents[1] / "src/test/java/campus/AgentContract319Test.java").read_text(encoding="utf-8")
 
 

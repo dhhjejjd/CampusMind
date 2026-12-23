@@ -2,7 +2,7 @@ const {transformSync}=require('esbuild')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const box={exports:{}}
-require('node:vm').runInNewContext(transformSync(fs.readFileSync('ui/src/profileMemory220.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:box})
+require('node:vm').runInNewContext(transformSync(fs.readFileSync('ui/src/services/profileMemory.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:box})
 const {rememberEdit,recoverEdit}=box.exports
 const before={interest:'摄影',gap:30,paused:false,quiet:true}
 const after={...before,interest:'',gap:15}

@@ -4,9 +4,9 @@ const {build}=require('esbuild'), {chromium}=require('playwright-core')
 async function run(){
   const {corpus}=JSON.parse(fs.readFileSync(0,'utf8'))
   const fake={name:'synthetic',setup(b){
-    b.onResolve({filter:/^\.\/(store|http)$/},()=>({path:'synthetic',namespace:'stub'}))
-    b.onLoad({filter:/.*/,namespace:'stub'},()=>({resolveDir:path.resolve('ui/src'),
-      contents:"export const useCampus=()=>({role:'student',user:'fixture'}),sessionHeaders=async()=>({}),form=x=>new URLSearchParams(x)"}))
+    b.onResolve({filter:/^\.\.\/services\/(store|http)$/},()=>({path:'synthetic',namespace:'stub'}))
+    b.onLoad({filter:/.*/,namespace:'stub'},()=>({resolveDir:path.resolve('ui/src/services'),
+      contents:"export const useCampus=()=>({role:'student',user:'fixture'}),sessionHeaders=async()=>({}),form=x=>new URLSearchParams(x),http={},setToken=()=>{},token=()=>''"}))
   }}
   const read=file=>{
     const source=fs.readFileSync(file,'utf8')
@@ -16,7 +16,7 @@ async function run(){
     return source.replace(marker,marker+'topic,picked,busy,')
   }
   const code=(await build({plugins:[fake,require('./child240.cjs')({code:''},read)],
-    stdin:{resolveDir:path.resolve('ui/src'),loader:'ts',contents:
+    stdin:{resolveDir:path.resolve('ui/src/components'),loader:'ts',contents:
       "import {createApp,nextTick} from 'vue';import {ElDrawer,ElDialog,ElButton,ElInput} from 'element-plus';"+
       "import Desk from './HelpDesk.vue';window.tick=nextTick;window.desk=createApp(Desk)"+
       ".component('ElDrawer',ElDrawer).component('ElDialog',ElDialog).component('ElButton',ElButton).component('ElInput',ElInput).mount('main')"},

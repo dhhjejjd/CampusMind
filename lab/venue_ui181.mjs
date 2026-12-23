@@ -9,8 +9,8 @@ const entry=path.resolve('ui/src/fixture181.js')
 const bundle=await build({configFile:false,logLevel:'warn',define:{'process.env.NODE_ENV':'"production"'},
  plugins:[vue(),{name:'offline-fixture',resolveId(id){if(id===entry)return entry},load(id){if(id===entry)return `
  import {createApp,ref} from 'vue'
- import VenueDesk from './services/VenueDesk.vue'
- import './services.css'
+ import VenueDesk from './components/services/VenueDesk.vue'
+ import './assets/styles/services.css'
  import {h} from 'vue'
  const events=ref(window.seed.events)
  window.change=()=>{events.value[0].revision++}

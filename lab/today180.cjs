@@ -1,7 +1,7 @@
 // No browser, accounts, location or live backend. Server times are synthetic epoch seconds.
 const {buildSync}=require('esbuild'),assert=require('node:assert/strict'),path=require('node:path')
 const m={exports:{}}
-new Function('module',buildSync({entryPoints:[path.join(__dirname,'../ui/src/today180.ts')],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
+new Function('module',buildSync({entryPoints:[path.join(__dirname,'../ui/src/services/today.ts')],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
 const {today180,dueAt,dayAt,outdated}=m.exports
 const now=Date.UTC(2026,11,15,1)/1000
 const event=(id,place,starts,ends)=>({id,title:'场次'+id,place,starts:now+starts,ends:now+ends,deadline:now+starts-1,revision:2,phase:'live'})

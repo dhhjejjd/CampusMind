@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const bundle=require('esbuild').buildSync({
- stdin:{contents:"export * from './noticeTime227';export * from './calendarImport'",resolveDir:require('path').resolve('ui/src')},
+ stdin:{contents:"export * from './noticeTime';export * from './calendarImport'",resolveDir:require('path').resolve('ui/src/services')},
  write:false,platform:'node',bundle:true,format:'cjs'
 }).outputFiles[0].text
 const box={}
