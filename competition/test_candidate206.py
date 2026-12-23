@@ -91,6 +91,79 @@ class CandidateTest(unittest.TestCase):
             self.assertNotIn("bay.webp", shore)
             self.assertIn("../placeholder.svg", shore)
 
+    def test_original_media_bytes_names_and_references_are_absent(self):
+        media = candidate.original_media(candidate.ROOT)
+        self.assertGreater(len(media), 0)
+        original_hashes = {
+            candidate.hashlib.sha256(path.read_bytes()).hexdigest() for path in media
+        }
+        self.assertFalse(
+            original_hashes
+            & {candidate.hashlib.sha256(data).hexdigest() for data in self.parts.values()}
+        )
+        joined = "\n".join(
+            data.decode("utf-8") for name, data in self.parts.items() if name != "SHA256.txt"
+        ).casefold()
+        for path in media:
+            if not path.stem.isdigit():
+                self.assertFalse(path.name.casefold() in joined, path.name)
+            self.assertFalse(
+                path.relative_to(candidate.ROOT).as_posix().casefold() in joined,
+                path.as_posix(),
+            )
+        self.assertEqual(
+            {"ui/src/placeholder.svg", "src/main/webapp/assets/placeholder.svg"},
+            {
+                name
+                for name in self.parts
+                if Path(name).suffix.lower() in candidate.MEDIA_SUFFIXES
+            },
+        )
+
+    def test_all_repository_asset_forms_rewrite_to_placeholders(self):
+        text = candidate.redact(
+            "ui/twin/models.js",
+            "load('/assets/twin-materials/athletics.webp');"
+            "url('/assets/tangdao-guide-217.webp');"
+            "url('/assets/tangdao-texture.jpg');"
+            "url('../assets/images/bay-217.webp');"
+            "url('../images/guide.webp');"
+            "img('/assets/shore-mark.svg')",
+        )
+        self.assertEqual(
+            "load('/assets/placeholder.svg');"
+            "url('/assets/placeholder.svg');"
+            "url('/assets/placeholder.svg');"
+            "url('../placeholder.svg');"
+            "url('../placeholder.svg');"
+            "img('/assets/placeholder.svg')",
+            text,
+        )
+
+    def test_dynamic_topic_glob_has_no_original_media_pattern(self):
+        cover = self.parts["ui/src/components/EventCover.vue"].decode("utf-8")
+        self.assertNotIn("topics", cover)
+        self.assertNotIn(".webp", cover)
+        self.assertIn("Record<string, string>", cover)
+        self.assertIn("tiles[String(idx)]", cover)
+
+    def test_dynamic_media_suffix_cannot_bypass_isolation(self):
+        for value in (
+            "const cover = `${name}.webp`",
+            "const icon = '/assets/unknown.jpg'",
+            "const brand = '/assets/other.svg'",
+        ):
+            modified = dict(self.parts)
+            modified["ui/src/example.ts"] = value.encode("utf-8")
+            with self.assertRaises(ValueError):
+                candidate.require_media_isolated(modified, candidate.ROOT)
+
+    def test_unused_responsive_artwork_plugin_is_removed(self):
+        config = self.parts["ui/vite.config.ts"].decode("utf-8")
+        self.assertNotIn("responsive-artwork", config)
+        self.assertNotIn("guide|bay", config)
+        self.assertIn("name: 'war-entry'", config)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -82,6 +83,9 @@ SHA256.txt 可用于检查意外损坏，不能证明来源、授权、匿名性
 REPLACEMENTS = {
     "中国石油大学（华东）": "示例校园", "青岛市黄岛区长江西路66号": "示例路一号",
     "唐岛湾": "示例", "tangdao": "example", "upc-geo": "example-geo", "tdw-": "sample-",
+    "import.meta.glob<string>('../assets/topics/*.webp',{query:'?url',import:'default',eager:true})":
+        "({} as Record<string, string>)",
+    "tiles['../assets/topics/'+idx+'.webp']": "tiles[String(idx)]",
     "../assets/images/activities.webp": "../placeholder.svg",
     "../assets/images/scenes.webp": "../placeholder.svg",
     "../assets/images/bay.webp": "../placeholder.svg",
@@ -94,9 +98,16 @@ SYNTHETIC = {
     "README.md": GUIDE, "src/main/resources/demo-accounts.tsv": "# No accounts supplied.\n",
     "ui/src/assets/data/venueExtensions.json": '[{"id":"sample-room","name":"示例教室","seats":10,"kind":"teaching","facilities":"","anchor":1,"ways":[],"note":""}]\n',
     "ui/src/placeholder.svg": PLACEHOLDER,
-    "src/main/webapp/assets/shore-mark.svg": PLACEHOLDER,
     "src/main/webapp/assets/placeholder.svg": PLACEHOLDER,
 }
+MEDIA_SUFFIXES = {".webp", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg"}
+MEDIA_ROOTS = ("ui/src/assets", "src/main/webapp/assets", "android/res/drawable")
+MEDIA_REF = re.compile(
+    r"(?P<prefix>(?:/|\.\./|\./)?assets/(?:[A-Za-z0-9_.-]+/)*|\.\./images/)"
+    r"[A-Za-z0-9_.$+{}*-]+\.(?:webp|jpe?g|png|gif|bmp|svg)",
+    re.IGNORECASE,
+)
+MEDIA_SUFFIX_REF = re.compile(r"\.(?:webp|jpe?g|gif|bmp|svg)\b", re.IGNORECASE)
 FORBID = re.compile(r"(?i)(?:https?://[^/\s]+:[^/\s]+@|(?:ghp_|github_pat_|xox[baprs]-)[a-z0-9_-]{12,}|"
                     r"(?:^|[\s'\"=])(?:[a-z]:[\\/]+users[\\/]|/(?:home|users)/)[a-z0-9_.-]+[\\/]|"
                     r"(?:\b[A-Z0-9._%+-]+@[\w.-]+\.(?:com|org|cn|edu|net)\b)|"
@@ -144,11 +155,77 @@ def redact(path, text):
         text = "\n".join(stmt.strip()+";" for stmt in text.split(";")
                          if re.match(r"(?is)^\s*CREATE\s+TABLE\s+", stmt)) + "\n"
         require("CREATE TABLE" in text and "study_probe" in text)
+    if path == "ui/vite.config.ts":
+        # Concrete media paths are already rewritten. The responsive artwork
+        # transform only renamed two original image families and has no role
+        # in the image-free candidate.
+        text = re.sub(
+            r"\n    \{\n      name: 'responsive-artwork',.*?\n    \},\n(?=    vue\()",
+            "\n",
+            text,
+            flags=re.DOTALL,
+        )
+        require("responsive-artwork" not in text and "guide|bay" not in text)
     for old, replacement in REPLACEMENTS.items():
         text = text.replace(old, replacement)
     text = re.sub(r"https?://[\w.-]*upc\.edu\.cn/[^'\"<> \t\r\n]+", "https://example.invalid/", text)
-    return re.sub(r"/assets/(?:example-\w+|campus-panorama|library-east|library-main|camera|wetland|sky)\.(?:jpg|webp)",
-                  "/assets/placeholder.svg", text)
+    media_names = sorted(
+        {path.name for path in original_media(ROOT)}, key=lambda value: (-len(value), value)
+    )
+    if media_names:
+        text = re.sub(
+            r"(?<![A-Za-z0-9_.-])(?:" + "|".join(map(re.escape, media_names)) + r")(?![A-Za-z0-9_.-])",
+            "placeholder.svg",
+            text,
+            flags=re.IGNORECASE,
+        )
+
+    def media(match):
+        prefix = match.group("prefix")
+        return ("../" if prefix.startswith("../") else "/assets/") + "placeholder.svg"
+    return MEDIA_REF.sub(media, text)
+
+
+@lru_cache(maxsize=4)
+def original_media(root):
+    """Return repository media that must never be copied into the review candidate."""
+    found = []
+    for relative in MEDIA_ROOTS:
+        base = safe_path(root, relative)
+        for directory, dirs, names in os.walk(base, followlinks=False):
+            parent = Path(directory)
+            for name in dirs:
+                safe_path(root, (parent / name).relative_to(root).as_posix())
+            for name in names:
+                path = parent / name
+                if path.suffix.lower() in MEDIA_SUFFIXES:
+                    safe_path(root, path.relative_to(root).as_posix())
+                    found.append(path)
+    return sorted(found)
+
+
+def require_media_isolated(parts, root):
+    """Reject original media bytes, names and live asset paths in the source candidate."""
+    media = original_media(root)
+    original_hashes = {hashlib.sha256(path.read_bytes()).hexdigest() for path in media}
+    # Purely numeric stems are too ambiguous for a substring scan; their full paths
+    # are still rejected below, and redaction explicitly removes the topic glob.
+    names = {
+        path.name.casefold() for path in media if not path.stem.isdigit()
+    }
+    allowed = {"ui/src/placeholder.svg", "src/main/webapp/assets/placeholder.svg"}
+    require(not {key for key in parts if Path(key).suffix.lower() in MEDIA_SUFFIXES} - allowed)
+    require(not ({hashlib.sha256(data).hexdigest() for data in parts.values()} & original_hashes))
+    for key, data in parts.items():
+        text = data.decode("utf-8").casefold()
+        require(not any(name in text for name in names))
+        require(not any(path.relative_to(root).as_posix().casefold() in text for path in media))
+        original = data.decode("utf-8")
+        for match in MEDIA_SUFFIX_REF.finditer(original):
+            require(
+                original[max(0, match.start() - 11) : match.end()].casefold()
+                == "placeholder.svg"
+            )
 
 
 def inspect(path, text):
@@ -189,6 +266,7 @@ def collect(root):
     for key, value in SYNTHETIC.items():
         inspect(key, value)
         parts[key] = value.encode("utf8")
+    require_media_isolated(parts, root)
     parts["SHA256.txt"] = "".join(hashlib.sha256(data).hexdigest()+"  "+key+"\n"
                                   for key, data in sorted(parts.items())).encode("ascii")
     return parts
@@ -222,7 +300,12 @@ def report(blob, parts, audit):
     return {"status": "BLOCKED", "publishable": False, "blockers": BLOCKERS,
             "source_build": build.split("=", 1)[1],
             "sha256": hashlib.sha256(blob).hexdigest(), "entries": len(parts),
-            "bytes": len(blob), "audit": audit, "scope": "build-only source candidate"}
+            "bytes": len(blob), "audit": audit, "scope": "build-only source candidate",
+            "media_policy": {
+                "original_raster_or_svg_files_copied": 0,
+                "placeholder_svg_entries": 2,
+                "asset_references": "rewritten to neutral placeholders",
+            }}
 
 
 def main():
@@ -243,7 +326,8 @@ def main():
         audit = Audit()
         audit.scan(copy, "0/"+ARCHIVE)
         data = report(payload, parts, audit.report())
-        require(data["audit"]["hits"].get("review.media") == sum(k.endswith(".svg") for k in SYNTHETIC))
+        expected_media_signals = sum(k.endswith(".svg") for k in SYNTHETIC)
+        require(data["audit"]["hits"].get("review.media") == expected_media_signals)
         require(not any((key.startswith("review.") and key != "review.media") or key in {"private_artifact", "unsafe_entry"}
                         for key in data["audit"]["hits"]))
         encoded = (json.dumps(data, ensure_ascii=True, indent=2, sort_keys=True)+"\n").encode("ascii")

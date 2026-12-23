@@ -117,6 +117,9 @@ class DailyAiEvalTest(unittest.TestCase):
         self.assertFalse(
             result["scoring_contract_checks"]["request_error"]["abstention_correct"]
         )
+        self.assertEqual(
+            429, result["scoring_contract_checks"]["request_error"]["http_status"]
+        )
 
     def test_positive_word_does_not_match_negated_answer(self):
         item = {"id": "Q16", "expected_terms": ["可以"], "must_abstain": False}
@@ -169,6 +172,88 @@ class DailyAiEvalTest(unittest.TestCase):
             )
             with self.assertRaises(SystemExit):
                 EVAL.load_synonyms(path, self.questions)
+
+    def test_paired_plan_balances_first_position(self):
+        self.assertEqual(
+            [
+                ["rag", "graphrag"],
+                ["graphrag", "rag"],
+                ["rag", "graphrag"],
+            ],
+            EVAL.execution_plan(3, ["rag", "graphrag"]),
+        )
+        self.assertEqual(
+            [["rag"], ["rag"]],
+            EVAL.execution_plan(2, ["rag"]),
+        )
+        with self.assertRaises(ValueError):
+            EVAL.execution_plan(2, ["rag", "rag"])
+
+    def test_pacing_wait_is_computed_before_request(self):
+        self.assertEqual(0.0, EVAL.pace_delay(None, 10.0, 2.1))
+        self.assertAlmostEqual(1.1, EVAL.pace_delay(9.0, 10.0, 2.1))
+        self.assertEqual(0.0, EVAL.pace_delay(9.0, 11.2, 2.1))
+        with self.assertRaises(ValueError):
+            EVAL.pace_delay(9.0, 10.0, -1)
+
+    def test_paired_summary_tracks_direction_and_latency(self):
+        rag = [
+            {
+                "id": "Q01",
+                "must_abstain": False,
+                "correct": True,
+                "strict_correct": True,
+                "citation_traceability": True,
+                "latency_ms": 10.0,
+            },
+            {
+                "id": "Q02",
+                "must_abstain": True,
+                "correct": True,
+                "strict_correct": True,
+                "citation_traceability": True,
+                "latency_ms": 20.0,
+            },
+        ]
+        graph = [
+            {
+                "id": "Q01",
+                "must_abstain": False,
+                "correct": False,
+                "strict_correct": False,
+                "citation_traceability": False,
+                "latency_ms": 15.0,
+            },
+            {
+                "id": "Q02",
+                "must_abstain": True,
+                "correct": True,
+                "strict_correct": True,
+                "citation_traceability": True,
+                "latency_ms": 22.0,
+            },
+        ]
+        paired = EVAL.paired_summary(rag, graph)
+        self.assertEqual(2, paired["n"])
+        self.assertEqual(1, paired["both_correct"])
+        self.assertEqual(1, paired["rag_only_correct"])
+        self.assertEqual(0, paired["graphrag_only_correct"])
+        self.assertEqual(0, paired["both_wrong"])
+        self.assertEqual(-0.5, paired["strict_accuracy_delta_graphrag_minus_rag"])
+        self.assertEqual(-1.0, paired["citation_traceable_delta_graphrag_minus_rag"])
+        self.assertEqual(3.5, paired["paired_latency_delta_ms"]["median_graphrag_minus_rag"])
+
+    def test_paired_summary_rejects_unpaired_ids(self):
+        row = {
+            "id": "Q01",
+            "must_abstain": False,
+            "correct": True,
+            "strict_correct": True,
+            "citation_traceability": True,
+            "latency_ms": 1.0,
+        }
+        with self.assertRaises(ValueError):
+            EVAL.paired_summary([row], [{**row, "id": "Q02"}])
 
 
 if __name__ == "__main__":

@@ -230,6 +230,11 @@ def score_one(
     return {
         "id": item["id"],
         "error": response.get("error"),
+        **(
+            {"http_status": response["http_status"]}
+            if isinstance(response.get("http_status"), int)
+            else {}
+        ),
         "must_abstain": bool(item.get("must_abstain")),
         "correct": bool(correct),
         "strict_correct": bool(strict_correct),
@@ -263,6 +268,11 @@ def summarize(rows: list[dict], synthetic: bool = False) -> dict:
             "answer_excerpt": row["answer_excerpt"],
             "citation_refs": row["citation_refs"],
             "error": row["error"],
+            **(
+                {"http_status": row["http_status"]}
+                if isinstance(row.get("http_status"), int)
+                else {}
+            ),
         }
         for row in rows
         if not row["correct"] or row["failure_reasons"]
@@ -307,6 +317,75 @@ def summarize(rows: list[dict], synthetic: bool = False) -> dict:
     }
 
 
+def execution_plan(count: int, modes: list[str]) -> list[list[str]]:
+    """Balance the first position so a paired run is not always RAG first."""
+    if count < 0 or not modes or len(modes) != len(set(modes)):
+        raise ValueError("invalid execution plan")
+    if len(modes) == 2:
+        return [modes if index % 2 == 0 else list(reversed(modes)) for index in range(count)]
+    return [list(modes) for _ in range(count)]
+
+
+def pace_delay(last_started: float | None, now: float, interval: float) -> float:
+    """Return wait time before the next request; callers sleep outside latency timing."""
+    if interval < 0:
+        raise ValueError("negative request interval")
+    if last_started is None or interval == 0:
+        return 0.0
+    return max(0.0, last_started + interval - now)
+
+
+def paired_summary(rag_rows: list[dict], graph_rows: list[dict]) -> dict:
+    """Summarize only identical frozen question ids, including paired latency."""
+    rag = {row["id"]: row for row in rag_rows}
+    graph = {row["id"]: row for row in graph_rows}
+    if not rag or set(rag) != set(graph):
+        raise ValueError("paired rows must contain the same non-empty question ids")
+    ids = sorted(rag)
+    outcomes = {
+        "both_correct": 0,
+        "rag_only_correct": 0,
+        "graphrag_only_correct": 0,
+        "both_wrong": 0,
+    }
+    answerable_ids = [item for item in ids if not rag[item]["must_abstain"]]
+    for item in ids:
+        left, right = rag[item]["correct"], graph[item]["correct"]
+        key = (
+            "both_correct"
+            if left and right
+            else "rag_only_correct"
+            if left
+            else "graphrag_only_correct"
+            if right
+            else "both_wrong"
+        )
+        outcomes[key] += 1
+    latency_delta = [graph[item]["latency_ms"] - rag[item]["latency_ms"] for item in ids]
+    return {
+        "n": len(ids),
+        **outcomes,
+        "strict_accuracy_delta_graphrag_minus_rag": round(
+            sum(graph[item]["strict_correct"] - rag[item]["strict_correct"] for item in ids)
+            / len(ids),
+            4,
+        ),
+        "citation_traceable_delta_graphrag_minus_rag": round(
+            sum(
+                graph[item]["citation_traceability"]
+                - rag[item]["citation_traceability"]
+                for item in answerable_ids
+            )
+            / max(1, len(answerable_ids)),
+            4,
+        ),
+        "paired_latency_delta_ms": {
+            "median_graphrag_minus_rag": round(statistics.median(latency_delta), 2),
+            "mean_graphrag_minus_rag": round(statistics.mean(latency_delta), 2),
+        },
+    }
+
+
 def call_service(
     base: str, uid: str, scope: str, question: str, mode: str, token: str, timeout: float
 ) -> dict:
@@ -321,11 +400,13 @@ def call_service(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+        status = getattr(error, "code", None)
         return {
             "answer": "",
             "sources": [],
             "latency_ms": (time.perf_counter() - started) * 1000,
             "error": type(error).__name__,
+            **({"http_status": status} if isinstance(status, int) else {}),
         }
     result["latency_ms"] = (time.perf_counter() - started) * 1000
     return result
@@ -425,6 +506,7 @@ def self_test(questions: list[dict], synonyms: dict[str, list[str]]) -> dict:
         "answer": "",
         "sources": [],
         "error": "TimeoutError",
+        "http_status": 429,
         "latency_ms": 1.0,
     }
     return {
@@ -460,6 +542,12 @@ def main() -> int:
     parser.add_argument("--token-env", default="CAMPUS_AI_TOKEN")
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument(
+        "--min-interval",
+        type=float,
+        default=0,
+        help="minimum seconds between request starts; wait time is excluded from latency",
+    )
+    parser.add_argument(
         "--fail-under-accuracy",
         type=float,
         help="Return non-zero when any live mode is below this accuracy",
@@ -467,6 +555,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
+    if args.min_interval < 0:
+        parser.error("--min-interval must be non-negative")
     questions = load_questions(args.questions)
     synonyms = load_synonyms(args.synonyms, questions)
     if args.self_test:
@@ -502,13 +592,21 @@ def main() -> int:
             for value in (args.uid, args.scope)
         ):
             parser.error("invalid synthetic test scope")
-        results = {}
-        for label in [item.strip() for item in args.modes.split(",") if item.strip()]:
-            if label not in {"rag", "graphrag"}:
-                raise SystemExit("mode must be rag or graphrag")
-            mode = "rag" if label == "rag" else "hybrid"
-            rows = []
-            for item in questions:
+        modes = [item.strip() for item in args.modes.split(",") if item.strip()]
+        if not modes or any(label not in {"rag", "graphrag"} for label in modes):
+            raise SystemExit("mode must be rag or graphrag")
+        if len(modes) != len(set(modes)):
+            raise SystemExit("modes must not repeat")
+        plan = execution_plan(len(questions), modes)
+        responses = {label: [] for label in modes}
+        last_started = None
+        for item, order in zip(questions, plan):
+            for label in order:
+                wait = pace_delay(last_started, time.monotonic(), args.min_interval)
+                if wait:
+                    time.sleep(wait)
+                last_started = time.monotonic()
+                mode = "rag" if label == "rag" else "hybrid"
                 response = call_service(
                     args.base_url,
                     args.uid,
@@ -518,18 +616,53 @@ def main() -> int:
                     token,
                     args.timeout,
                 )
-                rows.append(score_one(item, response, synonyms))
-            results[label] = summarize(rows)
+                responses[label].append(score_one(item, response, synonyms))
+        results = {label: summarize(rows) for label, rows in responses.items()}
         result = {
             "kind": "live-service-run",
             "scoring_policy": "normalized_substring_with_explicit_synonyms",
             "model_reported_by_operator": args.model,
+            "model_label_caveat": "operator-supplied deployment or router label, not proof of an exact upstream model",
             "utc": datetime.now(timezone.utc).isoformat(),
             "dataset_sha256": hashlib.sha256(args.questions.read_bytes()).hexdigest(),
             "synonyms_sha256": hashlib.sha256(args.synonyms.read_bytes()).hexdigest(),
             "modes": {"rag": "rag", "graphrag": "hybrid"},
+            "evaluation_design": {
+                "same_frozen_questions": True,
+                "same_corpus_and_index": True,
+                "same_model_route": True,
+                "question_order": "original frozen order",
+                "mode_order": "alternating: even questions use the listed order, odd questions reverse it",
+                "request_count": sum(len(order) for order in plan),
+                "min_interval_seconds": args.min_interval,
+                "pace_wait_excluded_from_latency": True,
+                "automatic_retries": False,
+            },
+            "execution_order": [
+                {"id": item["id"], "modes": order}
+                for item, order in zip(questions, plan)
+            ],
             "results": results,
         }
+        if set(modes) == {"rag", "graphrag"}:
+            result["paired"] = paired_summary(
+                responses["rag"], responses["graphrag"]
+            )
+            reported_delta = round(
+                results["graphrag"]["citation_traceability"]
+                - results["rag"]["citation_traceability"],
+                4,
+            )
+            if (
+                abs(
+                    result["paired"][
+                        "citation_traceable_delta_graphrag_minus_rag"
+                    ]
+                    - reported_delta
+                )
+                > 1e-4
+            ):
+                raise RuntimeError("paired citation delta disagrees with mode summaries")
     rendered = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

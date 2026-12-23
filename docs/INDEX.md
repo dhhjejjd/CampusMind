@@ -5,7 +5,7 @@
 | 顺序 | 文档 | 解决的问题 |
 | ---: | --- | --- |
 | 1 | [README.md](../README.md) | 项目定位、30 秒启动、架构、功能主线和当前验证边界 |
-| 2 | [竞赛证据评分卡](../competition/SCORECARD.md) | 已运行证据、失败案例、交互成本和仍未完成的真实模型评测 |
+| 2 | [竞赛证据评分卡](../competition/SCORECARD.md) | 真实服务配对、评分器局限、交互成本和匿名素材复核 |
 | 3 | [单校成本与推广](../competition/BUSINESS_VALUE.md) | 试点与校园级成本估算、成本回收公式和推广路径 |
 | 4 | [交接手册](HANDOVER.md) | 运行环境、模块边界、恢复方式与人工门禁 |
 | 5 | [竞赛升级路线](COMPETITION-NEXT-PLAN.md) | “AI融入日常”赛题主线、评分对应和后续开发顺序 |
@@ -19,7 +19,7 @@
 | 严格 Agent 契约与越权负例 | [FIX318-agent-contract.md](FIX318-agent-contract.md)、[AGENT288.md](AGENT288.md) |
 | 独立 AI 对照协议 | [AI287.md](AI287.md) |
 | RAG / GraphRAG 题集与评分 | [daily-ai/README.md](../competition/daily-ai/README.md)、[SCORECARD.md](../competition/SCORECARD.md) |
-| 匿名扫描与海岸素材复核 | [blind-review/README.md](../competition/blind-review/README.md) |
+| 匿名扫描与全量媒体复核 | [blind-review/README.md](../competition/blind-review/README.md) |
 | 匿名源码候选与人工阻断 | [ANON206.md](ANON206.md)、[audit/README.md](../competition/audit/README.md) |
 | Windows 本地演示 | [LOCAL-WEB-WINDOWS.md](LOCAL-WEB-WINDOWS.md) |
 | 配置与部署 | [CONFIGURATION.md](CONFIGURATION.md)、[ENVIRONMENT.md](ENVIRONMENT.md) |
@@ -29,11 +29,11 @@
 
 ## 证据分级
 
-- **已实测**：原始 JSON、测试或浏览器运行能直接复现，例如评分器契约、Action Card 受控交互和 Maven 回归。
+- **已实测**：原始 JSON、测试或浏览器运行能直接复现，例如真实服务配对、Action Card 受控交互和 Maven 回归。
 - **合成证据**：输入为合成题、合成活动或受控夹具，例如 30 题评分器自检。它不能写成真实模型或真人成绩。
 - **代码门禁**：静态检查证明接口和边界仍在，例如匿名扫描覆盖、动作白名单和配置检查。
 - **估算**：单校成本区间与推广收益假设，需学校报价和试点数据替换。
-- **待验证**：真实模型 RAG/GraphRAG 配对、真人试点、Android 真机、生产 SLA 和官方匿名放行。
+- **待验证**：独立语义裁判与独立题集、真人试点、Android 真机、生产 SLA 和官方匿名放行。
 
 ## 历史批次与排障
 
