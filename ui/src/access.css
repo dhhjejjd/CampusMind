@@ -28,5 +28,5 @@
  .shell .top #pocket-assistant{margin-left:auto}
  .shell .top #pocket-assistant:not(:empty)+.quickfind{margin-left:0}
  #pocket-assistant .zx-float{position:relative;inset:auto!important;width:44px;height:44px;box-shadow:none;padding:0;cursor:pointer;touch-action:manipulation;z-index:auto}
- #pocket-assistant .zx-float .shore-guide{width:40px;height:40px}
+ #pocket-assistant .zx-float .campus-guide{width:40px;height:40px}
 }

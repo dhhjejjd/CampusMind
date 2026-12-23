@@ -107,7 +107,7 @@ async function toggle(){
  if(props.meters||route.value.type!=='unknown')return
  const task=road=new AbortController()
  try{
-  const r=await fetch('/assets/upc-geo.json',{signal:task.signal})
+  const r=await fetch('/assets/campus-geo.json',{signal:task.signal})
   if(!r.ok)return
   const geo=await r.json()
   if(road===task&&Array.isArray(geo.pois)&&Array.isArray(geo.roads)&&geo.points)path.value=meterLookup(geo,true)

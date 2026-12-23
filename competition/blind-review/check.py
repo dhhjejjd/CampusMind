@@ -20,7 +20,7 @@ TERMS = (
     r"中国石油大学|中石大|石大|china\s+university\s+of\s+petroleum|"
     r"唐岛湾|tangdao|青岛|黄岛|\bupc\b|"
     r"upc\.edu\.cn|upce\.upc\.edu\.cn|news\.upc\.edu\.cn|"
-    r"\btdw-[a-z0-9-]+|(?:campus-panorama|tangdao-texture|library-(?:east|main)|"
+    r"\btdw-[a-z0-9-]+|upc-geo|shore-guide|(?:campus-panorama|tangdao-texture|library-(?:east|main)|"
     r"bay-217|guide-217)\.(?:jpe?g|webp|png)"
 )
 CREDENTIAL = re.compile(

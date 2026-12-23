@@ -53,6 +53,8 @@ class BlindCheckTest(unittest.TestCase):
             "青岛市",
             "黄岛区",
             "news.upc.edu.cn",
+            "assets/upc-geo.json",
+            "shore-guide",
         )
         for sample in samples:
             with self.subTest(sample=sample):

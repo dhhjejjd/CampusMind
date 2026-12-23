@@ -66,3 +66,4 @@
 |评委难以找到首选材料，价值假设也容易与真实成本、合同和教学效果混写|[评委导航与商业价值证据包](FIX326-jury-navigation.md)|lab/docs326.py|lab/test_docs326.py|
 |盲审目录扫描漏掉源码与配置后缀，学校简称和通用凭据规则不足，不可读或未知文件会被静默跳过|[盲审扫描范围与失败关闭](FIX324-blind-scan.md)|competition/blind-review/check.py|competition/test_blind_check.py|
 |Action Card 的卡片级确认提示固定为 true，未来只读卡片会被错误标注，前端也未校验卡片与动作的一致性|[Action Card 确认语义](FIX325-action-confirmation.md)|src/main/java/campus/AgentActionCards.java|ui/tests/actionCards325.cjs|
+|建筑子网格无法点击或点亮夜景，换路线会重建 WebGL，拥挤度也混入非当前场次|[3D 地图运行时与统计回归](FIX327-map-runtime.md)|ui/src/GeoScene.ts|lab/map327.mjs|

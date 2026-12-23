@@ -17,4 +17,5 @@ with tempfile.TemporaryDirectory(prefix="campus-index-") as tmp:
                     ["-m","unittest","competition.test_candidate206"],
                     ["competition/candidate206.py"],["competition/candidate206.py","--verify"]):
         subprocess.run([sys.executable,"-B",*command],cwd=tmp,check=True)
+    subprocess.run(["node","lab/map327.mjs"],cwd=tmp,check=True)
     print("PASS indexed corrections and candidate reproducibility")

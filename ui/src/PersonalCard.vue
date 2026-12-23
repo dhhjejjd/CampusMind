@@ -121,7 +121,7 @@ async function save(){
  </el-dialog>
 </template>
 <style scoped>
-.identity{margin-top:16px;display:flex;align-items:center;gap:18px;padding:26px;background:linear-gradient(90deg,#152947fa,#1b305cd9 45%,#17284038),url('./bay.webp') center 56%/cover;border-radius:20px;min-height:155px;color:white}
+.identity{margin-top:16px;display:flex;align-items:center;gap:18px;padding:26px;background:linear-gradient(90deg,#152947fa,#1b305cd9 45%,#17284038),url('./campus-cover.webp') center 56%/cover;border-radius:20px;min-height:155px;color:white}
 .who{flex:1;min-width:0;overflow-wrap:anywhere}
 .identity h2{color:white;margin:0 0 6px;font-size:24px;line-height:1.32}
 .monogram,.preview{display:grid;place-items:center;border-radius:50%;background:#fff;color:#223455;font-size:28px;font-weight:700}

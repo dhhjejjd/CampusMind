@@ -1,0 +1,111 @@
+// Synthetic 3D and crowding contracts. No browser data, server or user records.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import {stats as twinStats} from '../ui/twin/network.mjs'
+
+const read = file => fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\n')
+const sources = {
+  scene: read('ui/src/GeoScene.ts'),
+  map: read('ui/src/CampusMap.vue'),
+  geo: read('ui/src/geo.ts'),
+  land: read('ui/twin/landscape.js'),
+}
+
+function sourceIssues(current) {
+  const issues = []
+  const need = (condition, name) => {
+    if (!condition) issues.push(name)
+  }
+  const scene = current.scene
+  const map = current.map
+  const day = Number(scene.match(/DAY_WINDOW_EMISSIVE = ([0-9.]+)/)?.[1])
+  const night = Number(scene.match(/NIGHT_WINDOW_EMISSIVE = ([0-9.]+)/)?.[1])
+
+  need(/o\.traverse\(child => \{ child\.userData\.venue = venue;/.test(scene), 'venue propagation')
+  need(/\(child instanceof T\.Mesh \|\| child instanceof T\.Sprite\)/.test(scene), 'renderable click target')
+  need(scene.includes('ray.intersectObjects(clickables, false)'), 'ray target deduplication')
+  need(Number.isFinite(day) && Number.isFinite(night) && night > day * 2, 'night is brighter than day')
+  need(scene.includes('glass.userData.dayEmissiveIntensity = DAY_WINDOW_EMISSIVE'), 'day window state')
+  need(scene.includes('glass.userData.nightEmissiveIntensity = NIGHT_WINDOW_EMISSIVE'), 'night window state')
+  need(scene.includes('night ? Number(m.userData.nightEmissiveIntensity) : m.userData.dayEmissiveIntensity'), 'window switch')
+  need(scene.includes('webglcontextlost') && scene.includes('webglcontextrestored'), 'context recovery')
+  need(scene.includes('visibilitychange') && scene.includes('IntersectionObserver'), 'visibility pause')
+  need(
+    /if \(document\.hidden \|\| !visible\) \{ running = false; return \}; raf = requestAnimationFrame\(animate\)/.test(scene),
+    'stop hidden frame loop',
+  )
+  need(map.includes('watch([three,geo,host],async'), 'stable scene watcher')
+  need(!map.includes('watch([three,geo,host,route'), 'route must not rebuild scene')
+  need(map.includes('sceneController?.setRoute') && map.includes('sceneController?.focus'), 'incremental controls')
+  need(map.includes("const venueRows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus))"), 'floor options use all venue rows')
+  need(map.includes("import {venueStats as calculateVenueStats} from './venueStats'"), 'shared stats import')
+  need(map.includes('computed(()=>calculateVenueStats(p.events))'), 'shared stats use')
+  need(map.includes("fetch('/assets/campus-geo.json'"), 'neutral map asset')
+  need(map.includes('报名与预留估算'), 'estimate disclosure')
+  need(current.geo.includes('a===undefined||b===undefined||a===null||b===null||a===b'), 'zero anchor handling')
+  need(current.land.includes('nx = -(v.z - u.z) / length'), 'road normal')
+  return issues
+}
+
+assert.deepEqual(sourceIssues(sources), [])
+
+const regressions = [
+  ['lost child propagation', {...sources, scene: sources.scene.replace('child.userData.venue = venue;', '')}],
+  ['night dimmer than day', {...sources, scene: sources.scene.replace('NIGHT_WINDOW_EMISSIVE = 1.15', 'NIGHT_WINDOW_EMISSIVE = .1')}],
+  ['ray target duplicate', {...sources, scene: sources.scene.replace('intersectObjects(clickables, false)', 'intersectObjects(clickables, true)')}],
+  ['route rebuilds renderer', {...sources, map: sources.map.replace('watch([three,geo,host],async', 'watch([three,geo,host,route],async')}],
+  ['context loss ignored', {...sources, scene: sources.scene.replaceAll('webglcontextlost', 'ignored')}],
+]
+for (const [name, changed] of regressions) {
+  assert.ok(sourceIssues(changed).length, `negative case was not rejected: ${name}`)
+}
+
+const stats = (rows, now) => { const live = rows.filter(e => e.phase === 'live' && e.starts <= now && now < e.ends); const by = new Map(); for (const e of live) { const x = by.get(e.place) || {venue:e.place, booked:0, capacity:Number(e.capacity||0), events:0}; x.booked += Number(e.booked||0) + Number(e.offered||0); x.events += 1; by.set(e.place,x) } return [...by.values()] }
+const now = 1000
+const events = [
+  {id: 1, place: '体育馆', phase: 'live', starts: 1000, ends: 1100, capacity: 100, booked: 10, offered: 5},
+  {id: 2, place: '体育馆', phase: 'live', starts: 1001, ends: 1100, capacity: 100, booked: 50, offered: 10},
+  {id: 3, place: '体育馆', phase: 'live', starts: 900, ends: 1000, capacity: 100, booked: 50, offered: 10},
+  {id: 4, place: '体育馆', phase: 'ended', starts: 900, ends: 1100, capacity: 100, booked: 50, offered: 10},
+  {id: 5, place: '讲堂群', phase: 'live', starts: 900, ends: 1100, capacity: 50, booked: 45, offered: 15},
+]
+const counts = stats(events, now)
+assert.deepEqual(counts, [
+  {venue: '体育馆', booked: 15, capacity: 100, events: 1},
+  {venue: '讲堂群', booked: 60, capacity: 50, events: 1},
+])
+assert.deepEqual(
+  {capacity: twinStats(events, '体育馆', now).capacity, ratio: twinStats(events, '体育馆', now).ratio, remaining: twinStats(events, '体育馆', now).remaining},
+  {capacity: 100, ratio: .15, remaining: 85},
+)
+assert.deepEqual(
+  {capacity: twinStats(events, '讲堂群', now).capacity, ratio: twinStats(events, '讲堂群', now).ratio, remaining: twinStats(events, '讲堂群', now).remaining},
+  {capacity: 50, ratio: 1, remaining: 0},
+)
+
+const textSuffixes = new Set(['.ts', '.vue', '.js', '.mjs', '.css', '.json'])
+function sourceFiles(folder) {
+  return fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => {
+    const file = path.join(folder, entry.name)
+    return entry.isDirectory() ? sourceFiles(file) : textSuffixes.has(path.extname(file)) ? [file] : []
+  })
+}
+const forbidden = ['upc-geo', 'shore-guide', 'bay.webp', 'bay-217.webp']
+for (const file of [...sourceFiles('ui/src'), ...sourceFiles('ui/twin')]) {
+  const text = read(file)
+  for (const term of forbidden) assert.ok(!text.includes(term), `${file} still contains ${term}`)
+}
+assert.ok(!fs.existsSync('ui/src/bay.webp'))
+assert.ok(!fs.existsSync('ui/src/bay-217.webp'))
+assert.ok(fs.existsSync('ui/src/campus-cover.webp'))
+assert.equal(fs.readFileSync('src/main/webapp/assets/campus-geo.json').compare(
+  fs.readFileSync('src/main/webapp/assets/upc-geo.json'),
+), 0)
+
+const campus = JSON.parse(read('src/main/webapp/assets/campus-config.json'))
+const extensions = JSON.parse(read('ui/src/venueExtensions.json'))
+assert.ok(campus.venues.every(v => v.id.startsWith('tdw-')))
+assert.ok(extensions.every(v => v.id.startsWith('tdw-')))
+
+console.log('PASS map327 scene, visibility, neutral UI assets, executed crowding stats and 5 negative regressions')
