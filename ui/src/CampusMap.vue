@@ -26,7 +26,7 @@ const performanceMode=ref(false)
 const floor=ref(0)
 const venueRows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus))
 const rows=computed(()=>venueRows.value.filter(e=>!floor.value||Number(e.floor_no)===floor.value))
-const floorOptions=computed(()=>{ const max=Math.max(1,...venueRows.value.map(e=>Number(e.floor_no||0))); return Array.from({length:max},(_,i)=>i+1) })
+const floorOptions=computed(()=>{ const max=Math.max(3,...venueRows.value.map(e=>Number(e.floor_no||0))); return Array.from({length:max},(_,i)=>i+1) })
 const svg=ref<SVGSVGElement>()
 const size=ref([480,420]),zoom=ref(1),pan=ref<XY>([0,0])
 function reset(){zoom.value=1;pan.value=[0,0]}

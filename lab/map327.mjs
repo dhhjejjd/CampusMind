@@ -40,6 +40,7 @@ function sourceIssues(current) {
   need(!map.includes('watch([three,geo,host,route'), 'route must not rebuild scene')
   need(map.includes('sceneController?.setRoute') && map.includes('sceneController?.focus'), 'incremental controls')
   need(map.includes("const venueRows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus))"), 'floor options use all venue rows')
+  need(map.includes('Math.max(3,...venueRows.value.map(e=>Number(e.floor_no||0)))'), 'floor options preserve floors 1 through 3')
   need(map.includes("import {venueStats as calculateVenueStats} from './venueStats'"), 'shared stats import')
   need(map.includes('computed(()=>calculateVenueStats(p.events))'), 'shared stats use')
   need(map.includes("fetch('/assets/campus-geo.json'"), 'neutral map asset')
