@@ -4,7 +4,7 @@
 
 | 顺序 | 文档 | 解决的问题 |
 | ---: | --- | --- |
-| 1 | [README.md](../README.md) | 项目定位、30 秒启动、架构、功能主线和当前验证边界 |
+| 1 | [README.md](../README.md) | 项目定位、Windows 一键启动、架构、功能主线和当前验证边界 |
 | 2 | [竞赛证据评分卡](../competition/SCORECARD.md) | 真实服务配对、评分器局限、交互成本和匿名素材复核 |
 | 3 | [单校成本与推广](../competition/BUSINESS_VALUE.md) | 试点与校园级成本估算、成本回收公式和推广路径 |
 | 4 | [交接手册](HANDOVER.md) | 运行环境、模块边界、恢复方式与人工门禁 |
@@ -21,7 +21,7 @@
 | RAG / GraphRAG 题集与评分 | [daily-ai/README.md](../competition/daily-ai/README.md)、[SCORECARD.md](../competition/SCORECARD.md) |
 | 匿名扫描与全量媒体复核 | [blind-review/README.md](../competition/blind-review/README.md) |
 | 匿名源码候选与人工阻断 | [ANON206.md](ANON206.md)、[audit/README.md](../competition/audit/README.md) |
-| Windows 本地演示 | [LOCAL-WEB-WINDOWS.md](LOCAL-WEB-WINDOWS.md) |
+| Windows 本地演示与全新 checkout 验收 | [LOCAL-WEB-WINDOWS.md](LOCAL-WEB-WINDOWS.md) |
 | 配置与部署 | [CONFIGURATION.md](CONFIGURATION.md)、[ENVIRONMENT.md](ENVIRONMENT.md) |
 | AI 服务与模型路径 | [LLMOps.md](../ops/LLMOps.md) |
 | Android 构建与设备边界 | [android/README.md](../android/README.md) |

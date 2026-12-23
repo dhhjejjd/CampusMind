@@ -50,9 +50,9 @@ flowchart LR
 - **部署形态**：Windows 便携模式使用内嵌 H2 与本地 Tomcat；完整栈支持 MySQL、缓存、消息队列、图数据库与多实例配置。具体拓扑以[交接手册](docs/HANDOVER.md)和[LLMOps 说明](ops/LLMOps.md)为准。
 - **统一网关与身份**：学生、社团、校方、签到与大屏共用一个网关，系统管理员 operations 与审计员 reviewer 从账户工作台进入，教学账号独立于学校统一认证。浏览器摄像头需要 localhost 或受信 HTTPS 与用户许可。
 
-## 30 秒本地启动（Windows）
+## 本地启动（Windows）
 
-双击根目录的 **`CampusMind-一键启动.cmd`**。脚本会复用健康服务，必要时构建前端与 WAR、校验并准备便携 Tomcat/H2，然后打开 `http://127.0.0.1:18088/#/login`。
+双击根目录的 **`CampusMind-一键启动.cmd`**。脚本会复用健康服务，在 WAR 缺失或源码更新时构建前端与 WAR，校验并准备便携 Tomcat/H2，然后打开 `http://127.0.0.1:18088/#/login`。
 
 也可以在 PowerShell 中运行：
 
@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File .\start-campus.ps1
 ```
 
 - 基础要求：Python 3、JDK 17 或兼容运行环境。
-- 首次从源码构建还需要 Node.js 22 与 npm。已有 `target/ROOT.war` 时可加 `-SkipBuild`。
+- 首次从源码构建还需要 Node.js 22、npm 与依赖下载；已有最新 `target/ROOT.war` 时可加 `-SkipBuild`。
 - 停止服务：`powershell -ExecutionPolicy Bypass -File .\stop-campus.ps1`。
 - 演示账号保存在本机 `local-data/private-accounts.json`，不要提交或打包。
 - 详细启动、端口、日志和恢复步骤见[Windows 本地演示](docs/LOCAL-WEB-WINDOWS.md)与[环境配置](docs/ENVIRONMENT.md)。
@@ -96,7 +96,7 @@ python -B lab/preflight206.py
 | 今日副驾驶与 Action Card | Java/Python 契约回归、前端构建与越权负例 | 合成数据自检不能替代真实云模型成绩或现场真人验证 |
 | 学习融合 | 108 道独立合成学习问题的冻结配对评测 | 真人学习收益或所有场景均优于规则 |
 | 隐私知识库 | 30 道合成题在完整 Qdrant/Neo4j 服务上的 RAG / GraphRAG 真实配对 | 真人效果、独立语义准确率或 GraphRAG 普遍更优 |
-| 本地启动与人脸链路 | Windows 一键启动、便携依赖校验、本地人脸加密库与回归脚本 | 真机摄像头、真实用户或生产部署已经完成验收 |
+| 本地启动与人脸链路 | 全新 Windows checkout 的构建、启动、复用、停止与重启验收；便携依赖校验、本地人脸加密库与回归脚本 | 真机摄像头、真实用户或生产部署已经完成验收 |
 | 分布式服务 | 隔离 Docker/MySQL 集成、双节点业务与恢复测试 | 真实双主机长期稳定性或生产吞吐 |
 | 竞赛交付 | 推进路线、匿名导出与人工阻断清单 | 尚未完成的人工合规、授权和真机项已经通过 |
 

@@ -71,3 +71,4 @@
 |Action Card 卡片级确认标记固定为真，前端拒绝合法只读卡片|[Action Card 确认标记与动作一致](FIX322-action-cards.md)|src/main/java/campus/agent/AgentActionCards.java|lab/p0_hardening322.py|
 |30 题评测只有严格子串命中，缺少可复核的同义词与失败案例|[同义词评分、交互成本与评分卡](FIX323-eval-scorecard.md)|competition/daily-ai/eval_rag_graphrag.py|lab/p1_evidence323.py|
 |评委缺少统一入口，单校部署成本与推广边界散落在历史记录|[评委索引与单校商业价值](FIX323-index-business.md)|docs/INDEX.md|lab/p1_evidence323.py|
+|Windows 首次启动缺少完整现场验收，进程归属可能误伤相似路径|[Windows 一键启动现场加固](FIX331-windows-launcher.md)|start-campus.ps1|lab/windows_launcher331.py|

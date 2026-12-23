@@ -10,8 +10,10 @@ class FaceBootstrapContract(unittest.TestCase):
         demo = (ROOT / 'start-demo.ps1').read_text(encoding='utf-8-sig')
         self.assertIn('CAMPUS_ENABLE_FACE=1', launcher)
         self.assertIn('CAMPUS_ENABLE_FACE', startup)
-        self.assertIn("requirements.txt", demo)
-        self.assertIn("portable-requirements.txt", demo)
+        self.assertIn("CAMPUS_FULL_AI", demo)
+        self.assertIn("ops/fetch-pad.py", demo)
+        self.assertIn("ops/fetch-face.py", demo)
+        self.assertIn("Face models are not prepared in the fast launcher path", demo)
 
     def test_full_profile_does_not_bypass_model_checks(self):
         face = (ROOT / 'ai-service/face.py').read_text(encoding='utf-8')

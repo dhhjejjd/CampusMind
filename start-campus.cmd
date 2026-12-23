@@ -1,11 +1,4 @@
 @echo off
-setlocal
+rem Compatibility entry. New documentation and automation use the branded launcher.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start-campus.ps1" %*
-if errorlevel 1 (
-  echo.
-  echo CampusMind could not be started. See .runtime\startup.log.
-  pause
-)
-endlocal
-
-\r\n
+exit /b %errorlevel%

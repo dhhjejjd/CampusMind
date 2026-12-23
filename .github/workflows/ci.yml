@@ -77,6 +77,7 @@ jobs:
           python -B lab/model_transport318.py
           python -B lab/cloud_transport320.py
           python -B lab/readme318.py
+          python -B lab/windows_launcher331.py
           python -B lab/agent_gate288.py
           python -B lab/recommend_gate289.py
           python -B lab/mobile_gate292.py
@@ -163,6 +164,31 @@ jobs:
         with: {name: web-identity, path: web-identity.json, if-no-files-found: error}
       - uses: actions/upload-artifact@v4
         with: {name: campus-war, path: target/ROOT.war, if-no-files-found: error}
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '17', cache: maven}
+      - uses: actions/setup-node@v6
+        with: {node-version: '22', cache: npm}
+      - name: Clean Windows one-click launcher acceptance
+        shell: powershell
+        run: |
+          $env:CAMPUS_NO_PAUSE = '1'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\lab\windows-launcher-smoke.ps1
+      - name: Preserve launcher diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-launcher-logs
+          path: |
+            .runtime/startup-*.out.log
+            .runtime/startup-*.err.log
+          if-no-files-found: warn
   integration:
     needs: checks
     runs-on: ubuntu-24.04
