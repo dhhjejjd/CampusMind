@@ -34,7 +34,7 @@ async function plan(){
   <el-input v-model="query" @input="focus && select('')" clearable placeholder="搜索场馆或近期活动"/>
   <nav aria-label="选择场馆">
    <button v-for="place in choices" :key="place" :aria-pressed="focus===place" @click="select(place)">
-    <b>{{place}}</b><small v-if="counts.has(place)">{{counts.get(place)}} 场</small>
+    <b>{{ displayCopy(place) }}</b><small v-if="counts.has(place)">{{counts.get(place)}} 场</small>
    </button>
   </nav>
   <p v-if="!choices.length">没有匹配的场馆或近期活动。</p>

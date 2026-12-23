@@ -109,7 +109,7 @@ const captions=computed(()=>{
 const line=(pts:XY[])=>'M'+pts.join('L')
 const roads=computed(()=>geo.value?.roads.map(([a,b])=>line([geo.value!.points[a],geo.value!.points[b]])).join(''))
 const abortController=new AbortController()
-let sceneController:{focus:(name:string)=>void,setRoute:(path:XY[])=>void,dispose:()=>void}|undefined
+let sceneController:{focus:(name:string)=>void,setRoute:(path:XY[])=>void,updateStats:(next:ReturnType<typeof calculateVenueStats>)=>void,tourRoute:()=>void,dispose:()=>void}|undefined
 onMounted(async()=>{
  if ((navigator.hardwareConcurrency || 8) <= 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { performanceMode.value=true; three.value=false; fail.value='已启用性能保护，当前设备使用清晰平面导览。可在设备性能充足时切换 3D 校园。' }
  try{
@@ -129,6 +129,7 @@ watch([three,geo,host],async(_,__,cleanup)=>{
  }catch{if(active){three.value=false;fail.value='无法使用三维视图，已恢复平面地图'}}
 },{flush:'post'})
 watch([route,()=>p.focus],()=>{ if(three.value){ sceneController?.setRoute(route.value?.path||[]); if(p.focus)sceneController?.focus(p.focus) } })
+watch(venueStats,next=>{ if(three.value)sceneController?.updateStats(next) })
 onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
 </script>
 <template>
@@ -139,6 +140,7 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
   <button :aria-pressed="three" :disabled="performanceMode" @click="three=true">3D 校园</button>
   <button v-if="performanceMode" aria-pressed="true" @click="performanceMode=false; three=true; fail=''">启用 3D</button>
    <button v-if="three" :aria-pressed="night" @click="toggleNight">{{night?'日间光照':'夜间光照'}}</button>
+   <button v-if="three&&route" @click="sceneController?.tourRoute()">沿路线漫游</button>
   <button v-if="p.focus||dest" @click="emit('select','');dest=''">全校</button>
  </div>
  <p role="alert" v-if="fail">{{fail}}</p>
@@ -178,7 +180,7 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
    <button aria-label="缩小地图" :disabled="zoom<=0.5" @click="zoom=Math.max(0.5,zoom/1.5)">−</button>
    <button @click="reset();dest='';emit('select','')">复位</button>
    <select aria-label="定位到校园地点" :value="focus" @change="reset();dest='';emit('select',($event.target as HTMLSelectElement).value)">
-    <option value="">定位地点</option><option v-for="v in geo.pois" :key="v.name">{{ displayCopy(v.name) }}</option>
+    <option value="">定位地点</option><option v-for="v in geo.pois" :key="v.name" :value="v.name">{{ displayCopy(v.name) }}</option>
    </select>
   </div>
   <small v-if="!three">可拖动或按方向键平移 · 圆点为地点，连线指向名称 · 红环为跑道<span v-if="route"> · 蓝线为步行参考路线</span></small><br/>
@@ -192,8 +194,8 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
   <details ref="navigation">
    <summary @click="!dest&&pin&&(dest=pin.name)">查看步行路线</summary>
    <div class="route">
-    <label>从<select v-model="from"><option v-for="v in geo.pois" :key="v.name">{{ displayCopy(v.name) }}</option></select></label>
-    <label>到<select v-model="dest"><option value="">选择地点</option><option v-for="v in geo.pois" :key="v.name">{{ displayCopy(v.name) }}</option></select></label>
+    <label>从<select v-model="from"><option v-for="v in geo.pois" :key="v.name" :value="v.name">{{ displayCopy(v.name) }}</option></select></label>
+    <label>到<select v-model="dest"><option value="">选择地点</option><option v-for="v in geo.pois" :key="v.name" :value="v.name">{{ displayCopy(v.name) }}</option></select></label>
     <label class="stairs"><input type="checkbox" v-model="avoid"/>避开已标注台阶</label>
    </div>
    <p v-if="dest&&dest!==from" class="route-warning" data-testid="route-warning">此路线尚未实地核验。{{avoid?'仅避开地图中标注的台阶，不能保证全程无障碍。':'请核对实际入口、开放时间与临时封路。'}}</p>
