@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { gsap } from 'gsap'
 import type { Geo, XY } from './geo'
 import type { VenueStat } from './venueStats'
@@ -10,6 +11,7 @@ export type SceneOptions = { stats?: VenueStat[] }
 const DAY_WINDOW_EMISSIVE = .16
 const NIGHT_WINDOW_EMISSIVE = 1.15
 const BUSINESS_VENUES = new Set(['体育馆', '田径场', '图书馆总馆', '图书馆东馆', '讲堂群', '南教楼'])
+const VENUE_ASSETS: Record<string, string> = { '体育馆': 'sports-hall', '田径场': 'athletics-field', '图书馆总馆': 'library-main', '图书馆东馆': 'library-east', '讲堂群': 'lecture-halls', '南教楼': 'south-teaching' }
 
 const styleFor = (name: string) => name.includes('体育') ? { wall: 0x7893a2, roof: 0x365f74, accent: 0xf0b64a, kind: 'arena' } : name.includes('田径') ? { wall: 0x579772, roof: 0x438060, accent: 0xe06a4d, kind: 'field' } : name.includes('图书馆') ? { wall: 0xd9e5e7, roof: 0x6d899b, accent: 0x54b7c7, kind: 'library' } : name.includes('讲堂') ? { wall: 0xe1cfb8, roof: 0x91664e, accent: 0xe6a05c, kind: 'hall' } : { wall: 0xd4ded7, roof: 0x6c887c, accent: 0x65b89a, kind: 'teaching' }
 const shape = (points: XY[]) => { const s = new T.Shape(); points.forEach(([x, z], i) => i ? s.lineTo(x, -z) : s.moveTo(x, -z)); s.closePath(); return s }
@@ -75,6 +77,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const hemi = new T.HemisphereLight(0xe6f4ff, 0x3f554a, 1.85); scene.add(hemi); const sun = new T.DirectionalLight(0xffe7bd, 2.55); sun.position.set(-span * .45, span * .85, span * .4); sun.castShadow = !reduced; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -span; sun.shadow.camera.right = span; sun.shadow.camera.top = span; sun.shadow.camera.bottom = -span; scene.add(sun)
   const groundTex = texture('#8fae8d', '#eaf2de', .16), roadTex = texture('#b9bec0', '#f7f5ec', .18), roofTex = texture('#7f98a2', '#dce9ed', .16); const groundMat = material(0x98b79b, { map: groundTex, roughness: 1 }), roadMat = material(0xaeb6b8, { map: roadTex, roughness: .93 }), pathMat = material(0xd8d1bc, { roughness: .98 })
   const root = new T.Group(); scene.add(root); const clickables: T.Object3D[] = []; const register = (o: T.Object3D, venue?: string) => { if (venue) o.traverse(child => { child.userData.venue = venue; if ((child instanceof T.Mesh || child instanceof T.Sprite) && !clickables.includes(child)) clickables.push(child) }); root.add(o); return o }; const flat = (pts: XY[], m: T.Material, y: number) => { const o = new T.Mesh(new T.ShapeGeometry(shape(pts)).rotateX(-Math.PI / 2).translate(0, y, 0), m); o.receiveShadow = true; return register(o) }
+  const venueLoader = new GLTFLoader(), loadedAssets: T.Object3D[] = []
   flat(g.boundary, groundMat, -2)
   for (const green of g.green) { flat(green, material(0x73a678, { roughness: 1 }), -.4); const [x, z] = center(green), tree = new T.InstancedMesh(new T.ConeGeometry(8, 29, 7), material(0x2d765b, { roughness: 1 }), 10); for (let i = 0; i < 10; i++) { const o = new T.Object3D(); o.position.set(x + ((i * 31) % 70) - 35, 13, z + ((i * 47) % 70) - 35); o.scale.setScalar(.58 + (i % 3) * .13); o.updateMatrix(); tree.setMatrixAt(i, o.matrix) }; tree.instanceMatrix.needsUpdate = true; tree.castShadow = !reduced; register(tree) }
   ornamentalTrees(root, g.green)
@@ -102,6 +105,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       if (style.kind === 'hall') for (let i = 0; i < 3; i++) box(group, [width * .86, 2, 2], [0, height * (.35 + i * .2), -depth / 2 - 1], material(style.accent, { roughness: .38, metalness: .2 }))
     }
     group.position.set(x, 0, z); register(group, name)
+    if (name && VENUE_ASSETS[name]) venueLoader.load(`/assets/twin-models/${VENUE_ASSETS[name]}.glb`, gltf => { const asset = gltf.scene, assetBox = new T.Box3().setFromObject(asset), assetSize = assetBox.getSize(new T.Vector3()); asset.scale.set(width / Math.max(assetSize.x, 1), height / Math.max(assetSize.y, 1), depth / Math.max(assetSize.z, 1)); asset.position.set(x, 0, z); asset.traverse(child => { child.userData.venue = name; if (child instanceof T.Mesh) { child.castShadow = true; child.receiveShadow = true; clickables.push(child) } }); register(asset, name); loadedAssets.push(asset); group.visible = false; render() }, undefined, () => {})
     if (name) { const tag = label(name, stats.get(name)); const offsets: XY[] = [[0, -24], [42, -18], [-42, -18], [48, 24], [-48, 24], [0, 36]]; const [ox, oz] = offsets[venueLabelIndex++ % offsets.length]; tag.position.set(x + ox, height + 58, z + oz); register(tag, name); const ratio = stats.get(name)?.capacity ? Math.min(1, (stats.get(name)!.booked || 0) / stats.get(name)!.capacity) : 0, beam = new T.Mesh(new T.CylinderGeometry(8, 15, 48 + ratio * 95, 20, 1, true), new T.MeshBasicMaterial({ color: ratio > .85 ? 0xe05252 : ratio > .55 ? 0xe6b343 : 0x38b985, transparent: true, opacity: .23, side: T.DoubleSide })); beam.position.set(x, 26 + ratio * 48, z); register(beam, name) }
   }
   const routeLayer = new T.Group(); root.add(routeLayer); let routeObjects: T.Object3D[] = []; const setRoute = (path: XY[]) => { routeObjects.forEach(o => { o.traverse(child => { if (child instanceof T.Mesh || child instanceof T.Line) { child.geometry.dispose(); const m = child.material; Array.isArray(m) ? m.forEach(x => x.dispose()) : m.dispose() } }); routeLayer.remove(o) }); routeObjects = []; if (path.length < 2) return; const line = new T.Line(new T.BufferGeometry().setFromPoints(path.map(([x, z]) => new T.Vector3(x, 8, z))), new T.LineBasicMaterial({ color: 0x4e7dff })); routeLayer.add(line); routeObjects.push(line); path.forEach(([x, z], i) => { if (i % 2 === 0) { const marker = new T.Mesh(new T.SphereGeometry(5, 12, 8), material(0x79baff, { emissive: 0x2a65de, emissiveIntensity: .7 })); marker.position.set(x, 10, z); routeLayer.add(marker); routeObjects.push(marker) } }) }; setRoute(route)
