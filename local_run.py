@@ -116,7 +116,7 @@ def main():
         rmi_db="jdbc:mysql://"+os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1")+":"+os.getenv("CAMPUS_PRIMARY_PORT","19361")+"/campus?allowPublicKeyRetrieval=true&useSSL=false" if args.native else jdbc
         rmi_env=dict(os.environ)
         if not args.native:rmi_env["CAMPUS_DB_PASSWORD"]=""
-        registry=None if args.second else subprocess.Popen(common+["-Dcampus.identityJdbc="+rmi_db,"-Dcampus.identityUser="+("app" if args.native else "sa"),"-cp",rmi_cp,"campus.Eligibility"],env=rmi_env)
+        registry=None if args.second else subprocess.Popen(common+["-Dcampus.identityJdbc="+rmi_db,"-Dcampus.identityUser="+("app" if args.native else "sa"),"-cp",rmi_cp,"campus.model.Eligibility"],env=rmi_env)
         try:
             cp=os.pathsep.join(str(home/"bin"/name) for name in ("bootstrap.jar","tomcat-juli.jar"))
             native=["-Dcampus.primary="+os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1")+":"+os.getenv("CAMPUS_PRIMARY_PORT","19361"),"-Dcampus.replica="+os.getenv("CAMPUS_REPLICA_HOST",os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1"))+":"+os.getenv("CAMPUS_REPLICA_PORT","19362"),"-Dcampus.mq="+os.getenv("CAMPUS_MQ_HOST",args.bind_host),"-Dcampus.mqPort="+os.getenv("CAMPUS_MQ_PORT","15673"),"-Dcampus.cache="+os.getenv("CAMPUS_CACHE_HOST",args.bind_host),"-Dcampus.cachePort="+os.getenv("CAMPUS_CACHE_PORT","11221"),"-Dcampus.graph="+os.getenv("CAMPUS_GRAPH_URL","bolt://"+args.bind_host+":17687"),"-Dcampus.graphLab=true"]

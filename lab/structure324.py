@@ -14,6 +14,17 @@ application = (JAVA / "config/CampusApplication.java").read_text("utf-8")
 assert '@SpringBootApplication(scanBasePackages = "campus")' in application, (
     "the moved application entry point must retain component scanning across every campus package"
 )
+assert '@MapperScan(basePackages = "campus", annotationClass = Mapper.class)' in application, (
+    "MyBatis mapper discovery must not fall back to the moved application's config package"
+)
+
+runtime_launchers = (ROOT / "compose.yaml", ROOT / "local_run.py")
+for launcher in runtime_launchers:
+    source = launcher.read_text("utf-8")
+    assert "campus.model.Eligibility" in source, (
+        f"{launcher.name} must launch the relocated eligibility RMI service"
+    )
+    assert "campus.Eligibility" not in source and "campus.security.Eligibility" not in source
 
 java_counts = {}
 for source in JAVA.rglob("*.java"):

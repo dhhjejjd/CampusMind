@@ -6,12 +6,12 @@ log="$RUNNER_TEMP/campus-${mode}.log"
 
 case "$mode" in
   package)
-    primary=(mvn -U -B package)
-    fallback=(mvn -U -B -C -s lab/central205.xml package)
+    primary=(mvn -U -B clean package)
+    fallback=(mvn -U -B -C -s lab/central205.xml clean package)
     ;;
   verify)
-    primary=(mvn -B -Pstack-it verify)
-    fallback=(mvn -B -C -s lab/central205.xml -Pstack-it verify)
+    primary=(mvn -B -Pstack-it clean verify)
+    fallback=(mvn -B -C -s lab/central205.xml -Pstack-it clean verify)
     ;;
   *)
     echo "unknown Maven CI mode: $mode" >&2

@@ -49,7 +49,8 @@ def ready(url,log):
                 if r.status==200:return
         except OSError:pass
         time.sleep(.5)
-    raise RuntimeError("Node startup timed out: "+str(log))
+    tail=log.read_text("utf8",errors="replace")[-12000:]
+    raise RuntimeError("Node startup timed out: "+str(log)+"\n"+tail)
 
 def main():
     parser=argparse.ArgumentParser()
