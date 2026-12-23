@@ -1,28 +1,55 @@
 #!/usr/bin/env python3
-"""Check selected public material for school-specific blind-review leaks."""
+"""Scan selected public material for common blind-review leaks.
+
+This is a heuristic scanner for an explicit file or directory list. It does not
+define an export allowlist, inspect pixels or metadata, or certify that the
+whole repository is suitable for anonymous review.
+"""
 from __future__ import annotations
 
 import argparse
+import os
 import pathlib
 import re
+import stat
 import sys
 import zipfile
 from pathlib import PurePosixPath
 
 TERMS = (
-    r"中国石油大学|china\s+university\s+of\s+petroleum|"
-    r"唐岛湾|tangdao|upc\.edu\.cn|upce\.upc\.edu\.cn|news\.upc\.edu\.cn|"
+    r"中国石油大学|中石大|石大|china\s+university\s+of\s+petroleum|"
+    r"唐岛湾|tangdao|青岛|黄岛|\bupc\b|"
+    r"upc\.edu\.cn|upce\.upc\.edu\.cn|news\.upc\.edu\.cn|"
     r"\btdw-[a-z0-9-]+|(?:campus-panorama|tangdao-texture|library-(?:east|main)|"
     r"bay-217|guide-217)\.(?:jpe?g|webp|png)"
 )
 CREDENTIAL = re.compile(
-    r"(?:sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"
+    r"(?:"
+    r"\bsk-[A-Za-z0-9_-]{16,}\b|"
+    r"\bgh[pousr]_[A-Za-z0-9]{20,}\b|"
+    r"\bgithub_pat_[A-Za-z0-9_]{20,}\b|"
+    r"\bAKIA[0-9A-Z]{16}\b|"
+    r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|"
+    r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|"
+    r"\b(?:password|passwd|pwd)\s*(?:=|:)\s*"
+    r"(?:[\"'][^\"'\r\n]{4,}[\"']|[^\s\"'`,;()]{4,})"
+    r")",
+    re.IGNORECASE,
 )
 SCHOOL = re.compile(TERMS, re.IGNORECASE)
 HIDDEN = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-TEXT_SUFFIXES = {".md", ".txt", ".json", ".csv", ".html"}
+TEXT_SUFFIXES = {
+    ".c", ".cjs", ".conf", ".cpp", ".css", ".csv", ".env", ".gradle", ".h",
+    ".hpp", ".htm", ".html", ".ini", ".java", ".js", ".json", ".jsx", ".kt",
+    ".kts", ".md", ".mjs", ".properties", ".ps1", ".py", ".rs", ".scss", ".sh",
+    ".sql", ".svg", ".toml", ".ts", ".tsx", ".txt", ".vue", ".xml", ".yaml",
+    ".yml",
+}
+TEXT_NAMES = {"dockerfile", "makefile"}
 MAX_MEMBER = 2_000_000
 MAX_ARCHIVE = 8_000_000
+MAX_FILE = 2_000_000
+MAX_ARCHIVE_FILE = 8_000_000
 
 
 def scan_text(text: str, label: str) -> list[str]:
@@ -37,17 +64,46 @@ def scan_text(text: str, label: str) -> list[str]:
     return findings
 
 
+def is_text_name(name: str) -> bool:
+    path = PurePosixPath(name)
+    return path.suffix.lower() in TEXT_SUFFIXES or path.name.lower() in TEXT_NAMES
+
+
 def scan(path: pathlib.Path) -> list[str]:
     try:
-        text = path.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, OSError):
-        return []
+        info = path.lstat()
+    except OSError:
+        return [f"{path}: path is missing or unreadable"]
+    if stat.S_ISLNK(info.st_mode):
+        return [f"{path}: symbolic links are not scanned"]
+    if not stat.S_ISREG(info.st_mode):
+        return [f"{path}: not a regular file"]
+    if info.st_size > MAX_FILE:
+        return [f"{path}: file exceeds scan limit"]
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return [f"{path}: file is unreadable"]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return [f"{path}: file is not valid UTF-8"]
     return scan_text(text, str(path))
 
 
 def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
     findings = []
     count = 0
+    try:
+        info = path.lstat()
+    except OSError:
+        return [f"{path}: archive is missing or unreadable"], 0
+    if stat.S_ISLNK(info.st_mode):
+        return [f"{path}: symbolic link archive is not scanned"], 0
+    if not stat.S_ISREG(info.st_mode):
+        return [f"{path}: archive is not a regular file"], 0
+    if info.st_size > MAX_ARCHIVE_FILE:
+        return [f"{path}: archive file exceeds scan limit"], 0
     try:
         archive = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile):
@@ -74,8 +130,8 @@ def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
             if info.file_size > MAX_MEMBER or total > MAX_ARCHIVE:
                 findings.append(f"{path}!{name}: archive member exceeds scan limit")
                 continue
-            if pathlib.PurePosixPath(name).suffix.lower() not in TEXT_SUFFIXES:
-                findings.append(f"{path}!{name}: unsupported binary member")
+            if not is_text_name(name):
+                findings.append(f"{path}!{name}: unsupported archive member type")
                 continue
             try:
                 text = bundle.read(info).decode("utf-8")
@@ -87,34 +143,72 @@ def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
     return findings, count
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("paths", nargs="*", default=["README.blind-review.md", "competition/daily-ai"])
-    args = parser.parse_args()
-    files = []
+def scan_directory(path: pathlib.Path) -> tuple[list[str], int]:
     findings = []
     scanned = 0
-    for raw in args.paths:
+    errors: list[OSError] = []
+    for current, directories, names in os.walk(path, followlinks=False, onerror=errors.append):
+        directories.sort()
+        names.sort()
+        for name in list(directories):
+            candidate = pathlib.Path(current) / name
+            if candidate.is_symlink():
+                findings.append(f"{candidate}: symbolic link directory is not scanned")
+                directories.remove(name)
+        for name in names:
+            candidate = pathlib.Path(current) / name
+            if candidate.suffix.lower() == ".zip":
+                archive_findings, count = scan_archive(candidate)
+                findings.extend(archive_findings)
+                scanned += count
+            elif is_text_name(name):
+                findings.extend(scan(candidate))
+                scanned += 1
+            else:
+                findings.append(f"{candidate}: unsupported file type")
+    for error in errors:
+        label = error.filename or str(path)
+        findings.append(f"{label}: directory could not be traversed")
+    return findings, scanned
+
+
+def scan_paths(paths: list[str]) -> tuple[list[str], int]:
+    findings = []
+    scanned = 0
+    for raw in paths:
         path = pathlib.Path(raw)
-        if path.is_dir():
-            for candidate in path.rglob("*"):
-                if not candidate.is_file():
-                    continue
-                if candidate.suffix.lower() == ".zip":
-                    archive_findings, count = scan_archive(candidate)
-                    findings.extend(archive_findings)
-                    scanned += count
-                elif candidate.suffix.lower() in TEXT_SUFFIXES:
-                    files.append(candidate)
-        elif path.is_file() and path.suffix.lower() == ".zip":
+        try:
+            info = path.lstat()
+        except OSError:
+            findings.append(f"{path}: path is missing or unreadable")
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            findings.append(f"{path}: symbolic links are not scanned")
+        elif stat.S_ISDIR(info.st_mode):
+            directory_findings, count = scan_directory(path)
+            findings.extend(directory_findings)
+            scanned += count
+        elif stat.S_ISREG(info.st_mode) and path.suffix.lower() == ".zip":
             archive_findings, count = scan_archive(path)
             findings.extend(archive_findings)
             scanned += count
-        elif path.is_file():
-            files.append(path)
-    for path in files:
-        scanned += 1
-        findings.extend(scan(path))
+        elif stat.S_ISREG(info.st_mode) and is_text_name(path.name):
+            findings.extend(scan(path))
+            scanned += 1
+        elif stat.S_ISREG(info.st_mode):
+            findings.append(f"{path}: unsupported file type")
+        else:
+            findings.append(f"{path}: unsupported filesystem object")
+    if scanned == 0 and not findings:
+        findings.append("no scanable files were found")
+    return findings, scanned
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("paths", nargs="*", default=["README.blind-review.md", "competition/daily-ai"])
+    args = parser.parse_args()
+    findings, scanned = scan_paths(args.paths)
     if findings:
         print("\n".join(findings))
         return 1

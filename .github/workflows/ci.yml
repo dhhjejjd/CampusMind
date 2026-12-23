@@ -41,6 +41,7 @@ jobs:
           test -x "$CAMPUS_BROWSER"
           python -B lab/check_fixes.py
           python -B competition/test_blind_export.py
+          python -B competition/test_blind_check.py
           python -B lab/preflight206.py
           python -B lab/test_economics205.py
           python -B lab/economics205.py

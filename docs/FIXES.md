@@ -63,3 +63,4 @@
 |盲审 profile 只有展示开关，默认值未生效，零散扫描也不能证明导出仅含中性允许资产|[盲审展示资产 fail-closed 导出](FIX321-blind-export.md)|competition/blind-review/export.py|competition/test_blind_export.py|
 |端云推理徽标进入顶栏后造成 320px 横向溢出，浅色文字对比度也不足|[窄屏推理徽标](FIX322-inference-header.md)|ui/src/InferenceBadge.vue|ui/tests/inferenceBadge.mjs|
 |AI 服务每次鉴权新建连接，503 与流式中断缺少可定位日志，启动期还执行建表|[AI 服务运行时加固](FIX323-ai-runtime.md)|ai-service/app.py|ai-service/test_core.py|
+|盲审目录扫描漏掉源码与配置后缀，学校简称和通用凭据规则不足，不可读或未知文件会被静默跳过|[盲审扫描范围与失败关闭](FIX324-blind-scan.md)|competition/blind-review/check.py|competition/test_blind_check.py|

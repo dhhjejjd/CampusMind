@@ -10,6 +10,7 @@ with tempfile.TemporaryDirectory(prefix="campus-index-") as tmp:
     subprocess.run(["git","diff","--cached","--check"], cwd=root, check=True)
     subprocess.run(["git","checkout-index","--all","--prefix="+prefix],cwd=root,check=True)
     for command in (["lab/check_fixes.py"],["competition/test_blind_export.py"],
+                    ["competition/test_blind_check.py"],
                     ["competition/blind-review/export.py"],
                     ["competition/blind-review/export.py","--verify"],
                     ["-m","unittest","competition.test_candidate206"],
