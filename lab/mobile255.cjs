@@ -10,8 +10,10 @@ async function run(){
   }}
   const read=file=>{
     const source=fs.readFileSync(file,'utf8')
-    return path.basename(file)==='HelpDesk.vue'?
-      source.replace('defineExpose({receiveDraft})','defineExpose({receiveDraft,topic,picked,busy})'):source
+    if(path.basename(file)!=='HelpDesk.vue')return source
+    const marker='defineExpose({'
+    if(!source.includes(marker))throw Error('HelpDesk expose marker missing')
+    return source.replace(marker,marker+'topic,picked,busy,')
   }
   const code=(await build({plugins:[fake,require('./child240.cjs')({code:''},read)],
     stdin:{resolveDir:path.resolve('ui/src'),loader:'ts',contents:
