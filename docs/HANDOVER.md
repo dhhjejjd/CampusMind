@@ -102,11 +102,11 @@ if (Test-Path demo-data) { throw '请换空目录复核，保留原数据' }
 保持窗口打开，另开终端执行以下检查。结束时在启动窗口按 Ctrl+C。不要终止其他 Java 进程。
 
 ~~~powershell
-python health134.py --wait
+python lab/regressions/health134.py --wait
 npm run dev
 ~~~
 
-[本机首页](http://127.0.0.1:18088/#/home) 使用部署的 WAR。Vite 地址见终端，代理目标由 CAMPUS_UI_BACKEND 指定，默认回环 18088。health134.py 固定检查 18088 的入口、版本清单对应的脚本及大屏快照。它不测登录、抢票和权限。更换 Web 端口并不会更改启动脚本里的 RMI 端口。
+[本机首页](http://127.0.0.1:18088/#/home) 使用部署的 WAR。Vite 地址见终端，代理目标由 CAMPUS_UI_BACKEND 指定，默认回环 18088。lab/regressions/health134.py 固定检查 18088 的入口、版本清单对应的脚本及大屏快照。它不测登录、抢票和权限。更换 Web 端口并不会更改启动脚本里的 RMI 端口。
 
 ### 按分工继续
 
@@ -154,7 +154,7 @@ Java 目录为 src/main/java/campus/。从请求路径先找 Controller，再跟
 |改动|复核入口|通关证据和边界|
 |---|---|---|
 |规划与页面|第 2 节离线命令|保存求解器输出、失败样例和截图。穷举只证明被测规模与约束下的结果|
-|常规 Web|npm run typecheck、npm run build、mvn -B package、python health134.py|记录代码版本、WAR SHA-256 与入口。再用受控角色逐一验证导航和拒绝路径|
+|常规 Web|npm run typecheck、npm run build、mvn -B package、python lab/regressions/health134.py|记录代码版本、WAR SHA-256 与入口。再用受控角色逐一验证导航和拒绝路径|
 |个人提醒|node lab/notify172.cjs|模拟通知与待办接口。系统权限、锁屏、后台仍需设备检查|
 |审核与任务接续|lab/review167.cjs、lab/sync170.cjs|脚本涉及业务写入或云调用。专用环境核对双会话、取消、过期、重放与清理|
 |移动端|python android/tools/check174.py --fresh|面向 0.3 的检查器。准备两个 APK、既有 WAR、18088 预览、psutil、CM_TOMCAT、CM_H2、CM_LIBRARY_PYTHON。临时双节点用 H2 2.2.224。省略 --fresh 依赖已有 rotations.log，不能当作新联调|

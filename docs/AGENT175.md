@@ -32,7 +32,7 @@ python -B lab/plan_save175.py --isolated --browser
 真实模型复核须使用已授权的本地教学预览和测试账号。确认 18088 的 s001 可用，配置已授权的 DeepSeek，在当前进程将 CAMPUS_UI_ACCOUNTS 指向仓库外的教学账号文件。下列命令会产生三次外部模型请求。不要在共享 CI 里自动启用。
 
 ~~~powershell
-python health134.py --wait
+python lab/regressions/health134.py --wait
 $env:CAMPUS_ALLOW_CLOUD_TEST = '1'
 try { node lab/agent175-live.cjs } finally { Remove-Item Env:CAMPUS_ALLOW_CLOUD_TEST }
 ~~~

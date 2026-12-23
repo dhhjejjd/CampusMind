@@ -125,7 +125,7 @@ onBeforeUnmount(stop)
   <div v-if="first" class="pulse-summary">
    <div class="time"><strong>{{dueAt(first.event.starts).slice(-8,-3)}}</strong><span>{{dueAt(first.event.starts).split(' ')[0]}} 开始</span></div>
    <div class="center">
-    <h1>{{first.event.title}}</h1>
+    <h2 class="pulse-event-title">{{first.event.title}}</h2>
     <p class="place"><MapPin :size="15"/>{{venue(first.event.place)}} {{first.live?.room_name||''}} · {{valid?first.status:'状态待核对'}}</p>
     <p v-if="valid&&first.hint&&!first.offerUntil">{{first.hint}}</p>
     <p v-if="valid&&first.departureChange" class="departure-change">{{first.departureChange}}</p>

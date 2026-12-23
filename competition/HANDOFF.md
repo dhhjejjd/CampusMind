@@ -44,7 +44,7 @@ node competition/planner/build.mjs
 node competition/planner/verify.cjs
 node competition/planner/browser.cjs
 node competition/planner/study.cjs
-python health134.py
+python lab/regressions/health134.py
 node competition/planner/live.cjs
 node lab/daily171.cjs s001 club gate admin operations reviewer
 node lab/notify172.cjs
@@ -87,4 +87,3 @@ python -B competition/audit/check.py outputs/contest173/CampusMind.html --report
 3. **算法与服务，P0**　核对课程授权、场馆入口、路程可通行性，再接入多轮云端计划、本人确认、变更审查、跨端恢复和回查。独立匿名服务数据集必须与原环境分离。
 4. **质量与安全，P0**　隔离 MySQL 双实例实测末席、候补、重复签到、撤权、重复审批、排期、消息重投、缓存失效和故障恢复。重测文档权限及引用、模型故障与日志。缺测不能按零风险处理。
 5. **工程与材料，P1**　完整依赖许可审查、APM 与负载报告、交互可访问性、第三方授权、全量匿名源码、四类复赛报告、答辩 PPT、实拍录像与真机记录仍待完成。Vue 许可随 HTML 保留，前端锁定版本见 package-lock.json，Android 编译工具来源和校验值见 bootstrap.py。清单不等于许可已获批准。
-

@@ -32,13 +32,14 @@ async function main(){
       const payload=r.postData()||''
       const analysis=r.url()===origin+'/study-help.jsp'&&r.method()==='POST'
       const body=new URLSearchParams(payload)
+      if(analysis&&body.get('action')==='memory'){
+        assert.equal(body.toString(),'action=memory')
+        return
+      }
       const check=['钟楼','星河馆','我的排期练习','时间区间练习']
       if(!analysis||body.get('action')!=='contrast')check.push(exercise,query)
       for(const s of check)if([r.url(),payload].some(v=>v.includes(s)||v.replaceAll('+','%20').includes(encodeURIComponent(s))))leaks.push('private text')
-      if(analysis){
-        if(body.get('action')==='memory')assert.equal(body.toString(),'action=memory')
-        else commands.push(Object.fromEntries(body))
-      }
+      if(analysis)commands.push(Object.fromEntries(body))
     })
     await p.locator('.learn-entry').click()
     await p.locator('.lesson [data-testid="help-open"]').click()
