@@ -18,6 +18,14 @@ assert '@MapperScan(basePackages = "campus", annotationClass = Mapper.class)' in
     "MyBatis mapper discovery must not fall back to the moved application's config package"
 )
 
+# JSPs are compiled by the servlet container rather than Maven's Java compiler.
+# Resolve every fully qualified campus class they call back to its moved source.
+jsp_class = re.compile(r"\bcampus(?:\.[a-z][\w$]*)*\.[A-Z][\w$]*")
+for jsp in (ROOT / "src/main/webapp").glob("*.jsp"):
+    for reference in jsp_class.findall(jsp.read_text("utf-8")):
+        source = ROOT / "src/main/java" / Path(*reference.split(".")).with_suffix(".java")
+        assert source.is_file(), f"{jsp.name} calls moved or missing class {reference}"
+
 runtime_launchers = (ROOT / "compose.yaml", ROOT / "local_run.py")
 for launcher in runtime_launchers:
     source = launcher.read_text("utf-8")

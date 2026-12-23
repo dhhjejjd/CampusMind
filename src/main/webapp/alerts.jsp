@@ -1,1 +1,1 @@
-<%@ page trimDirectiveWhitespaces="true" session="false" %><% campus.AssistantAlerts.serve(request,response); %>
+<%@ page trimDirectiveWhitespaces="true" session="false" %><% campus.model.AssistantAlerts.serve(request,response); %>
