@@ -92,25 +92,18 @@ elseif ($env:CAMPUS_ENABLE_FACE -eq '1') {
 }
 if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
     $libraryPython = Join-Path $runtime 'library-env/Scripts/python.exe'
-    if (!(Test-Path -LiteralPath $libraryPython)) {
-        & python -m venv (Join-Path $runtime 'library-env')
-        if ($LASTEXITCODE) { throw 'Library venv creation failed' }
-    }
-    if (!(Test-Path -LiteralPath (Join-Path (Split-Path $libraryPython) 'pip.exe'))) {
-        & $libraryPython -m ensurepip --upgrade
-        if ($LASTEXITCODE) { throw 'Library pip bootstrap failed' }
-    }
-    $requirements = if ($fullAiSetup) { 'requirements.txt' } else { 'portable-requirements.txt' }
-    $hasFastApi = $false
-    try { & $libraryPython -c "import fastapi,uvicorn" 2>$null; $hasFastApi = ($LASTEXITCODE -eq 0) } catch { $hasFastApi = $false }
-    if (-not $hasFastApi -or $fullAiSetup) {
-        Write-Host "Preparing optional AI document service ($requirements)..."
-        & $libraryPython -m pip install --disable-pip-version-check --prefer-binary -r (Join-Path $PSScriptRoot ('ai-service/' + $requirements))
-        if ($LASTEXITCODE) { throw 'Document service installation failed' }
+    if (Test-Path -LiteralPath $libraryPython) {
+        $hasFastApi = $false
+        try { & $libraryPython -c "import fastapi,uvicorn" 2>$null; $hasFastApi = ($LASTEXITCODE -eq 0) } catch { $hasFastApi = $false }
+        if ($hasFastApi) {
+            Write-Host 'Using the already prepared portable AI document service.'
+            $env:CAMPUS_LIBRARY_PYTHON = $libraryPython
+        } else {
+            Write-Warning 'The optional AI document service runtime is incomplete. Starting the web application without it.'
+        }
     } else {
-        Write-Host 'Using the already prepared portable AI document service.'
+        Write-Warning 'The optional AI document service is not installed. Starting the web application without it; the core demo does not require Docker or Python packages.'
     }
-    $env:CAMPUS_LIBRARY_PYTHON = $libraryPython
 }
 $effectiveBindHost = if ($BindHost) { $BindHost } elseif ($env:CAMPUS_BIND_HOST) { $env:CAMPUS_BIND_HOST } else { '127.0.0.1' }
 $effectiveRmiHost = if ($RmiHost) { $RmiHost } elseif ($env:CAMPUS_RMI_HOST) { $env:CAMPUS_RMI_HOST } elseif ($effectiveBindHost -eq '0.0.0.0') { '127.0.0.1' } else { $effectiveBindHost }
