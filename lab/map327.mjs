@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {stats as twinStats} from '../ui/twin/network.mjs'
+import {venueStats} from '../ui/src/venueStats.ts'
 
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\n')
 const sources = {
@@ -61,7 +62,6 @@ for (const [name, changed] of regressions) {
   assert.ok(sourceIssues(changed).length, `negative case was not rejected: ${name}`)
 }
 
-const stats = (rows, now) => { const live = rows.filter(e => e.phase === 'live' && e.starts <= now && now < e.ends); const by = new Map(); for (const e of live) { const x = by.get(e.place) || {venue:e.place, booked:0, capacity:Number(e.capacity||0), events:0}; x.booked += Number(e.booked||0) + Number(e.offered||0); x.events += 1; by.set(e.place,x) } return [...by.values()] }
 const now = 1000
 const events = [
   {id: 1, place: '体育馆', phase: 'live', starts: 1000, ends: 1100, capacity: 100, booked: 10, offered: 5},
@@ -70,7 +70,7 @@ const events = [
   {id: 4, place: '体育馆', phase: 'ended', starts: 900, ends: 1100, capacity: 100, booked: 50, offered: 10},
   {id: 5, place: '讲堂群', phase: 'live', starts: 900, ends: 1100, capacity: 50, booked: 45, offered: 15},
 ]
-const counts = stats(events, now)
+const counts = venueStats(events, now)
 assert.deepEqual(counts, [
   {venue: '体育馆', booked: 15, capacity: 100, events: 1},
   {venue: '讲堂群', booked: 60, capacity: 50, events: 1},

@@ -13,21 +13,21 @@ export function network(buildings) {
   }
   // Hand-traced corridors and plazas in the official illustration (not GPS entrances).
   const waypoints = {
-    'tdw-gym': [1000, 391],
+    'venue-gym': [1000, 391],
     courts: [1090, 404],
     canteen: [1140, 440],
-    'tdw-field': [1215, 460],
+    'venue-field': [1215, 460],
     west: [1195, 490],
     lane: [1130, 660],
     corner: [1095, 793],
-    'tdw-library': [1290, 593],
+    'venue-library': [1290, 593],
     plaza: [1290, 670],
     crossing: [1255, 810],
-    'tdw-south': [1400, 817],
+    'venue-south': [1400, 817],
     garden: [1520, 836],
     fork: [1752, 720],
-    'tdw-east': [1850, 670],
-    'tdw-halls': [1765, 606],
+    'venue-east': [1850, 670],
+    'venue-halls': [1765, 606],
   }
   for (const b of buildings)
     if (!waypoints[b.id]) throw Error('Missing illustrated entrance')
@@ -35,21 +35,21 @@ export function network(buildings) {
     add(id, (px - 1410) / 16, (py - 720) / 16)
   for (const chain of [
     [
-      'tdw-gym',
+      'venue-gym',
       'courts',
       'canteen',
-      'tdw-field',
+      'venue-field',
       'west',
       'lane',
       'corner',
       'crossing',
-      'tdw-south',
+      'venue-south',
       'garden',
       'fork',
-      'tdw-east',
+      'venue-east',
     ],
-    ['crossing', 'plaza', 'tdw-library'],
-    ['plaza', 'fork', 'tdw-halls'],
+    ['crossing', 'plaza', 'venue-library'],
+    ['plaza', 'fork', 'venue-halls'],
   ])
     for (let i = 1; i < chain.length; i++) link(chain[i - 1], chain[i])
   return { nodes, edges }
