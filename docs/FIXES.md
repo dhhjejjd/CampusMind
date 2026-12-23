@@ -69,3 +69,5 @@
 |匿名材料扫描漏掉源码后缀、学校简称与常见凭证|[匿名材料扫描覆盖代码与凭证](FIX322-blind-review.md)|competition/blind-review/check.py|lab/p0_hardening322.py|
 |AI 服务身份校验每次新建连接且异常 503 缺少请求编号日志|[AI 服务身份连接池与异常记录](FIX322-ai-runtime.md)|ai-service/app.py|lab/p0_hardening322.py|
 |Action Card 卡片级确认标记固定为真，前端拒绝合法只读卡片|[Action Card 确认标记与动作一致](FIX322-action-cards.md)|src/main/java/campus/AgentActionCards.java|lab/p0_hardening322.py|
+|30 题评测只有严格子串命中，缺少可复核的同义词与失败案例|[同义词评分、交互成本与评分卡](FIX323-eval-scorecard.md)|competition/daily-ai/eval_rag_graphrag.py|lab/p1_evidence323.py|
+|评委缺少统一入口，单校部署成本与推广边界散落在历史记录|[评委索引与单校商业价值](FIX323-index-business.md)|docs/INDEX.md|lab/p1_evidence323.py|

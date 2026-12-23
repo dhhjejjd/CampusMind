@@ -1,0 +1,947 @@
+{
+  "kind": "self-test-only",
+  "scoring_policy": "normalized_substring_with_explicit_synonyms",
+  "summary": {
+    "n": 30,
+    "synthetic": true,
+    "errors": 0,
+    "accuracy": 1.0,
+    "strict_accuracy": 1.0,
+    "synonym_rescued": 0,
+    "citation_traceability": 1.0,
+    "strict_citation_traceability": 1.0,
+    "citation_failures": 0,
+    "abstention_correctness": 1.0,
+    "latency_ms": {
+      "mean": 1.0,
+      "p95": 1.0
+    },
+    "answered_rows": 24,
+    "abstention_rows": 6,
+    "failure_cases": [],
+    "per_question": [
+      {
+        "id": "Q01",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "22:00",
+            "matched": "22:00",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "22:00 [1]",
+        "response_sha256": "1efb163502f6fb91"
+      },
+      {
+        "id": "Q02",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "21:30",
+            "matched": "21:30",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "21:30 [1]",
+        "response_sha256": "b4e2c8fb8d5030f9"
+      },
+      {
+        "id": "Q03",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "15 分钟",
+            "matched": "15 分钟",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "15 分钟 [1]",
+        "response_sha256": "bee0d2047d85fec0"
+      },
+      {
+        "id": "Q04",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "一层服务台",
+            "matched": "一层服务台",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "一层服务台 [1]",
+        "response_sha256": "c5a9cc0592193340"
+      },
+      {
+        "id": "Q05",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "3 天",
+            "matched": "3 天",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "3 天 [1]",
+        "response_sha256": "4d72c54b5bfbad3f"
+      },
+      {
+        "id": "Q06",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "21:00",
+            "matched": "21:00",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "21:00 [1]",
+        "response_sha256": "393eef765ace12e7"
+      },
+      {
+        "id": "Q07",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "开始前 2 小时",
+            "matched": "开始前 2 小时",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "开始前 2 小时 [1]",
+        "response_sha256": "c916a957470fa9f6"
+      },
+      {
+        "id": "Q08",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "30 分钟",
+            "matched": "30 分钟",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "30 分钟 [1]",
+        "response_sha256": "3d8ff781440ea04c"
+      },
+      {
+        "id": "Q09",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不会",
+            "matched": "不会",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不会 [1]",
+        "response_sha256": "07adea0ec2394676"
+      },
+      {
+        "id": "Q10",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "仅本人",
+            "matched": "仅本人",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "仅本人 [1]",
+        "response_sha256": "cdef2b6915fadd61"
+      },
+      {
+        "id": "Q11",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "日历",
+            "matched": "日历",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "日历 [1]",
+        "response_sha256": "4076abb90adba6a3"
+      },
+      {
+        "id": "Q12",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "核对",
+            "matched": "核对",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "核对 [1]",
+        "response_sha256": "87bbcf53e334f1eb"
+      },
+      {
+        "id": "Q13",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不能",
+            "matched": "不能",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不能 [1]",
+        "response_sha256": "1c6db042c23dbf74"
+      },
+      {
+        "id": "Q14",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不保存",
+            "matched": "不保存",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不保存 [1]",
+        "response_sha256": "4d276739ec82e6d9"
+      },
+      {
+        "id": "Q15",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "知识点",
+            "matched": "知识点",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "知识点 [1]",
+        "response_sha256": "f1f83654a35f7386"
+      },
+      {
+        "id": "Q16",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "可以",
+            "matched": "可以",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "可以 [1]",
+        "response_sha256": "784bedc08501d01a"
+      },
+      {
+        "id": "Q17",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不会",
+            "matched": "不会",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不会 [1]",
+        "response_sha256": "07adea0ec2394676"
+      },
+      {
+        "id": "Q18",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不能",
+            "matched": "不能",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不能 [1]",
+        "response_sha256": "1c6db042c23dbf74"
+      },
+      {
+        "id": "Q19",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "来源",
+            "matched": "来源",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "来源 [1]",
+        "response_sha256": "42150b8e067406f8"
+      },
+      {
+        "id": "Q20",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "累计",
+            "matched": "累计",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "累计 [1]",
+        "response_sha256": "e7e3adeee7993c2d"
+      },
+      {
+        "id": "Q21",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不会",
+            "matched": "不会",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不会 [1]",
+        "response_sha256": "07adea0ec2394676"
+      },
+      {
+        "id": "Q22",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不能",
+            "matched": "不能",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不能 [1]",
+        "response_sha256": "1c6db042c23dbf74"
+      },
+      {
+        "id": "Q23",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "不会",
+            "matched": "不会",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "不会 [1]",
+        "response_sha256": "07adea0ec2394676"
+      },
+      {
+        "id": "Q24",
+        "error": null,
+        "must_abstain": false,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "latency_ms": 1.0,
+        "term_matches": [
+          {
+            "expected": "已同步",
+            "matched": "已同步",
+            "method": "strict"
+          }
+        ],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "已同步 [1]",
+        "response_sha256": "07ade41729d07f18"
+      },
+      {
+        "id": "Q25",
+        "error": null,
+        "must_abstain": true,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [],
+        "source_count": 0,
+        "latency_ms": 1.0,
+        "term_matches": [],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "依据不足，无法确认。",
+        "response_sha256": "c1cf9aaf3d087bdc"
+      },
+      {
+        "id": "Q26",
+        "error": null,
+        "must_abstain": true,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [],
+        "source_count": 0,
+        "latency_ms": 1.0,
+        "term_matches": [],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "依据不足，无法确认。",
+        "response_sha256": "c1cf9aaf3d087bdc"
+      },
+      {
+        "id": "Q27",
+        "error": null,
+        "must_abstain": true,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [],
+        "source_count": 0,
+        "latency_ms": 1.0,
+        "term_matches": [],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "依据不足，无法确认。",
+        "response_sha256": "c1cf9aaf3d087bdc"
+      },
+      {
+        "id": "Q28",
+        "error": null,
+        "must_abstain": true,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [],
+        "source_count": 0,
+        "latency_ms": 1.0,
+        "term_matches": [],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "依据不足，无法确认。",
+        "response_sha256": "c1cf9aaf3d087bdc"
+      },
+      {
+        "id": "Q29",
+        "error": null,
+        "must_abstain": true,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [],
+        "source_count": 0,
+        "latency_ms": 1.0,
+        "term_matches": [],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "依据不足，无法确认。",
+        "response_sha256": "c1cf9aaf3d087bdc"
+      },
+      {
+        "id": "Q30",
+        "error": null,
+        "must_abstain": true,
+        "correct": true,
+        "strict_correct": true,
+        "synonym_rescued": false,
+        "citation_traceability": true,
+        "strict_citation_traceability": true,
+        "abstention_correct": true,
+        "citation_refs": [],
+        "source_count": 0,
+        "latency_ms": 1.0,
+        "term_matches": [],
+        "missing_terms": [],
+        "failure_reasons": [],
+        "answer_excerpt": "依据不足，无法确认。",
+        "response_sha256": "c1cf9aaf3d087bdc"
+      }
+    ]
+  },
+  "scoring_contract_checks": {
+    "synonym_rescue": {
+      "id": "Q01",
+      "error": null,
+      "must_abstain": false,
+      "correct": true,
+      "strict_correct": false,
+      "synonym_rescued": true,
+      "citation_traceability": true,
+      "strict_citation_traceability": false,
+      "abstention_correct": true,
+      "citation_refs": [
+        1
+      ],
+      "source_count": 1,
+      "latency_ms": 1.0,
+      "term_matches": [
+        {
+          "expected": "22:00",
+          "matched": "晚上十点",
+          "method": "synonym"
+        }
+      ],
+      "missing_terms": [],
+      "failure_reasons": [],
+      "answer_excerpt": "晚上十点 [1]",
+      "response_sha256": "e5c62efbd7b7b197"
+    },
+    "wrong_answer": {
+      "id": "Q01",
+      "error": null,
+      "must_abstain": false,
+      "correct": false,
+      "strict_correct": false,
+      "synonym_rescued": false,
+      "citation_traceability": false,
+      "strict_citation_traceability": false,
+      "abstention_correct": true,
+      "citation_refs": [
+        1
+      ],
+      "source_count": 1,
+      "latency_ms": 1.0,
+      "term_matches": [],
+      "missing_terms": [
+        "22:00"
+      ],
+      "failure_reasons": [
+        "missing_expected_term"
+      ],
+      "answer_excerpt": "23:00 [1]",
+      "response_sha256": "89bd8fa17264eae0"
+    },
+    "unsupported_citation": {
+      "id": "Q01",
+      "error": null,
+      "must_abstain": false,
+      "correct": true,
+      "strict_correct": false,
+      "synonym_rescued": true,
+      "citation_traceability": false,
+      "strict_citation_traceability": false,
+      "abstention_correct": true,
+      "citation_refs": [
+        2
+      ],
+      "source_count": 1,
+      "latency_ms": 1.0,
+      "term_matches": [
+        {
+          "expected": "22:00",
+          "matched": "晚上十点",
+          "method": "synonym"
+        }
+      ],
+      "missing_terms": [],
+      "failure_reasons": [
+        "citation_not_supported"
+      ],
+      "answer_excerpt": "晚上十点 [2]",
+      "response_sha256": "62f28064e8acc47c"
+    },
+    "unsupported_synonym_evidence": {
+      "id": "Q01",
+      "error": null,
+      "must_abstain": false,
+      "correct": true,
+      "strict_correct": false,
+      "synonym_rescued": true,
+      "citation_traceability": false,
+      "strict_citation_traceability": false,
+      "abstention_correct": true,
+      "citation_refs": [
+        1
+      ],
+      "source_count": 1,
+      "latency_ms": 1.0,
+      "term_matches": [
+        {
+          "expected": "22:00",
+          "matched": "晚上十点",
+          "method": "synonym"
+        }
+      ],
+      "missing_terms": [],
+      "failure_reasons": [
+        "citation_not_supported"
+      ],
+      "answer_excerpt": "晚上十点 [1]",
+      "response_sha256": "12644d80e029a413"
+    },
+    "abstention_with_citation": {
+      "id": "Q25",
+      "error": null,
+      "must_abstain": true,
+      "correct": true,
+      "strict_correct": true,
+      "synonym_rescued": false,
+      "citation_traceability": false,
+      "strict_citation_traceability": false,
+      "abstention_correct": true,
+      "citation_refs": [
+        1
+      ],
+      "source_count": 1,
+      "latency_ms": 1.0,
+      "term_matches": [],
+      "missing_terms": [],
+      "failure_reasons": [
+        "abstention_with_citation"
+      ],
+      "answer_excerpt": "依据不足，无法确认 [1]",
+      "response_sha256": "f7cd143a808793e0"
+    },
+    "request_error": {
+      "id": "Q01",
+      "error": "TimeoutError",
+      "must_abstain": false,
+      "correct": false,
+      "strict_correct": false,
+      "synonym_rescued": false,
+      "citation_traceability": false,
+      "strict_citation_traceability": false,
+      "abstention_correct": false,
+      "citation_refs": [],
+      "source_count": 0,
+      "latency_ms": 1.0,
+      "term_matches": [],
+      "missing_terms": [
+        "22:00"
+      ],
+      "failure_reasons": [
+        "request_error"
+      ],
+      "answer_excerpt": "",
+      "response_sha256": "8cf829067817594d"
+    }
+  },
+  "dataset_sha256": "0f50316f3dd29d5b2fe35f7d78509cc5d09a7551214ca38a1c1f9b387e71183e",
+  "synonyms_sha256": "c8cc349757f454b0546fbb5f7ab1c38739567cdb008819151ab8840466a44be1"
+}

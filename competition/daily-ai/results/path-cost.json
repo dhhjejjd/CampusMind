@@ -1,0 +1,27 @@
+{
+  "kind": "controlled-browser-interaction-benchmark",
+  "disclaimer": "Synthetic task data in a controlled fixture; uses the production ActionCards.vue component, but is not a field user study.",
+  "utc": "2026-12-23T08:16:13.598Z",
+  "browser": "159.0.8154.110",
+  "viewport": "1100x760",
+  "runs": 10,
+  "component": "ui/src/ActionCards.vue",
+  "fixture": "ui/path-cost-fixture.html",
+  "paths": {
+    "conventional_list_flow": {
+      "interactions": 5,
+      "mean_ms": 109.14,
+      "p95_ms": 116
+    },
+    "controlled_action_card": {
+      "interactions": 2,
+      "mean_ms": 54.81,
+      "p95_ms": 59.73
+    }
+  },
+  "comparison": {
+    "interactions_saved": 3,
+    "interaction_reduction_percent": 60,
+    "timing_note": "Wall time includes Playwright action dispatch and is secondary to intentional interaction count."
+  }
+}

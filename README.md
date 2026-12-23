@@ -117,6 +117,9 @@ python -B competition/candidate206.py --verify
 
 | 目的 | 入口 |
 | --- | --- |
+| 评委必读与证据分级导航 | [docs/INDEX.md](docs/INDEX.md) |
+| 已运行证据、失败案例与交互成本 | [competition/SCORECARD.md](competition/SCORECARD.md) |
+| 单校部署成本估算与推广路径 | [competition/BUSINESS_VALUE.md](competition/BUSINESS_VALUE.md) |
 | 团队交接、启动、恢复与新增功能边界 | [docs/HANDOVER.md](docs/HANDOVER.md) |
 | 竞赛升级路线与 AI融入日常 主线 | [docs/COMPETITION-NEXT-PLAN.md](docs/COMPETITION-NEXT-PLAN.md) |
 | 纠错、复测与仍待验证范围 | [docs/FIXES.md](docs/FIXES.md) |

@@ -24,8 +24,8 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
-      - run: python -B -m unittest competition.test_review241 competition.test_blind_review lab.test_evidence242 lab.test_value251 lab.test_verify250
-      - run: npm ci && node ui/tests/actionCards.cjs && node ui/tests/planCoach.cjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
+      - run: python -B -m unittest competition.test_review241 competition.test_blind_review competition.test_daily_ai_eval lab.test_evidence242 lab.test_value251 lab.test_verify250
+      - run: npm ci && node ui/tests/actionCards.cjs && node competition/daily-ai/path_cost_eval.cjs --runs 3 && node ui/tests/planCoach.cjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         run: bash lab/run_maven_ci.sh package
       - name: CampusMind synthetic planning and isolated demo checks
@@ -37,6 +37,7 @@ jobs:
           python -B lab/regressions/plan_save310_regression.py
           python -B lab/ci_maven_retry321.py
           python -B lab/p0_hardening322.py
+          python -B lab/p1_evidence323.py
           python -B lab/preflight206.py
           python -B lab/test_economics205.py
           python -B lab/economics205.py

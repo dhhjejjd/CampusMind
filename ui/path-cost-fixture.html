@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CampusMind 交互成本对照</title>
+  <style>
+    :root {
+      --line: #cbd5e1;
+      --soft: #f8fafc;
+      --surface: #fff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --focus: #2563eb;
+      --el-color-primary: #2563eb;
+    }
+    body { margin: 0; padding: 24px; color: var(--ink); font: 15px/1.6 system-ui, sans-serif; }
+    main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 960px; }
+    section { min-height: 280px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; }
+    h2 { margin-top: 0; font-size: 18px; }
+    button, input { min-height: 40px; margin: 4px; padding: 7px 11px; font: inherit; }
+    button { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: #1d4ed8; }
+    .done { color: #047857; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="baseline">
+      <h2>传统多步路径</h2>
+      <div id="baseline-app"></div>
+    </section>
+    <section id="action-card">
+      <h2>受控 Action Card 路径</h2>
+      <div id="app"></div>
+    </section>
+  </main>
+  <script type="module">
+    import { createApp, h, ref } from 'vue'
+    import ActionCards from './src/ActionCards.vue'
+
+    createApp({
+      setup() {
+        const step = ref(0)
+        const query = ref('')
+        return () => h('div', [
+          step.value === 0
+            ? h('button', { id: 'baseline-open-events', onClick: () => { step.value = 1 } }, '打开活动列表')
+            : null,
+          step.value === 1 ? h('div', [
+            h('input', {
+              id: 'baseline-search',
+              placeholder: '搜索活动',
+              value: query.value,
+              onInput: (event) => { query.value = event.target.value },
+            }),
+            h('button', { id: 'baseline-select', onClick: () => { step.value = 2 } }, '选择活动'),
+          ]) : null,
+          step.value === 2
+            ? h('button', { id: 'baseline-add', onClick: () => { step.value = 3 } }, '加入日历')
+            : null,
+          step.value === 3
+            ? h('button', { id: 'baseline-confirm', onClick: () => { step.value = 4 } }, '确认写入')
+            : null,
+          step.value === 4 ? h('p', { id: 'baseline-done', class: 'done' }, '已加入日历') : null,
+        ])
+      },
+    }).mount('#baseline-app')
+
+    createApp({
+      setup() {
+        const pending = ref(false)
+        const done = ref(false)
+        const cards = ref([{
+          id: 'recommendation:7',
+          kind: 'recommendation',
+          title: '阅读会',
+          summary: '适合你的空闲时间，名额尚未满。',
+          requiresConfirmation: true,
+          actions: [
+            { id: 'open-7', type: 'openEvent', label: '查看活动', requiresConfirmation: false, target: '/events?id=7' },
+            { id: 'calendar-7', type: 'addToCalendar', label: '加入日历', requiresConfirmation: true, target: 'event:7' },
+            { id: 'booking-7', type: 'reviewBooking', label: '核对报名', requiresConfirmation: true, target: 'event:7' },
+            { id: 'graph-7', type: 'openGraph', label: '查看关联', requiresConfirmation: false, target: '/chat?graph=1&event=7' },
+          ],
+        }])
+        return () => h('div', [
+          h(ActionCards, {
+            cards: cards.value,
+            onAction: (_card, action) => {
+              if (action.requiresConfirmation) pending.value = true
+            },
+          }),
+          pending.value
+            ? h('button', {
+                id: 'confirm-action',
+                onClick: () => { pending.value = false; done.value = true },
+              }, '确认写入')
+            : null,
+          done.value ? h('p', { id: 'product-done', class: 'done' }, '已加入日历') : null,
+        ])
+      },
+    }).mount('#app')
+  </script>
+</body>
+</html>
