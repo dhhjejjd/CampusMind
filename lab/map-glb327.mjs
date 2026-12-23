@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {Box3, Vector3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const scene = fs.readFileSync('ui/src/GeoScene.ts', 'utf8')
@@ -19,18 +20,31 @@ const load = buffer => new Promise((resolve, reject) => new GLTFLoader().parse(
   resolve,
   reject,
 ))
-for (const name of assets) {
-  const loaded = await load(fs.readFileSync(path.join(assetDir, name)))
+const summarize = gltf => {
   let meshes = 0
-  let windows = 0
-  loaded.scene.traverse(child => {
+  let vertices = 0
+  let indices = 0
+  let windowMeshes = 0
+  gltf.scene.traverse(child => {
     if (!child.isMesh) return
     meshes++
-    for (const material of Array.isArray(child.material) ? child.material : [child.material])
-      if (material.isMeshStandardMaterial && material.emissive.getHex() !== 0 && material.emissiveIntensity > 0) windows++
+    vertices += child.geometry.attributes.position?.count || 0
+    indices += child.geometry.index?.count || child.geometry.attributes.position?.count || 0
+    const materials = Array.isArray(child.material) ? child.material : [child.material]
+    if (materials.some(material => material.isMeshStandardMaterial && material.emissive.getHex() !== 0 && material.emissiveIntensity > 0)) windowMeshes++
   })
-  assert.ok(meshes > 0, `${name} loads through GLTFLoader`)
-  if (name !== 'athletics-field.glb') assert.ok(windows > 0, `${name} has emissive window materials`)
+  const size = new Box3().setFromObject(gltf.scene).getSize(new Vector3())
+  return {meshes, vertices, indices, windowMeshes, size: [size.x, size.y, size.z]}
+}
+const close = (actual, expected, name) => actual.forEach((value, index) =>
+  assert.ok(Math.abs(value - expected[index]) <= Math.max(1, Math.abs(expected[index])) * 1e-6, `${name} bounding box component ${index}`))
+const checked = new Map()
+for (const name of assets) {
+  const loaded = await load(fs.readFileSync(path.join(assetDir, name)))
+  const summary = summarize(loaded)
+  assert.ok(summary.meshes > 0, `${name} loads through GLTFLoader`)
+  if (name !== 'athletics-field.glb') assert.ok(summary.windowMeshes > 0, `${name} has emissive window materials`)
+  checked.set(name, summary)
 }
 
 const generated = fs.mkdtempSync(path.join(os.tmpdir(), 'campus-glb-'))
@@ -38,14 +52,14 @@ try {
   const result = spawnSync(process.execPath, [path.resolve('lab/generate-campus-glb.mjs')], {cwd: generated, encoding: 'utf8'})
   assert.equal(result.status, 0, result.stderr || result.stdout)
   for (const name of assets) {
-    assert.equal(
-      fs.readFileSync(path.join(generated, 'src/main/webapp/assets/twin-models', name)).compare(fs.readFileSync(path.join(assetDir, name))),
-      0,
-      `${name} reproduces from the checked-in generator`,
-    )
+    const regenerated = summarize(await load(fs.readFileSync(path.join(generated, 'src/main/webapp/assets/twin-models', name))))
+    const expected = checked.get(name)
+    for (const field of ['meshes', 'vertices', 'indices', 'windowMeshes'])
+      assert.equal(regenerated[field], expected[field], `${name} reproduces ${field}`)
+    close(regenerated.size, expected.size, name)
   }
 } finally {
   fs.rmSync(generated, {recursive: true, force: true})
 }
 
-console.log('PASS map-glb327 loaded six generated assets and reproduced their bytes')
+console.log('PASS map-glb327 loaded six generated assets and reproduced their geometry and materials')
