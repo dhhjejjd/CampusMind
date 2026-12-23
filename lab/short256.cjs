@@ -18,6 +18,10 @@ async function main(){
     p.on('request',r=>{
       if(!['wishes','peer-study','study-help'].some(path=>r.url()===origin+'/'+path+'.jsp')||r.method()!=='POST')return
       const body=new URLSearchParams(r.postData())
+      if(body.get('action')==='memory'){
+        assert.equal(body.toString(),'action=memory')
+        return
+      }
       actions.push([body.get('action'),Array.from(body.keys()).sort()])
     })
     await p.goto(origin+'/#/login')
