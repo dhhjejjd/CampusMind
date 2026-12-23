@@ -15,6 +15,7 @@ function beginRoute(){
  if(dest.value===from.value)from.value='东门'
  if(navigation.value)navigation.value.open=true
 }
+function compareVenue(){ if(navigation.value) navigation.value.open=true }
 const canRoute=computed(()=>!!pin.value?.anchor)
 const endpoint=computed(()=>geo.value?.pois.find(x=>x.name===dest.value))
 defineExpose({beginRoute,canRoute})
@@ -76,6 +77,8 @@ const venueStats=computed(()=>[...counts.value.entries()].map(([venue,events])=>
  const booked=rows.reduce((n,e)=>n+Number(e.booked||0),0)
  return {venue,events,capacity,booked}
 }))
+const selectedStat=computed(()=>venueStats.value.find(v=>v.venue===p.focus))
+const alternatives=computed(()=>p.events.filter(e=>e.place!==p.focus&&e.ends>Date.now()/1000).sort((a,b)=>a.starts-b.starts).slice(0,3))
 const night=ref(false)
 function toggleNight(){night.value=!night.value;window.dispatchEvent(new CustomEvent('zx-map-night',{detail:{night:night.value}}))}
 // Fit captions in screen pixels. Never move the underlying feature.
@@ -138,6 +141,11 @@ onBeforeUnmount(()=>controller.abort())
  <p role="alert" v-if="fail">{{fail}}</p>
  <template v-if="geo">
   <div v-if="three" class="space" ref="host"></div>
+  <section v-if="three&&focus" class="venue-brief" aria-live="polite">
+   <div><strong>{{displayCopy(focus)}}</strong><span v-if="selectedStat">{{selectedStat.events}} 场 · 余 {{Math.max(0,selectedStat.capacity-selectedStat.booked)}} 席</span><span v-else>暂无实时场次</span></div>
+   <div class="venue-actions"><button v-if="rows.length" @click="emit('open',rows[0].id)">查看当日活动</button><button @click="compareVenue">换场比选</button></div>
+   <small v-if="alternatives.length">可比较场地：{{alternatives.map(e=>displayCopy(e.place)).filter((x,i,a)=>a.indexOf(x)===i).join('、')}}</small>
+  </section>
   <svg v-else ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
    @keydown.left.prevent="move(-48,0)" @keydown.right.prevent="move(48,0)" @keydown.up.prevent="move(0,-48)" @keydown.down.prevent="move(0,48)" :viewBox="bounds" class="space" :aria-label="campusLabel()+'道路与建筑'">
    <defs><pattern id="sea-ripple" width="90" height="65" patternUnits="userSpaceOnUse"><path d="M10 36 q10 10 20 0 t20 0" fill="none" stroke="#fff" stroke-opacity=".52" stroke-width="3"/></pattern></defs>
@@ -221,6 +229,8 @@ details summary,.route select,.route .stairs{min-height:44px}
 svg.space{touch-action:none;user-select:none;cursor:grab}
 .space g .plate.chosen,.space g:focus .plate{fill:#315bd6;stroke:white;stroke-width:2}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.venue-brief{display:grid;gap:8px;padding:12px 14px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--el-fill-color-light)}
+.venue-brief>div:first-child{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.venue-brief span,.venue-brief small{color:var(--muted)}.venue-actions{display:flex;gap:8px;flex-wrap:wrap}.venue-actions button{background:var(--el-color-primary);color:#fff}
 .geoview button,.geoview select{min-height:44px;min-width:44px;max-width:100%;border-radius:9px}
 .tools button:disabled{opacity:.55}
 </style>
