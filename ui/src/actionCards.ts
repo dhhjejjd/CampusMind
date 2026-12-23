@@ -27,13 +27,17 @@ function exact(obj: unknown, fields: string) {
   return !!obj && typeof obj === 'object' && Object.keys(obj).sort().join(',') === fields
 }
 
+export function requiresConfirmation(actions: readonly Pick<AgentAction, 'requiresConfirmation'>[]) {
+  return actions.some(action => action.requiresConfirmation)
+}
+
 // Only accept server facts. No executable targets may come from assistant prose.
 export function normalizedCards(message: any): ActionCard[] {
   if (!Array.isArray(message?.actionCards) || !Array.isArray(message.facts)) return []
   const seen = new Set<string>()
   return message.actionCards.slice(0,5).filter((c: any) => {
     if (!exact(c,'actions,id,kind,requiresConfirmation,summary,title') ||
-        c.requiresConfirmation !== true || typeof c.title !== 'string' || typeof c.summary !== 'string' ||
+        typeof c.requiresConfirmation !== 'boolean' || typeof c.title !== 'string' || typeof c.summary !== 'string' ||
         !Array.isArray(c.actions) || seen.has(c.id)) return false
     let expected: [string,ActionType,string,boolean,string][]
     if (c.kind === 'conflictReview' && c.id === 'conflict:schedule')
@@ -53,10 +57,11 @@ export function normalizedCards(message: any): ActionCard[] {
       ]
     }
     seen.add(c.id)
-    return c.actions.length === expected.length && expected.every(([id,type,label,confirm,target],i) => {
+    const actionsMatch = c.actions.length === expected.length && expected.every(([id,type,label,confirm,target],i) => {
       const a = c.actions[i]
       return exact(a,'id,label,requiresConfirmation,target,type') && a.id === id && a.type === type &&
         a.label === label && a.requiresConfirmation === confirm && a.target === target
     })
+    return actionsMatch && c.requiresConfirmation === requiresConfirmation(c.actions)
   })
 }

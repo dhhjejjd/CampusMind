@@ -24,6 +24,10 @@ class AgentActionCards319Test {
         assertTrue(actions.stream().allMatch(a->Set.of("openEvent","addToCalendar","openGraph","reviewBooking").contains(a.get("type"))));
         assertTrue(actions.stream().filter(a->"addToCalendar".equals(a.get("type"))).allMatch(a->Boolean.TRUE.equals(a.get("requiresConfirmation"))));
         assertTrue(actions.stream().noneMatch(a->"execute".equals(a.get("type"))));
+        assertEquals(Boolean.TRUE, cards.get(0).get("requiresConfirmation"));
+        assertEquals(
+            actions.stream().anyMatch(a->Boolean.TRUE.equals(a.get("requiresConfirmation"))),
+            cards.get(0).get("requiresConfirmation"));
     }
 
     @Test void conflictAndNoteAreReadOnlyEntryPoints()throws Exception {
@@ -31,8 +35,24 @@ class AgentActionCards319Test {
         assertTrue(conflict.stream().anyMatch(c->"conflictReview".equals(c.get("kind"))));
         var note=AgentActionCards.build("帮我整理这段笔记",plan("general"),List.of(),false);
         assertTrue(note.stream().anyMatch(c->"noteOrganize".equals(c.get("kind"))));
+        assertTrue(conflict.stream().allMatch(c->Boolean.TRUE.equals(c.get("requiresConfirmation"))));
+        assertTrue(note.stream().allMatch(c->Boolean.TRUE.equals(c.get("requiresConfirmation"))));
         assertTrue(note.stream().flatMap(c->((List<?>)c.get("actions")).stream())
             .noneMatch(a->"openEvent".equals(((Map<?,?>)a).get("type"))));
+    }
+
+    @Test void cardConfirmationIsDerivedFromEveryAction() {
+        var readOnly=AgentActionCards.withActions(
+            AgentActionCards.card("read:graph","recommendation","只读查看","不写入任何记录"),
+            List.of(AgentActionCards.action("graph-42","openGraph","查看关联",false,"/chat?graph=1&event=42")));
+        assertEquals(Boolean.FALSE,readOnly.get("requiresConfirmation"));
+
+        var mixed=AgentActionCards.withActions(
+            AgentActionCards.card("mixed:event","recommendation","查看并加入","先看详情，再由用户确认加入"),
+            List.of(
+                AgentActionCards.action("open-42","openEvent","查看活动",false,"/events?id=42"),
+                AgentActionCards.action("calendar-42","addToCalendar","加入日历",true,"event:42")));
+        assertEquals(Boolean.TRUE,mixed.get("requiresConfirmation"));
     }
 
     @Test void hostileOrMissingFactsCannotCreateExecutableTarget()throws Exception {

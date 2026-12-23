@@ -37,37 +37,43 @@ final class AgentActionCards {
                 actions.add(action("calendar-" + id, "addToCalendar", "加入日历", true, "event:" + id));
                 actions.add(action("booking-" + id, "reviewBooking", "核对报名", true, "event:" + id));
                 actions.add(action("graph-" + id, "openGraph", "查看关联", false, "/chat?graph=1&event=" + id));
-                card.put("actions", List.copyOf(actions));
-                cards.add(card);
+                cards.add(withActions(card, actions));
                 if (++count >= 3) break;
             }
         }
         if (conflict) {
             Map<String, Object> card = card("conflict:schedule", "conflictReview", "核对时间与改场影响",
                 "只展示已同步事实。是否改签、退票或接受新地点，需要你在对应场次中确认。");
-            card.put("actions", List.of(action("open-schedule", "reviewSchedule", "打开我的行程", true, "/events?wallet=1&calendar=1")));
-            cards.add(card);
+            cards.add(withActions(card, List.of(
+                action("open-schedule", "reviewSchedule", "打开我的行程", true, "/events?wallet=1&calendar=1"))));
         }
         if (note) {
             Map<String, Object> card = card("note:organize", "noteOrganize", "把资料整理成可复习的笔记",
                 "打开隐私库后由你选择资料并保存，助手不会把正文静默写入知识库。");
-            card.put("actions", List.of(action("open-knowledge", "openKnowledge", "打开隐私库", true, "/knowledge?section=personal")));
-            cards.add(card);
+            cards.add(withActions(card, List.of(
+                action("open-knowledge", "openKnowledge", "打开隐私库", true, "/knowledge?section=personal"))));
         }
         return List.copyOf(cards);
     }
 
-    private static Map<String, Object> card(String id, String kind, String title, String summary) {
+    static Map<String, Object> card(String id, String kind, String title, String summary) {
         var card = new LinkedHashMap<String, Object>();
         card.put("id", id);
         card.put("kind", kind);
         card.put("title", title);
         card.put("summary", summary);
-        card.put("requiresConfirmation", true);
         return card;
     }
 
-    private static Map<String, Object> action(String id, String type, String label, boolean confirm, String target) {
+    static Map<String, Object> withActions(Map<String, Object> card, List<Map<String, Object>> actions) {
+        boolean requiresConfirmation = actions.stream()
+            .anyMatch(action -> Boolean.TRUE.equals(action.get("requiresConfirmation")));
+        card.put("requiresConfirmation", requiresConfirmation);
+        card.put("actions", List.copyOf(actions));
+        return card;
+    }
+
+    static Map<String, Object> action(String id, String type, String label, boolean confirm, String target) {
         if (!ACTION_TYPES.contains(type)) throw new IllegalArgumentException("unsupported action card type");
         var action = new LinkedHashMap<String, Object>();
         action.put("id", id);
