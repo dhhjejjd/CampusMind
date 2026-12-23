@@ -27,14 +27,7 @@ jobs:
       - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250
       - run: npm ci && node ui/tests/planCoach.cjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
-        shell: bash
-        run: |
-          for delay in 0 15 45; do
-            sleep "$delay"
-            if mvn -U -B package 2>&1 | tee "$RUNNER_TEMP/campus-build.log"; then exit 0; fi
-            grep -Eq 'HTTP Status: (429|5[0-9][0-9])|status code: (429|5[0-9][0-9])' "$RUNNER_TEMP/campus-build.log" || exit 1
-          done
-          mvn -U -B -C -s lab/central205.xml package
+        run: bash lab/run_maven_ci.sh package
       - name: CampusMind synthetic planning and isolated demo checks
         run: |
           export CAMPUS_BROWSER="$(command -v google-chrome)"
@@ -42,6 +35,7 @@ jobs:
           python -B lab/check_fixes.py
           python -B lab/root_cleanup319.py
           python -B lab/regressions/plan_save310_regression.py
+          python -B lab/ci_maven_retry321.py
           python -B lab/preflight206.py
           python -B lab/test_economics205.py
           python -B lab/economics205.py
@@ -193,7 +187,7 @@ jobs:
           set -a
           . .private/compose.env
           set +a
-          mvn -B -Pstack-it verify
+          bash lab/run_maven_ci.sh verify
       - name: Compare three gateway policies
         run: sh ops/bench.sh
       - name: Upload evidence

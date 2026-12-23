@@ -65,3 +65,4 @@
 |无引用的历史脚本散落根目录，主入口与一次性回归难区分|[根目录归档清理](FIX319-root-cleanup.md)|lab/regressions/plan_save310_regression.py|lab/root_cleanup319.py|
 |StudentIntent 与 PlanAssistant 仍各自构造模型请求和客户端|[剩余模型调用统一传输](FIX319-model-transport.md)|src/main/java/campus/ModelService.java|lab/model_transport318.py|
 |学生聊天、工作台与云端整理仍各自持有 HTTP 客户端|[云端模型传输统一](FIX320-cloud-transport.md)|src/main/java/campus/CloudGateway.java|lab/cloud_transport320.py|
+|集成测试遇到 Maven Central 429 时直接失败，未复用打包步骤的有界重试|[集成测试 Maven 限流重试](FIX321-ci-maven-retry.md)|lab/run_maven_ci.sh|lab/ci_maven_retry321.py|
