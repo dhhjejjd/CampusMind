@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
       - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250
-      - run: npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
+      - run: npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node ui/tests/inferenceBadge.mjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         shell: bash
         run: |

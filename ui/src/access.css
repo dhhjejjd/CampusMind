@@ -17,9 +17,9 @@
  .shell .content :is(.el-button,.el-button.is-link,button:not(.el-switch__core):not(.el-radio-button__inner)){min-height:44px}
  .shell .tabs button{min-height:44px}
 }
-@media(max-width:359px){
+@media(max-width:380px){
  .shell .top{gap:0;padding-inline:3px}
- .shell .top .wordmark{font-size:14px}
+ .shell .top .wordmark{display:none}
 }
 @media(prefers-reduced-motion:reduce){.shell .rail{transition:none}}
 

@@ -16,7 +16,8 @@ onBeforeUnmount(() => { removeEventListener('online', sync); removeEventListener
   </span>
 </template>
 <style scoped>
-.inference-badge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid color-mix(in srgb,var(--el-color-primary) 28%,transparent);border-radius:999px;padding:4px 9px;font-size:12px;color:var(--el-text-color-secondary);background:var(--el-fill-color-light)}
+.inference-badge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid color-mix(in srgb,var(--el-color-primary) 28%,transparent);border-radius:999px;padding:4px 9px;font-size:12px;color:var(--el-text-color-regular);background:var(--el-fill-color-light)}
 .inference-badge i{width:7px;height:7px;border-radius:50%;background:#2d9b74;box-shadow:0 0 0 3px color-mix(in srgb,#2d9b74 16%,transparent)}
 .inference-badge.offline i{background:#d28c32;box-shadow:0 0 0 3px color-mix(in srgb,#d28c32 16%,transparent)}
+@media(max-width:600px){.inference-badge{gap:0;padding:6px;font-size:0}.inference-badge small{display:none}}
 </style>

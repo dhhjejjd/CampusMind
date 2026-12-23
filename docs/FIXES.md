@@ -61,3 +61,4 @@
 |未配置本地 AI 服务时刷脸入口探测连接默认地址或返回 500|[本机刷脸能力探测失败关闭](FIX317-face-probe.md)|src/main/java/campus/AiController.java|lab/entry183.py|
 |模型输出夹带额外字段或重复任务时可绕过部分契约检查|[Agent 工具契约严格复验](FIX318-agent-contract.md)|src/main/java/campus/StudentChat.java|lab/student_intent308.py|
 |盲审 profile 只有展示开关，默认值未生效，零散扫描也不能证明导出仅含中性允许资产|[盲审展示资产 fail-closed 导出](FIX321-blind-export.md)|competition/blind-review/export.py|competition/test_blind_export.py|
+|端云推理徽标进入顶栏后造成 320px 横向溢出，浅色文字对比度也不足|[窄屏推理徽标](FIX322-inference-header.md)|ui/src/InferenceBadge.vue|ui/tests/inferenceBadge.mjs|
