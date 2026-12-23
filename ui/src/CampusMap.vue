@@ -70,6 +70,14 @@ const counts=computed(()=>{
  for(const e of p.events)m.set(e.place,(m.get(e.place)||0)+1)
  return m
 })
+const venueStats=computed(()=>[...counts.value.entries()].map(([venue,events])=>{
+ const rows=p.events.filter(e=>e.place===venue)
+ const capacity=rows.reduce((n,e)=>n+Number(e.capacity||0),0)
+ const booked=rows.reduce((n,e)=>n+Number(e.booked||0),0)
+ return {venue,events,capacity,booked}
+}))
+const night=ref(false)
+function toggleNight(){night.value=!night.value;window.dispatchEvent(new CustomEvent('zx-map-night',{detail:{night:night.value}}))}
 // Fit captions in screen pixels. Never move the underlying feature.
 const captions=computed(()=>{
  const {x,y,w,h,unit:scale}=frame.value
@@ -113,17 +121,18 @@ watch([three,geo,host,route,()=>p.focus],async(_,__,cleanup)=>{
  cleanup(()=>{active=false;dispose?.()})
  try{
   const {draw}=await import('./GeoScene')
-  if(active)dispose=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name))
+  if(active)dispose=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name),{stats:venueStats.value})
  }catch{if(active){three.value=false;fail.value='无法使用三维视图，已恢复平面地图'}}
 },{flush:'post'})
 onBeforeUnmount(()=>controller.abort())
 </script>
 <template>
 <div class="geoview" :class="{illustrated:illustrated&&!three}">
- <div class="modes">
+  <div class="modes">
   <button :aria-pressed="!three&&!illustrated" @click="three=false;illustrated=false">平面分布</button>
   <button :aria-pressed="illustrated&&!three" @click="three=false;illustrated=true">插画导览</button>
   <button :aria-pressed="three" @click="three=true">3D 校园</button>
+   <button v-if="three" :aria-pressed="night" @click="toggleNight">{{night?'日间光照':'夜间光照'}}</button>
   <button v-if="p.focus||dest" @click="emit('select','');dest=''">全校</button>
  </div>
  <p role="alert" v-if="fail">{{fail}}</p>
@@ -163,7 +172,7 @@ onBeforeUnmount(()=>controller.abort())
   </div>
   <small v-if="!three">可拖动或按方向键平移 · 圆点为地点，连线指向名称 · 红环为跑道<span v-if="route"> · 蓝线为步行参考路线</span></small><br/>
   <div v-if="illustrated&&!three" class="guide-note"><span class="shore-guide thinking"></span>点选地点查看活动。波纹为装饰，校外区域未绘制。</div>
-  <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转':'上北下南'}}</small>
+  <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转 · 彩色光柱表示拥挤度，标签显示余票':'上北下南'}}</small>
   <p v-if="pin?.note" class="place-note">{{pin.note}}</p>
   <p v-if="focus&&!pin">「{{focus}}」尚未确认对应建筑，暂不提供定位。</p>
   <label v-if="focus&&focus!=='田径场'&&focus!=='游泳馆'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in 3" :key="i" :value="i">{{i}} 楼</option></select></label>

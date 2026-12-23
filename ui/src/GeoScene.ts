@@ -1,115 +1,47 @@
 import * as T from 'three'
-import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
-import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type {Geo,XY} from './geo'
-export function draw(el:HTMLElement,g:Geo,path:XY[],focus:string,select:(name:string)=>void){
- const renderer=new T.WebGLRenderer({antialias:true})
- renderer.setPixelRatio(Math.min(devicePixelRatio,2))
- el.append(renderer.domElement)
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,1,6000)
- scene.background=new T.Color(0xe8eeef)
- const ctrl=new OrbitControls(camera,renderer.domElement)
- const xs=path.map(p=>p[0]),ys=path.map(p=>p[1])
- const mid=(v:number[])=>(Math.min(...v)+Math.max(...v))/2
- const [x,y]=path.length?[mid(xs),mid(ys)]:g.pois.find(p=>p.name===focus)?.pos||[720,780]
- const size=path.length?Math.max(260,Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))*1.55:focus?440:1570
- ctrl.target.set(x,0,y);camera.position.set(x,size,y+size*.78)
- ctrl.maxPolarAngle=1.38;ctrl.maxDistance=3200;ctrl.minDistance=80
- ctrl.update()
- scene.add(new T.HemisphereLight(0xffffff,0xb3b9b9,2))
- const sun=new T.DirectionalLight(0xfff2d5,2);sun.position.set(-500,800,600);scene.add(sun)
- const shape=(pts:XY[])=>new T.Shape(pts.map(([x,y])=>new T.Vector2(x,-y)))
- const models:T.Mesh[]=[]
- const sites=new Map(g.pois.map(p=>[p.id,p.name]))
- function meshes(parts:T.BufferGeometry[],color:number,owners?:number[]){
-  if(!parts.length)return
-  const merged=mergeGeometries(parts)
-  const mesh=new T.Mesh(merged,new T.MeshStandardMaterial({color,side:T.DoubleSide}))
-  if(owners){
-   // mergeGeometries retains triangle order. Preserve picking without one draw per building.
-   let end=0
-   mesh.userData.ranges=parts.map((part,i)=>({end:end+=(part.index?.count??part.attributes.position.count)/3,id:owners[i]}))
-   models.push(mesh)
-  }
-  parts.forEach(p=>p.dispose())
-  scene.add(mesh)
- }
- meshes([new T.ShapeGeometry(shape(g.boundary)).rotateX(-Math.PI/2)],0xbcd5b7)
- meshes(g.green.map(p=>new T.ShapeGeometry(shape(p)).rotateX(-Math.PI/2).translate(0,.35,0)),0x79b793)
- if(g.track){
-  const ring=shape(g.track.outer)
-  ring.holes.push(new T.Path(g.track.inner.map(([x,y])=>new T.Vector2(x,-y))))
-  meshes([new T.ShapeGeometry(ring).rotateX(-Math.PI/2).translate(0,.52,0)],focus==='田径场'?0xe67d3b:0xb95745,[g.pois.find(p=>p.name==='田径场')?.id??0])
- }
- const id=g.pois.find(p=>p.name===focus)?.id
- for(const group of g.pitches??[]){
-  meshes(group.rings.map(pts=>new T.ShapeGeometry(shape(pts)).rotateX(-Math.PI/2).translate(0,.5,0)),id===group.id?0xe68743:0x54966c,group.rings.map(()=>group.id))
- }
- for(const selected of [false,true]){
-  const parts=g.buildings.filter(([i])=>(i===id)===selected)
-  meshes(parts.map(([,pts,n])=>new T.ExtrudeGeometry(shape(pts),{depth:n?n*3.5:11,bevelEnabled:false}).rotateX(-Math.PI/2)),selected?0xe87b34:0xe7e3d7,parts.map(([i])=>i))
- }
- const strip=([a,b]:[XY,XY],width:number,h:number)=>{
-  const dx=b[0]-a[0],dy=b[1]-a[1]
-  return new T.PlaneGeometry(Math.hypot(dx,dy),width).rotateX(-Math.PI/2).rotateY(-Math.atan2(dy,dx)).translate((a[0]+b[0])/2,h,(a[1]+b[1])/2)
- }
- meshes(g.roads.map(([a,b,k])=>strip([g.points[a],g.points[b]],k==='footway'?3:6,1)),0xfffdf2)
- meshes(path.slice(1).map((p,i)=>strip([path[i],p],7,2)),0x304bdf)
- const labels:T.Sprite[]=[]
- for(const poi of g.pois){
-  if(path.length)break
-  const canvas=document.createElement('canvas')
-  canvas.width=320;canvas.height=96
-  const ctx=canvas.getContext('2d')!
-  ctx.fillStyle=poi.name===focus?'#414ab3':'#1c3047'
-  ctx.beginPath();ctx.roundRect(4,4,312,88,16);ctx.fill()
-  ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 52px Microsoft YaHei,sans-serif';ctx.fillText(poi.name,160,65)
-  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
-  const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false,depthWrite:false}))
-  sprite.position.set(poi.pos[0],48,poi.pos[1]);sprite.name=poi.name;sprite.renderOrder=10
-  labels.push(sprite);scene.add(sprite)
- }
- if(path.length){
-  for(const [i,pt] of [path[0],path[path.length-1]].entries()){
-   const mark=new T.Mesh(new T.CylinderGeometry(8,8,28),new T.MeshBasicMaterial({color:i?0xba4920:0x162844}))
-   mark.position.set(pt[0],15,pt[1]);scene.add(mark)
-  }
- }
- let start=[0,0]
- renderer.domElement.onpointerdown=e=>{start=[e.clientX,e.clientY]}
- renderer.domElement.onclick=e=>{
-  if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
-  const rect=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster()
-  ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
-  const hit=ray.intersectObjects(labels.filter(label=>label.visible))[0]
-  if(hit)return select(hit.object.name)
-  const surface=ray.intersectObjects(models,false)[0]
-  if(surface?.faceIndex==null)return
-  const face=surface.faceIndex
-  const range=surface.object.userData.ranges.find((part:{end:number})=>face<part.end)
-  const name=range&&sites.get(range.id)
-  if(name)select(name)
- }
- // Prefer the selected place, hide collisions while zoomed out. Geometry remains clickable.
- labels.sort((a,b)=>Number(b.name===focus)-Number(a.name===focus))
- const projected=new T.Vector3()
- const render=()=>{
-  camera.updateMatrixWorld()
-  const reserved:{x:number,y:number,w:number,h:number}[]=[]
-  for(const label of labels){
-   const width=label.position.distanceTo(camera.position)*.105
-   label.scale.set(width,width*.3,1)
-   projected.copy(label.position).project(camera)
-   const halfHeight=width/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.max(.01,-label.position.clone().applyMatrix4(camera.matrixWorldInverse).z))
-   const w=halfHeight/camera.aspect,h=halfHeight*.3
-   label.visible=projected.z>=-1&&projected.z<1&&Math.abs(projected.x)+w<1&&Math.abs(projected.y)+h<1&&
-     !reserved.some(r=>Math.abs(r.x-projected.x)<r.w+w+.006&&Math.abs(r.y-projected.y)<r.h+h+.006)
-   if(label.visible)reserved.push({x:projected.x,y:projected.y,w,h})
-  }
-  renderer.render(scene,camera)
- }
- ctrl.addEventListener('change',render)
- const ro=new ResizeObserver(()=>{if(!el.clientHeight)return;camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight);render()})
- ro.observe(el)
- return ()=>{ro.disconnect();ctrl.dispose();labels.forEach(l=>{l.material.map?.dispose();l.material.dispose()});scene.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}});renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()}
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { gsap } from 'gsap'
+import type { Geo, XY } from './geo'
+
+export type VenueStat = { venue: string; booked: number; capacity: number; events: number }
+export type SceneOptions = { stats?: VenueStat[] }
+
+function tex(kind: 'ground' | 'wall' | 'roof' | 'road') {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!
+  x.fillStyle = kind === 'ground' ? '#a5c79f' : kind === 'wall' ? '#d9dedb' : kind === 'roof' ? '#536679' : '#d6d2c4'; x.fillRect(0, 0, 128, 128)
+  x.strokeStyle = 'rgba(255,255,255,.2)'; x.lineWidth = 2
+  for (let i = 0; i < 128; i += kind === 'ground' ? 16 : 18) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 20, 128); x.stroke() }
+  const m = new T.CanvasTexture(c); m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(8, 8); m.colorSpace = T.SRGBColorSpace; return m
+}
+const shp = (p: XY[]) => new T.Shape(p.map(([x, y]) => new T.Vector2(x, -y)))
+const mid = (p: XY[]): XY => [p.reduce((a, v) => a + v[0], 0) / p.length, p.reduce((a, v) => a + v[1], 0) / p.length]
+
+export function draw(el: HTMLElement, g: Geo, path: XY[], focus: string, select: (name: string) => void, options: SceneOptions = {}) {
+  const low = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || (navigator.hardwareConcurrency || 8) <= 2
+  const renderer = new T.WebGLRenderer({ antialias: !low, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = !low; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping
+  el.append(renderer.domElement)
+  const scene = new T.Scene(); scene.background = new T.Color(0xbfcdd0); scene.fog = new T.FogExp2(0xbfcdd0, .00022)
+  const camera = new T.PerspectiveCamera(43, 1, 1, 6000), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = 1.38; controls.maxDistance = 3200; controls.minDistance = 80
+  const xs = path.map(p => p[0]), ys = path.map(p => p[1]), average = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2
+  const [x, y] = path.length ? [average(xs), average(ys)] : g.pois.find(p => p.name === focus)?.pos || [720, 780]; const size = path.length ? Math.max(260, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.55 : focus ? 440 : 1570
+  controls.target.set(x, 0, y); camera.position.set(x, size, y + size * .78); controls.update()
+  const hemi = new T.HemisphereLight(0xdcecff, 0x40544b, 1.8); scene.add(hemi); const sun = new T.DirectionalLight(0xfff0cc, 2.4); sun.position.set(-700, 1100, 500); sun.castShadow = !low; sun.shadow.mapSize.set(2048, 2048); scene.add(sun)
+  const wall = tex('wall'), roof = tex('roof'), ground = tex('ground'), road = tex('road'); const materials = { ground: new T.MeshStandardMaterial({ map: ground, roughness: .92 }), wall: new T.MeshStandardMaterial({ map: wall, roughness: .62, metalness: .08 }), roof: new T.MeshStandardMaterial({ map: roof, roughness: .48, metalness: .25 }), road: new T.MeshStandardMaterial({ map: road, roughness: 1 }) }
+  const objects: T.Object3D[] = [], clickable: T.Object3D[] = []; const add = (o: T.Object3D, pick = false) => { scene.add(o); objects.push(o); if (pick) clickable.push(o) }; const sites = new Map(g.pois.map(p => [p.id, p.name])); const addFlat = (p: XY[], material: T.Material, h = .4) => { const m = new T.Mesh(new T.ShapeGeometry(shp(p)).rotateX(-Math.PI / 2).translate(0, h, 0), material); m.receiveShadow = true; add(m); return m }
+  addFlat(g.boundary, materials.ground); for (const p of g.green) addFlat(p, new T.MeshStandardMaterial({ color: 0x6fa77d, roughness: 1 }), .35)
+  const treeGeo = new T.ConeGeometry(8, 28, 7), tree = new T.InstancedMesh(treeGeo, new T.MeshStandardMaterial({ color: 0x2e765d, roughness: 1 }), Math.min(180, g.green.length * 12)); tree.castShadow = !low; let ti = 0; for (const p of g.green) { const c = mid(p); for (let k = 0; k < 12 && ti < tree.count; k++) { const o = new T.Object3D(); o.position.set(c[0] + ((k * 37) % 70) - 35, 15, c[1] + ((k * 53) % 70) - 35); o.scale.setScalar(.55 + (k % 4) * .12); o.updateMatrix(); tree.setMatrixAt(ti++, o.matrix) } } tree.instanceMatrix.needsUpdate = true; add(tree)
+  for (const [a, b, kind] of g.roads) { const p = g.points[a], q = g.points[b], dx = q[0] - p[0], dy = q[1] - p[1]; const m = new T.Mesh(new T.PlaneGeometry(Math.hypot(dx, dy), kind === 'footway' ? 3 : 7).rotateX(-Math.PI / 2).rotateY(-Math.atan2(dy, dx)).translate((p[0] + q[0]) / 2, 1, (p[1] + q[1]) / 2), materials.road); m.receiveShadow = true; add(m) }
+  if (g.track) { const r = shp(g.track.outer); r.holes.push(new T.Path(g.track.inner.map(([a, b]) => new T.Vector2(a, -b)))); const m = addFlat(g.track.outer, new T.MeshStandardMaterial({ color: 0xc95543, roughness: .8 }), .8); m.geometry.dispose(); m.geometry = new T.ShapeGeometry(r).rotateX(-Math.PI / 2).translate(0, .8, 0); m.userData.venueId = g.pois.find(p => p.name === '田径场')?.id; clickable.push(m) }
+  for (const group of g.pitches || []) for (const ring of group.rings) { const m = addFlat(ring, new T.MeshStandardMaterial({ color: 0x3d9b68, roughness: .9 }), .75); m.userData.venueId = group.id; clickable.push(m) }
+  const selected = g.pois.find(p => p.name === focus)?.id
+  for (const [venueId, pts, floors] of g.buildings) { const h = Math.max(18, (floors || 3) * 12), m = new T.Mesh(new T.ExtrudeGeometry(shp(pts), { depth: h, bevelEnabled: true, bevelSegments: 2, bevelSize: 1.5, bevelThickness: 1.5 }).rotateX(-Math.PI / 2), venueId === selected ? new T.MeshStandardMaterial({ color: 0xe68b45, map: wall, roughness: .45 }) : materials.wall); m.castShadow = true; m.receiveShadow = true; m.userData.venueId = venueId; add(m, true); const top = new T.Mesh(new T.ShapeGeometry(shp(pts)).rotateX(-Math.PI / 2).translate(0, h + 2, 0), materials.roof); top.castShadow = true; top.userData.venueId = venueId; add(top); const c = mid(pts); for (let z = Math.min(...pts.map(p => p[1])) + 8; z < Math.max(...pts.map(p => p[1])); z += 13) { const win = new T.Mesh(new T.BoxGeometry(Math.max(3, (Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]))) * .012), Math.max(5, h * .55), 1.2), new T.MeshStandardMaterial({ color: 0x7fc2d1, emissive: 0x102a35, metalness: .5 })); win.position.set(c[0], h * .45, z); win.userData.venueId = venueId; add(win) } }
+  const stats = new Map((options.stats || []).map(s => [s.venue, s])), labels: T.Sprite[] = []
+  for (const poi of g.pois) { if (path.length) break; const stat = stats.get(poi.name), ratio = stat?.capacity ? Math.min(1, stat.booked / stat.capacity) : 0, color = ratio > .85 ? 0xdf4b4b : ratio > .55 ? 0xe2a83f : 0x32a879; const marker = new T.Mesh(new T.CylinderGeometry(7, 11, 30 + ratio * 100, 16), new T.MeshBasicMaterial({ color, transparent: true, opacity: .78 })); marker.position.set(poi.pos[0], 18 + ratio * 50, poi.pos[1]); marker.userData.venue = poi.name; add(marker)
+    const c = document.createElement('canvas'); c.width = 512; c.height = 132; const ctx = c.getContext('2d')!; ctx.fillStyle = poi.name === focus ? '#243d70' : '#142b43'; ctx.roundRect(5, 5, 502, 122, 18); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 34px Microsoft YaHei'; ctx.fillText(poi.name, 256, 47); ctx.font = '24px Microsoft YaHei'; ctx.fillText(stat ? `${stat.events} 场 · 余 ${Math.max(0, stat.capacity - stat.booked)} 席` : '暂无实时场次', 256, 91); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const sprite = new T.Sprite(new T.SpriteMaterial({ map, depthTest: false, depthWrite: false })); sprite.position.set(poi.pos[0], 64 + ratio * 75, poi.pos[1]); sprite.name = poi.name; sprite.renderOrder = 10; sprite.userData.venue = poi.name; sprite.scale.set(180, 46, 1); labels.push(sprite); add(sprite) }
+  if (path.length) { add(new T.Line(new T.BufferGeometry().setFromPoints(path.map(([a, b]) => new T.Vector3(a, 5, b))), new T.LineBasicMaterial({ color: 0x4d7cff }))); for (const [i, pt] of [path[0], path[path.length - 1]].entries()) { const mark = new T.Mesh(new T.CylinderGeometry(8, 8, 28), new T.MeshBasicMaterial({ color: i ? 0xba4920 : 0x162844 })); mark.position.set(pt[0], 15, pt[1]); add(mark) } }
+  const focusVenue = (name: string) => { const p = g.pois.find(v => v.name === name); if (!p) return; gsap.to(controls.target, { duration: .65, x: p.pos[0], y: 0, z: p.pos[1] }); gsap.to(camera.position, { duration: .65, x: p.pos[0] + 260, y: 300, z: p.pos[1] + 260, onUpdate: () => { controls.update() } }) }; if (focus) focusVenue(focus)
+  const night = (e: Event) => { const on = Boolean((e as CustomEvent).detail?.night); scene.background = new T.Color(on ? 0x0b1830 : 0xbfcdd0); scene.fog = new T.FogExp2(on ? 0x0b1830 : 0xbfcdd0, .00022); sun.intensity = on ? .35 : 2.4; hemi.intensity = on ? .45 : 1.8 }; addEventListener('zx-map-night', night)
+  let down: [number, number] = [0, 0]; renderer.domElement.onpointerdown = e => { down = [e.clientX, e.clientY] }; renderer.domElement.onclick = e => { if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const rect = renderer.domElement.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(2 * (e.clientX - rect.left) / rect.width - 1, 1 - 2 * (e.clientY - rect.top) / rect.height), camera); const hit = ray.intersectObjects([...labels, ...clickable], true)[0]; const venue = hit?.object.userData.venue || sites.get(hit?.object.userData.venueId); if (venue) { select(venue); focusVenue(venue) } }
+  const render = () => { controls.update(); renderer.render(scene, camera) }; controls.addEventListener('change', render); const ro = new ResizeObserver(() => { if (!el.clientHeight) return; camera.aspect = el.clientWidth / el.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth, el.clientHeight); render() }); ro.observe(el); render()
+  return () => { removeEventListener('zx-map-night', night); ro.disconnect(); controls.dispose(); labels.forEach(l => { l.material.map?.dispose(); l.material.dispose() }); scene.traverse(o => { if (o instanceof T.Mesh || o instanceof T.Line) { o.geometry.dispose(); const m = o.material; Array.isArray(m) ? m.forEach(v => v.dispose()) : m.dispose() } }); [wall, roof, ground, road].forEach(v => v.dispose()); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove() }
 }
