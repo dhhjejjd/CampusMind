@@ -9,7 +9,7 @@ paths = [
  'competition/planner/study.cjs','competition/planner/live.cjs','competition/planner/cloud.cjs',
  'ui/src/geo.ts','ui/src/journey.ts','ui/src/Itinerary.vue','ui/src/JourneyChoices.vue',
  'ui/src/RoadPlans.vue','ui/src/noticeLedger.ts','ui/src/TodoPanel.vue',
- 'package.json','package-lock.json','.github/workflows/ci.yml','lab/daily171.cjs','lab/notify172.cjs','health134.py',
+ 'package.json','package-lock.json','.github/workflows/ci.yml','lab/daily171.cjs','lab/notify172.cjs','lab/regressions/health134.py',
  'android/src/Api.java','android/src/Main.java','android/tools/bootstrap.py','android/tools/Probe.java',
  'android/tools/Sign.java','android/res/xml/network.xml','android/AndroidManifest.xml','android/README.md','android/build.py',
 ]

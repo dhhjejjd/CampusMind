@@ -46,5 +46,5 @@ def check():
   assert label in text,label
  assert 'FAIL' not in text and 'Exception' not in text
  print(text.strip())
- if (root/'health134.py').exists():run(sys.executable,'health134.py')
+ if (root/'lab/regressions/health134.py').exists():run(sys.executable,'lab/regressions/health134.py')
 if __name__=='__main__':check()
