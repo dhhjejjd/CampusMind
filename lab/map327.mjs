@@ -96,6 +96,12 @@ for (const file of [...sourceFiles('ui/src'), ...sourceFiles('ui/twin')]) {
   const text = read(file)
   for (const term of forbidden) assert.ok(!text.includes(term), `${file} still contains ${term}`)
 }
+const retiredFixture = /(?:route\([^\n]*\*\*\/assets\/upc-geo\.json|fixture\.invalid\/assets\/upc-geo\.json)/
+for (const folder of ['lab', 'ui/tests'])
+  for (const name of fs.readdirSync(folder).filter(name => /\.(?:cjs|mjs)$/.test(name))) {
+    const file = path.join(folder, name)
+    assert.ok(!retiredFixture.test(read(file)), `${file} still intercepts retired /assets/upc-geo.json`)
+  }
 assert.ok(!fs.existsSync('ui/src/bay.webp'))
 assert.ok(!fs.existsSync('ui/src/bay-217.webp'))
 assert.ok(fs.existsSync('ui/src/campus-cover.webp'))
