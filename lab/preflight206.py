@@ -9,7 +9,8 @@ with tempfile.TemporaryDirectory(prefix="campus-index-") as tmp:
     prefix = Path(tmp).resolve().as_posix() + "/"
     subprocess.run(["git","diff","--cached","--check"], cwd=root, check=True)
     subprocess.run(["git","checkout-index","--all","--prefix="+prefix],cwd=root,check=True)
-    for command in (["lab/check_fixes.py"],["competition/test_blind_export.py"],
+    for command in (["lab/check_fixes.py"],["lab/test_docs326.py"],["lab/docs326.py"],
+                    ["competition/test_blind_export.py"],
                     ["competition/test_blind_check.py"],
                     ["competition/blind-review/export.py"],
                     ["competition/blind-review/export.py","--verify"],
