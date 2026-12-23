@@ -12,6 +12,8 @@ assert "mvn -B -Pstack-it verify" not in workflow
 assert "set -euo pipefail" in runner
 assert "for delay in 0 15 45" in runner
 assert "grep -Eq 'HTTP Status: (429|5[0-9][0-9])" in runner
-assert "lab/central205.xml package" in runner
-assert "lab/central205.xml -Pstack-it verify" in runner
-print("PASS Maven CI jobs use bounded retries and mirror fallback")
+assert "mvn -U -B clean package" in runner
+assert "lab/central205.xml clean package" in runner
+assert "mvn -B -Pstack-it clean verify" in runner
+assert "lab/central205.xml -Pstack-it clean verify" in runner
+print("PASS Maven CI jobs clean build, use bounded retries and mirror fallback")
