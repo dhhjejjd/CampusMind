@@ -60,3 +60,4 @@
 |Docker构建429与缓存回归范围|[Docker与缓存修复](FIX306-docker.md)|Dockerfile|lab/help192.py|
 |未配置本地 AI 服务时刷脸入口探测连接默认地址或返回 500|[本机刷脸能力探测失败关闭](FIX317-face-probe.md)|src/main/java/campus/AiController.java|lab/entry183.py|
 |模型输出夹带额外字段或重复任务时可绕过部分契约检查|[Agent 工具契约严格复验](FIX318-agent-contract.md)|src/main/java/campus/StudentChat.java|lab/student_intent308.py|
+|盲审 profile 只有展示开关，默认值未生效，零散扫描也不能证明导出仅含中性允许资产|[盲审展示资产 fail-closed 导出](FIX321-blind-export.md)|competition/blind-review/export.py|competition/test_blind_export.py|

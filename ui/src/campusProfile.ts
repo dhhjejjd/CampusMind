@@ -57,25 +57,30 @@ const fallback: Record<CampusProfileName, CampusProfile> = {
 let current: CampusProfile = fallback.standard
 let activeName: CampusProfileName = 'standard'
 
-function requestedName(): CampusProfileName {
-  if (typeof window === 'undefined') return 'standard'
+function normalizeProfileName(value: unknown): CampusProfileName | undefined {
+  return value === 'standard' || value === 'blind-review' || value === 'competition-demo' ? value : undefined
+}
+
+function explicitName(): CampusProfileName | undefined {
+  if (typeof window === 'undefined') return undefined
   const query = new URLSearchParams(window.location.search).get('profile')
   const stored = window.localStorage.getItem('campus-profile')
-  const value = query || stored || (window as any).__CAMPUS_PROFILE__ || 'standard'
-  return value === 'blind-review' || value === 'competition-demo' ? value : 'standard'
+  const injected = (window as any).__CAMPUS_PROFILE__
+  return normalizeProfileName(query || stored || injected)
 }
 
 export async function loadCampusProfile() {
-  const requested = requestedName()
+  let requested = explicitName() || 'standard'
   try {
     const response = await fetch('/assets/campus-profile.json', { cache: 'no-store' })
     if (!response.ok) throw new Error('profile')
     const config = await response.json()
+    requested = explicitName() || normalizeProfileName(config.default) || requested
     const selected = config.profiles?.[requested]
     if (selected && typeof selected === 'object') {
       current = { ...fallback[requested], ...selected }
-      activeName = requested
-    }
+    } else current = fallback[requested]
+    activeName = requested
   } catch {
     current = fallback[requested]
     activeName = requested
