@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import {stats as twinStats} from '../ui/twin/network.mjs'
+import {network, shortest, stats as twinStats} from '../ui/twin/network.mjs'
 import {venueStats} from '../ui/src/venueStats.ts'
 
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\n')
@@ -107,5 +107,10 @@ const campus = JSON.parse(read('src/main/webapp/assets/campus-config.json'))
 const extensions = JSON.parse(read('ui/src/venueExtensions.json'))
 assert.ok(campus.venues.every(v => v.id.startsWith('tdw-')))
 assert.ok(extensions.every(v => v.id.startsWith('tdw-')))
+const twinNetwork = network(campus.venues)
+assert.ok(campus.venues.every(v => twinNetwork.nodes.has(v.id)))
+for (const from of campus.venues)
+  for (const to of campus.venues)
+    assert.ok(shortest(twinNetwork, from.id, to.id), `missing route: ${from.id} -> ${to.id}`)
 
-console.log('PASS map327 scene, visibility, neutral UI assets, executed crowding stats and 5 negative regressions')
+console.log('PASS map327 scene, visibility, neutral UI assets, executed crowding stats, twin routes and 5 negative regressions')
