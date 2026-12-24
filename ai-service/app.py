@@ -201,7 +201,11 @@ async def owner(request: Request, uid: str):
 def metrics(request: Request, uid: str = ""):
     secret = os.getenv("CAMPUS_AI_INTERNAL_TOKEN", "")
     presented = request.headers.get("X-Campus-Internal-Token", "")
-    if not secret or len(presented) != len(secret) or not hmac.compare_digest(presented, secret):
+    if (
+        not secret
+        or len(presented) != len(secret)
+        or not hmac.compare_digest(presented, secret)
+    ):
         raise HTTPException(401)
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
@@ -391,7 +395,11 @@ def graph(
 def face_ready(request: Request, uid: str = ""):
     secret = os.getenv("CAMPUS_AI_INTERNAL_TOKEN", "")
     presented = request.headers.get("X-Campus-Internal-Token", "")
-    if not secret or len(presented) != len(secret) or not hmac.compare_digest(presented, secret):
+    if (
+        not secret
+        or len(presented) != len(secret)
+        or not hmac.compare_digest(presented, secret)
+    ):
         raise HTTPException(401)
     import face
 
@@ -539,12 +547,16 @@ def stream_answer(
                     if len(text) > 32000:
                         raise ValueError("answer too long")
                 yield event("status", "正在核验引用")
-                validated = knowledge.verify_answer(text, sources, ctx["manifest"], ctx["context"])
+                validated = knowledge.verify_answer(
+                    text, sources, ctx["manifest"], ctx["context"]
+                )
                 yield event(
                     "done",
                     {
                         "answer": validated["answer"],
-                        "sources": [r for r in sources if r["ref"] in validated["refs"]],
+                        "sources": [
+                            r for r in sources if r["ref"] in validated["refs"]
+                        ],
                     },
                 )
         except Exception as error:
