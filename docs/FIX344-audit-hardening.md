@@ -9,7 +9,7 @@ AI 服务每次写请求新建 Redis 连接，流式回答在校验引用前就�
 ## 修复
 
 - 报名资格检查移到数据库事务外，只有资格通过后才进入短事务。请求内缓存已验证身份，并在认证头或授权头变化时失效；GET 鉴权优先读副本，失败后回主库。分布式限流改为单次 Lua 原子操作。
-- Spring Security 对 `/api/**`、`/compat/**` 与旧 JSP 默认认证，只保留登录、人脸引导、公开目录和只读投影的显式匿名入口。可信代理按配置项或 IPv4 CIDR 判断，客户端地址从右向左跳过可信跳点；Compose 把网关固定为 `172.30.0.10` 且只信任该地址，Nginx 覆盖写入真实来源头。
+- Spring Security 对 `/api/**`、`/compat/**` 与旧 JSP 默认认证，只保留密码/人脸/通行密钥登录引导、公开目录和只读投影的显式匿名入口；通行密钥注册、移除与会话管理仍需登录。可信代理按配置项或 IPv4 CIDR 判断，客户端地址从右向左跳过可信跳点；Compose 把网关固定为 `172.30.0.10` 且只信任该地址，Nginx 覆盖写入真实来源头。
 - AI 身份校验支持有序地址故障转移，Redis 客户端在应用生命周期内复用并关闭。SQLite 启用 WAL、忙等待和审计微批处理。内部指标与刷脸探测要求可选内部令牌或私有网络来源，Java 调用端转发同一可选令牌。
 - 流式回答完整缓冲模型输出，在清单版本、引用编号、引用边界和资料接地检查全部通过后才重放原始增量；失败时不发送任何未验证正文。
 - 分布式回收站与恢复不再固定返回 409。GraphRAG 增加结构化 JSON 容错、实体归一化和中文二元组排序。Action Card 增加否定词与结构化工具约束。
@@ -21,6 +21,7 @@ AI 服务每次写请求新建 Redis 连接，流式回答在校验引用前就�
 - `python -B -m unittest test_hardening344 test_ui_stream test_knowledge_citations`：17 项通过，覆盖连接复用、身份故障转移、内部接口守卫、分布式回收站、SQLite 并发设置、引用接地、流式失败零正文泄露、分片重放和 GraphRAG 解析排序。
 - `python -B -m unittest test_core`：13 项通过，复核既有加密、清单、文档定位与 AI 运行时行为。
 - `node ui/tests/httpDedup344.cjs`：两个字节数相同的不同 Blob/FormData 可并发上传，同一对象和重复 JSON 仍被去重。
+- `node lab/passkey-flow.cjs`：在双节点验收中用 Chrome 虚拟认证器完成通行密钥绑定、无密码登录、重放拒绝、解绑与撤销后拒绝；匿名引导仅开放 `start` 与 `assertion`。
 - `python -B lab/audit344.py`：跨 Java、Python、Android、Nginx、Compose 与前端核对事务顺序、默认认证、固定网关地址、内部令牌、校验后输出、读写锁和上传对象标签，并已接入常规 CI。
 - `npm run build`：类型检查与前端生产构建通过。`python -B lab/check_fixes.py`：纠错索引、实现和 CI 入口一致。
 

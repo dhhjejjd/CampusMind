@@ -40,7 +40,8 @@ class CampusSecurity {
                 // Only the intentionally public projections and sign-in bootstrap are anonymous.
                 // Every other API/compatibility endpoint fails closed below.
                 .requestMatchers(HttpMethod.POST,"/api/auth/login","/api/auth/register","/api/auth/recover",
-                    "/api/face/login","/api/face/prepare").permitAll()
+                    "/api/face/login","/api/face/prepare",
+                    "/api/passkeys/start","/api/passkeys/assertion").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/maps/config","/api/board","/api/state","/api/detail",
                     "/api/venueDirectory","/compat/room","/compat/room-minutes").permitAll()
                 .requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()
