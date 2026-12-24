@@ -47,7 +47,7 @@ class CampusSecurity {
                 .requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()
                 // Static assets and the public shell are outside the API surface.
                 .anyRequest().permitAll())
-            .exceptionHandling(c->c.authenticationEntryPoint((r,s,e)->ApiFilter.error(s,401,"请先登录")))
+            .exceptionHandling(c->c.authenticationEntryPoint((r,s,e)->ApiFilter.unauthenticated(s)))
             .addFilterBefore(filter,AnonymousAuthenticationFilter.class).build();
     }
 }
@@ -155,6 +155,10 @@ class ApiFilter extends OncePerRequestFilter {
     }
     static void error(HttpServletResponse s,int code,String msg)throws IOException{
         s.setStatus(code);Api.output(s,new Result<>(false,null,msg));
+    }
+    static void unauthenticated(HttpServletResponse s)throws IOException{
+        // Legacy servlet endpoints expose a single redacted error field.
+        s.setStatus(401);Api.output(s,Map.of("error","请先登录"));
     }
     @Override protected void doFilterInternal(HttpServletRequest r,HttpServletResponse s,FilterChain chain)throws ServletException,IOException{
         long start=System.nanoTime();String trace=UUID.randomUUID().toString();

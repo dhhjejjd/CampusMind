@@ -54,7 +54,8 @@ def call(port, path, token="", form=None, expected=(200,)):
         if PLAN == "/compat/personal-plan" and path.startswith(PLAN) and status == 200:
             require("no-store" in response.headers.get("Cache-Control", ""), "personal plan must not be cached")
             require(response.headers.get("Pragma") == "no-cache", "personal plan must set pragma")
-            require(response.headers.get("Vary") == "Authorization", "personal plan must vary by identity")
+            vary = {value.strip().lower() for value in response.headers.get("Vary", "").split(",")}
+            require("authorization" in vary, "personal plan must vary by identity")
         raw = response.read()
         return status, json.loads(raw) if raw and status == 200 else None
 

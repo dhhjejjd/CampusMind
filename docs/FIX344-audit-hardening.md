@@ -22,6 +22,7 @@ AI 服务每次写请求新建 Redis 连接，流式回答在校验引用前就�
 - `python -B -m unittest test_core`：13 项通过，复核既有加密、清单、文档定位与 AI 运行时行为。
 - `node ui/tests/httpDedup344.cjs`：两个字节数相同的不同 Blob/FormData 可并发上传，同一对象和重复 JSON 仍被去重。
 - `node lab/passkey-flow.cjs`：在双节点验收中用 Chrome 虚拟认证器完成通行密钥绑定、无密码登录、重放拒绝、解绑与撤销后拒绝；匿名引导仅开放 `start` 与 `assertion`。
+- `python -B lab/help192.py`：完整 API 与浏览器验收通过；未登录的旧 servlet 契约仍返回单字段错误正文，个人计划的 `Vary` 按响应头字段集合校验并保留 `Authorization` 隔离。
 - `python -B lab/audit344.py`：跨 Java、Python、Android、Nginx、Compose 与前端核对事务顺序、默认认证、固定网关地址、内部令牌、校验后输出、读写锁和上传对象标签，并已接入常规 CI。
 - `npm run build`：类型检查与前端生产构建通过。`python -B lab/check_fixes.py`：纠错索引、实现和 CI 入口一致。
 
