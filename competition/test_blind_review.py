@@ -21,6 +21,21 @@ class BlindReviewTest(unittest.TestCase):
         for suffix in (".java", ".py", ".ts", ".vue", ".js", ".yaml"):
             self.assertIn(suffix, blind.TEXT_SUFFIXES)
 
+    def test_cli_default_and_all_text_expand_to_the_same_broad_scope(self):
+        import io
+        import sys
+        from contextlib import redirect_stdout
+        from unittest import mock
+        expected = list(blind.DEFAULT_PATHS)
+        for arguments in ([], ["--all-text"]):
+            with self.subTest(arguments=arguments), \
+                 mock.patch.object(blind, "scan_paths", return_value=([], 1)) as scanner, \
+                 mock.patch.object(sys, "argv", ["check.py", *arguments]), \
+                 redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(0, blind.main())
+                scanner.assert_called_once_with(expected)
+                self.assertEqual("BLIND_REVIEW_CLEAN=1", output.getvalue().strip())
+
     def test_code_suffixes_terms_and_credentials_are_detected_without_echoing_values(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

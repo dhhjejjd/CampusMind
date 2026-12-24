@@ -10,8 +10,10 @@ import stat
 import sys
 import zipfile
 
-SCAN_ROOTS = ("src", "ui", "ai-service", "android", "competition", "docs")
-DEFAULT_PATHS = ("README.blind-review.md", "competition/daily-ai")
+DEFAULT_PATHS = (
+    "README.blind-review.md", "src", "ui", "ai-service", "android",
+    "competition", "docs",
+)
 TEXT_SUFFIXES = {
     ".java", ".kt", ".kts", ".gradle", ".py", ".ts", ".tsx", ".vue", ".js", ".jsx",
     ".mjs", ".cjs", ".css", ".html", ".htm", ".xml", ".json", ".jsonl", ".geojson",
@@ -237,9 +239,9 @@ def findings(paths: list[str | Path]) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", default=list(DEFAULT_PATHS))
-    parser.add_argument("--all-text", action="store_true", help="scan every text file under source roots; binary media is rejected")
+    parser.add_argument("--all-text", action="store_true", help="scan all default paths including source roots; binary media is rejected")
     args = parser.parse_args()
-    found, scanned = scan_paths(list(SCAN_ROOTS) + ["README.blind-review.md"] if args.all_text else args.paths)
+    found, scanned = scan_paths(list(DEFAULT_PATHS) if args.all_text else args.paths)
     if found:
         print("\n".join(found))
         return 1
