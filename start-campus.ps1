@@ -1,12 +1,7 @@
-<##
+<#
  .SYNOPSIS
-   One-click Windows launcher for the Docker-free CampusMind demo.
-
- .DESCRIPTION
-   Builds the local UI/WAR when needed, prepares the verified portable Tomcat
-   and H2 runtime, starts the service in a detached PowerShell process, waits
-   for a real HTTP 200 health response, and opens the login page.
-##>
+   One-click Windows launcher for CampusMind (Docker-free).
+#>
 param(
   [int]$Port = 18088,
   [string]$BindHost = '',
@@ -52,25 +47,69 @@ function Find-FreePort {
   throw "No free local port found near $Start."
 }
 
-if (Test-CampusWeb $Port) {
+function Test-NeedsUiBuild {
+  $distIdx = Join-Path $root 'src\main\webapp\ui-dist\index.html'
+  if (-not (Test-Path $distIdx)) { return $true }
+  $distTime = (Get-Item $distIdx).LastWriteTimeUtc
+  $watchPaths = @(
+    (Join-Path $root 'ui\src\GeoScene.ts'),
+    (Join-Path $root 'ui\src\CampusMap.vue'),
+    (Join-Path $root 'ui\src\style.css')
+  )
+  foreach ($wp in $watchPaths) {
+    if ((Test-Path $wp) -and ((Get-Item $wp).LastWriteTimeUtc -gt $distTime)) {
+      return $true
+    }
+  }
+  return $false
+}
+
+function Test-NeedsSync {
+  $cacheIdx = Join-Path $DataDirectory 'webapp-cache\ui-dist\index.html'
+  $distIdx = Join-Path $root 'src\main\webapp\ui-dist\index.html'
+  if ((Test-Path $distIdx) -and (Test-Path $cacheIdx)) {
+    if ((Get-Item $distIdx).LastWriteTimeUtc -gt (Get-Item $cacheIdx).LastWriteTimeUtc) { return $true }
+  }
+  $glbSrc = Join-Path $root 'src\main\webapp\assets\campus-world-v3.glb'
+  $glbDst = Join-Path $DataDirectory 'webapp-cache\assets\campus-world-v3.glb'
+  if ((Test-Path $glbSrc) -and ((-not (Test-Path $glbDst)) -or ((Get-Item $glbSrc).LastWriteTimeUtc -gt (Get-Item $glbDst).LastWriteTimeUtc))) {
+    return $true
+  }
+  return $false
+}
+
+$war = Join-Path $root 'target/ROOT.war'
+$needsWar = (-not $SkipBuild) -and (-not (Test-Path $war))
+$needsUi = (-not $SkipBuild) -and ($needsWar -or (Test-NeedsUiBuild))
+$needsRestart = $needsWar -or $needsUi -or (Test-NeedsSync)
+
+if ((Test-CampusWeb $Port) -and (-not $needsRestart)) {
   Write-Host "CampusMind is already running: $url"
   if (-not $CheckOnly) { Start-Process $url }
   exit 0
 }
 if ($CheckOnly) {
+  if (Test-CampusWeb $Port) { exit 0 }
   Write-Error "CampusMind is not running at $url"
   exit 1
 }
 
-# A previous launcher can be closed while its child H2 process is still alive.
-# That orphan keeps local-data/campus.mv.db locked and makes the next double-click
-# look like a silent hang.  Only remove H2 processes owned by this project and
-# only after the web health check above confirmed that no demo is serving.
+if ($needsRestart -and (Test-CampusWeb $Port)) {
+  Write-Host "Detected updated UI / 3D campus files. Stopping old server..."
+  $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+  if ($listener) {
+    Stop-Process -Id $listener[0].OwningProcess -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 800
+  }
+}
+
 $dataPattern = [regex]::Escape($DataDirectory)
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-  Where-Object { $_.Name -eq 'java.exe' -and $_.CommandLine -match 'org\.h2\.tools\.Server' -and $_.CommandLine -match $dataPattern } |
+  Where-Object {
+    ($_.Name -eq 'java.exe' -and $_.CommandLine -match 'org\.h2\.tools\.Server|campus\.Eligibility' -and $_.CommandLine -match $dataPattern) -or
+    ($_.Name -eq 'python.exe' -and $_.CommandLine -match 'local_run\.py' -and $_.CommandLine -match $dataPattern)
+  } |
   ForEach-Object {
-    Write-Host "Cleaning an orphaned local database helper (PID $($_.ProcessId))..."
     Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
   }
 
@@ -81,8 +120,7 @@ if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
   throw 'Python 3 was not found. Install Python 3 or add python.exe to PATH.'
 }
 
-$war = Join-Path $root 'target/ROOT.war'
-if (-not $SkipBuild -and -not (Test-Path $war)) {
+if ($needsUi) {
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     throw 'Node.js was not found. Install Node.js 22 or provide target/ROOT.war.'
   }
@@ -90,13 +128,15 @@ if (-not $SkipBuild -and -not (Test-Path $war)) {
     Write-Host 'Installing locked frontend dependencies...'
     Invoke-Checked 'npm.cmd' @('ci','--no-audit','--no-fund')
   }
-  Write-Host 'Building frontend...'
+  Write-Host 'Building frontend (fast Vite build)...'
   Invoke-Checked 'npm.cmd' @('run','build')
+}
+if ($needsWar) {
   Write-Host 'Building WAR with the project-local Maven wrapper...'
   Invoke-Checked (Join-Path $root 'mvnw.cmd') @('-q','-DskipTests','package')
 }
 if (-not (Test-Path $war)) {
-  throw "?? $war????? npm run build ? .\mvnw.cmd package???? -SkipBuild?"
+  throw "Missing $war. Run npm run build and .\mvnw.cmd package first."
 }
 
 $tomcat = Join-Path $root '.runtime/apache-tomcat-10.1.34'
@@ -116,20 +156,27 @@ if ($runtimeReady) {
 } else {
   Write-Host 'Preparing verified portable Tomcat and H2. Docker is not used.'
 }
+Write-Host 'Starting CampusMind backend...'
 Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null
 
-$deadline = (Get-Date).AddSeconds(120)
+$startedAt = Get-Date
+$deadline = $startedAt.AddSeconds(150)
+$nextTick = $startedAt.AddSeconds(5)
 do {
-  Start-Sleep -Milliseconds 750
+  Start-Sleep -Milliseconds 600
   if (Test-CampusWeb $Port) {
-    Write-Host "CampusMind is ready without Docker: $url"
+    $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+    Write-Host "CampusMind is ready in ${elapsed}s: $url"
     Start-Process $url
     exit 0
+  }
+  if ((Get-Date) -ge $nextTick) {
+    $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+    Write-Host "Waiting for CampusMind... (${elapsed}s)"
+    $nextTick = (Get-Date).AddSeconds(5)
   }
 } while ((Get-Date) -lt $deadline)
 
 $outTail = if (Test-Path $stdoutLog) { (Get-Content $stdoutLog -Tail 12) -join [Environment]::NewLine } else { 'no stdout log' }
 $errTail = if (Test-Path $stderrLog) { (Get-Content $stderrLog -Tail 12) -join [Environment]::NewLine } else { 'no stderr log' }
-throw "CampusMind did not become ready within 120 seconds. Logs: $stdoutLog and $stderrLog`n$outTail`n$errTail"
-
-\r\n
+throw "CampusMind did not become ready within 150 seconds. Logs: $stdoutLog and $stderrLog`n$outTail`n$errTail"

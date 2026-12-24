@@ -1,6 +1,6 @@
 """Start an isolated Tomcat + H2 + separate RMI JVM. No Docker required."""
 from contextlib import contextmanager
-import argparse, os, pathlib, shutil, socket, subprocess, tempfile, time, urllib.request, zipfile
+import argparse, hashlib, os, pathlib, shutil, socket, subprocess, tempfile, time, zipfile
 
 def auxiliary_port(args):
     # Tomcat and RMI start later. Do not reassign their requested ports to H2 or the library.
@@ -46,6 +46,91 @@ def shared_database(args, h2, data, jdbc):
         server.terminate()
         server.wait()
 
+def run_portable_migrations(args, root, h2, jdbc, data):
+    migration_files = [
+        root / "lab/change-schema.sql",
+        root / "lab/attendance.sql",
+        root / "lab/student-chat.sql",
+        root / "lab/spring-phase2.sql",
+        root / "lab/shifts.sql",
+        root / "lab/preparation.sql",
+        root / "lab/forum.sql",
+        root / "lab/venue-migration.sql",
+    ]
+    db_exists = (data / "campus.mv.db").exists()
+    h = hashlib.sha256()
+    h.update((root / "local-schema.sql").read_bytes())
+    for p in migration_files:
+        h.update(p.read_bytes())
+    stamp_val = h.hexdigest()
+    stamp_file = data / ".schema.stamp"
+
+    if not db_exists or not stamp_file.exists() or stamp_file.read_text(encoding="utf-8").strip() != stamp_val:
+        parts = []
+        if not db_exists:
+            parts.append((root / "local-schema.sql").read_text(encoding="utf-8-sig"))
+        for p in migration_files:
+            parts.append(p.read_text(encoding="utf-8-sig"))
+        pictures = {"天文科普讲座": "sky-0", "校园影像工作坊": "workshop-0", "湿地声景分享会": "nature-0", "春季摄影展": "photo-0"}
+        for title, filename in pictures.items():
+            image = (root / "src/main/webapp/assets/event-posters" / (filename + ".jpg")).read_bytes()
+            version = hashlib.sha256(image).hexdigest()[:32]
+            parts.append(f"INSERT INTO event_art SELECT id,'{version}',X'{image.hex()}' FROM events e WHERE title='{title}' AND NOT EXISTS(SELECT 1 FROM event_art a WHERE a.event_id=e.id);")
+        with tempfile.TemporaryDirectory() as scratch:
+            combined = pathlib.Path(scratch) / "all-migrations.sql"
+            combined.write_text("\n;\n".join(parts), encoding="utf-8")
+            subprocess.run([args.java, "-cp", str(h2), "org.h2.tools.RunScript", "-url", jdbc, "-user", "sa", "-script", str(combined)], check=True)
+        stamp_file.write_text(stamp_val, encoding="utf-8")
+
+    from portable_accounts import initialize
+    initialize(args.java, h2, jdbc, data)
+
+def prepare_webapp_dir(root, data, war, h2, native):
+    cache_root = data / "webapp-cache"
+    stamp_file = data / ".war.stamp"
+    st = war.stat()
+    war_sig = f"{st.st_size}:{st.st_mtime_ns}"
+    if not cache_root.is_dir() or not stamp_file.exists() or stamp_file.read_text(encoding="utf-8").strip() != war_sig:
+        if cache_root.exists():
+            shutil.rmtree(cache_root, ignore_errors=True)
+        cache_root.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(war) as z:
+            z.extractall(cache_root)
+        stamp_file.write_text(war_sig, encoding="utf-8")
+
+    # Fast-sync freshly built UI assets & 3D campus GLB so UI tweaks skip slow Maven WAR packaging
+    ui_dist_src = root / "src/main/webapp/ui-dist"
+    ui_dist_dst = cache_root / "ui-dist"
+    if ui_dist_src.is_dir():
+        src_idx = ui_dist_src / "index.html"
+        dst_idx = ui_dist_dst / "index.html"
+        need_ui = (not dst_idx.exists()) or (src_idx.exists() and src_idx.stat().st_mtime_ns > dst_idx.stat().st_mtime_ns)
+        if need_ui:
+            if ui_dist_dst.exists():
+                shutil.rmtree(ui_dist_dst, ignore_errors=True)
+            shutil.copytree(ui_dist_src, ui_dist_dst)
+
+    glb_src = root / "src/main/webapp/assets/campus-world-v3.glb"
+    glb_dst = cache_root / "assets/campus-world-v3.glb"
+    if glb_src.is_file():
+        if (not glb_dst.exists()) or glb_src.stat().st_size != glb_dst.stat().st_size or glb_src.stat().st_mtime_ns > glb_dst.stat().st_mtime_ns:
+            glb_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(glb_src, glb_dst)
+
+    asset_source = os.getenv("CAMPUS_CATALOG_DIR")
+    if asset_source:
+        source = pathlib.Path(asset_source).resolve(strict=True)
+        if not (source / "campus-config.json").is_file():
+            raise SystemExit("campus-config.json missing from CAMPUS_CATALOG_DIR")
+        for item in source.iterdir():
+            if item.is_file() and (item.name == "campus-config.json" or item.suffix.lower() in {".webp", ".png", ".jpg", ".jpeg"}):
+                shutil.copy2(item, cache_root / "assets" / item.name)
+
+    if not native and not list((cache_root / "WEB-INF/lib").glob("h2-*.jar")):
+        shutil.copy(h2, cache_root / "WEB-INF/lib")
+
+    return cache_root
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--tomcat",required=True,type=pathlib.Path)
@@ -69,50 +154,32 @@ def main():
     war=root/"target/ROOT.war"
     if not war.is_file():raise SystemExit("Run npm ci, npm run build and mvn package first.")
     jdbc="jdbc:h2:file:"+str(data/"campus")+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE"
-    if not args.native and not args.shared_h2_port and not (data/"campus.mv.db").exists():
-        subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"local-schema.sql")],check=True)
     if not args.native and not args.shared_h2_port:
-        subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"lab/change-schema.sql")],check=True)
-        subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"lab/attendance.sql")],check=True)
-        subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"lab/student-chat.sql")],check=True)
-        subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"lab/spring-phase2.sql")],check=True)
-        subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"lab/shifts.sql")],check=True)
-        subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"lab/preparation.sql")],check=True)
-        for script in ("forum.sql", "venue-migration.sql"):
-            subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(root/"lab"/script)],check=True)
-        # The portable H2 profile has four introductory activities. Preserve any edited cover.
-        pictures={"天文科普讲座":"sky-0","校园影像工作坊":"workshop-0","湿地声景分享会":"nature-0","春季摄影展":"photo-0"}
-        import hashlib
-        with tempfile.TemporaryDirectory() as scratch:
-            seed=pathlib.Path(scratch)/"covers.sql"
-            statements=[]
-            for title,filename in pictures.items():
-                image=(root/"src/main/webapp/assets/event-posters"/(filename+".jpg")).read_bytes()
-                version=hashlib.sha256(image).hexdigest()[:32]
-                statements.append(f"INSERT INTO event_art SELECT id,'{version}',X'{image.hex()}' FROM events e WHERE title='{title}' AND NOT EXISTS(SELECT 1 FROM event_art a WHERE a.event_id=e.id);")
-            seed.write_text("\n".join(statements),encoding="utf8")
-            subprocess.run([args.java,"-cp",str(h2),"org.h2.tools.RunScript","-url",jdbc,"-user","sa","-script",str(seed)],check=True)
-        from portable_accounts import initialize
-        initialize(args.java,h2,jdbc,data)
+        run_portable_migrations(args, root, h2, jdbc, data)
+    webapp_root = prepare_webapp_dir(root, data, war, h2, args.native)
     with shared_database(args, h2, data, jdbc) as jdbc, tempfile.TemporaryDirectory(prefix="tomcat-",dir=data) as tmp:
         base=pathlib.Path(tmp)
         shutil.copytree(home/"conf",base/"conf")
         xml=base/"conf/server.xml"
-        conf=xml.read_text().replace('port="8005"','port="-1"').replace('port="8080"','address="'+args.bind_host+'" port="'+str(args.port)+'"')
-        xml.write_text(conf.replace("%r", "%m %U %H"))
-        for sub in ["temp","logs","work","webapps/ROOT"]:(base/sub).mkdir(parents=True)
-        with zipfile.ZipFile(war) as z:z.extractall(base/"webapps/ROOT")
-        # A deployment can supply a catalog and its photographs without rebuilding the WAR.
-        asset_source=os.getenv("CAMPUS_CATALOG_DIR")
-        if asset_source:
-            source=pathlib.Path(asset_source).resolve(strict=True)
-            if not (source/"campus-config.json").is_file():raise SystemExit("campus-config.json missing from CAMPUS_CATALOG_DIR")
-            for item in source.iterdir():
-                if item.is_file() and (item.name=="campus-config.json" or item.suffix.lower() in {".webp",".png",".jpg",".jpeg"}):
-                    shutil.copy2(item,base/"webapps/ROOT/assets"/item.name)
-        if not args.native and not list((base/"webapps/ROOT/WEB-INF/lib").glob("h2-*.jar")):shutil.copy(h2,base/"webapps/ROOT/WEB-INF/lib")
+        conf=xml.read_text(encoding="utf-8").replace('port="8005"','port="-1"').replace('port="8080"','address="'+args.bind_host+'" port="'+str(args.port)+'"')
+        # Point Tomcat Host appBase directly to cached webapp-cache via ROOT.xml context
+        conf = conf.replace("%r", "%m %U %H")
+        xml.write_text(conf, encoding="utf-8")
+        # Skip JSP TLD scanning across all JARs (project uses zero taglibs; cuts ~30s off Tomcat boot)
+        ctx_xml = base / "conf/context.xml"
+        if ctx_xml.is_file():
+            ctx_text = ctx_xml.read_text(encoding="utf-8")
+            if "tldSkip" not in ctx_text and "</Context>" in ctx_text:
+                ctx_text = ctx_text.replace("</Context>", '  <JarScanner><JarScanFilter tldSkip="*.jar" /></JarScanner>\n</Context>', 1)
+                ctx_xml.write_text(ctx_text, encoding="utf-8")
+        for sub in ["temp","logs","work","webapps","conf/Catalina/localhost"]:
+            (base/sub).mkdir(parents=True, exist_ok=True)
+        root_ctx = base / "conf/Catalina/localhost/ROOT.xml"
+        doc_base = str(webapp_root).replace("&", "&amp;").replace('"', "&quot;")
+        root_ctx.write_text(f'<Context docBase="{doc_base}" reloadable="false" />\n', encoding="utf-8")
+
         common=[args.java,"-Dfile.encoding=UTF-8","-Dcampus.rmi="+args.rmi_host,"-Dcampus.rmiPort="+str(args.rmi_port),"-Dcampus.rmiServicePort="+str(args.rmi_service_port)]
-        rmi_cp=os.pathsep.join([str(base/"webapps/ROOT/WEB-INF/classes"),str(base/"webapps/ROOT/WEB-INF/lib/*")])
+        rmi_cp=os.pathsep.join([str(webapp_root/"WEB-INF/classes"),str(webapp_root/"WEB-INF/lib/*")])
         rmi_db="jdbc:mysql://"+os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1")+":"+os.getenv("CAMPUS_PRIMARY_PORT","19361")+"/campus?allowPublicKeyRetrieval=true&useSSL=false" if args.native else jdbc
         rmi_env=dict(os.environ)
         if not args.native:rmi_env["CAMPUS_DB_PASSWORD"]=""
@@ -141,4 +208,3 @@ def main():
         finally:
             if registry:registry.terminate();registry.wait()
 if __name__=="__main__":main()
-

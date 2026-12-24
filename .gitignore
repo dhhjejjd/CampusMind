@@ -81,3 +81,6 @@ dist/
 /src/main/webapp/assets/twin/
 /src/main/webapp/assets/twin-codecs/
 /src/main/webapp/WEB-INF/release.properties
+*.blend1
+/blender-project/renders/
+/blender-project/renders_v3/
