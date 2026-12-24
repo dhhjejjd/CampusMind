@@ -44,14 +44,14 @@ function skyTexture(top: string, horizon: string, bottom: string) {
 }
 
 function labelTexture(name: string, stat?: VenueStat) {
-  const c = document.createElement('canvas'); c.width = 560; c.height = 124; const x = c.getContext('2d')!
-  x.fillStyle = 'rgba(10,27,47,.88)'; x.strokeStyle = 'rgba(152,216,224,.82)'; x.lineWidth = 4
-  x.roundRect(8, 8, 544, 108, 22); x.fill(); x.stroke()
-  x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 31px Microsoft YaHei, PingFang SC, sans-serif'
-  x.fillText(displayCopy(name), 280, 48)
-  x.fillStyle = '#c4edf0'; x.font = '20px Microsoft YaHei, PingFang SC, sans-serif'
-  x.fillText(stat ? `${stat.events} 场 · 余 ${Math.max(0, stat.capacity - stat.booked)} 席` : '今日暂无场次', 280, 87)
-  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; return map
+  const c = document.createElement('canvas'); c.width = 768; c.height = 176; const x = c.getContext('2d')!
+  x.fillStyle = 'rgba(11,26,46,.92)'; x.strokeStyle = 'rgba(125,211,252,.9)'; x.lineWidth = 6
+  x.roundRect(10, 10, 748, 156, 30); x.fill(); x.stroke()
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = 'bold 48px Microsoft YaHei, PingFang SC, sans-serif'
+  x.fillText(displayCopy(name), 384, 74)
+  x.fillStyle = '#bae6fd'; x.font = '600 30px Microsoft YaHei, PingFang SC, sans-serif'
+  x.fillText(stat ? `${stat.events} 场 · 余 ${Math.max(0, stat.capacity - stat.booked)} 席` : '今日暂无场次', 384, 130)
+  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = T.LinearFilter; map.magFilter = T.LinearFilter; return map
 }
 
 const material = (color: number, options: T.MeshStandardMaterialParameters = {}) => new T.MeshStandardMaterial({ color, roughness: .68, metalness: .05, ...options })
@@ -145,8 +145,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   el.append(renderer.domElement)
 
   const scene = new T.Scene()
-  scene.background = new T.Color(0xc9d4d6)
-  scene.fog = new T.FogExp2(0xc9d4d6, .00024)
+  scene.background = new T.Color(0xdbe9f4)
+  scene.fog = new T.FogExp2(0xdbe9f4, .00011)
 
   // Some CI/WebGL software contexts cannot compile the PMREM environment
   // shader. Keep the scene usable with lights and a plain background there.
@@ -239,8 +239,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   if (greenCones) { greenCones.instanceMatrix.needsUpdate = true; greenCones.castShadow = !software; register(greenCones) }
   ornamentalTrees(root, g.green, software)
 
-  const water = new T.Mesh(new T.PlaneGeometry(span * .48, span * .11, 24, 8), new T.MeshStandardMaterial({ color: 0x4d9fb3, roughness: .18, metalness: .4, transparent: true, opacity: .48 }))
-  water.rotation.x = -Math.PI / 2; water.position.set(cx + span * .12, -1.1, Math.max(...zs) + span * .18); register(water)
+  const horizonBase = new T.Mesh(new T.CircleGeometry(span * 2.6, 48), material(0xc4d5cf, { roughness: 1, metalness: 0 }))
+  horizonBase.rotation.x = -Math.PI / 2; horizonBase.position.set(cx, -3.6, cz); horizonBase.receiveShadow = true; register(horizonBase)
 
   // Merge all road segments into 2 draw calls (main roads + footways).
   const roadGeos: T.BufferGeometry[] = [], pathGeos: T.BufferGeometry[] = []
@@ -282,7 +282,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
 
   const label = (name: string, stat?: VenueStat) => {
     const s = new T.Sprite(new T.SpriteMaterial({ map: labelTexture(name, stat), transparent: true, depthTest: false }))
-    s.scale.set(150, 33, 1); s.renderOrder = 30; return s
+    s.scale.set(168, 38, 1); s.renderOrder = 30; return s
   }
 
   let venueLabelIndex = 0
@@ -291,7 +291,9 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     // Only the six configured venues are business landmarks. Other footprints remain
     // as quiet context blocks and must never expose their source OSM ids as labels.
     const style = styleFor(name || ''), baseHeight = style.kind === 'field' ? 8 : style.kind === 'arena' ? 105 : style.kind === 'library' ? 125 : style.kind === 'hall' ? 92 : 48
-    const height = Math.max(baseHeight, (floors || 3) * 18), group = new T.Group(), local = pts.map(([px, pz]) => [px - x, pz - z] as XY)
+    const fw = Math.max(8, b.maxX - b.minX), fd = Math.max(8, b.maxZ - b.minZ)
+    const height = name ? Math.max(baseHeight, (floors || 3) * 18) : Math.max(12, Math.min(Math.max(20, (floors || 3) * 14), Math.min(fw, fd) * 1.45, 46))
+    const group = new T.Group(), local = pts.map(([px, pz]) => [px - x, pz - z] as XY)
     const body = new T.Mesh(new T.ExtrudeGeometry(shape(local), { depth: height, bevelEnabled: true, bevelSegments: 5, bevelSize: 3, bevelThickness: 3 }).rotateX(-Math.PI / 2), material(style.wall, { roughness: .48, metalness: .12 })); body.castShadow = true; body.receiveShadow = true; group.add(body)
     const roof = new T.Mesh(new T.ExtrudeGeometry(shape(local), { depth: 4, bevelEnabled: true, bevelSegments: 2, bevelSize: 2, bevelThickness: 1 }).rotateX(-Math.PI / 2), material(style.roof, { map: roofTex, roughness: .42, metalness: .26 })); roof.position.y = height + 2; roof.castShadow = true; group.add(roof)
     const width = Math.max(24, b.maxX - b.minX), depth = Math.max(20, b.maxZ - b.minZ)
@@ -308,10 +310,18 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       const asset = gltf.scene
       if (disposed) { disposeObject(asset); return }
       const assetBox = new T.Box3().setFromObject(asset), assetSize = assetBox.getSize(new T.Vector3()), assetCenter = assetBox.getCenter(new T.Vector3())
-      const horizScale = Math.min(width / Math.max(assetSize.x, 1), depth / Math.max(assetSize.z, 1))
-      const vertScale = Math.min(height / Math.max(assetSize.y, 1), horizScale * 1.45)
+      let bestLen = 0, yaw = 0
+      for (let i = 0; i < pts.length; i++) {
+        const p1 = pts[i], p2 = pts[(i + 1) % pts.length]
+        const elen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+        if (elen > bestLen) { bestLen = elen; yaw = -Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) }
+      }
+      const horizScale = Math.min(width / Math.max(assetSize.x, 1), depth / Math.max(assetSize.z, 1)) * 0.86
+      const vertScale = Math.min(height / Math.max(assetSize.y, 1), horizScale * 1.35)
       asset.scale.set(horizScale, vertScale, horizScale)
-      asset.position.set(x - assetCenter.x * horizScale, -assetBox.min.y * vertScale, z - assetCenter.z * horizScale)
+      asset.rotation.y = Math.abs(Math.sin(yaw * 2)) > 0.25 ? yaw : 0
+      const alignedBox = new T.Box3().setFromObject(asset), alignedCenter = alignedBox.getCenter(new T.Vector3())
+      asset.position.set(x - alignedCenter.x, -alignedBox.min.y, z - alignedCenter.z)
       asset.traverse(child => {
         child.userData.venue = name
         if (child instanceof T.Mesh) {
@@ -414,8 +424,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
 
   const onNight = (e: Event) => {
     night = Boolean((e as CustomEvent).detail?.night)
-    scene.background = new T.Color(night ? 0x081425 : 0xc9d4d6)
-    scene.fog = new T.FogExp2(night ? 0x081425 : 0xc9d4d6, .00024)
+    scene.background = new T.Color(night ? 0x081425 : 0xdbe9f4)
+    scene.fog = new T.FogExp2(night ? 0x081425 : 0xdbe9f4, night ? .00022 : .00011)
     skyMat.map = night ? nightSkyTex : daySkyTex; skyMat.needsUpdate = true
     scene.environmentIntensity = night ? 0.18 : 0.55
     sun.intensity = night ? .3 : 2.25; hemi.intensity = night ? .5 : 1.55
