@@ -79,7 +79,10 @@ for(const width of [1366,390]){
  await p.waitForTimeout(550)
  await p.screenshot({path:out+'/mapped-'+width+'.png'})
  const hostHere=p.locator('.host-here')
- await hostHere.scrollIntoViewIfNeeded()
+  await hostHere.waitFor({state:'visible'})
+  // The surrounding 3D view can keep updating while the button itself is ready.
+  // Scroll deterministically, then keep the real dialog and capacity assertions.
+  await hostHere.evaluate(el=>el.scrollIntoView({block:'center'}))
  await p.waitForTimeout(250)
  await hostHere.click({force:true})
  const dialog=p.getByRole('dialog')
