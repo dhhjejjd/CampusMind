@@ -49,9 +49,12 @@ final class Api {
  JSONObject postForm(String path,java.util.function.BooleanSupplier current,String... kv)throws Exception{
   if(!path.equals("/api/auth/logout")&&!path.equals("/api/auth/refresh"))renewIfDue();
   if(!current.getAsBoolean())throw new InterruptedIOException();
+  return exchange(FORM,path,form(kv),current);
+ }
+ private static byte[] form(String... kv)throws Exception{
   StringJoiner j=new StringJoiner("&");
   for(int i=0;i<kv.length;i+=2)j.add(kv[i]+"="+URLEncoder.encode(kv[i+1],"UTF-8"));
-  return exchange(FORM,path,j.toString().getBytes(UTF_8),current);
+  return j.toString().getBytes(UTF_8);
  }
  void renewIfDue()throws Exception{
   Lock read=credentialLock.readLock();read.lock();
@@ -80,6 +83,9 @@ final class Api {
  private JSONObject exchange(String contentType,String path,byte[] body,java.util.function.BooleanSupplier current)throws Exception{
   Lock read=credentialLock.readLock();read.lock();
   try{return exchangeLocked(contentType,path,body,current);}finally{read.unlock();}
+ }
+ private JSONObject exchangeLocked(String contentType,String path,byte[] body)throws Exception{
+  return exchangeLocked(contentType,path,body,()->true);
  }
  private JSONObject exchangeLocked(String contentType,String path,byte[] body,java.util.function.BooleanSupplier current)throws Exception{
   boolean post=contentType!=null;
@@ -160,8 +166,7 @@ final class Api {
  void login(String user,String pass)throws Exception{
   Lock write=credentialLock.writeLock();write.lock();
   try{
-   token=exchangeLocked(FORM,"/api/auth/login",("user="+URLEncoder.encode(user,"UTF-8")+
-     "&password="+URLEncoder.encode(pass,"UTF-8")).getBytes(UTF_8),()->true).getString("token");
+   token=exchangeLocked(FORM,"/api/auth/login",form("user",user,"password",pass)).getString("token");
    refreshAt=System.nanoTime()+180_000_000_000L;
   }finally{write.unlock();}
  }
