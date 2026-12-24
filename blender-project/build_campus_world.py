@@ -1178,8 +1178,13 @@ def main():
             export_format="GLB",
             export_yup=True,
             export_apply=True,
-            export_cameras=True,
+            export_cameras=False,
             export_lights=False,
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
+            export_draco_position_quantization=14,
+            export_draco_normal_quantization=10,
+            export_draco_texcoord_quantization=12,
         )
         log(f"EXPORTED_GLB: {glb_out} ({glb_out.stat().st_size} bytes)")
     log(f"SAVED_BLEND: {out_blend} ({time.time()-t0:.1f}s)")

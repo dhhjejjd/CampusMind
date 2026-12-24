@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { gsap } from 'gsap'
@@ -238,7 +239,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   }
 
   let disposed = false
-  const venueLoader = new GLTFLoader(), loadedAssets: T.Object3D[] = []
+  const dracoLoader = new DRACOLoader().setDecoderPath('/assets/twin-codecs/draco/')
+  const venueLoader = new GLTFLoader().setDRACOLoader(dracoLoader), loadedAssets: T.Object3D[] = []
   flat(g.boundary, groundMat, -2)
 
   // Merge green trees into one shared InstancedMesh to cut draw calls.
@@ -713,6 +715,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       gsap.killTweensOf(controls.target); gsap.killTweensOf(camera.position)
       disposeObject(scene)
       ;[groundTex, roadTex, roofTex, daySkyTex, nightSkyTex].forEach(t => t.dispose())
+      dracoLoader.dispose()
       envTarget.dispose(); pmrem.dispose()
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove()
     },

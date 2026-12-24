@@ -117,6 +117,17 @@ def prepare_webapp_dir(root, data, war, h2, native):
             glb_dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(glb_src, glb_dst)
 
+    codecs_src = root / "src/main/webapp/assets/twin-codecs"
+    codecs_dst = cache_root / "assets/twin-codecs"
+    if codecs_src.is_dir():
+        for src_file in codecs_src.rglob("*"):
+            if not src_file.is_file():
+                continue
+            dst_file = codecs_dst / src_file.relative_to(codecs_src)
+            if (not dst_file.exists()) or src_file.stat().st_size != dst_file.stat().st_size or src_file.stat().st_mtime_ns > dst_file.stat().st_mtime_ns:
+                dst_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_file, dst_file)
+
     asset_source = os.getenv("CAMPUS_CATALOG_DIR")
     if asset_source:
         source = pathlib.Path(asset_source).resolve(strict=True)
