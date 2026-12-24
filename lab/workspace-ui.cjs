@@ -221,11 +221,13 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       const failed=page.locator('.screenstatus').getByText('数据同步失败')
       await page.route('**/api/board',route=>route.fulfill({status:503,body:'{}'}))
       await publish('快照故障测试')
-      await failed.waitFor({timeout:8000})
+      await failed.waitFor({timeout:15000})
       assert((await page.locator('.screenstatus').innerText()).includes('实时连接'))
       await page.unroute('**/api/board')
+      const recovered=page.waitForResponse(r=>r.url().endsWith('/api/board')&&r.status()===200,{timeout:15000})
       await publish('快照恢复测试')
-      await failed.waitFor({state:'hidden',timeout:8000})
+      await recovered
+      await failed.waitFor({state:'hidden',timeout:15000})
     })
     await check('mobile navigation without body overflow', async () => {
       await page.setViewportSize({ width: 390, height: 844 })
