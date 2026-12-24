@@ -124,7 +124,10 @@ class Hardening344Tests(unittest.TestCase):
             )
             with patch.object(app.httpx, "AsyncClient", FailoverClient):
                 with TestClient(app.app) as client:
-                    res = client.get("/users/alice/face", headers={"Authorization": "Bearer tok"})
+                    # This test exercises identity failover, not face storage.
+                    # The face status endpoint touches /vault, which is not writable
+                    # by the non-root user used by some CI runners.
+                    res = client.get("/users/alice/documents", headers={"Authorization": "Bearer tok"})
             self.assertEqual(res.status_code, 200)
             self.assertEqual(
                 seen,
@@ -151,7 +154,7 @@ class Hardening344Tests(unittest.TestCase):
         with patch.dict(os.environ, {"IDENTITY_URLS": "http://n1:8080/api/auth/me,http://n2:8080/api/auth/me"}), \
              patch.object(app.httpx, "AsyncClient", UnauthorizedClient):
             with TestClient(app.app) as client:
-                res = client.get("/users/alice/face", headers={"Authorization": "Bearer tok"})
+                res = client.get("/users/alice/documents", headers={"Authorization": "Bearer tok"})
         self.assertEqual(res.status_code, 401)
         self.assertEqual(seen_401, ["http://n1:8080/api/auth/me"])
 
