@@ -144,10 +144,19 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   scene.background = new T.Color(0xc9d4d6)
   scene.fog = new T.FogExp2(0xc9d4d6, .00024)
 
-  const pmrem = new T.PMREMGenerator(renderer)
-  const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04)
-  scene.environment = envTarget.texture
-  scene.environmentIntensity = 0.55
+  // Some CI/WebGL software contexts cannot compile the PMREM environment
+  // shader. Keep the scene usable with lights and a plain background there.
+  let pmrem: T.PMREMGenerator | undefined
+  let envTarget: T.WebGLRenderTarget | undefined
+  try {
+    pmrem = new T.PMREMGenerator(renderer)
+    envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04)
+    scene.environment = envTarget.texture
+    scene.environmentIntensity = 0.55
+  } catch {
+    envTarget?.dispose(); envTarget = undefined
+    pmrem?.dispose(); pmrem = undefined
+  }
 
   const camera = new T.PerspectiveCamera(42, 1, 1, 6500)
   const controls = new OrbitControls(camera, renderer.domElement)
@@ -420,7 +429,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     if (hit?.object.userData.venue) { select(hit.object.userData.venue); focusVenue(hit.object.userData.venue) }
   }
 
-  const render = () => { controls.update(); renderer.render(scene, camera) }
+  function render() { controls.update(); renderer.render(scene, camera) }
   let raf = 0, running = true, visible = true
   const animate = () => {
     if (!running) return
@@ -462,7 +471,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       gsap.killTweensOf(controls.target); gsap.killTweensOf(camera.position)
       disposeObject(scene)
       ;[groundTex, roadTex, roofTex, daySkyTex, nightSkyTex].forEach(t => t.dispose())
-      envTarget.dispose(); pmrem.dispose()
+      envTarget?.dispose(); pmrem?.dispose()
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove()
     },
   }
