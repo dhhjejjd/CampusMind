@@ -45,11 +45,11 @@ foreach ($conn in $listeners) {
       Write-Error "Port $Port belongs to another process (PID $pidVal, $($proc.Name)); refusing to stop it."
       exit 1
     }
-    $targets[$pidVal] = "Tomcat/Web (port $Port)"
+    $targets[[string]$pidVal] = "Tomcat/Web (port $Port)"
   } else {
     $fallbackProc = Get-Process -Id $pidVal -ErrorAction SilentlyContinue
     if ($fallbackProc -and $fallbackProc.ProcessName -match 'java|python') {
-      $targets[$pidVal] = "Tomcat/Web (port $Port)"
+      $targets[[string]$pidVal] = "Tomcat/Web (port $Port)"
     }
   }
 }
@@ -58,21 +58,22 @@ foreach ($conn in $listeners) {
 $launcherPids = New-Object System.Collections.Generic.HashSet[int]
 foreach ($proc in $allProcs) {
   $pidVal = [int]$proc.ProcessId
+  $pidKey = [string]$pidVal
   $name = [string]$proc.Name
   $cmd = [string]$proc.CommandLine
   if (-not $cmd) { continue }
 
   if ($name -match '^python' -and $cmd -match 'local_run\.py' -and ($cmd -match $dataPattern -or $cmd -match $rootPattern)) {
     [void]$launcherPids.Add($pidVal)
-    if (-not $targets.Contains($pidVal)) { $targets[$pidVal] = 'local_run.py' }
+    if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'local_run.py' }
   } elseif ($name -eq 'java.exe' -and $cmd -match 'org\.h2\.tools\.Server' -and $cmd -match $dataPattern) {
-    if (-not $targets.Contains($pidVal)) { $targets[$pidVal] = 'H2 Server' }
+    if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'H2 Server' }
   } elseif ($name -eq 'java.exe' -and $cmd -match 'campus\.Eligibility' -and $cmd -match $dataPattern) {
-    if (-not $targets.Contains($pidVal)) { $targets[$pidVal] = 'RMI Eligibility' }
+    if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'RMI Eligibility' }
   } elseif ($name -eq 'java.exe' -and $cmd -match 'org\.apache\.catalina\.startup\.Bootstrap' -and $cmd -match $dataPattern) {
-    if (-not $targets.Contains($pidVal)) { $targets[$pidVal] = 'Tomcat' }
+    if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'Tomcat' }
   } elseif ($cmd -match 'uvicorn' -and $cmd -match 'app:app' -and ($cmd -match $dataPattern -or $cmd -match $rootPattern)) {
-    if (-not $targets.Contains($pidVal)) { $targets[$pidVal] = 'AI uvicorn' }
+    if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'AI uvicorn' }
   }
 }
 
@@ -80,11 +81,12 @@ foreach ($proc in $allProcs) {
 if ($launcherPids.Count -gt 0) {
   foreach ($proc in $allProcs) {
     $pidVal = [int]$proc.ProcessId
+    $pidKey = [string]$pidVal
     $parentId = [int]$proc.ParentProcessId
-    if ($launcherPids.Contains($parentId) -and -not $targets.Contains($pidVal)) {
+    if ($launcherPids.Contains($parentId) -and -not $targets.Contains($pidKey)) {
       $cmd = [string]$proc.CommandLine
       if ($cmd -match 'uvicorn|org\.h2\.tools\.Server|campus\.Eligibility|org\.apache\.catalina\.startup\.Bootstrap') {
-        $targets[$pidVal] = "Child ($($proc.Name))"
+        $targets[$pidKey] = "Child ($($proc.Name))"
       }
     }
   }
@@ -96,7 +98,7 @@ if ($targets.Count -eq 0) {
 }
 
 foreach ($entry in $targets.GetEnumerator()) {
-  Stop-Process -Id $entry.Key -Force -ErrorAction SilentlyContinue
+  Stop-Process -Id ([int]$entry.Key) -Force -ErrorAction SilentlyContinue
   Write-Host "Stopped $($entry.Value) (PID $($entry.Key))"
 }
 Write-Host 'CampusMind stopped'

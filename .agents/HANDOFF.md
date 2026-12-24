@@ -1,24 +1,23 @@
-# Antigravity Handoff — CampusMind 3D Campus
+# Antigravity Handoff — CampusMind 3D Campus & Audit Hardening
 
-## Current Verified State (Working Live in Browser)
-1. **3D Campus Model (`V3_Interactive_Realism`)**:
-   - Generated via `blender-project/build_campus_world.py` in Blender 5.3.1 and exported to `src/main/webapp/assets/campus-world-v3.glb` (28.6 MB, 28,646,004 bytes).
-   - 1:1 walkable campus with terracotta/sandstone buildings, blue stadium dome + 400m athletics track, stepped library roof, branching trees, coastal balustrade, sea plane, and distant mountain ridge.
-2. **WebGL Integration (`ui/src/GeoScene.ts`)**:
-   - Full 31-material PBR `PALETTE` applied (fixed glTF white-out), day/night lighting parity + night window/lamp glow, Google-Earth mouse controls + double-click glide + 6 camera presets, TDZ and hidden-clickable bugs fixed.
-   - Live verified in browser with full color rendering and working controls.
-3. **Fast Double-Click Boot (`local_run.py` + `start-campus.ps1` + `CampusMind-一键启动.cmd`)**:
-   - Added `.schema.stamp` H2 migration cache, `<JarScanFilter tldSkip="*.jar" />`, and `local-data/webapp-cache` with automatic `ui-dist` and GLB sync.
-   - Startup time reduced from 120s+ timeout to fast boot via double-clicking `CampusMind-一键启动.cmd`.
+## Current Verified State
+1. **3D Campus Model (`V3_Interactive_Realism` + Draco Compression)**:
+   - Exported to `src/main/webapp/assets/campus-world-v3.glb` with Draco mesh compression (`28,646,004 B -> 2,400,888 B`, **2.29 MB**, 91.6% reduction, zero blind-review leaks in glTF JSON nodes/materials).
+   - `ui/src/GeoScene.ts`: `DRACOLoader` (`/assets/twin-codecs/draco/`) + `dracoLoader.dispose()`, dynamic distance-scaled venue sprites & slimmer occupancy beams, `controls.maxDistance = 1450` + `BLENDER_FOG_DENSITY = 0.00034`, compact single-row preset bar, direct 3D building click-to-focus, and `gsap.killTweensOf` tween safety.
+2. **Cross-Stack Architectural & Security Audit Hardening (`FIX344`)**:
+   - **Java Backend**: Moved RMI eligibility check outside `@Transactional` (`BookingController.java`); added request-scoped identity cache + read-replica `GET` auth (`Identity.java`); 1-roundtrip atomic Lua Redis rate limiter, right-to-left CIDR `X-Forwarded-For` parsing, and default-authenticated `/api/**` + `/compat/**` (`CampusSecurity.java`); structured tool + negation constraints (`AgentActionCards.java`).
+   - **Python AI Service**: Shared lifecycle async Redis client + multi-URL identity failover + internal token/subnet guard on `/metrics` & `/internal/face-ready` + full-buffer grounded streaming (`ai-service/app.py`); SQLite WAL + coalescing audit micro-batcher (`store.py`); distributed trash/restore + lexical citation grounding (`knowledge.py`); fault-tolerant JSON triple extraction + entity normalization + Chinese bigram ranking (`graph_rag.py`).
+   - **Android & Frontend**: `ReentrantReadWriteLock` concurrent requests + endpoint-tiered timeouts (`android/src/Api.java`); `WeakMap` object-tag `Blob`/`FormData` deduplication (`ui/src/http.ts` + `ui/tests/httpDedup344.cjs`); `TodayCopilot.vue` `loadMemory()` lifecycle + responsive 4-card UI; `CampusMap.vue` glassmorphic 3D `.venue-brief` + blind-review `displayCopy`/`showSourceLinks`; `Chat.vue` smart 3D route origin handoff.
+3. **Portable Fast Boot & Live Benchmarks (`BENCH343`)**:
+   - `local_run.py`: Tomcat HTTP Gzip compression enabled, auto-syncs `ui-dist`, root `index.html`, `campus-world-v3.glb`, and `twin-codecs`.
+   - `portable_accounts.py`: Re-seeds missing H2 demo accounts even when `private-accounts.json` already exists on disk; reads neutral `campus-config.json`.
+   - `stop-campus.ps1` / `CampusMind-一键停止.cmd`: String-keyed `OrderedDictionary` PID cleanup across Tomcat, `local_run.py`, H2, RMI, and workspace `uvicorn`.
+   - Live portable benchmarks recorded in `docs/BENCH343-portable.md` and `competition/SCORECARD.md`.
 
-## Immediate Pending Tasks (From Latest Live Screenshots)
-1. ~~**Fix 3 Frontend Visual Polish Items in `ui/src/GeoScene.ts`**~~ ✅ **Done (2026-12-24)**:
-   - Dynamic distance-scaled venue sprites & slimmer beams (`CylinderGeometry(2.4, 4.6)` + distance-based radius/height/opacity scaling), `controls.maxDistance` clamped to `1450` with `BLENDER_FOG_DENSITY = 0.00034`, and compact single-row responsive bottom camera bar. Verified with `npm run build` and `node lab/map327.mjs`.
-2. ~~**Compress `campus-world-v3.glb` (28.6 MB -> ~2–3 MB)**~~ ✅ **Done (2026-12-24)**:
-   - Re-exported `src/main/webapp/assets/campus-world-v3.glb` via Blender 5.3.1 with Draco mesh compression (`28.6 MB -> 2.29 MB`, 91.6% reduction, 0 blind-review leaks in JSON nodes/materials), wired `DRACOLoader` (`/assets/twin-codecs/draco/`) + `dracoLoader.dispose()` into `ui/src/GeoScene.ts`, and added `twin-codecs` auto-sync in `local_run.py`.
-3. ~~**Harden One-Click Stop Cleanup**~~ ✅ **Done (2026-12-24)**:
-   - Updated `CampusMind-一键停止.cmd` -> `stop-campus.ps1` to safely terminate Tomcat, `local_run.py`, `org.h2.tools.Server`, `campus.Eligibility`, and workspace-bound `uvicorn` child processes tied to `local-data`.
-4. **Next Competition Priority**:
-   - Run real cloud-model 30-question RAG/GraphRAG evaluation (`competition/daily-ai/eval_rag_graphrag.py`) & live latency/load benchmark (`path_cost_eval.cjs` / `lab/measure.py`) and update `competition/SCORECARD.md`.
-   - Collect consented real student paired study (`competition/study.html` + `lab/paired281.py`) & Android real-device verification.
-   - Before final competition submission, run `python -B competition/blind-review/export.py --verify` and exclude `blender-project/` and `.agents/`.
+## Remaining Non-Code Competition Gates (Before 2027-01-15 / Regional Finals)
+1. **Real Cloud-Model 30-Question RAG/GraphRAG Blind Test & Docker Dual-Node Load Test**:
+   - Run `competition/daily-ai/eval_rag_graphrag.py` against a live cloud LLM + Qdrant/Neo4j stack, and run `lab/measure.py` against the Docker Compose dual-node MySQL/Redis topology.
+2. **Consented Human Paired Study & Android Real-Device Screen Recording**:
+   - Collect 12–18 real student paired A/B/C trials (`competition/study.html` + `lab/paired281.py`) and complete USB/HTTPS real-device Android v0.13 walkthrough + camera QR/OCR verification.
+3. **Blind-Review Packaging**:
+   - Package with `python -B competition/blind-review/export.py --verify` and exclude `blender-project/`, `.agents/`, and legacy internal lab scripts from any blind-review archive.

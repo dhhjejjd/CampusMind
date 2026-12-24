@@ -109,6 +109,9 @@ def prepare_webapp_dir(root, data, war, h2, native):
             if ui_dist_dst.exists():
                 shutil.rmtree(ui_dist_dst, ignore_errors=True)
             shutil.copytree(ui_dist_src, ui_dist_dst)
+        root_idx_dst = cache_root / "index.html"
+        if src_idx.exists() and ((not root_idx_dst.exists()) or src_idx.stat().st_mtime_ns > root_idx_dst.stat().st_mtime_ns or src_idx.stat().st_size != root_idx_dst.stat().st_size):
+            shutil.copy2(src_idx, root_idx_dst)
 
     glb_src = root / "src/main/webapp/assets/campus-world-v3.glb"
     glb_dst = cache_root / "assets/campus-world-v3.glb"
@@ -172,7 +175,8 @@ def main():
         base=pathlib.Path(tmp)
         shutil.copytree(home/"conf",base/"conf")
         xml=base/"conf/server.xml"
-        conf=xml.read_text(encoding="utf-8").replace('port="8005"','port="-1"').replace('port="8080"','address="'+args.bind_host+'" port="'+str(args.port)+'"')
+        gzip_attrs=' compression="on" compressionMinSize="256" compressableMimeType="text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,application/wasm"'
+        conf=xml.read_text(encoding="utf-8").replace('port="8005"','port="-1"').replace('port="8080"','address="'+args.bind_host+'" port="'+str(args.port)+'"'+gzip_attrs)
         # Point Tomcat Host appBase directly to cached webapp-cache via ROOT.xml context
         conf = conf.replace("%r", "%m %U %H")
         xml.write_text(conf, encoding="utf-8")

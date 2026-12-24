@@ -1,4 +1,4 @@
-# CampusMind Android 0.12　内部验证包
+# CampusMind Android 0.13　内部验证包
 
 推荐使用 Web 197-cloud 及之后版本。学生从首页、日程或小知进入「学习求助」，按 [Android 0.9 验收清单](Acceptance197.md) 核对语音、拍照、互助、回执和测验。运行 python -B lab/mobile197.py 检查隔离服务与安卓网络层。
 

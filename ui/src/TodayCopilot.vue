@@ -207,73 +207,95 @@ onBeforeUnmount(clearMemory)
 
 <style scoped>
 .today-copilot {
-  margin: 0 0 18px;
+  margin: 0 0 20px;
 }
 .copilot-head {
   display: flex;
   align-items: end;
   justify-content: space-between;
   gap: 14px;
-  margin: 0 0 10px;
+  margin: 0 0 12px;
 }
 .copilot-kicker {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 0 4px;
+  margin: 0 0 5px;
   color: var(--el-color-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 650;
   letter-spacing: .04em;
 }
 .copilot-head h1 {
   margin: 0;
-  font-size: clamp(20px, 2.4vw, 29px);
-  line-height: 1.28;
+  font-size: clamp(21px, 2.5vw, 30px);
+  line-height: 1.26;
+  letter-spacing: -0.025em;
 }
 .copilot-status {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 550;
   white-space: nowrap;
 }
 .copilot-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 0 12px;
+  gap: 12px;
+  margin: 0 0 14px;
 }
 .copilot-card {
   display: flex;
-  min-height: 170px;
+  min-height: 184px;
   flex-direction: column;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
+  box-shadow: var(--elevation);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.copilot-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--el-color-primary) 42%, var(--line));
+  box-shadow: 0 10px 26px rgba(23, 44, 87, 0.1);
+}
+:global(html.dark) .copilot-card:hover {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
 }
 .copilot-card-top {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--soft);
   color: var(--el-color-primary);
   font-size: 12px;
   font-weight: 650;
-  letter-spacing: .04em;
+  letter-spacing: .03em;
 }
 .copilot-card h2 {
-  margin: 14px 0 6px;
+  margin: 13px 0 7px;
   font-size: 16px;
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1.42;
+  letter-spacing: -0.01em;
 }
 .copilot-card p {
   flex: 1;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.66;
 }
 .copilot-card-actions {
   display: flex;
@@ -283,28 +305,44 @@ onBeforeUnmount(clearMemory)
 .copilot-card-actions button {
   flex: 1 1 auto;
 }
-.copilot-card button.copilot-3d {
-  background: var(--soft);
-}
 .copilot-card button,
 .copilot-bubbles button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   min-height: 44px;
-  padding: 6px 10px;
+  padding: 7px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
   color: var(--el-color-primary);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
+  font-weight: 600;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+}
+.copilot-card button.copilot-3d {
+  background: var(--action);
+  border-color: var(--action);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(96, 75, 198, 0.24);
+}
+.copilot-card button.copilot-3d:hover {
+  background: #4c389d;
+  border-color: #4c389d;
+  color: #fff;
+  transform: translateY(-1px);
 }
 .copilot-card button:hover,
 .copilot-bubbles button:hover {
   background: var(--soft);
+  border-color: color-mix(in srgb, var(--el-color-primary) 38%, var(--line));
+}
+.copilot-bubbles button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(23, 44, 87, 0.08);
 }
 .copilot-card button:focus-visible,
 .copilot-bubbles button:focus-visible {
@@ -318,7 +356,7 @@ onBeforeUnmount(clearMemory)
   gap: 8px;
 }
 .copilot-bubble-label {
-  margin-right: 2px;
+  margin-right: 4px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 650;
@@ -326,32 +364,41 @@ onBeforeUnmount(clearMemory)
 }
 .copilot-bubbles button {
   min-height: 44px;
-  padding-inline: 14px;
+  padding-inline: 15px;
   border-radius: 999px;
-  background: var(--soft);
+  background: var(--surface);
+  border-color: var(--line);
 }
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .copilot-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .copilot-head {
     align-items: start;
     flex-direction: column;
+    gap: 8px;
   }
   .copilot-grid {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: 6px;
-  }
-  .copilot-card {
-    flex: 0 0 85%;
-    scroll-snap-align: start;
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
   .copilot-card {
     min-height: 0;
+    padding: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .copilot-card,
+  .copilot-card button,
+  .copilot-bubbles button {
+    transition: none;
+  }
+  .copilot-card:hover,
+  .copilot-card button.copilot-3d:hover,
+  .copilot-bubbles button:hover {
+    transform: none;
   }
 }
 </style>

@@ -259,6 +259,22 @@ function runActionCard(card: ActionCard, action: AgentAction) {
     if (Number.isInteger(id) && id > 0) preview(id)
   }
 }
+function defaultRouteOrigin(dest: string) {
+  const now = at.value || Math.floor((s.synced + performance.now()) / 1000)
+  const upcoming = s.tickets
+    .filter((t) => ['booked', 'in'].includes(t.state))
+    .map((t) => s.events.find((e) => e.id === t.event_id))
+    .filter((e): e is NonNullable<typeof e> => !!e && e.phase === 'live' && e.ends > now && !!e.place && e.place !== dest)
+    .sort((a, b) => a.starts - b.starts)[0]
+  if (upcoming?.place) return upcoming.place
+  return dest === '南门' ? '北门' : '南门'
+}
+function openVenueRoute3D(dest: string, explicitFrom?: unknown) {
+  if (!dest) return
+  const candidate = typeof explicitFrom === 'string' ? explicitFrom.trim() : ''
+  const from = candidate && candidate !== dest ? candidate : defaultRouteOrigin(dest)
+  router.push({ path: '/map', query: { view: '3d', venue: dest, from, dest, tour: '1' } })
+}
 async function decide(turn: any, dismiss: boolean) {
   if (
     acting.value ||
@@ -1432,7 +1448,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
               <div>
                 <strong>{{ displayCopy(fact.title) }}</strong>
                 <el-button v-if="fact.place" type="primary" link @click.stop="router.push({path:'/map',query:{venue:fact.place}})">查看位置</el-button>
-                <el-button v-if="fact.place" type="primary" link @click.stop="router.push({path:'/map',query:{view:'3d',venue:fact.place,dest:fact.place,tour:'1'}})">3D 路线</el-button>
+                <el-button v-if="fact.place" type="primary" link @click.stop="openVenueRoute3D(fact.place, fact.from)">3D 路线</el-button>
                 <template v-if="fact.reason">
                   <p>{{ fact.reason }} · {{ fact.schedule }}</p>
                   <p>

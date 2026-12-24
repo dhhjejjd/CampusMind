@@ -224,10 +224,9 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       await failed.waitFor({timeout:15000})
       assert((await page.locator('.screenstatus').innerText()).includes('实时连接'))
       await page.unroute('**/api/board')
-      const recovered=page.waitForResponse(r=>r.url().endsWith('/api/board')&&r.status()===200,{timeout:15000})
-      await publish('快照恢复测试')
-      await recovered
+      // Recovery must retry the real snapshot without another publish event.
       await failed.waitFor({state:'hidden',timeout:15000})
+      assert((await page.locator('.screenstatus').innerText()).includes('实时连接'))
     })
     await check('mobile navigation without body overflow', async () => {
       await page.setViewportSize({ width: 390, height: 844 })

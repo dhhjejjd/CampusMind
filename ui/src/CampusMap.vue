@@ -160,12 +160,14 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
  </div>
  <p role="alert" v-if="fail">{{fail}}</p>
  <template v-if="geo">
-  <div v-if="three" class="space" ref="host"></div>
-  <section v-if="three&&focus" class="venue-brief" aria-live="polite">
-   <div><strong>{{displayCopy(focus)}}</strong><span v-if="selectedStat">{{selectedStat.events}} 场 · 余 {{Math.max(0,selectedStat.capacity-selectedStat.booked)}} 席（报名与预留估算）</span><span v-else>暂无实时场次</span></div>
-   <div class="venue-actions"><button v-if="rows.length" @click="emit('open',rows[0].id)">查看当日活动</button><button @click="compareVenue">换场比选</button></div>
-   <small v-if="alternatives.length">可比较场地：{{alternatives.map(e=>displayCopy(e.place)).filter((x,i,a)=>a.indexOf(x)===i).join('、')}}</small>
-  </section>
+  <div v-if="three" class="space-stage">
+   <div class="space" ref="host"></div>
+   <section v-if="focus" class="venue-brief" :class="{'is-night':night}" aria-live="polite">
+    <div class="venue-brief-head"><strong>{{displayCopy(focus)}}</strong><span v-if="selectedStat">{{selectedStat.events}} 场 · 余 {{Math.max(0,selectedStat.capacity-selectedStat.booked)}} 席（报名与预留估算）</span><span v-else>暂无实时场次</span></div>
+    <div class="venue-actions"><button v-if="rows.length" type="button" class="primary" @click="emit('open',rows[0].id)">查看当日活动</button><button type="button" @click="compareVenue">换场比选</button></div>
+    <small v-if="alternatives.length">可比较场地：{{alternatives.map(e=>displayCopy(e.place)).filter((x,i,a)=>a.indexOf(x)===i).join('、')}}</small>
+   </section>
+  </div>
   <svg v-if="!three" ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
    @keydown.left.prevent="move(-48,0)" @keydown.right.prevent="move(48,0)" @keydown.up.prevent="move(0,-48)" @keydown.down.prevent="move(0,48)" :viewBox="bounds" class="space" :aria-label="campusLabel()+'道路与建筑'">
    <defs><pattern id="sea-ripple" width="90" height="65" patternUnits="userSpaceOnUse"><path d="M10 36 q10 10 20 0 t20 0" fill="none" stroke="#fff" stroke-opacity=".52" stroke-width="3"/></pattern></defs>
@@ -249,8 +251,64 @@ details summary,.route select,.route .stairs{min-height:44px}
 svg.space{touch-action:none;user-select:none;cursor:grab}
 .space g .plate.chosen,.space g:focus .plate{fill:#315bd6;stroke:white;stroke-width:2}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.venue-brief{display:grid;gap:8px;padding:12px 14px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--el-fill-color-light)}
-.venue-brief>div:first-child{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.venue-brief span,.venue-brief small{color:var(--muted)}.venue-actions{display:flex;gap:8px;flex-wrap:wrap}.venue-actions button{background:var(--el-color-primary);color:#fff}
+.space-stage{position:relative}
+.geoview .venue-brief{
+ position:absolute;top:12px;left:12px;z-index:20;
+ width:min(320px,calc(100% - 24px));max-height:calc(100% - 76px);overflow-y:auto;
+ display:grid;gap:8px;padding:12px 14px;margin:0;
+ border:1px solid rgba(255,255,255,.72);border-radius:14px;
+ background:rgba(255,255,255,.84);
+ backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);
+ box-shadow:0 10px 28px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.65);
+ color:#172033;pointer-events:auto
+}
+:global(html.dark) .geoview .venue-brief,:global(.darkpanel) .geoview .venue-brief,.geoview .venue-brief.is-night{
+ background:rgba(15,23,42,.82);border-color:rgba(255,255,255,.18);
+ box-shadow:0 12px 30px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12);
+ color:#f8fafc
+}
+.geoview .venue-brief-head{display:grid;gap:3px}
+.geoview .venue-brief strong{font-size:15px;line-height:1.3;font-weight:700;color:inherit}
+.geoview .venue-brief span{font-size:12.5px;line-height:1.45;color:#3d4f6b}
+.geoview .venue-brief small{display:block;font-size:12px;line-height:1.45;color:#475569}
+:global(html.dark) .geoview .venue-brief span,:global(.darkpanel) .geoview .venue-brief span,.geoview .venue-brief.is-night span{color:#d3dfef}
+:global(html.dark) .geoview .venue-brief small,:global(.darkpanel) .geoview .venue-brief small,.geoview .venue-brief.is-night small{color:#cbd5e1}
+.geoview .venue-brief .venue-actions{display:flex;gap:8px;flex-wrap:wrap}
+.geoview .venue-brief .venue-actions button{
+ min-height:38px;min-width:auto;padding:6px 13px;border-radius:999px;
+ font-size:13px;font-weight:600;line-height:1.25;
+ background:rgba(96,75,198,.12);color:#46319f;border:1px solid rgba(96,75,198,.28);
+ transition:background .16s ease,border-color .16s ease,transform .16s ease
+}
+.geoview .venue-brief .venue-actions button:hover{
+ background:rgba(96,75,198,.2);border-color:rgba(96,75,198,.48);transform:translateY(-1px)
+}
+:global(html.dark) .geoview .venue-brief .venue-actions button,:global(.darkpanel) .geoview .venue-brief .venue-actions button,.geoview .venue-brief.is-night .venue-actions button{
+ background:rgba(255,255,255,.12);color:#f1f5f9;border-color:rgba(255,255,255,.24)
+}
+:global(html.dark) .geoview .venue-brief .venue-actions button:hover,:global(.darkpanel) .geoview .venue-brief .venue-actions button:hover,.geoview .venue-brief.is-night .venue-actions button:hover{
+ background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.38)
+}
+.geoview .venue-brief .venue-actions button.primary,
+:global(html.dark) .geoview .venue-brief .venue-actions button.primary,
+:global(.darkpanel) .geoview .venue-brief .venue-actions button.primary,
+.geoview .venue-brief.is-night .venue-actions button.primary{
+ background:var(--action,#604bc6);color:#fff;border-color:transparent
+}
+.geoview .venue-brief .venue-actions button.primary:hover,
+:global(html.dark) .geoview .venue-brief .venue-actions button.primary:hover,
+:global(.darkpanel) .geoview .venue-brief .venue-actions button.primary:hover,
+.geoview .venue-brief.is-night .venue-actions button.primary:hover{
+ background:#4c389d;border-color:transparent
+}
+@media(max-width:640px){
+ .geoview .venue-brief{position:static;width:auto;max-height:none;margin:10px 0 0}
+ .geoview .venue-brief .venue-actions button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+ .geoview .venue-brief .venue-actions button{transition:none}
+ .geoview .venue-brief .venue-actions button:hover{transform:none}
+}
 .geoview button,.geoview select{min-height:44px;min-width:44px;max-width:100%;border-radius:9px}
 .tools button:disabled{opacity:.55}
 </style>

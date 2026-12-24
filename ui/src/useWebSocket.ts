@@ -19,6 +19,8 @@ export function useWebSocket(
   let clockTimer = 0
   let ws: WebSocket | undefined,
     retry = 0,
+    snapshotRetry = 0,
+    snapshotFailures = 0,
     ping = 0,
     poll = 0,
     attempt = 0,
@@ -27,8 +29,20 @@ export function useWebSocket(
     running = false,
     dirty = false,
     abort: AbortController | undefined
+  function scheduleSnapshotRetry() {
+    if (!active || failed.value === false || snapshotRetry) return
+    const delay = Math.min(30000, 1000 * 2 ** Math.min(snapshotFailures++, 5))
+    snapshotRetry = window.setTimeout(() => {
+      snapshotRetry = 0
+      refresh()
+    }, delay)
+  }
   async function refresh() {
     if (!enabled()) return
+    if (snapshotRetry) {
+      clearTimeout(snapshotRetry)
+      snapshotRetry = 0
+    }
     dirty = true
     if (running || !active) return
     running = true
@@ -41,6 +55,7 @@ export function useWebSocket(
           if (active) {
             last.value = Date.now()
             failed.value = false
+            snapshotFailures = 0
           }
         } catch {
           if (active) failed.value = true
@@ -48,6 +63,7 @@ export function useWebSocket(
       }
     } finally {
       running = false
+      scheduleSnapshotRetry()
     }
   }
   function connect() {
@@ -98,6 +114,7 @@ export function useWebSocket(
     clearInterval(ping)
     clearInterval(poll)
     clearTimeout(retry)
+    clearTimeout(snapshotRetry)
     ws?.close()
   })
   return { status, last, refresh, freshness }
