@@ -25,19 +25,42 @@ final class Identity {
         String[] parts=encoded.split("\\.");return MessageDigest.isEqual(Base64.getUrlDecoder().decode(parts[1]),derive(password,Base64.getUrlDecoder().decode(parts[0])));
     }
     record User(String uid,String role,String effective,String scope,String session){}
+    static final String AUTH_CACHE_ATTR=Identity.class.getName()+".verifiedAuth";
+    private record CachedAuth(String authorization,String grant,User user){}
     static final User PUBLIC=new User("","","","","");
     static final ThreadLocal<User> active=new ThreadLocal<>();
     static String role(String id){User u=active.get();return u!=null && !id.isEmpty() && id.equals(u.effective)?u.role:"";}
+    static User cached(HttpServletRequest r){
+        if(r==null)return null;
+        Object attr=r.getAttribute(AUTH_CACHE_ATTR);
+        if(!(attr instanceof CachedAuth entry))return null;
+        if(Objects.equals(entry.authorization(),r.getHeader("Authorization"))
+            && Objects.equals(entry.grant(),r.getHeader("X-Campus-Grant"))){
+            return entry.user();
+        }
+        return null;
+    }
     static User identify(Connection c,HttpServletRequest r)throws Exception{
-        String header=r.getHeader("Authorization");if(header==null)return PUBLIC;
+        if(r!=null){
+            User hit=cached(r);
+            if(hit!=null)return hit;
+        }
+        String header=r==null?null:r.getHeader("Authorization");if(header==null)return PUBLIC;
         allow(header.startsWith("Bearer "));String bearer=header.substring(7);String subject=CampusTokens.verifiedSubject(bearer);String digest=sha(bearer);
         var found=rows(c,"SELECT i.uid,i.base_role FROM login_sessions s JOIN identities i ON i.uid=s.uid WHERE s.digest=? AND s.expires>? AND i.status='active'",digest,now());
         allow(!found.isEmpty());var row=found.get(0);String uid=row.get("uid").toString(),role=row.get("base_role").toString();
         allow(subject==null || (subject.equals(uid) && SessionRegistry.matches(digest,uid)));
-        String gid=r.getHeader("X-Campus-Grant");if(gid==null||gid.isBlank())return new User(uid,role,uid,"",digest);
-        var gs=rows(c,"SELECT role_name,scope_id FROM role_grants WHERE uid=? AND gid=? AND expires>?",uid,gid,now());allow(!gs.isEmpty());
-        String delegated=gs.get(0).get("role_name").toString(),scope=gs.get(0).get("scope_id").toString();
-        return new User(uid,delegated,delegated.equals("club")?scope:uid,scope,digest);
+        String gid=r.getHeader("X-Campus-Grant");
+        User resolved;
+        if(gid==null||gid.isBlank()){
+            resolved=new User(uid,role,uid,"",digest);
+        }else{
+            var gs=rows(c,"SELECT role_name,scope_id FROM role_grants WHERE uid=? AND gid=? AND expires>?",uid,gid,now());allow(!gs.isEmpty());
+            String delegated=gs.get(0).get("role_name").toString(),scope=gs.get(0).get("scope_id").toString();
+            resolved=new User(uid,delegated,delegated.equals("club")?scope:uid,scope,digest);
+        }
+        r.setAttribute(AUTH_CACHE_ATTR,new CachedAuth(header,gid,resolved));
+        return resolved;
     }
     static void audit(Connection c,HttpServletRequest r,User u,String action,String resource,String result,String summary)throws Exception{
         change(c,"INSERT INTO auth_audit(at_time,actor,role_name,action,resource_id,result,request_id,node,summary) VALUES(?,?,?,?,?,?,?,?,?)",now(),u.uid,u.role,action,resource,result,r.getAttribute("trace"),System.getProperty("campus.node",System.getenv().getOrDefault("HOSTNAME","tomcat")),summary);

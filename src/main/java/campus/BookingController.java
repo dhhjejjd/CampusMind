@@ -5,9 +5,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import javax.sql.DataSource;
 import java.util.*;
 import org.apache.ibatis.annotations.*;
-import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.datasource.DataSourceUtils;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.*;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,23 +24,63 @@ interface BookingMapper {
 }
 @Service @DS("primary")
 class BookingService {
+    @FunctionalInterface interface EligibilityCheck { void check(String uid) throws Exception; }
+    private static final class RollbackWrapper extends RuntimeException {
+        final Exception cause;
+        RollbackWrapper(Exception cause){super(cause);this.cause=cause;}
+    }
     private final BookingMapper mapper;
     private final DataSource ds;
-    BookingService(BookingMapper mapper,DataSource ds){this.mapper=mapper;this.ds=ds;}
-    @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    private final TransactionTemplate tx;
+    private final EligibilityCheck eligibility;
+    @Autowired
+    BookingService(BookingMapper mapper,DataSource ds,PlatformTransactionManager txManager){
+        this(mapper,ds,readCommittedTemplate(txManager),Api::requireEligible);
+    }
+    BookingService(BookingMapper mapper,DataSource ds,TransactionTemplate tx,EligibilityCheck eligibility){
+        this.mapper=mapper;this.ds=ds;this.tx=tx;this.eligibility=eligibility;
+    }
+    private static TransactionTemplate readCommittedTemplate(PlatformTransactionManager txManager){
+        var template=new TransactionTemplate(txManager);
+        template.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        return template;
+    }
+    private Identity.User resolveUser(HttpServletRequest request)throws Exception{
+        Identity.User cached=Identity.cached(request);
+        if(cached!=null)return cached;
+        if(request==null || request.getHeader("Authorization")==null)return Identity.PUBLIC;
+        try(var c=ds.getConnection()){
+            return Identity.identify(c,request);
+        }
+    }
     public Map<String,Object> command(int id,String action,HttpServletRequest request)throws Exception{
-        var c=DataSourceUtils.getConnection(ds);
+        // Resolve auth and execute remote RMI eligibility check strictly outside any DB transaction.
+        Identity.User u=resolveUser(request);
+        Api.allow("student".equals(u.role()));
+        if("join".equals(action))eligibility.check(u.uid());
         try{
-            var u=Identity.identify(c,request);Api.allow(u.role().equals("student"));
-            Identity.active.set(u);
-            if(action.equals("join"))Api.requireEligible(u.uid());
-            Workflow.apply(c,request,"/"+action,u.effective(),id);
-            var reply=new LinkedHashMap<String,Object>();reply.put("ok",true);reply.put("id",id);
-            if(!action.equals("cancel")){String state=mapper.ticket(id,u.uid());if(state!=null)reply.put("ticketState",state);}
-            mapper.audit(id,u.uid(),"/"+action,Workflow.now());mapper.publish(id,"/"+action);
-            Identity.audit(c,request,u,"/"+action,Integer.toString(id),"ok","");
-            return reply;
-        }finally{Identity.active.remove();DataSourceUtils.releaseConnection(c,ds);}
+            return tx.execute(status->{
+                var c=DataSourceUtils.getConnection(ds);
+                try{
+                    Identity.active.set(u);
+                    Workflow.apply(c,request,"/"+action,u.effective(),id);
+                    var reply=new LinkedHashMap<String,Object>();reply.put("ok",true);reply.put("id",id);
+                    if(!"cancel".equals(action)){String state=mapper.ticket(id,u.uid());if(state!=null)reply.put("ticketState",state);}
+                    mapper.audit(id,u.uid(),"/"+action,Workflow.now());mapper.publish(id,"/"+action);
+                    Identity.audit(c,request,u,"/"+action,Integer.toString(id),"ok","");
+                    return reply;
+                }catch(RuntimeException ex){
+                    throw ex;
+                }catch(Exception ex){
+                    throw new RollbackWrapper(ex);
+                }finally{
+                    Identity.active.remove();
+                    DataSourceUtils.releaseConnection(c,ds);
+                }
+            });
+        }catch(RollbackWrapper ex){
+            throw ex.cause;
+        }
     }
 }
 @RestController

@@ -1,3 +1,6 @@
+import asyncio
+import hmac
+import ipaddress
 import logging
 import os
 import re
@@ -22,6 +25,12 @@ async def lifespan(app):
     store.init()
     client=httpx.AsyncClient(timeout=4.0,trust_env=False)
     app.state.identity_client=client
+    app.state.redis_client=None
+    app.state.redis_url=None
+    app.state.redis_factory=None
+    app.state.redis_loop=None
+    app.state.redis_lock=None
+    app.state.redis_lock_loop=None
     try:
         if PORTABLE:
             import portable
@@ -34,10 +43,22 @@ async def lifespan(app):
                 await run_in_threadpool(thread.join,3)
         else:yield
     finally:
+        redis_client=getattr(app.state,"redis_client",None)
+        app.state.redis_client=None
+        app.state.redis_url=None
+        app.state.redis_factory=None
+        app.state.redis_loop=None
+        app.state.redis_lock=None
+        app.state.redis_lock_loop=None
+        if redis_client is not None:
+            aclose=getattr(redis_client,"aclose",None)
+            if callable(aclose):
+                try:await aclose()
+                except Exception:pass
         await client.aclose()
 
 PORTABLE=os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
-app=FastAPI(title="知行校园 AI",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+app=FastAPI(title="CampusMind AI Service",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 latency=Histogram("campus_ai_request_seconds","HTTP service latency",["operation"])
 calls=Counter("campus_ai_requests","HTTP results",["operation","status"])
 LOGGER=logging.getLogger("campus.ai")
@@ -99,14 +120,103 @@ def health():
     with store.db() as c:c.execute("SELECT 1").fetchone()
     return {"status":"ok"}
 
-@app.get("/metrics")
+_DEFAULT_IDENTITY_URLS="http://nginx:8080/api/auth/me,http://web1:8080/api/auth/me,http://web2:8080/api/auth/me"
+_PRIVATE_NETS=(
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+)
+
+def identity_urls():
+    raw=os.getenv("IDENTITY_URLS")
+    if raw is None or not raw.strip():
+        raw=os.getenv("IDENTITY_URL")
+    if raw is None or not raw.strip():
+        raw=_DEFAULT_IDENTITY_URLS
+    urls=[item.strip() for item in raw.split(",") if item.strip()]
+    return urls or [u.strip() for u in _DEFAULT_IDENTITY_URLS.split(",")]
+
+async def fetch_identity(client,token):
+    urls=identity_urls()
+    last_error=None
+    last_response=None
+    for url in urls:
+        try:
+            r=await client.get(url,headers={"Authorization":token})
+        except (httpx.TransportError,httpx.TimeoutException) as error:
+            last_error=error
+            continue
+        if r.status_code in (401,403):
+            return r
+        if r.status_code>=500:
+            last_response=r
+            continue
+        return r
+    if last_response is not None:
+        return last_response
+    raise last_error
+
+async def get_redis(request:Request):
+    from redis.asyncio import Redis
+    url=os.getenv("CAMPUS_REDIS","redis://redis:6379")
+    factory=Redis.from_url
+    loop=asyncio.get_running_loop()
+    state=request.app.state
+    lock=getattr(state,"redis_lock",None)
+    if lock is None or getattr(state,"redis_lock_loop",None) is not loop:
+        lock=asyncio.Lock()
+        state.redis_lock=lock
+        state.redis_lock_loop=loop
+    async with lock:
+        cached=getattr(state,"redis_client",None)
+        if (cached is not None and getattr(state,"redis_url",None)==url
+                and getattr(state,"redis_factory",None) is factory
+                and getattr(state,"redis_loop",None) is loop):
+            return cached
+        old=cached if getattr(state,"redis_loop",None) is loop else None
+        client=factory(url,socket_timeout=3)
+        state.redis_client=client
+        state.redis_url=url
+        state.redis_factory=factory
+        state.redis_loop=loop
+    if old is not None:
+        aclose=getattr(old,"aclose",None)
+        if callable(aclose):
+            try:await aclose()
+            except Exception:pass
+    return client
+
+def require_internal(request:Request):
+    token=(os.getenv("INTERNAL_API_TOKEN") or os.getenv("METRICS_TOKEN") or "").strip()
+    if token:
+        auth=request.headers.get("Authorization","")
+        internal=request.headers.get("X-Internal-Token","")
+        supplied=internal if internal else auth[7:] if auth.startswith("Bearer ") else ""
+        if not supplied:
+            raise HTTPException(401,"internal token required")
+        if not hmac.compare_digest(supplied.encode("utf-8"),token.encode("utf-8")):
+            raise HTTPException(403,"invalid internal token")
+        return True
+    host=(request.client.host if request.client else "") or ""
+    if host.lower() in {"localhost","testclient"}:
+        return True
+    try:
+        ip=ipaddress.ip_address(host)
+    except ValueError:
+        raise HTTPException(403,"internal endpoint restricted")
+    if isinstance(ip,ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip=ip.ipv4_mapped
+    if ip.is_loopback or (isinstance(ip,ipaddress.IPv4Address) and any(ip in net for net in _PRIVATE_NETS)):
+        return True
+    raise HTTPException(403,"internal endpoint restricted")
+
+@app.get("/metrics",dependencies=[Depends(require_internal)])
 def metrics():return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)
 
 async def owner(request:Request,uid:str):
     token=request.headers.get("Authorization","")
     if not token.startswith("Bearer ") or len(token)>4096:raise HTTPException(401)
-    r=await request.app.state.identity_client.get(
-        os.getenv("IDENTITY_URL","http://web1:8080/api/auth/me"),headers={"Authorization":token})
+    r=await fetch_identity(request.app.state.identity_client,token)
     if r.status_code in (401,403):raise HTTPException(401)
     r.raise_for_status()
     actual=r.json()["user"]
@@ -117,11 +227,10 @@ async def owner(request:Request,uid:str):
             import portable
             portable.limit(actual)
             return actual
-        from redis.asyncio import Redis
         import hashlib
         bucket="ai-budget:"+hashlib.sha256(actual.encode()).hexdigest()
-        async with Redis.from_url(os.getenv("CAMPUS_REDIS","redis://redis:6379"),socket_timeout=3) as redis:
-            count=await redis.eval("local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('expire',KEYS[1],60) end; return n",1,bucket)
+        redis=await get_redis(request)
+        count=await redis.eval("local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('expire',KEYS[1],60) end; return n",1,bucket)
         if count>30:raise HTTPException(429,"request budget exceeded")
     return actual
 
@@ -224,7 +333,7 @@ def graph(q:str="",mode:Literal["local","global","hybrid"]="hybrid",uid=Depends(
         links.append({"source":pair[0],"target":pair[1],"label":edge["relation"],"chunk":edge["chunk"]})
     return {**result,"nodes":list(nodes.values()),"links":links}
 
-@app.get("/internal/face-ready")
+@app.get("/internal/face-ready",dependencies=[Depends(require_internal)])
 def face_ready():
     import face
     return {"ready":face.configured()}
@@ -268,7 +377,6 @@ async def login_face(request:Request):
     import hashlib
     import face
     from PIL import UnidentifiedImageError
-    from redis.asyncio import Redis
     local_ticket=request.headers.get("X-Campus-Face-Ticket")
     if local_ticket is not None:
         import face_ticket
@@ -277,8 +385,8 @@ async def login_face(request:Request):
     else:
         token=request.headers.get("Authorization","")
         if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}",token):raise HTTPException(401)
-        async with Redis.from_url(os.getenv("CAMPUS_REDIS","redis://redis:6379"),socket_timeout=3) as redis:
-            uid=await redis.getdel("campus:face-login:"+hashlib.sha256(token[7:].encode()).hexdigest())
+        redis=await get_redis(request)
+        uid=await redis.getdel("campus:face-login:"+hashlib.sha256(token[7:].encode()).hexdigest())
         if not uid:raise HTTPException(401)
         uid=uid.decode()
     request.state.uid=uid
@@ -300,8 +408,10 @@ def stream_answer(q:Question,request:Request,uid=Depends(owner),scope=Depends(sc
     import knowledge
     import json
     from fastapi.responses import StreamingResponse
-    def event(kind,data):
-        return json.dumps({"type":kind,"data":data},ensure_ascii=False)+"\n"
+    def event(kind,data,**extra):
+        payload={"type":kind,"data":data}
+        if extra:payload.update(extra)
+        return json.dumps(payload,ensure_ascii=False)+"\n"
     def stream():
         try:
             with inference_slot():
@@ -315,18 +425,28 @@ def stream_answer(q:Question,request:Request,uid=Depends(owner),scope=Depends(sc
                 if "answer" in ctx:
                     yield event("done",ctx);return
                 sources=ctx["sources"]
+                valid_ids={int(r["ref"]) for r in sources}
+                # Keep model output private until the complete answer passes citation
+                # and document-version checks. Sending deltas before verification lets a
+                # hallucinated or cross-document answer reach the client irreversibly.
                 text=""
+                chunks=[]
                 for delta in knowledge.be.generate_stream(knowledge.SYSTEM,ctx["prompt"]):
                     if ctx["manifest"]!=store.ready(uid,scope):raise ValueError("index changed")
                     text+=delta
+                    if delta:chunks.append(delta)
                     if len(text)>32000:raise ValueError("answer too long")
-                    yield event("delta",delta)
                 if ctx["manifest"]!=store.ready(uid,scope):
                     raise ValueError("index changed")
-                yield event("done",knowledge.verify_answer(text,sources))
+                verified=knowledge.verify_answer(text,sources)
+                # Replay the model's original chunks only after the complete answer has
+                # passed citation, grounding, and document-version validation.
+                for delta in chunks:
+                    yield event("delta",delta)
+                yield event("done",verified)
         except Exception as error:
             log_failure(request,"stream",error)
-            yield event("error","回复中断或引用未通过校验，请重试")
+            yield event("error","回复中断或引用未通过校验，请重试",retract=True)
     return StreamingResponse(stream(),media_type="application/x-ndjson",headers={"X-Accel-Buffering":"no","Cache-Control":"private, no-store"})
 
 @app.get(DOC+"/preview")
@@ -370,11 +490,21 @@ def edit(doc:UUID,edit:Edit,uid=Depends(owner),scope=Depends(scope_name)):
             c.execute("INSERT OR REPLACE INTO doc_name VALUES(?,?,?,?)",(*key,name))
             c.execute("INSERT OR REPLACE INTO doc_meta VALUES(?,?,?,?,?,?)",(*key,edit.folder.strip(),int(edit.favorite),edit.tags.strip()))
         else:
-            if not PORTABLE:raise HTTPException(409)
             if (edit.action=="restore")!=(old['state']=="trash"):raise HTTPException(409)
             state="trash" if edit.action=="trash" else "pending"
-            c.execute("UPDATE doc SET version=version+1,state=? WHERE owner=? AND scope=? AND id=?",(state,*key))
+            new_version=edit.version+1
+            job_id=str(uuid4())
+            c.execute("UPDATE doc SET version=?,state=? WHERE owner=? AND scope=? AND id=?",(new_version,state,*key))
             c.execute("DELETE FROM chunk WHERE owner=? AND scope=? AND doc=?",key)
-            if state=="pending":
-                c.execute("INSERT INTO job(id,owner,scope,doc,version) VALUES(?,?,?,?,?)",(str(uuid4()),*key,edit.version+1))
+            if state=="trash":
+                table=store.lexical_table(uid,scope)
+                if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                    c.execute(f"DELETE FROM {table} WHERE doc=?",(str(doc),))
+                # Portable worker ignores sent=2 so it will not re-ready a trashed document;
+                # distributed outbox worker picks up sent=0 and prunes vectors/graph nodes.
+                sent=2 if PORTABLE else 0
+                c.execute("INSERT INTO job(id,owner,scope,doc,version,sent) VALUES(?,?,?,?,?,?)",(job_id,*key,new_version,sent))
+            else:
+                c.execute("INSERT INTO job(id,owner,scope,doc,version) VALUES(?,?,?,?,?)",(job_id,*key,new_version))
+            return {"ok":True,"version":new_version,"state":state,"job":job_id}
     return {"ok":True}

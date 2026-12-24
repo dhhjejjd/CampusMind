@@ -1,18 +1,51 @@
 """SQLite manifest is authoritative for visibility; the durable outbox contains opaque job IDs."""
+import collections
 import hashlib
 import os
 import sqlite3
+import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(os.getenv("DATA_DIR", "/data"))
+_WAL_LOCK = threading.Lock()
+_WAL_SEEN = set()
+_AUDIT_BATCH_LIMIT = 64
+
+def _db_path():
+    return (ROOT / "manifest.db").resolve()
+
+def _configure_connection(con, ensure_wal=False):
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA busy_timeout=15000")
+    if ensure_wal:
+        con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA synchronous=NORMAL")
 
 @contextmanager
 def db():
-    con = sqlite3.connect(ROOT / "manifest.db", timeout=30)
-    con.row_factory = sqlite3.Row
+    path = _db_path()
+    path_key = str(path)
+    need_wal = True
     try:
+        st = path.stat()
+        need_wal = (path_key, st.st_ino, st.st_size > 0) not in _WAL_SEEN
+    except OSError:
+        need_wal = True
+    con = sqlite3.connect(path_key, timeout=30)
+    try:
+        _configure_connection(con, ensure_wal=need_wal)
+        if need_wal:
+            try:
+                st = path.stat()
+                if st.st_size > 0:
+                    with _WAL_LOCK:
+                        if len(_WAL_SEEN) > 256:
+                            _WAL_SEEN.clear()
+                        _WAL_SEEN.add((path_key, st.st_ino, True))
+            except OSError:
+                pass
         with con:
             yield con
     finally:
@@ -22,6 +55,8 @@ def init():
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     with db() as c:
         c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA synchronous=NORMAL")
+        c.execute("PRAGMA busy_timeout=15000")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS file_revision(owner TEXT,scope TEXT,id TEXT,version INTEGER,ext TEXT,body BLOB,PRIMARY KEY(owner,scope,id,version));
         CREATE TABLE IF NOT EXISTS doc(owner TEXT,scope TEXT,id TEXT,version INTEGER,
@@ -49,12 +84,82 @@ def init():
                 except sqlite3.OperationalError:
                     if name not in {r["name"] for r in c.execute("PRAGMA table_info(audit)")}:raise
 
+class _AuditRequest:
+    __slots__ = ("row", "done", "error")
+    def __init__(self, row):
+        self.row = row
+        self.done = threading.Event()
+        self.error = None
+
+def _write_audit_batch(target_path, rows):
+    sql = "INSERT INTO audit(actor,operation,outcome,target,request_id) VALUES(?,?,?,?,?)"
+    if target_path == str(_db_path()):
+        with db() as c:
+            c.executemany(sql, rows)
+        return
+    con = sqlite3.connect(target_path, timeout=30)
+    try:
+        _configure_connection(con, ensure_wal=False)
+        with con:
+            con.executemany(sql, rows)
+    finally:
+        con.close()
+
+class _AuditBatcher:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._queue = collections.deque()
+        self._flushing = False
+        self.transactions = 0
+        self.rows_written = 0
+
+    def submit(self, target_path, row):
+        req = _AuditRequest(row)
+        with self._lock:
+            self._queue.append((target_path, req))
+            if self._flushing:
+                is_leader = False
+            else:
+                self._flushing = True
+                is_leader = True
+        if not is_leader:
+            req.done.wait()
+            if req.error is not None:
+                raise req.error
+            return
+        self._drain()
+        if req.error is not None:
+            raise req.error
+
+    def _drain(self):
+        while True:
+            batch = []
+            with self._lock:
+                if not self._queue:
+                    self._flushing = False
+                    return
+                target_path = self._queue[0][0]
+                while self._queue and len(batch) < _AUDIT_BATCH_LIMIT and self._queue[0][0] == target_path:
+                    batch.append(self._queue.popleft()[1])
+            err = None
+            try:
+                _write_audit_batch(target_path, [item.row for item in batch])
+                with self._lock:
+                    self.transactions += 1
+                    self.rows_written += len(batch)
+            except Exception as exc:
+                err = exc
+            for item in batch:
+                item.error = err
+                item.done.set()
+
+_AUDIT_BATCHER = _AuditBatcher()
+
 def audit(owner, operation, outcome, target="", request_id=""):
     def pseudonym(value):
         return hashlib.sha256(value.encode()).hexdigest() if value else ""
-    with db() as c:
-        c.execute("INSERT INTO audit(actor,operation,outcome,target,request_id) VALUES(?,?,?,?,?)",
-                  (pseudonym(owner),operation,outcome,pseudonym(target),request_id))
+    row = (pseudonym(owner), operation, outcome, pseudonym(target), request_id)
+    _AUDIT_BATCHER.submit(str(_db_path()), row)
 
 class QuotaExceeded(ValueError):pass
 

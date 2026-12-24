@@ -13,6 +13,8 @@ x-app: &app
     CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"
     CAMPUS_MQ_PASSWORD: "${CAMPUS_MQ_PASSWORD:?generate private env}"
     CAMPUS_GRAPH_PASSWORD: "${CAMPUS_GRAPH_PASSWORD:?generate private env}"
+    CAMPUS_TRUSTED_PROXY_IPS: "${CAMPUS_TRUSTED_PROXY_IPS:-127.0.0.1,::1,172.30.0.10}"
+    INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:-}"
   volumes:
     - "./src/main/resources/demo-accounts.tsv:/etc/campus/demo-accounts.tsv:ro"
   mem_limit: 768m
@@ -51,6 +53,9 @@ services:
   gateway:
     user: "101:101"
     mem_limit: 128m
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
     sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
     image: nginx:1.28.0-alpine
     ports: ["127.0.0.1:${CAMPUS_GATEWAY_PORT:-18880}:80"]
@@ -128,6 +133,7 @@ services:
       TTS_MODEL_DIR: /data/models/tts
       PAD_SHA256: "${PAD_SHA256:-}"
       IDENTITY_URL: http://gateway/api/auth/me
+      INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:-}"
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: ["manifest:/data","facevault:/vault","${CAMPUS_AI_MODELS:-./.private/models}:/models:ro"]
   ai-worker:
@@ -159,5 +165,10 @@ services:
       - ./ops/grafana/provider.yml:/etc/grafana/provisioning/dashboards/campus.yml:ro
       - ./ops/grafana/datasource.yml:/etc/grafana/provisioning/datasources/campus.yml:ro
       - ./ops/grafana/campus.json:/var/lib/grafana/dashboards/campus.json:ro
-networks: {aistore: {internal: true}}
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  aistore: {internal: true}
 volumes: {primary: {}, replica: {}, graph: {}, mqdata: {}, manifest: {}, facevault: {}, vectors: {}, promdata: {}, grafdata: {}}

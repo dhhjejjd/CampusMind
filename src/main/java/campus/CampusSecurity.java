@@ -12,6 +12,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.*;
 import java.time.Duration;
 import com.google.common.cache.*;
@@ -19,7 +20,9 @@ import io.github.bucket4j.*;
 import org.apache.logging.log4j.*;
 import org.redisson.Redisson;
 import org.redisson.api.*;
+import org.redisson.client.codec.StringCodec;
 import org.redisson.config.Config;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 class CampusSecurity {
@@ -33,7 +36,15 @@ class CampusSecurity {
         var filter=new ApiFilter(redis);
         return http.csrf(c->c.disable()).formLogin(c->c.disable()).httpBasic(c->c.disable())
             .sessionManagement(c->c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(c->c.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/face/login","/api/face/prepare").permitAll().requestMatchers("/api/join","/api/confirm","/api/cancel","/api/face/**","/api/knowledge/**","/api/ai/**","/api/v2/**").authenticated()
+            .authorizeHttpRequests(c->c
+                // Only the intentionally public projections and sign-in bootstrap are anonymous.
+                // Every other API/compatibility endpoint fails closed below.
+                .requestMatchers(HttpMethod.POST,"/api/auth/login","/api/auth/register","/api/auth/recover",
+                    "/api/face/login","/api/face/prepare").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/maps/config","/api/board","/api/state","/api/detail",
+                    "/api/venueDirectory","/compat/room","/compat/room-minutes").permitAll()
+                .requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()
+                // Static assets and the public shell are outside the API surface.
                 .anyRequest().permitAll())
             .exceptionHandling(c->c.authenticationEntryPoint((r,s,e)->ApiFilter.error(s,401,"请先登录")))
             .addFilterBefore(filter,AnonymousAuthenticationFilter.class).build();
@@ -41,6 +52,10 @@ class CampusSecurity {
 }
 class ApiFilter extends OncePerRequestFilter {
     private static final java.util.regex.Pattern SAFE_IP=java.util.regex.Pattern.compile("^[0-9a-fA-F:.]{2,64}$");
+    private static final String RATE_LIMIT_LUA=
+        "local n = redis.call('INCR', KEYS[1])\n"+
+        "if n == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2])) end\n"+
+        "return n <= tonumber(ARGV[1]) and 1 or 0";
     private final org.springframework.beans.factory.ObjectProvider<RedissonClient> redis;
     private final Cache<String,Bucket> limits=CacheBuilder.newBuilder().maximumSize(16000)
         .expireAfterAccess(Duration.ofMinutes(3)).build();
@@ -49,34 +64,90 @@ class ApiFilter extends OncePerRequestFilter {
         String path=req.getRequestURI().substring(req.getContextPath().length());
         return !path.startsWith("/api/") && !path.startsWith("/compat/") && !path.endsWith(".jsp");
     }
-    private static boolean trustedProxy(HttpServletRequest req){
-        String remote=Objects.toString(req.getRemoteAddr(),"");
+    private static boolean isTrustedProxyIp(String ip){
         String allow=System.getenv().getOrDefault("CAMPUS_TRUSTED_PROXY_IPS","127.0.0.1,::1");
-        return Arrays.stream(allow.split(",")).map(String::trim).anyMatch(remote::equals);
+        return isTrustedProxyIp(ip,allow);
+    }
+    static boolean isTrustedProxyIp(String ip,String allow){
+        if(ip==null||ip.isBlank())return false;
+        for(String entry:allow.split(",")){
+            String rule=entry.trim();
+            if(rule.isEmpty())continue;
+            if(rule.equals(ip))return true;
+            if(rule.contains("/")&&ipv4InCidr(ip,rule))return true;
+        }
+        return false;
+    }
+    private static boolean ipv4InCidr(String ip,String cidr){
+        String[] parts=cidr.split("/",-1);
+        if(parts.length!=2)return false;
+        long address=ipv4(ip),network=ipv4(parts[0]);
+        if(address<0||network<0)return false;
+        int prefix;
+        try{prefix=Integer.parseInt(parts[1]);}catch(NumberFormatException ex){return false;}
+        if(prefix<0||prefix>32)return false;
+        long mask=prefix==0?0L:(0xffffffffL<<(32-prefix))&0xffffffffL;
+        return (address&mask)==(network&mask);
+    }
+    private static long ipv4(String value){
+        String[] parts=value.split("\\.",-1);
+        if(parts.length!=4)return -1;
+        long result=0;
+        for(String part:parts){
+            if(part.isEmpty()||part.length()>3||!part.chars().allMatch(Character::isDigit))return -1;
+            int octet=Integer.parseInt(part);
+            if(octet>255)return -1;
+            result=(result<<8)|octet;
+        }
+        return result;
+    }
+    private static boolean trustedProxy(HttpServletRequest req){
+        return isTrustedProxyIp(Objects.toString(req.getRemoteAddr(),""));
     }
     static String clientIp(HttpServletRequest req){
-        if(!trustedProxy(req))return Objects.toString(req.getRemoteAddr(),"unknown");
+        String remote=Objects.toString(req.getRemoteAddr(),"unknown");
+        if(!trustedProxy(req))return remote;
         String xff=req.getHeader("X-Forwarded-For");
         if(xff!=null && !xff.isBlank()){
-            String first=xff.split(",")[0].trim();
-            if(SAFE_IP.matcher(first).matches())return first;
+            String[] hops=xff.split(",");
+            for(int i=hops.length-1;i>=0;i--){
+                String candidate=hops[i].trim();
+                if(!SAFE_IP.matcher(candidate).matches())continue;
+                if(!isTrustedProxyIp(candidate))return candidate;
+            }
         }
         String realIp=req.getHeader("X-Real-IP");
         if(realIp!=null){
             String trimmed=realIp.trim();
-            if(SAFE_IP.matcher(trimmed).matches())return trimmed;
+            if(SAFE_IP.matcher(trimmed).matches() && !isTrustedProxyIp(trimmed))return trimmed;
         }
-        return Objects.toString(req.getRemoteAddr(),"unknown");
+        return remote;
     }
-    private Boolean tryConsumeDistributed(String key,boolean board){
+    private static Identity.User authenticate(HttpServletRequest r,boolean readOnly)throws Exception{
+        if(readOnly && !Api.LOCAL){
+            try(var c=Api.db("replica")){
+                return Identity.identify(c,r);
+            }catch(SQLException ex){
+                LogManager.getLogger("campus.http").warn("Replica auth unavailable, falling back to primary: {}",ex.getMessage());
+            }
+        }
+        try(var c=Api.db("primary")){
+            return Identity.identify(c,r);
+        }
+    }
+    Boolean tryConsumeDistributed(String key,boolean board){
         if(Api.LOCAL)return true;
         try{
             RedissonClient client=redis.getIfAvailable();
             if(client==null)client=redis.getObject();
-            RRateLimiter limiter=client.getRateLimiter("campus:rl:"+key);
-            limiter.trySetRate(RateType.OVERALL,board?3600:180,Duration.ofMinutes(1));
-            limiter.expire(Duration.ofMinutes(3));
-            return limiter.tryAcquire(1);
+            Long allowed=client.getScript(StringCodec.INSTANCE).eval(
+                RScript.Mode.READ_WRITE,
+                RATE_LIMIT_LUA,
+                RScript.ReturnType.INTEGER,
+                List.<Object>of("campus:rl:"+key),
+                String.valueOf(board?3600:180),
+                "60");
+            return allowed==null?null:allowed==1L;
         }catch(Exception ex){
             return null;
         }
@@ -93,7 +164,8 @@ class ApiFilter extends OncePerRequestFilter {
         try {
             var actor=Identity.PUBLIC;
             if(r.getHeader("Authorization")!=null){
-                try(var c=Api.db("primary")){actor=Identity.identify(c,r);}
+                boolean readOnly="GET".equalsIgnoreCase(r.getMethod()) || "HEAD".equalsIgnoreCase(r.getMethod());
+                actor=authenticate(r,readOnly);
                 uid=actor.uid();
                 var auth=new UsernamePasswordAuthenticationToken(actor,null,List.of(new SimpleGrantedAuthority("ROLE_"+actor.role())));
                 SecurityContextHolder.getContext().setAuthentication(auth);

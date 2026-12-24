@@ -67,3 +67,4 @@
 |盲审目录扫描漏掉源码与配置后缀，学校简称和通用凭据规则不足，不可读或未知文件会被静默跳过|[盲审扫描范围与失败关闭](FIX324-blind-scan.md)|competition/blind-review/check.py|competition/test_blind_check.py|
 |Action Card 的卡片级确认提示固定为 true，未来只读卡片会被错误标注，前端也未校验卡片与动作的一致性|[Action Card 确认语义](FIX325-action-confirmation.md)|src/main/java/campus/AgentActionCards.java|ui/tests/actionCards325.cjs|
 |建筑子网格无法点击或点亮夜景，换路线会重建 WebGL，拥挤度也混入非当前场次，生成 GLB 加载后还会覆盖窗灯状态|[3D 地图运行时与统计回归](FIX327-map-runtime.md)|ui/src/GeoScene.ts|lab/map327.mjs|
+|事务内同步 RMI、重复主库鉴权、先输出后校验、Android 全局网络锁与默认放行仍可能拖垮或绕过关键边界|[审计硬化与回归](FIX344-audit-hardening.md)|src/main/java/campus/CampusSecurity.java|lab/audit344.py|

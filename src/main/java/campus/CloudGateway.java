@@ -22,7 +22,13 @@ final class CloudGateway {
   default->"";};
  private static final String envKey=System.getenv().getOrDefault(switch(provider){
    case "openai"->"OPENAI_API_KEY";case "deepseek"->"DEEPSEEK_API_KEY";case "qwen"->"DASHSCOPE_API_KEY";default->"DISABLED_CLOUD_PROVIDER";},"").strip();
- private static final Path secret=Path.of(System.getenv().getOrDefault("CAMPUS_SECRET_DIR",System.getProperty("user.home")+"/.zhixing-campus"),"key-"+(Set.of("openai","qwen","deepseek").contains(provider)?provider:"disabled"));
+ static Path resolveSecretDir(String envOverride,String userHome){
+   if(envOverride!=null && !envOverride.isBlank())return Path.of(envOverride);
+   Path legacy=Path.of(userHome,".zhixing-campus");
+   return Files.exists(legacy)?legacy:Path.of(userHome,".campusmind");
+ }
+ private static final Path secret=resolveSecretDir(System.getenv("CAMPUS_SECRET_DIR"),System.getProperty("user.home"))
+   .resolve("key-"+(Set.of("openai","qwen","deepseek").contains(provider)?provider:"disabled"));
  private static String readKey(){
    if(!envKey.isEmpty())return envKey;
    try{

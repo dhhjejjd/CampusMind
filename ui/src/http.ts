@@ -51,6 +51,40 @@ function expired() {
   window.dispatchEvent(new Event('zx-expired'))
 }
 const inflight = new Set<string>()
+const blobIds = new WeakMap<object, number>()
+let nextBlobId = 1
+function objectTag(obj: object): number {
+  let id = blobIds.get(obj)
+  if (!id) {
+    id = nextBlobId++
+    blobIds.set(obj, id)
+  }
+  return id
+}
+export function requestDataFingerprint(data: unknown): string {
+  if (data === null || data === undefined) return ''
+  if (data instanceof URLSearchParams) return 'params:' + data.toString()
+  if (typeof File !== 'undefined' && data instanceof File) {
+    return `file:${objectTag(data)}:${data.name}:${data.size}:${data.lastModified}:${data.type}`
+  }
+  if (typeof Blob !== 'undefined' && data instanceof Blob) {
+    return `blob:${objectTag(data)}:${data.size}:${data.type}`
+  }
+  if (typeof FormData !== 'undefined' && data instanceof FormData) {
+    const parts: string[] = []
+    data.forEach((value, field) => {
+      parts.push(`${encodeURIComponent(field)}=${requestDataFingerprint(value)}`)
+    })
+    return 'form:' + parts.join('&')
+  }
+  if (typeof ArrayBuffer !== 'undefined' && data instanceof ArrayBuffer) {
+    return `ab:${objectTag(data)}:${data.byteLength}`
+  }
+  if (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(data)) {
+    return `view:${objectTag(data)}:${data.byteLength}`
+  }
+  return 'json:' + (JSON.stringify(data) ?? String(data))
+}
 http.interceptors.request.use(async (c) => {
   const t = await credential()
   if (t) c.headers.Authorization = 'Bearer ' + t
@@ -62,11 +96,7 @@ http.interceptors.request.use(async (c) => {
       c.method,
       c.url,
       JSON.stringify(c.params),
-      c.data instanceof URLSearchParams
-        ? c.data.toString()
-        : c.data instanceof Blob
-          ? c.data.size
-          : JSON.stringify(c.data),
+      requestDataFingerprint(c.data),
     ].join('|')
     if (inflight.has(id)) throw new axios.CanceledError('操作正在提交')
     inflight.add(id)

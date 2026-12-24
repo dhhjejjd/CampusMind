@@ -2,6 +2,8 @@ package app.campusmind.mobile;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.json.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -9,6 +11,7 @@ final class Api {
  private static final String FORM="application/x-www-form-urlencoded;charset=UTF-8";
  final String base;
  volatile String token="";
+ private final ReentrantReadWriteLock credentialLock=new ReentrantReadWriteLock();
  private static boolean debugHttp(URI u){
   if(!"http".equalsIgnoreCase(u.getScheme())||u.getPort()<1)return false;
   String h=u.getHost(); if(h==null)return false;
@@ -31,30 +34,40 @@ final class Api {
  }
  JSONObject get(String path)throws Exception{return request(false,path);}
  JSONObject post(String path,String... kv)throws Exception{return request(true,path,kv);}
- synchronized JSONObject postJson(String path,JSONObject body,java.util.function.BooleanSupplier current)throws Exception{
+ JSONObject postJson(String path,JSONObject body,java.util.function.BooleanSupplier current)throws Exception{
   renewIfDue();
   if(!current.getAsBoolean())throw new InterruptedIOException();
   return exchange("application/json;charset=UTF-8",path,body.toString().getBytes(UTF_8),current);
  }
  long refreshAt;
- synchronized JSONObject request(boolean post,String path,String... kv)throws Exception{
+ JSONObject request(boolean post,String path,String... kv)throws Exception{
   // Serial refresh before dispatch. Never replay a write after an unknown outcome.
   if(post)return postForm(path,()->true,kv);
   renewIfDue();
   return exchange(null,path,null);
  }
- synchronized JSONObject postForm(String path,java.util.function.BooleanSupplier current,String... kv)throws Exception{
+ JSONObject postForm(String path,java.util.function.BooleanSupplier current,String... kv)throws Exception{
   if(!path.equals("/api/auth/logout")&&!path.equals("/api/auth/refresh"))renewIfDue();
   if(!current.getAsBoolean())throw new InterruptedIOException();
   StringJoiner j=new StringJoiner("&");
   for(int i=0;i<kv.length;i+=2)j.add(kv[i]+"="+URLEncoder.encode(kv[i+1],"UTF-8"));
   return exchange(FORM,path,j.toString().getBytes(UTF_8),current);
  }
- synchronized void renewIfDue()throws Exception{
-  if(!token.isEmpty()&&System.nanoTime()>=refreshAt){
-   token=exchange(FORM,"/api/auth/refresh",new byte[0]).getString("token");
-   refreshAt=System.nanoTime()+180_000_000_000L;
-  }
+ void renewIfDue()throws Exception{
+  Lock read=credentialLock.readLock();read.lock();
+  try{
+   if(token.isEmpty()||System.nanoTime()<refreshAt)return;
+  }finally{read.unlock();}
+  Lock write=credentialLock.writeLock();
+  // If a long request is still using the current token, defer rotation instead of
+  // making later requests queue behind it. The old token remains valid until refresh.
+  if(!write.tryLock())return;
+  try{
+   if(!token.isEmpty()&&System.nanoTime()>=refreshAt){
+    String renewed=exchangeLocked(FORM,"/api/auth/refresh",new byte[0]).getString("token");
+    token=renewed;refreshAt=System.nanoTime()+180_000_000_000L;
+   }
+  }finally{write.unlock();}
  }
  static final class RequestUnavailable extends SecurityException{}
  static final class Rejected extends IOException{
@@ -65,11 +78,20 @@ final class Api {
   return exchange(contentType,path,body,()->true);
  }
  private JSONObject exchange(String contentType,String path,byte[] body,java.util.function.BooleanSupplier current)throws Exception{
+  Lock read=credentialLock.readLock();read.lock();
+  try{return exchangeLocked(contentType,path,body,current);}finally{read.unlock();}
+ }
+ private JSONObject exchangeLocked(String contentType,String path,byte[] body,java.util.function.BooleanSupplier current)throws Exception{
   boolean post=contentType!=null;
   HttpURLConnection h=(HttpURLConnection)new URL(base+path).openConnection();
   try{
-   h.setConnectTimeout(7000);h.setReadTimeout(path.startsWith("/api/attendance/")?6500:
-     path.startsWith("/api/rounds")||path.equals("/peer-study.jsp")?10000:65000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
+   h.setConnectTimeout(7000);
+   // A slow AI response must not hold a global client lock. Ordinary calls fail fast,
+   // while the explicitly streaming AI endpoints get a bounded, independent budget.
+   int readTimeout=path.startsWith("/api/attendance/")?6500:
+     path.startsWith("/api/rounds")||path.equals("/peer-study.jsp")?10000:
+     path.startsWith("/api/ai/")||path.equals("/api/agent/chat/stream")?65000:15000;
+   h.setReadTimeout(readTimeout);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
    if(!token.isEmpty())h.setRequestProperty("Authorization","Bearer "+token);
    if(post){
     h.setRequestMethod("POST");h.setRequestProperty("Content-Type",contentType);
@@ -135,8 +157,12 @@ final class Api {
   if("error".equals(frame.opt("type")))throw new IOException();
   return "done".equals(frame.opt("type"))?frame.getJSONObject("data"):null;
  }
- synchronized void login(String user,String pass)throws Exception{
-  token=post("/api/auth/login","user",user,"password",pass).getString("token");
-  refreshAt=System.nanoTime()+180_000_000_000L;
+ void login(String user,String pass)throws Exception{
+  Lock write=credentialLock.writeLock();write.lock();
+  try{
+   token=exchangeLocked(FORM,"/api/auth/login",("user="+URLEncoder.encode(user,"UTF-8")+
+     "&password="+URLEncoder.encode(pass,"UTF-8")).getBytes(UTF_8),()->true).getString("token");
+   refreshAt=System.nanoTime()+180_000_000_000L;
+  }finally{write.unlock();}
  }
 }

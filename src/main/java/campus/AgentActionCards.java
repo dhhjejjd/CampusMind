@@ -2,6 +2,7 @@ package campus;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Builds the narrow, user-confirmed action-card protocol from trusted query facts.
@@ -11,18 +12,51 @@ final class AgentActionCards {
     private static final Set<String> ACTION_TYPES = Set.of(
         "openEvent", "addToCalendar", "openGraph", "reviewBooking", "reviewSchedule", "openKnowledge"
     );
+    private static final Pattern CLAUSE_SPLIT = Pattern.compile("[，。！？；,.!?;]+");
+    private static final String NEG = "(?:不要|不用|不需要|无需|不想|暂不|先不|别|不必|不再)";
+    private static final Pattern NOTE_TERM = Pattern.compile("(笔记|整理|复习|总结|隐私库)");
+    private static final Pattern NOTE_NEGATED = Pattern.compile(NEG + "[^，。！？；,.!?;]{0,8}(?:笔记|整理|复习|总结|隐私库)");
+    private static final Pattern PRIVACY_NEGATED = Pattern.compile(NEG + "[^，。！？；,.!?;]{0,8}隐私库");
+    private static final Pattern CONFLICT_TERM = Pattern.compile("(冲突|重叠|换场|改场|比选|替换)");
+    private static final Pattern CONFLICT_NEGATED = Pattern.compile(NEG + "[^，。！？；,.!?;]{0,8}(?:冲突|重叠|换场|改场|比选|替换)");
+    private static final Pattern SWAP_TERM = Pattern.compile("(换场|改场|比选|替换)");
+    private static final Pattern SWAP_NEGATED = Pattern.compile(NEG + "[^，。！？；,.!?;]{0,8}(?:换场|改场|比选|替换)");
+    private static final Pattern RECOMMEND_TERM = Pattern.compile("(推荐|适合)");
+    private static final Pattern RECOMMEND_NEGATED = Pattern.compile(NEG + "[^，。！？；,.!?;]{0,8}(?:推荐|适合)");
 
     private AgentActionCards() {}
 
     static List<Map<String, Object>> build(String question, JsonNode plan, List<Map<String, Object>> facts, boolean recommendation) {
         String q = question == null ? "" : question;
-        boolean note = q.matches("(?s).*(笔记|整理|复习|总结).*");
-        boolean conflict = q.matches("(?s).*(冲突|重叠|换场|改场|比选|替换).*")
-            || (plan != null && "itinerary".equals(plan.path("tool").asText()) && q.matches("(?s).*(冲突|重叠).*"));
+        String tool = plan == null ? "" : plan.path("tool").asText("");
+        String intent = plan == null ? "" : plan.path("intent").asText("");
+        String[] clauses = CLAUSE_SPLIT.split(q);
+
+        boolean privacyNegated = PRIVACY_NEGATED.matcher(q).find();
+        boolean noteNegated = privacyNegated || hasNegatedClause(clauses, NOTE_NEGATED);
+        boolean notePositive = hasPositiveClause(clauses, NOTE_TERM, NOTE_NEGATED);
+        boolean notePlan = "note".equals(tool) || "note".equals(intent);
+        boolean note = !privacyNegated && (notePositive || (notePlan && !noteNegated));
+
+        boolean conflictNegated = hasNegatedClause(clauses, CONFLICT_NEGATED);
+        boolean conflictPositive = hasPositiveClause(clauses, CONFLICT_TERM, CONFLICT_NEGATED);
+        boolean conflictPlan = "conflict".equals(tool) || "conflict".equals(intent)
+            || ("itinerary".equals(tool) && conflictPositive);
+        boolean conflict = conflictPositive || (conflictPlan && !conflictNegated);
+
+        boolean swapPositive = hasPositiveClause(clauses, SWAP_TERM, SWAP_NEGATED);
+        boolean swapPlan = "swap".equals(tool) || "swap".equals(intent);
+        boolean swap = swapPositive || (swapPlan && !hasNegatedClause(clauses, SWAP_NEGATED));
+
+        boolean recommendNegated = hasNegatedClause(clauses, RECOMMEND_NEGATED);
+        boolean recommendPositive = hasPositiveClause(clauses, RECOMMEND_TERM, RECOMMEND_NEGATED);
+        boolean recommendPlan = recommendation || "recommend".equals(tool) || "recommend".equals(intent);
+        boolean recommendAllowed = recommendPositive || (recommendPlan && !recommendNegated);
+
         List<Map<String, Object>> cards = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        if (facts != null && !facts.isEmpty() && (recommendation || q.matches("(?s).*(推荐|适合|换场|改场|比选|替换|冲突).*"))) {
-            String kind = q.matches("(?s).*(换场|改场|比选|替换).*") ? "swapComparison" : "recommendation";
+        if (facts != null && !facts.isEmpty() && (recommendAllowed || swap || conflict)) {
+            String kind = swap ? "swapComparison" : "recommendation";
             int count = 0;
             for (Map<String, Object> fact : facts) {
                 long id = number(fact.get("id"));
@@ -54,6 +88,24 @@ final class AgentActionCards {
                 action("open-knowledge", "openKnowledge", "打开隐私库", true, "/knowledge?section=personal"))));
         }
         return List.copyOf(cards);
+    }
+
+    private static boolean hasPositiveClause(String[] clauses, Pattern term, Pattern negated) {
+        for (String clause : clauses) {
+            if (!clause.isBlank() && term.matcher(clause).find() && !negated.matcher(clause).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasNegatedClause(String[] clauses, Pattern negated) {
+        for (String clause : clauses) {
+            if (!clause.isBlank() && negated.matcher(clause).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static Map<String, Object> card(String id, String kind, String title, String summary) {

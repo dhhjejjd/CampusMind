@@ -26,6 +26,7 @@ class AiGateway {
         java.nio.file.Files.isRegularFile(java.nio.file.Path.of(System.getProperty("catalina.base","."),"conf","library.port"));
     private final URI base=endpoint();
     boolean configured(){return configured;}
+    static String internalToken(){return Objects.toString(System.getenv("INTERNAL_API_TOKEN"),"").strip();}
     private static URI endpoint(){
         if(Api.LOCAL){
             var file=java.nio.file.Path.of(System.getProperty("catalina.base","."),"conf","library.port");
@@ -49,6 +50,7 @@ class AiGateway {
             .method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofByteArray(body));
         if(bearer!=null)request.header("Authorization",bearer);
         if(consent!=null)request.header("X-Consent",consent);
+        String internal=internalToken();if(!internal.isEmpty())request.header("X-Internal-Token",internal);
         headers.forEach(request::header);
         if(path.endsWith("/ask")||path.endsWith("/edit")||path.endsWith("/tts"))request.header("Content-Type","application/json");
         var reply=http.send(request.build(),HttpResponse.BodyHandlers.ofByteArray());
@@ -62,6 +64,7 @@ class AiGateway {
         upstream.setConnectTimeout(4000);upstream.setReadTimeout(140000);upstream.setInstanceFollowRedirects(false);
         upstream.setRequestMethod("POST");upstream.setDoOutput(true);upstream.setRequestProperty("Authorization",bearer);
         upstream.setRequestProperty("Content-Type","application/json");
+        String internal=internalToken();if(!internal.isEmpty())upstream.setRequestProperty("X-Internal-Token",internal);
         try{
             try(var out=upstream.getOutputStream()){out.write(body);}
             int status=upstream.getResponseCode();res.setStatus(status);res.setContentType(status==200?"application/x-ndjson;charset=UTF-8":"application/json");
