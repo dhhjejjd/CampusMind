@@ -1,4 +1,4 @@
-/* 唐岛湾 · 海风 */
+/* 滨海校园 · 海风主题 */
 body,button,input,textarea,select{font-family:Inter,"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
 body .brandmark,body .avatar{background:var(--sea);color:white;border-radius:12px}
 .authpage{grid-template-columns:minmax(0,3fr) minmax(436px,2fr)}

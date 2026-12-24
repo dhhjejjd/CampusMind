@@ -23,7 +23,10 @@ const counts=computed(()=>events.value.reduce((m,e)=>m.set(e.place,(m.get(e.plac
 const selected=computed(()=>s.venues.find(v=>v.name===focus.value))
 function select(place:string){
  focus.value=place
- router.replace({path:'/map',query:place?{venue:place}:{}})
+ const q:Record<string,string>={}
+ if(r.query.view==='3d')q.view='3d'
+ if(place)q.venue=place
+ router.replace({path:'/map',query:q})
 }
 async function plan(){
  await nextTick()

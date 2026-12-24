@@ -327,7 +327,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     group.position.set(x, 0, z); register(group, name)
     if (name && VENUE_ASSETS[name]) venueLoader.load(`/assets/twin-models/${VENUE_ASSETS[name]}.glb`, gltf => {
       const asset = gltf.scene
-      if (disposed) { disposeObject(asset); return }
+      if (disposed || blenderWorld) { disposeObject(asset); return }
       const assetBox = new T.Box3().setFromObject(asset), assetSize = assetBox.getSize(new T.Vector3()), assetCenter = assetBox.getCenter(new T.Vector3())
       const horizScale = Math.min(width / Math.max(assetSize.x, 1), depth / Math.max(assetSize.z, 1))
       const vertScale = Math.min(height / Math.max(assetSize.y, 1), horizScale * 1.45)
@@ -516,6 +516,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const focusVenue = (name: string) => {
     stopTour()
     const p = g.pois.find(v => v.name === name); if (!p) return
+    gsap.killTweensOf(camera.position); gsap.killTweensOf(controls.target)
     gsap.to(controls.target, { duration: .7, x: p.pos[0], y: 20, z: p.pos[1] })
     gsap.to(camera.position, { duration: .7, x: p.pos[0] + 180, y: 170, z: p.pos[1] + 220, onUpdate: () => { controls.update() } })
   }
@@ -643,7 +644,20 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     const r = renderer.domElement.getBoundingClientRect(), ray = new T.Raycaster()
     ray.setFromCamera(new T.Vector2(2 * (e.clientX - r.left) / r.width - 1, 1 - 2 * (e.clientY - r.top) / r.height), camera)
     const hit = ray.intersectObjects(clickables, false).find(h => isObjectVisible(h.object))
-    if (hit?.object.userData.venue) { select(hit.object.userData.venue); focusVenue(hit.object.userData.venue) }
+    if (hit?.object.userData.venue) { select(hit.object.userData.venue); focusVenue(hit.object.userData.venue); return }
+    if (blenderWorld) {
+      const worldHit = ray.intersectObjects([blenderWorld], true)[0]
+      const meshName = (worldHit?.object.name || '').toLowerCase()
+      if (worldHit && !meshName.includes('terrain') && !meshName.includes('road')) {
+        let nearest = '', bestDist = 105
+        for (const poi of g.pois) {
+          if (!BUSINESS_VENUES.has(poi.name)) continue
+          const d = Math.hypot(poi.pos[0] - worldHit.point.x, poi.pos[1] - worldHit.point.z)
+          if (d < bestDist) { bestDist = d; nearest = poi.name }
+        }
+        if (nearest) { select(nearest); focusVenue(nearest) }
+      }
+    }
   }
 
   let raf = 0, running = true, visible = true

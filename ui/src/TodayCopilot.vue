@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { displayCopy } from "./campusProfile"
-import { computed, onDeactivated, onBeforeUnmount, watch, ref } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { preferences } from './preferences'
 import { exercises, isConcept } from './practice248'
 import { useRouter } from 'vue-router'
@@ -170,7 +170,9 @@ async function loadMemory() {
 
 let generation = 0
 function clearMemory(){generation++;pick.value=undefined;memory.value=null;memoryFailed.value=false}
-watch(()=>[s.user,s.role],()=>{clearMemory()},{flush:'sync'})
+watch(()=>[s.user,s.role],()=>{clearMemory();void loadMemory()},{flush:'sync'})
+onMounted(()=>{void loadMemory()})
+onActivated(()=>{void loadMemory()})
 onDeactivated(clearMemory)
 onBeforeUnmount(clearMemory)
 </script>

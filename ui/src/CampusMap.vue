@@ -4,17 +4,18 @@ import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch} from 'vue'
 import {walk,type Geo,type XY} from './geo'
 import type {EventRow} from './store'
 import {venueStats as calculateVenueStats} from './venueStats'
-import { campusLabel } from './campusProfile'
+import { campusLabel, campusProfile } from './campusProfile'
 const p=defineProps<{events:EventRow[],focus:string,initialThree?:boolean,initialAvoid?:boolean,initialFrom?:string,initialDest?:string,initialTour?:boolean}>()
 const emit=defineEmits<{select:[name:string],open:[id:number]}>()
 const geo=shallowRef<Geo>(),host=ref<HTMLElement>(),three=ref(!!p.initialThree),fail=ref(''),from=ref(p.initialFrom||'北门'),dest=ref(p.initialDest||''),avoid=ref(!!p.initialAvoid)
 const route=computed(()=>geo.value&&walk(geo.value,from.value,dest.value,avoid.value))
 const navigation=ref<HTMLDetailsElement>()
-watch(()=>[p.initialThree,p.initialAvoid,p.initialFrom,p.initialDest],([t,av,fr,ds])=>{
+watch(()=>[p.initialThree,p.initialAvoid,p.initialFrom,p.initialDest,p.initialTour],([t,av,fr,ds,tr])=>{
  if(t&&!performanceMode.value)three.value=true
  if(typeof av==='boolean')avoid.value=av
  if(typeof fr==='string'&&fr)from.value=fr
  if(typeof ds==='string'&&ds){dest.value=ds;if(from.value===ds)from.value='东门';if(navigation.value)navigation.value.open=true}
+ if(tr&&three.value&&sceneController&&!performanceMode.value)window.setTimeout(()=>sceneController?.tourRoute(),120)
 })
 watch(geo,g=>{
  if(!g||!dest.value)return
@@ -183,7 +184,7 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
     <line :x2="dx" :y2="dy" stroke="#6486bd" :stroke-width="1.5*scale"/>
     <circle :r="3*scale" fill="#345ad7"/>
    </g>
-   <g v-for="{v,dx,dy,width,scale} in captions" :key="v.name" :transform="'translate('+(v.pos[0]+dx)+' '+(v.pos[1]+dy)+') scale('+scale+')'" tabindex="0" role="button" :aria-label="v.name" @click="emit('select',v.name)" @keydown.space.prevent="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
+   <g v-for="{v,dx,dy,width,scale} in captions" :key="v.name" :transform="'translate('+(v.pos[0]+dx)+' '+(v.pos[1]+dy)+') scale('+scale+')'" tabindex="0" role="button" :aria-label="displayCopy(v.name)" @click="emit('select',v.name)" @keydown.space.prevent="emit('select',v.name)" @keydown.enter="emit('select',v.name)">
     <rect :x="-width/2" y="-22" :width="width" height="44" fill="transparent"/>
     <rect class="plate" :class="{chosen:v.name===focus}" :x="-width/2" y="-15" :width="width" height="30" rx="8" fill="#203348"/>
     <text text-anchor="middle" y="5" fill="white" font-size="14">{{ displayCopy(v.name) }}</text>
@@ -199,12 +200,12 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
   </div>
   <small v-if="!three">可拖动或按方向键平移 · 圆点为地点，连线指向名称 · 红环为跑道<span v-if="route"> · 蓝线为步行参考路线</span></small><br/>
   <div v-if="illustrated&&!three" class="guide-note"><span class="campus-guide thinking"></span>点选地点查看活动。波纹为装饰，校外区域未绘制。</div>
-  <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转 · 彩色光柱表示拥挤度，标签显示余票':'上北下南'}}</small>
+  <small><template v-if="campusProfile().showSourceLinks"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · </template>{{three?'楼高为估算，可拖动旋转 · 彩色光柱表示拥挤度，标签显示余票':'上北下南'}}</small>
   <p v-if="pin?.note" class="place-note">{{pin.note}}</p>
-  <p v-if="focus&&!pin">「{{focus}}」尚未确认对应建筑，暂不提供定位。</p>
+  <p v-if="focus&&!pin">「{{displayCopy(focus)}}」尚未确认对应建筑，暂不提供定位。</p>
   <label v-if="focus&&focus!=='田径场'&&focus!=='游泳馆'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in floorOptions" :key="i" :value="i">{{i}} 楼</option></select></label>
   <p v-if="focus&&!rows.length">暂无符合条件的活动</p>
-  <div v-if="focus" class="matches"><button v-for="e in rows" :key="e.id" @click="emit('open',e.id)">{{ displayCopy(e.title) }} {{e.room_name}} · 已签到 {{e.arrived}} 人 ›</button></div>
+  <div v-if="focus" class="matches"><button v-for="e in rows" :key="e.id" @click="emit('open',e.id)">{{ displayCopy(e.title) }} {{displayCopy(e.room_name||'')}} · 已签到 {{e.arrived}} 人 ›</button></div>
   <details ref="navigation">
    <summary @click="!dest&&pin&&(dest=pin.name)">查看步行路线</summary>
    <div class="route">
