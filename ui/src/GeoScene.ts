@@ -153,8 +153,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   let pmrem: T.PMREMGenerator | undefined
   let envTarget: T.WebGLRenderTarget | undefined
   try {
-    pmrem = software ? null : new T.PMREMGenerator(renderer)
-    envTarget = pmrem ? pmrem.fromScene(new RoomEnvironment(), 0.04) : null
+    pmrem = software ? undefined : new T.PMREMGenerator(renderer)
+    envTarget = pmrem ? pmrem.fromScene(new RoomEnvironment(), 0.04) : undefined
     if (envTarget) scene.environment = envTarget.texture
     scene.environmentIntensity = 0.55
   } catch {
