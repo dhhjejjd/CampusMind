@@ -71,7 +71,10 @@ for(const width of [1366,390]){
  const name=width===1366?'文理楼':'五人制足球场',seats=width===1366?24:10
  await p.getByRole('navigation').getByText(name,{exact:true}).click()
  await p.locator('.place-note').first().waitFor()
- await p.getByText('3D 校园').click()
+ const threeButton=p.getByRole('button',{name:'3D 校园',exact:true})
+ const fallbackButton=p.getByRole('button',{name:'启用 3D',exact:true})
+ if(await fallbackButton.isVisible()) await fallbackButton.click()
+ else await threeButton.click()
  await p.locator('.space canvas').waitFor()
  await p.waitForTimeout(550)
  await p.screenshot({path:out+'/mapped-'+width+'.png'})

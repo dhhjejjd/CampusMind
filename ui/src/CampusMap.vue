@@ -126,7 +126,7 @@ watch([three,geo,host],async(_,__,cleanup)=>{
  try{
   const {draw}=await import('./GeoScene')
   if(active)sceneController=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name),{stats:venueStats.value})
- }catch{if(active){three.value=false;fail.value='无法使用三维视图，已恢复平面地图'}}
+ }catch(error){if(active){console.error('campus 3D scene failed',error);three.value=false;fail.value='无法使用三维视图，已恢复平面地图'}}
 },{flush:'post'})
 watch([route,()=>p.focus],()=>{ if(three.value){ sceneController?.setRoute(route.value?.path||[]); if(p.focus)sceneController?.focus(p.focus) } })
 watch(venueStats,next=>{ if(three.value)sceneController?.updateStats(next) })
