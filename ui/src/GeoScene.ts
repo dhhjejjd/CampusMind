@@ -132,8 +132,12 @@ function ornamentalTrees(parent: T.Group, patches: XY[][], reduced: boolean) {
 export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select: (name: string) => void, options: SceneOptions = {}): SceneController {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || (navigator.hardwareConcurrency || 8) <= 2
   const renderer = new T.WebGLRenderer({ antialias: !reduced, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  renderer.shadowMap.enabled = !reduced
+  const gl = renderer.getContext()
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info')
+  const gpu = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : ''
+  const software = reduced || /swiftshader|llvmpipe|software|mesa offscreen/i.test(gpu)
+  renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio || 1, 2))
+  renderer.shadowMap.enabled = !software
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
@@ -149,9 +153,9 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   let pmrem: T.PMREMGenerator | undefined
   let envTarget: T.WebGLRenderTarget | undefined
   try {
-    pmrem = new T.PMREMGenerator(renderer)
-    envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04)
-    scene.environment = envTarget.texture
+    pmrem = software ? null : new T.PMREMGenerator(renderer)
+    envTarget = pmrem ? pmrem.fromScene(new RoomEnvironment(), 0.04) : null
+    if (envTarget) scene.environment = envTarget.texture
     scene.environmentIntensity = 0.55
   } catch {
     envTarget?.dispose(); envTarget = undefined
@@ -180,7 +184,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const hemi = new T.HemisphereLight(0xe6f4ff, 0x3f554a, 1.85); scene.add(hemi)
   const sun = new T.DirectionalLight(0xffe7bd, 2.55)
   sun.position.set(-span * .45, span * .85, span * .4)
-  sun.castShadow = !reduced
+  sun.castShadow = !software
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = -span; sun.shadow.camera.right = span; sun.shadow.camera.top = span; sun.shadow.camera.bottom = -span
   scene.add(sun)
@@ -232,8 +236,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       greenCones?.setMatrixAt(coneIdx++, treeDummy.matrix)
     }
   }
-  if (greenCones) { greenCones.instanceMatrix.needsUpdate = true; greenCones.castShadow = !reduced; register(greenCones) }
-  ornamentalTrees(root, g.green, reduced)
+  if (greenCones) { greenCones.instanceMatrix.needsUpdate = true; greenCones.castShadow = !software; register(greenCones) }
+  ornamentalTrees(root, g.green, software)
 
   const water = new T.Mesh(new T.PlaneGeometry(span * .48, span * .11, 24, 8), new T.MeshStandardMaterial({ color: 0x4d9fb3, roughness: .18, metalness: .4, transparent: true, opacity: .48 }))
   water.rotation.x = -Math.PI / 2; water.position.set(cx + span * .12, -1.1, Math.max(...zs) + span * .18); register(water)
@@ -430,11 +434,13 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   }
 
   function render() { controls.update(); renderer.render(scene, camera) }
-  let raf = 0, running = true, visible = true
+  let raf = 0, running = true, visible = true, lastFrame = 0
   const animate = () => {
     if (!running) return
     if (document.hidden || !visible) { running = false; return }; raf = requestAnimationFrame(animate)
     const now = performance.now()
+    if (software && now - lastFrame < 140) return
+    lastFrame = now
     const pulse = 1 + Math.sin(now / 520) * .08
     for (let i = 0; i < beams.length; i++) beams[i].scale.set(pulse, beams[i].scale.y, pulse)
     if (activeCurve && walkerMesh) {
