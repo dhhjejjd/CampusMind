@@ -162,7 +162,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     pmrem?.dispose(); pmrem = undefined
   }
 
-  const camera = new T.PerspectiveCamera(42, 1, 1, 6500)
+  const camera = new T.PerspectiveCamera(42, 1, 10, 6500)
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true; controls.dampingFactor = .07; controls.minDistance = 120; controls.maxDistance = 3200; controls.maxPolarAngle = 1.42
 

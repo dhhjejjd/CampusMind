@@ -888,7 +888,7 @@ blockquote {
   position: relative;
   background:
     linear-gradient(#15384873, #15384873),
-    url('/assets/tangdao-texture.jpg') center/100% 100%;
+    linear-gradient(135deg, #153848, #1d4d5e);
   aspect-ratio: 80/56.6;
   max-width: 380px;
   margin: 6px auto;
