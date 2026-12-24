@@ -40,8 +40,9 @@ public class CampusSecurity {
         var filter=new ApiFilter(redis);
         return http.csrf(c->c.disable()).formLogin(c->c.disable()).httpBasic(c->c.disable())
             .sessionManagement(c->c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(c->c.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/face/login","/api/face/prepare").permitAll().requestMatchers("/api/join","/api/confirm","/api/cancel","/api/face/**","/api/knowledge/**","/api/ai/**","/api/v2/**").authenticated()
-                .anyRequest().permitAll())
+            .authorizeHttpRequests(c->c.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/face/login","/api/face/prepare","/api/auth/login","/api/auth/register","/api/auth/refresh").permitAll()
+                .requestMatchers("/api/health","/api/maps/config","/api/board","/api/state","/api/detail","/api/export","/api/recommend","/api/history","/api/rounds","/api/venueImpact","/api/venueCompare","/api/venueDirectory","/api/v2/events/*/exports/*","/api/v2/ops/node").permitAll()
+                .anyRequest().authenticated())
             .exceptionHandling(c->c.authenticationEntryPoint((r,s,e)->ApiFilter.error(s,401,"请先登录")))
             .addFilterBefore(filter,AnonymousAuthenticationFilter.class).build();
     }
@@ -76,8 +77,16 @@ class ApiFilter extends OncePerRequestFilter {
             boolean board=path.equals("/api/board") && r.getMethod().equals("GET");
             Bucket bucket=limits.get((board?"board:":"api:")+bucketKey,()->Bucket.builder().addLimit(Bandwidth.simple(board?3600:180,Duration.ofMinutes(1))).build());
             if(!bucket.tryConsume(1)){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
+            if(actor.uid().isEmpty() && !Set.of("/api/face/login","/api/face/prepare","/api/auth/login","/api/auth/register","/api/auth/refresh","/api/health","/api/maps/config","/api/board","/api/state","/api/detail","/api/export","/api/recommend","/api/history","/api/rounds","/api/venueImpact","/api/venueCompare","/api/venueDirectory").contains(path)
+                && !(path.startsWith("/api/v2/events/") && path.contains("/exports/") && r.getMethod().equals("GET"))
+                && !path.equals("/api/v2/ops/node")){
+                error(s,401,"请先登录");return;
+            }
+            if(!Api.LOCAL && actor.uid().isEmpty() && r.getMethod().equals("POST") && path.equals("/api/ai-budget")){
+                error(s,401,"请先登录");return;
+            }
             if(!Api.LOCAL && !actor.uid().isEmpty() && r.getMethod().equals("POST") &&
-                Set.of("/api/join","/api/confirm","/api/cancel","/api/chatJoin").contains(path)){
+                Set.of("/api/join","/api/confirm","/api/cancel","/api/chatJoin","/api/ai-budget").contains(path)){
                 String id=Objects.toString(r.getParameter("id"),"1");
                 if(!id.matches("[1-9][0-9]{0,9}")){error(s,400,"无效场次");return;}
                 lock=redis.getObject().getLock("campus:booking:"+id);

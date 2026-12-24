@@ -44,7 +44,7 @@ for(const [width,kind] of [[1366,'club'],[390,'admin'],[320,'club']]){
   const ok=(json,status=200)=>route.fulfill({json,status})
   if(url.pathname==='/')return route.fulfill({body:html,contentType:'text/html'})
   if(url.pathname==='/fixture.js')return route.fulfill({body:assets.find(e=>e.type==='chunk').code,contentType:'application/javascript'})
-  if(url.pathname==='/assets/upc-geo.json')return route.fulfill({path:path.resolve('src/main/webapp/assets/upc-geo.json')})
+  if(url.pathname==='/assets/campus-geo.json')return route.fulfill({path:path.resolve('src/main/webapp/assets/campus-geo.json')})
   const op=url.pathname.slice(5),id=+url.searchParams.get('id')
   calls.push({op,id,method:req.method(),query:Object.fromEntries(url.searchParams),body:Object.fromEntries(new URLSearchParams(req.postData()||''))})
   if(op==='venueDirectory')return ok([])

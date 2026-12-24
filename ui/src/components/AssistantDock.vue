@@ -80,7 +80,7 @@ onUnmounted(()=>{window.removeEventListener('resize',resize);window.removeEventL
 <template>
 <Teleport defer to="#pocket-assistant" :disabled="!pocket">
 <button v-if="!visible&&!hidden&&!['/venues','/map'].includes(r.path)" ref="launcher" class="zx-float" :class="{left,'mobile-launch':!top&&['student','club','admin','gate'].includes(s.role)}" :style="top?{top:top+'px',bottom:'auto'}:{}" aria-label="打开小知助手" :title="pocket?'打开小知':'小知 · Alt + K，可拖动'" @pointerdown="down" @pointermove="move" @pointerup="save" @click="if(!drag||!$event.detail)show();drag=false">
- <i v-if="!quiet&&(unread||todo?.due.length)" class="zx-dot" aria-label="有未读通知"/><MessageCircle/><span class="shore-guide"></span>
+ <i v-if="!quiet&&(unread||todo?.due.length)" class="zx-dot" aria-label="有未读通知"/><MessageCircle/><span class="campus-guide"></span>
 </button>
 </Teleport>
 <div v-show="visible" ref="panel" tabindex="-1" :class="full?'zx-full':'zx-dock'" aria-label="小知助手">
@@ -95,9 +95,9 @@ onUnmounted(()=>{window.removeEventListener('resize',resize);window.removeEventL
 <style>
 .zx-float,.zx-dock{position:fixed;right:22px;bottom:26px;z-index:1050;box-shadow:0 10px 35px #15336529;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .zx-float{touch-action:none;width:56px;height:56px;display:grid;place-items:center;border-radius:50%;cursor:grab;user-select:none;color:var(--el-color-primary)}
-.zx-dot{position:absolute;top:0;right:0;border:2px solid white;width:12px;height:12px;background:#ee634b;border-radius:50%;z-index:1}@media(prefers-reduced-motion:no-preference){.zx-float .shore-guide{animation:zx-idle 5s ease-in-out infinite}@keyframes zx-idle{50%{transform:translateY(-3px)}}}
+.zx-dot{position:absolute;top:0;right:0;border:2px solid white;width:12px;height:12px;background:#ee634b;border-radius:50%;z-index:1}@media(prefers-reduced-motion:no-preference){.zx-float .campus-guide{animation:zx-idle 5s ease-in-out infinite}@keyframes zx-idle{50%{transform:translateY(-3px)}}}
 .zx-float.left{right:auto;left:16px}
-.zx-float .shore-guide{position:absolute;width:60px;border-radius:50%;background-color:var(--surface);pointer-events:none}
+.zx-float .campus-guide{position:absolute;width:60px;border-radius:50%;background-color:var(--surface);pointer-events:none}
 .zx-dock{width:min(455px,94vw);max-height:calc(100dvh - 108px);border-radius:20px;overflow:auto;overscroll-behavior:contain;outline:none}
 .zx-dock>header{display:flex;align-items:center;gap:10px;padding:8px 15px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:5}
 .zx-dock>header small{margin-right:auto;color:var(--muted)}
@@ -108,7 +108,7 @@ onUnmounted(()=>{window.removeEventListener('resize',resize);window.removeEventL
 .zx-dock .filters{display:flex;flex-wrap:wrap;gap:6px}
 .zx-dock .filters .segmented{max-width:100%;flex-wrap:wrap}
 .zx-dock .filters .el-select{max-width:190px}
-.zx-dock .greeting .shore-guide{width:66px}
+.zx-dock .greeting .campus-guide{width:66px}
 .zx-dock .greeting h2{font-size:18px}
 .focus-event{background:var(--surface);color:var(--el-color-primary);border:none;padding:10px 16px;cursor:pointer}.zx-full{outline:none}
 @media(max-width:840px){.zx-float{right:12px;bottom:calc(84px + env(safe-area-inset-bottom))}.zx-dock{right:2vw;width:96vw;bottom:calc(78px + env(safe-area-inset-bottom));max-height:calc(100dvh - 98px)}}
@@ -116,5 +116,5 @@ onUnmounted(()=>{window.removeEventListener('resize',resize);window.removeEventL
 
 <style scoped>
 .zx-float.mobile-launch{width:48px;height:48px}
-.zx-float.mobile-launch .shore-guide{width:48px;height:48px}
+.zx-float.mobile-launch .campus-guide{width:48px;height:48px}
 </style>

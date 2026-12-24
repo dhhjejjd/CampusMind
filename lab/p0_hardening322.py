@@ -14,7 +14,11 @@ app = (ROOT / "ai-service/app.py").read_text("utf-8")
 assert "identity_client: httpx.AsyncClient | None = None" in app
 assert "await client.aclose()" in app
 assert "async with httpx.AsyncClient" not in app
-assert 'logger.exception("request failed", extra={"request_id": trace})' in app
+assert "def log_failure(request, stage, error):" in app
+assert 'request.state.trace_id = trace' in app
+assert 'log_failure(request, "request", error)' in app
+assert 'log_failure(request, "stream", error)' in app
+assert 'logger.exception("request failed"' not in app
 assert "CREATE TABLE IF NOT EXISTS doc_meta" not in app
 assert "CREATE TABLE IF NOT EXISTS doc_meta" in (ROOT / "ai-service/store.py").read_text("utf-8")
 
@@ -22,7 +26,8 @@ cards = (ROOT / "src/main/java/campus/agent/AgentActionCards.java").read_text("u
 assert 'card.put("requiresConfirmation", safe.stream().anyMatch(' in cards
 ui = (ROOT / "ui/src/services/actionCards.ts").read_text("utf-8")
 assert "typeof c.requiresConfirmation !== 'boolean'" in ui
-assert "expected.some(([, , , confirm]) => confirm)" in ui
+assert "export function requiresConfirmation(" in ui
+assert "expected.map(([, , , confirm]) => ({requiresConfirmation: confirm}))" in ui
 assert "action confirmation must be boolean" in cards
 assert (ROOT / "ui/tests/actionCards.cjs").is_file()
 print("PASS P0 blind-review, AI runtime and action-card contracts")

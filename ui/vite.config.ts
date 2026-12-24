@@ -31,19 +31,6 @@ export default defineConfig(({ command }) => ({
         return source.replace(setup,m=>m+'\n'+inject+'\n')
       }
     },
-    {
-      name: 'responsive-artwork',
-      enforce: 'pre',
-      transform(source,id) {
-        if(!id.endsWith('/shore.css')&&!id.endsWith('/PersonalCard.vue'))return
-        const rewritten=source.replace(
-          /((?:(?:\.\.\/)+|\.\/|\/)(?:assets\/)?images\/)(guide|bay)\.webp/g,
-          '$1$2-217.webp',
-        )
-        if(/\b(?:guide|bay)\.webp\b/.test(rewritten))this.error('Unconverted responsive artwork: '+id)
-        return rewritten
-      }
-    },
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     {
       name: 'war-entry',

@@ -31,14 +31,19 @@ interface BookingMapper {
 class BookingService {
     private final BookingMapper mapper;
     private final DataSource ds;
-    BookingService(BookingMapper mapper,DataSource ds){this.mapper=mapper;this.ds=ds;}
+    private final Eligibility eligibility;
+    BookingService(BookingMapper mapper,DataSource ds,Eligibility eligibility){this.mapper=mapper;this.ds=ds;this.eligibility=eligibility;}
     @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Map<String,Object> command(int id,String action,HttpServletRequest request)throws Exception{
+        Identity.User u;
+        try(var ident=Api.db("primary")){u=Identity.identify(ident,request);}
+        Api.allow(u.role().equals("student"));
+        if(action.equals("join")){
+            Workflow.require(eligibility.eligible(u.uid()),"报名资格不符");
+        }
         var c=DataSourceUtils.getConnection(ds);
         try{
-            var u=Identity.identify(c,request);Api.allow(u.role().equals("student"));
             Identity.active.set(u);
-            if(action.equals("join"))Api.requireEligible(u.uid());
             Workflow.apply(c,request,"/"+action,u.effective(),id);
             var reply=new LinkedHashMap<String,Object>();reply.put("ok",true);reply.put("id",id);
             if(!action.equals("cancel")){String state=mapper.ticket(id,u.uid());if(state!=null)reply.put("ticketState",state);}

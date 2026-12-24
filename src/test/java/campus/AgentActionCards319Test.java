@@ -34,6 +34,10 @@ class AgentActionCards319Test {
         assertEquals(actions.stream().anyMatch(a->Boolean.TRUE.equals(a.get("requiresConfirmation"))),
             cards.get(0).get("requiresConfirmation"));
         assertTrue(actions.stream().noneMatch(a->"execute".equals(a.get("type"))));
+        assertEquals(Boolean.TRUE, cards.get(0).get("requiresConfirmation"));
+        assertEquals(
+            actions.stream().anyMatch(a->Boolean.TRUE.equals(a.get("requiresConfirmation"))),
+            cards.get(0).get("requiresConfirmation"));
     }
 
     @Test void cardConfirmationIsDerivedFromItsActions() {
@@ -52,6 +56,8 @@ class AgentActionCards319Test {
         assertTrue(conflict.stream().anyMatch(c->"conflictReview".equals(c.get("kind"))));
         var note=AgentActionCards.build("帮我整理这段笔记",plan("general"),List.of(),false);
         assertTrue(note.stream().anyMatch(c->"noteOrganize".equals(c.get("kind"))));
+        assertTrue(conflict.stream().allMatch(c->Boolean.TRUE.equals(c.get("requiresConfirmation"))));
+        assertTrue(note.stream().allMatch(c->Boolean.TRUE.equals(c.get("requiresConfirmation"))));
         assertTrue(note.stream().flatMap(c->((List<?>)c.get("actions")).stream())
             .noneMatch(a->"openEvent".equals(((Map<?,?>)a).get("type"))));
     }

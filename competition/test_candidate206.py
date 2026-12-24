@@ -25,11 +25,13 @@ class CandidateTest(unittest.TestCase):
         for name in ("pom.xml", "package-lock.json", "build-ui.cjs",
                      "src/main/java/campus/controller/StudyLab.java", "src/main/java/campus/service/WishBudget.java",
                      "src/main/webapp/WEB-INF/study-help.sql", "src/test/java/campus/StudyReviewTest.java",
-                     "ui/src/components/HelpDesk.vue", "ui/twin/panel.js", "android/AndroidManifest.xml",
+                     "ui/src/components/HelpDesk.vue", "ui/src/services/assetGate.ts", "ui/twin/panel.js", "android/AndroidManifest.xml",
                      "android/src/Main.java", "android/tools/bootstrap.py", "android/tools/Sign.java"):
             self.assertIn(name, self.parts)
         self.assertNotIn(b"INSERT INTO", self.parts["init.sql"])
         self.assertEqual(b"# No accounts supplied.\n", self.parts["src/main/resources/demo-accounts.tsv"])
+        self.assertFalse(any(name.lower().endswith(".glb") for name in self.parts))
+        self.assertIn("运行时资产仍需单独授权和核验", self.parts["README.md"].decode("utf-8"))
         for name in self.parts:
             self.assertNotRegex(name.lower(), r"(^|/)(work|outputs|target|node_modules|\.private|\.git)/|\.(p12|pass|jks|war|apk|jar|pem|map|jpg|webp|log|db)$")
 
@@ -152,11 +154,33 @@ class CandidateTest(unittest.TestCase):
             "const cover = `${name}.webp`",
             "const icon = '/assets/unknown.jpg'",
             "const brand = '/assets/other.svg'",
+            "const venue = `${venue}.glb`",
+            "const model = '/assets/twin-models/unknown.glb'",
         ):
             modified = dict(self.parts)
             modified["ui/src/example.ts"] = value.encode("utf-8")
             with self.assertRaises(ValueError):
                 candidate.require_media_isolated(modified, candidate.ROOT)
+
+    def test_original_glb_bytes_names_and_paths_cannot_enter_candidate(self):
+        models = [
+            path for path in candidate.original_media(candidate.ROOT)
+            if path.suffix.lower() == ".glb"
+        ]
+        self.assertEqual(6, len(models))
+        for model in models:
+            raw = dict(self.parts)
+            raw["ui/src/example.bin"] = model.read_bytes()
+            with self.assertRaises(ValueError):
+                candidate.require_media_isolated(raw, candidate.ROOT)
+            name = dict(self.parts)
+            name["ui/src/example.ts"] = f"const model = '/assets/twin-models/{model.name}'".encode()
+            with self.assertRaises(ValueError):
+                candidate.require_media_isolated(name, candidate.ROOT)
+            path = dict(self.parts)
+            path["ui/src/example.ts"] = model.relative_to(candidate.ROOT).as_posix().encode()
+            with self.assertRaises(ValueError):
+                candidate.require_media_isolated(path, candidate.ROOT)
 
     def test_unused_responsive_artwork_plugin_is_removed(self):
         config = self.parts["ui/vite.config.ts"].decode("utf-8")

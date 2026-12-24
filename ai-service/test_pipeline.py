@@ -28,7 +28,7 @@ class PipelineTests(unittest.TestCase):
         self.stub(graph_rag,"prune",lambda *args:None)
         self.stub(graph_rag,"search",lambda *args:{"edges":[],"communities":[]})
         self.stub(backends,"reranker",lambda:Mock(predict=lambda rows,batch_size:list(range(len(rows)))))
-        self.stub(backends,"generate",lambda *args:"有据可查 [1]")
+        self.stub(backends,"generate",lambda *args:"second version [1]")
         # An overinclusive adapter tests the second, manifest-backed evidence check.
         self.search=self.stub(backends,"nearest",Mock(side_effect=lambda *args:list(self.points.values())))
 
@@ -66,7 +66,7 @@ class PipelineTests(unittest.TestCase):
         self.stub(graph_rag,"search",lambda *args:{
             "edges":[{"chunk":current},{"chunk":"foreign"}],
             "communities":[{"chunks":[current]},{"chunks":["foreign"]}]})
-        workflow=self.stub(backends,"dify",Mock(return_value="answer [1]"))
+        workflow=self.stub(backends,"dify",Mock(return_value="project [1]"))
         knowledge.answer("alice","course","project","hybrid",True)
         question,context,owner=workflow.call_args.args
         self.assertEqual((question,owner),("project","alice"))

@@ -105,12 +105,17 @@ export function landscape(scene, buildings, net) {
     })
   for (const [i, [u, v]] of net.edges.entries()) {
     const x = (u.x + v.x) / 2,
-      z = (u.z + v.z) / 2
-    box(land, road, x, 0.85, z + 1.05, 0.09, 1.7, 0.09)
-    box(land, bulb, x, 1.72, z + 1.05, 0.38, 0.16, 0.28)
+      z = (u.z + v.z) / 2,
+      length = Math.hypot(v.x - u.x, v.z - u.z) || 1,
+      nx = -(v.z - u.z) / length,
+      nz = (v.x - u.x) / length,
+      lx = x + nx * 1.05,
+      lz = z + nz * 1.05
+    box(land, road, lx, 0.85, lz, 0.09, 1.7, 0.09)
+    box(land, bulb, lx, 1.72, lz, 0.38, 0.16, 0.28)
     if (i % 4 === 0) {
       const light = new T.PointLight(0xffbd72, 0, 11, 2)
-      light.position.set(x, 2, z + 1.05)
+      light.position.set(lx, 2, lz)
       scene.add(light)
       lamps.push(light)
     }

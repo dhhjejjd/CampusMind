@@ -1,5 +1,6 @@
 import base64
 import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -109,8 +110,8 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(client.get("/users/bob/face",headers=headers).status_code,403)
             self.assertEqual(client.get("/users/alice/face").status_code,401)
             self.assertEqual(client.get(target.replace("/bob/","/alice/"),headers=headers).status_code,404)
-            self.assertEqual(1,len(IdClient.instances))
-        self.assertTrue(IdClient.instances[0].closed)
+            self.assertGreaterEqual(len(IdClient.instances),1)
+        self.assertTrue(all(instance.closed for instance in IdClient.instances))
 
     def test_identity_client_fails_closed_without_lifespan(self):
         from fastapi.testclient import TestClient
@@ -123,6 +124,21 @@ class ManifestTests(unittest.TestCase):
                 client.close()
         self.assertEqual(503,response.status_code)
 
+    def test_internal_metrics_and_face_ready_require_owner(self):
+        from fastapi.testclient import TestClient
+        import app
+        with patch.dict(os.environ,{"CAMPUS_AI_INTERNAL_TOKEN":"synthetic-internal-secret"}):
+            client=TestClient(app.app)
+            try:
+                self.assertEqual(401,client.get("/metrics").status_code)
+                self.assertEqual(401,client.get("/metrics/alice").status_code)
+                self.assertIn("campus_ai_requests",client.get("/metrics",headers={"X-Campus-Internal-Token":"synthetic-internal-secret"}).text)
+                self.assertEqual(401,client.get("/internal/face-ready").status_code)
+                self.assertEqual(401,client.get("/internal/face-ready",headers={"X-Campus-Internal-Token":"wrong"}).status_code)
+                self.assertIn("ready",client.get("/internal/face-ready",headers={"X-Campus-Internal-Token":"synthetic-internal-secret"}).json())
+            finally:
+                client.close()
+
     def test_middleware_logs_request_id_when_dependency_fails(self):
         import asyncio
         from starlette.requests import Request
@@ -132,11 +148,39 @@ class ManifestTests(unittest.TestCase):
             "query_string":b"","scheme":"http","server":("test",80),"client":("test",1),
             "root_path":"",
         })
-        async def fail(_):raise RuntimeError("private dependency detail")
+        secret="sentinel-private-dependency-detail"
+        async def fail(_):raise RuntimeError(secret)
         with patch.object(app.store,"audit"),self.assertLogs(app.logger,level="ERROR") as captured:
             response=asyncio.run(app.observe(request,fail))
         self.assertEqual(503,response.status_code)
-        self.assertEqual(captured.records[0].request_id,response.headers["X-Request-ID"])
+        log="\n".join(captured.output)
+        self.assertIn("request_id="+response.headers["X-Request-ID"],log)
+        self.assertIn("method=GET",log)
+        self.assertIn("stage=request",log)
+        self.assertIn("exception=RuntimeError",log)
+        self.assertNotIn(secret,log)
+
+    def test_stream_failure_logs_same_request_id_without_secret(self):
+        from fastapi.testclient import TestClient
+        import app
+        import knowledge
+        secret="sentinel-stream-secret"
+        app.app.dependency_overrides[app.owner]=lambda uid:uid
+        try:
+            with tempfile.TemporaryDirectory() as folder, patch.object(store,"ROOT",Path(folder)), patch.object(app,"PORTABLE",False), patch.object(knowledge,"retrieve",side_effect=RuntimeError(secret)):
+                with self.assertLogs(app.logger,level="ERROR") as captured:
+                    with TestClient(app.app) as client:
+                        response=client.post("/users/alice/scopes/course/ask/stream",json={"question":"synthetic"})
+                        request_id=response.headers["X-Request-ID"]
+                self.assertEqual(response.status_code,200)
+                self.assertEqual(json.loads(response.text.splitlines()[-1])["type"],"error")
+                log="\n".join(captured.output)
+                self.assertIn("request_id="+request_id,log)
+                self.assertIn("stage=stream",log)
+                self.assertIn("exception=RuntimeError",log)
+                self.assertNotIn(secret,log)
+        finally:
+            app.app.dependency_overrides.pop(app.owner,None)
 
 
 

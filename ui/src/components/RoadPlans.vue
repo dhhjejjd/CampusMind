@@ -17,7 +17,7 @@ async function init() {
   active.value = true
   failed.value = false
   try {
-    const r = await fetch('/assets/upc-geo.json')
+    const r = await fetch('/assets/campus-geo.json')
     if (!r.ok) throw Error()
     const g = await r.json()
     if (!g.roads?.length || !g.pois?.length) throw Error()

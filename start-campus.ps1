@@ -195,6 +195,18 @@ Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
     Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
   }
 
+# A previous launcher can be closed while its child H2 process is still alive.
+# That orphan keeps local-data/campus.mv.db locked and makes the next double-click
+# look like a silent hang.  Only remove H2 processes owned by this project and
+# only after the web health check above confirmed that no demo is serving.
+$dataPattern = [regex]::Escape($DataDirectory)
+Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -eq 'java.exe' -and $_.CommandLine -match 'org\.h2\.tools\.Server' -and $_.CommandLine -match $dataPattern } |
+  ForEach-Object {
+    Write-Host "Cleaning an orphaned local database helper (PID $($_.ProcessId))..."
+    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+  }
+
 if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
   throw 'Java was not found. Install JDK 17 or add java.exe to PATH.'
 }

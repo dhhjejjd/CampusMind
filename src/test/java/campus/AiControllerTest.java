@@ -19,6 +19,9 @@ class AiControllerTest {
         private final Exception failure;
         ProbeProxy(ResponseEntity<byte[]> reply,Exception failure){this.reply=reply;this.failure=failure;}
         @Override public ResponseEntity<byte[]> send(String method,String path,byte[] body,String bearer,String consent)throws Exception{
+            return send(method,path,body,bearer,consent,java.util.Map.of());
+        }
+        @Override public ResponseEntity<byte[]> send(String method,String path,byte[] body,String bearer,String consent,java.util.Map<String,String> headers)throws Exception{
             if(failure!=null)throw failure;
             return reply;
         }

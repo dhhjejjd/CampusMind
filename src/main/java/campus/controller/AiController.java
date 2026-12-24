@@ -36,7 +36,9 @@ public class AiController {
     public static final String SCOPE="[A-Za-z0-9_-]{1,48}";
     public static boolean serviceReady(AiGateway ai){
         try{
-            var r=ai.send("GET","/internal/face-ready",null,null,null);
+            var token=System.getenv("CAMPUS_AI_INTERNAL_TOKEN");
+            var r=ai.send("GET","/internal/face-ready",null,null,null,
+                token==null||token.isBlank()?Map.of():Map.of("X-Campus-Internal-Token",token));
             return r.getStatusCode().is2xxSuccessful()&&Api.json.readTree(r.getBody()).path("ready").asBoolean(false);
         }catch(InterruptedException interrupted){
             Thread.currentThread().interrupt();

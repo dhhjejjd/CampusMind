@@ -35,6 +35,7 @@ import { localPatch } from '../services/planPatch'
 import {assess,changes,type PlanSnapshot,type Duty,type SavedStop} from '../services/planReview'
 import {resumeJourney,initial,merge,explicit,manualBlock,days,meterLookup,wantsPlan,candidates,type Constraints,type BusySlot} from '../services/agentJourney'
 import {shanghai,themes} from '../services/places'
+import { decideInference, isOnline, requiresLocalOnly } from '../services/edgeRoute'
 function draftSource(){
  const excerpt=String(sources.value?.text||'').trim().replace(/\s+/g,' ').slice(0,154)
  if(!excerpt||!props.todo?.('新建待办'+excerpt)){ElMessage.info('请先处理正在编辑的待办');return}
@@ -562,7 +563,7 @@ function tryClosure(from:string,to:string){
 watch([requestPlan,strategy,avoidSteps,exact,slots,()=>locked.value.join(),()=>excluded.value.join()],restoreRoad,{flush:'sync'})
 async function roads(signal?:AbortSignal){
  if(distance.value)return distance.value
- const response=await fetch('/assets/upc-geo.json',{signal})
+ const response=await fetch('/assets/campus-geo.json',{signal})
  if(!response.ok)throw Error('路网加载失败')
  const g=await response.json()
  if(!Array.isArray(g.pois)||!Array.isArray(g.roads)||!g.points)throw Error('路网数据不完整')
@@ -1035,6 +1036,23 @@ async function send() {
   window.dispatchEvent(new Event('zx-stop-mic'))
   const announce=voice.begin()
   const input=q.value.trim()
+  const routeDecision = decideInference(input, isOnline())
+  window.dispatchEvent(new CustomEvent('zx-inference-source', { detail: { text: input } }))
+  // A sensitive question must never fall through to a cloud dialogue. Known
+  // local handlers above can still answer it from the already synchronised
+  // snapshot. Unknown sensitive questions stay as a visible, safe draft.
+  if (requiresLocalOnly(input) && mode.value !== 'local' && !parseSearch(input)) {
+    q.value = input
+    status.value = '这类内容仅在本机核对，未上传原文。请使用“本机核对”或打开已同步资料。'
+    ElMessage.info(status.value)
+    return
+  }
+  if (!routeDecision.online && mode.value !== 'regular') {
+    q.value = input
+    status.value = '当前离线，仅支持已同步内容；联网后再进行复杂检索。'
+    ElMessage.info(status.value)
+    return
+  }
   if(mode.value==='regular'&&reviewTask.value?.accept(input)){q.value='';return}
   if(s.role==='student'&&mode.value==='regular'&&!focusId.value&&!combined&&!/记住|^忘掉|待办|订阅/.test(input)){
     if(/^(?:请|帮我|请帮我)?(?:重新安排|重排|检查并重排|重新规划)(?:已保存的|之前的|我的|原来的)?(?:行程|计划)[。！]?$/.test(input)){
@@ -1344,11 +1362,11 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
           <p v-else>{{s.busy?'正在同步活动…':'当前活动已结束或暂不可用'}}</p>
         </section>
         <div v-if="!requestPlan && !messages.length && !busy && !(focusId&&mode==='regular')" class="greeting">
-          <span v-if="showGuide" class="shore-guide" aria-hidden="true"></span>
+          <span v-if="showGuide" class="campus-guide" aria-hidden="true"></span>
           <h2>{{mode==='regular'?(staffMode?roleGuide[0]+' · 需要什么帮助？':'今天想参加什么活动？'):'想从资料里了解什么？'}}</h2>
           <p v-if="mode!=='regular'">范围 · {{scope==='personal'?'个人资料':scope}}</p>
         </div>
-        <div v-if="busy && !draft" class="asking" role="status"><span v-if="showGuide" class="shore-guide thinking"></span>正在处理你的问题…</div>
+        <div v-if="busy && !draft" class="asking" role="status"><span v-if="showGuide" class="campus-guide thinking"></span>正在处理你的问题…</div>
         <div
           class="suggestions"
           v-if="mode === 'regular' && !busy && !messages.length && !q && !focusId && !requestPlan"
@@ -1370,7 +1388,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
         <article v-for="(m, i) in messages" :key="i">
           <p class="bubble">{{ m.question }}</p>
           <small v-if="staffMode&&mode==='regular'">{{roleGuide[0]}} · {{m.facts?.[0]?.reviewPlan?'办理指引':'只读建议'}}</small>
-          <span v-if="showGuide && m.booking" class="shore-guide miniature" :class="m.booking.status==='booked'?'celebrate':'notice'"></span><div v-if="joint(m)" class="reply joint">
+          <span v-if="showGuide && m.booking" class="campus-guide miniature" :class="m.booking.status==='booked'?'celebrate':'notice'"></span><div v-if="joint(m)" class="reply joint">
             <section v-for="part in blocks(m.reply)" :key="part.title">
               <strong>{{part.title}}</strong>
               <div v-for="(line,k) in part.lines" :key="k" class="joint-row">

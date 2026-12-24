@@ -59,7 +59,7 @@ async function refresh(){
  const id=serial,user=s.user
  const task=abort=new AbortController()
  busy.value=true
- if(!geo.value)void fetch('/assets/upc-geo.json',{signal:task.signal}).then(async res=>{
+ if(!geo.value)void fetch('/assets/campus-geo.json',{signal:task.signal}).then(async res=>{
   if(!res.ok)return
   const data=await res.json()
   if(id===serial&&Array.isArray(data.pois)&&Array.isArray(data.roads)&&data.points)geo.value=data

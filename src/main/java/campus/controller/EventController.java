@@ -41,6 +41,11 @@ public class EventController {
     }
     @RequestMapping(value="/api/auth/{action}",method={RequestMethod.GET,RequestMethod.POST})
     void auth(@PathVariable("action") String action,HttpServletRequest req,HttpServletResponse res)throws Exception{
+        if(action.equals("me")){
+            var actor=Identity.active.get()!=null?Identity.active.get():Identity.PUBLIC;
+            if(actor.uid().isEmpty())throw new SecurityException();
+            output(res,Map.of("user",actor.uid(),"effective",actor.effective(),"role",actor.role()));return;
+        }
         try(var c=db("primary")){
             if(Set.of("card","profile","close").contains(action))PersonalCard.localUpgrade(c);
             c.setAutoCommit(false);
@@ -48,6 +53,19 @@ public class EventController {
             c.commit();
             output(res,result);
         }
+    }
+    @PostMapping(value="/api/ai-budget",consumes="application/json")
+    void aiBudget(HttpServletRequest req,HttpServletResponse res)throws Exception{
+        String bucket=Objects.toString(Api.json.readTree(req.getInputStream()).path("bucket").asText(""),"");
+        if(!bucket.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("invalid bucket");
+        long count;
+        try(var c=db("primary")){
+            try(var q=Api.query(c,"UPDATE ai_budget SET count=count+1 WHERE bucket=? AND minute=UNIX_TIMESTAMP() DIV 60",bucket)){
+                if(q.executeUpdate()==0)Api.change(c,"INSERT INTO ai_budget(bucket,minute,count) VALUES(?,UNIX_TIMESTAMP() DIV 60,1)",bucket);
+            }
+            count=rows(c,"SELECT count FROM ai_budget WHERE bucket=? AND minute=UNIX_TIMESTAMP() DIV 60",bucket).get(0).get("count") instanceof Number n?n.longValue():0;
+        }
+        output(res,Map.of("count",count));
     }
     @PostMapping("/api/attendance/{action}")
     void attendance(@PathVariable("action") String action,HttpServletRequest req,HttpServletResponse res)throws Exception{

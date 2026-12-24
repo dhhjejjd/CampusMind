@@ -32,7 +32,7 @@ async function refresh(){
  busy.value=true
  error.value=false
  try{
-  const [data]=await Promise.all([geo.value||fetch('/assets/upc-geo.json',{signal:task.signal})
+  const [data]=await Promise.all([geo.value||fetch('/assets/campus-geo.json',{signal:task.signal})
    .then(r=>{if(!r.ok)throw Error();return r.json()}),s.load(true)])
   if(task.signal.aborted)return
   if(!Array.isArray(data.pois)||!Array.isArray(data.roads)||!data.points)throw Error()

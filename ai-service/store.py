@@ -37,6 +37,8 @@ def init():
         CREATE INDEX IF NOT EXISTS tenant ON chunk(owner,scope,doc,version);
         CREATE TABLE IF NOT EXISTS audit(at TEXT DEFAULT CURRENT_TIMESTAMP,actor TEXT,operation TEXT,outcome TEXT);
         CREATE TABLE IF NOT EXISTS face(owner TEXT PRIMARY KEY,ref TEXT);
+        CREATE TABLE IF NOT EXISTS doc_meta(owner TEXT,scope TEXT,id TEXT,folder TEXT,favorite INT,tags TEXT,
+          PRIMARY KEY(owner,scope,id));
         """)
         if not any(r["name"]=="next_attempt" for r in c.execute("PRAGMA table_info(job)")):
             try:c.execute("ALTER TABLE job ADD COLUMN next_attempt INTEGER DEFAULT 0")

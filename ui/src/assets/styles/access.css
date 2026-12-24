@@ -17,9 +17,9 @@
  .shell .content :is(.el-button,.el-button.is-link,button:not(.el-switch__core):not(.el-radio-button__inner)){min-height:44px}
  .shell .tabs button{min-height:44px}
 }
-@media(max-width:359px){
+@media(max-width:380px){
  .shell .top{gap:0;padding-inline:3px}
- .shell .top .wordmark{font-size:14px}
+ .shell .top .wordmark{display:none}
 }
 @media(prefers-reduced-motion:reduce){.shell .rail{transition:none}}
 
@@ -28,5 +28,5 @@
  .shell .top #pocket-assistant{margin-left:auto}
  .shell .top #pocket-assistant:not(:empty)+.quickfind{margin-left:0}
  #pocket-assistant .zx-float{position:relative;inset:auto!important;width:44px;height:44px;box-shadow:none;padding:0;cursor:pointer;touch-action:manipulation;z-index:auto}
- #pocket-assistant .zx-float .shore-guide{width:40px;height:40px}
+ #pocket-assistant .zx-float .campus-guide{width:40px;height:40px}
 }

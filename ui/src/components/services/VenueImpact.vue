@@ -120,7 +120,7 @@ export default {
    this.mapFail=false
    const {signal}=this.assets=markRaw(new AbortController())
    try{
-    const response=await fetch('/assets/upc-geo.json',{signal})
+    const response=await fetch('/assets/campus-geo.json',{signal})
     if(!response.ok)throw Error()
     const g=await response.json()
     if(!Array.isArray(g.pois)||!Array.isArray(g.roads)||!g.points)throw Error()

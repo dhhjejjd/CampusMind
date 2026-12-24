@@ -72,3 +72,15 @@
 |30 题评测只有严格子串命中，缺少可复核的同义词与失败案例|[同义词评分、交互成本与评分卡](FIX323-eval-scorecard.md)|competition/daily-ai/eval_rag_graphrag.py|lab/p1_evidence323.py|
 |评委缺少统一入口，单校部署成本与推广边界散落在历史记录|[评委索引与单校商业价值](FIX323-index-business.md)|docs/INDEX.md|lab/p1_evidence323.py|
 |Windows 首次启动缺少完整现场验收，进程归属可能误伤相似路径|[Windows 一键启动现场加固](FIX331-windows-launcher.md)|start-campus.ps1|lab/windows_launcher331.py|
+|盲审 profile 缺少默认值与允许清单导出，零散扫描不能证明资产包中性|[盲审展示资产 fail-closed 导出](FIX321-blind-export.md)|competition/blind-review/export.py|competition/test_blind_export.py|
+|端云推理徽标造成 320px 顶栏溢出，浅色文字对比度不足|[窄屏推理徽标](FIX322-inference-header.md)|ui/src/components/InferenceBadge.vue|ui/tests/inferenceBadge.mjs|
+|AI 服务失败日志可能泄露上下文，流式中断缺少可定位信息|[AI 服务安全失败日志](FIX323-ai-runtime.md)|ai-service/app.py|lab/p0_hardening322.py|
+|盲审扫描对不可读文件与未知类型失败关闭，并覆盖端侧新源码|[盲审扫描范围与失败关闭](FIX324-blind-scan.md)|competition/blind-review/check.py|lab/p0_hardening322.py|
+|Action Card 确认标记与动作语义需要在前后端一致复算|[Action Card 确认语义](FIX325-action-confirmation.md)|src/main/java/campus/agent/AgentActionCards.java|ui/tests/actionCards325.cjs|
+|评委导航缺少 3D、端云边界与证据分级的统一入口|[评委导航与商业价值证据包](FIX326-jury-navigation.md)|lab/docs326.py|lab/test_docs326.py|
+|建筑子网格不可点击、换路线重建 WebGL，生成 GLB 后丢失夜景状态|[3D 地图运行时与统计回归](FIX327-map-runtime.md)|ui/src/services/GeoScene.ts|lab/map327.mjs|
+|切换账号后离线笔记可能续传到新会话，3D 重建丢失夜景或全校视角|[离线同步绑定与 3D 状态恢复](FIX333-state-restore.md)|ui/src/services/edgeRoute.ts|ui/tests/offlineNoteSync333.cjs|
+|GLB 迟到回调访问已销毁场景，离线入队失败或满队列时丢失草稿|[合入复核的异步资产与离线草稿边界](FIX334-merge-boundaries.md)|ui/src/services/assetGate.ts|ui/tests/assetGate334.cjs|
+|匿名源码候选漏列新模块，导出包无法执行前端构建|[匿名候选模块完整性与真实构建](FIX335-candidate-build.md)|competition/candidate206.py|lab/candidate_build334.py|
+|3D 重写遗漏其余 POI 与球场入口，持续打开时标签和负荷光柱不随统计刷新|[3D 场馆入口与实时统计增量更新](FIX336-3d-entry-stats.md)|ui/src/services/GeoScene.ts|lab/map327.mjs|
+|默认放行、事务内 RMI、AI 单点/无鉴权内部接口、流式先输出后核验、安卓全局锁|[源码审计硬伤收口（第一批）](FIX337-audit-hardening.md)|src/main/java/campus/security/CampusSecurity.java|lab/p0_hardening322.py|

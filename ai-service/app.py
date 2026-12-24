@@ -1,9 +1,11 @@
 import time
 import threading
+import hmac
 import logging
 from contextlib import contextmanager
 import os
 import re
+import traceback
 from contextlib import asynccontextmanager
 from typing import Literal
 from uuid import UUID, uuid4
@@ -17,16 +19,19 @@ from starlette.concurrency import run_in_threadpool
 
 import store
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("campus.ai")
 identity_client: httpx.AsyncClient | None = None
+budget_client: httpx.AsyncClient | None = None
 
 
 @asynccontextmanager
 async def lifespan(app):
-    global identity_client
+    global identity_client, budget_client
     store.init()
     client = httpx.AsyncClient(timeout=4, trust_env=False)
+    budget = httpx.AsyncClient(timeout=3, trust_env=False)
     identity_client = client
+    budget_client = budget
     stop = thread = None
     try:
         if PORTABLE:
@@ -41,13 +46,16 @@ async def lifespan(app):
             stop.set()
             thread.join(3)
         await client.aclose()
+        await budget.aclose()
         if identity_client is client:
             identity_client = None
+        if budget_client is budget:
+            budget_client = None
 
 
 PORTABLE = os.getenv("CAMPUS_LIBRARY_MODE") == "portable"
 app = FastAPI(
-    title="知行校园 AI",
+    title="Campus AI Service",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
@@ -55,6 +63,7 @@ app = FastAPI(
 )
 latency = Histogram("campus_ai_request_seconds", "HTTP service latency", ["operation"])
 calls = Counter("campus_ai_requests", "HTTP results", ["operation", "status"])
+_HTTP_METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 
 inference_slots = threading.BoundedSemaphore(int(os.getenv("AI_CONCURRENCY", "2")))
 
@@ -71,14 +80,38 @@ def inference_slot():
         inference_slots.release()
 
 
+def log_failure(request, stage, error):
+    def safe(value, limit):
+        text = "".join(
+            ch if ch.isprintable() and ch not in "\r\n\t" else "?" for ch in str(value)
+        )
+        return text[:limit]
+
+    frames = [
+        f"{os.path.basename(frame.filename) or '<unknown>'}:{frame.lineno}:{frame.name}"
+        for frame in traceback.extract_tb(error.__traceback__)[-12:]
+    ]
+    route = request.scope.get("route")
+    logger.error(
+        "request failed request_id=%s method=%s route=%s stage=%s exception=%s frames=%s",
+        safe(getattr(request.state, "trace_id", "unknown"), 64),
+        safe(request.method if request.method in _HTTP_METHODS else "OTHER", 16),
+        safe(getattr(route, "path", None) or "unmatched", 256),
+        safe(stage, 32),
+        safe(type(error).__name__, 128),
+        safe(",".join(frames) or "none", 2048),
+    )
+
+
 @app.middleware("http")
 async def observe(request, call_next):
     trace = str(uuid4())
+    request.state.trace_id = trace
     started = time.monotonic()
     try:
         r = await call_next(request)
-    except Exception:
-        logger.exception("request failed", extra={"request_id": trace})
+    except Exception as error:
+        log_failure(request, "request", error)
         r = JSONResponse({"detail": "dependency unavailable"}, status_code=503)
     op = getattr(request.scope.get("route"), "name", "unknown")
     if op == "face_action" and request.path_params.get("action") in {
@@ -119,11 +152,6 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/metrics")
-def metrics():
-    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
-
-
 async def owner(request: Request, uid: str):
     token = request.headers.get("Authorization", "")
     if not token.startswith("Bearer ") or len(token) > 4096:
@@ -131,7 +159,7 @@ async def owner(request: Request, uid: str):
     if identity_client is None:
         raise HTTPException(503, "identity service unavailable")
     r = await identity_client.get(
-        os.getenv("IDENTITY_URL", "http://web1:8080/api/auth/me"),
+        os.getenv("IDENTITY_URL", "http://identity:8080/api/auth/me"),
         headers={"Authorization": token},
     )
     if r.status_code in (401, 403):
@@ -147,21 +175,35 @@ async def owner(request: Request, uid: str):
 
             portable.limit(actual)
             return actual
-        from redis.asyncio import Redis
         import hashlib
 
         bucket = "ai-budget:" + hashlib.sha256(actual.encode()).hexdigest()
-        async with Redis.from_url(
+        from redis.asyncio import Redis
+
+        redis = Redis.from_url(
             os.getenv("CAMPUS_REDIS", "redis://redis:6379"), socket_timeout=3
-        ) as redis:
+        )
+        try:
             count = await redis.eval(
                 "local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('expire',KEYS[1],60) end; return n",
                 1,
                 bucket,
             )
+        finally:
+            await redis.aclose()
         if count > 30:
             raise HTTPException(429, "request budget exceeded")
     return actual
+
+
+@app.get("/metrics")
+@app.get("/metrics/{uid}")
+def metrics(request: Request, uid: str = ""):
+    secret = os.getenv("CAMPUS_AI_INTERNAL_TOKEN", "")
+    presented = request.headers.get("X-Campus-Internal-Token", "")
+    if not secret or len(presented) != len(secret) or not hmac.compare_digest(presented, secret):
+        raise HTTPException(401)
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 def scope_name(scope: str):
@@ -345,7 +387,12 @@ def graph(
 
 
 @app.get("/internal/face-ready")
-def face_ready():
+@app.get("/internal/face-ready/{uid}")
+def face_ready(request: Request, uid: str = ""):
+    secret = os.getenv("CAMPUS_AI_INTERNAL_TOKEN", "")
+    presented = request.headers.get("X-Campus-Internal-Token", "")
+    if not secret or len(presented) != len(secret) or not hmac.compare_digest(presented, secret):
+        raise HTTPException(401)
     import face
 
     return {"ready": face.configured()}
@@ -447,7 +494,9 @@ async def login_face(request: Request):
 
 
 @app.post("/users/{uid}/scopes/{scope}/ask/stream")
-def stream_answer(q: Question, uid=Depends(owner), scope=Depends(scope_name)):
+def stream_answer(
+    q: Question, request: Request, uid=Depends(owner), scope=Depends(scope_name)
+):
     if PORTABLE:
         import portable, json
 
@@ -489,22 +538,17 @@ def stream_answer(q: Question, uid=Depends(owner), scope=Depends(scope_name)):
                     text += delta
                     if len(text) > 32000:
                         raise ValueError("answer too long")
-                    yield event("delta", delta)
-                refs = {int(n) for n in re.findall(r"\[(\d+)\]", text)}
-                if (
-                    not refs
-                    or not refs.issubset(range(1, len(sources) + 1))
-                    or ctx["manifest"] != store.ready(uid, scope)
-                ):
-                    raise ValueError("unverified citation")
+                yield event("status", "正在核验引用")
+                validated = knowledge.verify_answer(text, sources, ctx["manifest"], ctx["context"])
                 yield event(
                     "done",
                     {
-                        "answer": text,
-                        "sources": [r for r in sources if r["ref"] in refs],
+                        "answer": validated["answer"],
+                        "sources": [r for r in sources if r["ref"] in validated["refs"]],
                     },
                 )
-        except Exception:
+        except Exception as error:
+            log_failure(request, "stream", error)
             yield event("error", "回复中断或引用未通过校验，请重试")
 
     return StreamingResponse(

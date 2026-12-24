@@ -7,7 +7,7 @@ async function main(){
   const p=await b.newPage({locale:'en-US',timezoneId:'America/Chicago'})
   p.setDefaultTimeout(12000)
   await p.route('**/api/board',r=>r.fulfill({json:{updated:Date.now(),events:[],entries:[],recent:[],trend:[]}}))
-  await p.route('**/assets/upc-geo.json',r=>r.fulfill({path:path.resolve('src/main/webapp/assets/upc-geo.json')}))
+  await p.route('**/assets/campus-geo.json',r=>r.fulfill({path:path.resolve('src/main/webapp/assets/campus-geo.json')}))
   await p.goto(process.env.CAMPUS_UI_URL+'/#/screen')
   const svg=p.locator('svg.space')
   const labels=svg.locator('g[role=button]')

@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS auth_audit(
  result VARCHAR(16) NOT NULL, request_id VARCHAR(64) NOT NULL, node VARCHAR(80) NOT NULL, summary VARCHAR(250) NOT NULL
 );
 CREATE TABLE IF NOT EXISTS auth_throttle(bucket CHAR(64) PRIMARY KEY, attempts INT NOT NULL, since_time BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_budget(bucket CHAR(64) NOT NULL, minute BIGINT NOT NULL, count INT NOT NULL, PRIMARY KEY(bucket,minute));
 CREATE TABLE IF NOT EXISTS entry_history(ticket_id BIGINT PRIMARY KEY,event_id INT NOT NULL,venue_name VARCHAR(120) NOT NULL,venue_id VARCHAR(36),at_time BIGINT NOT NULL);
 
 

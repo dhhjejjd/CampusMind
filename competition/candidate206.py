@@ -27,7 +27,7 @@ INPUTS = """
 android AndroidManifest.xml Ocr200.md ZXing-LICENSE.txt build.py
 android/res/drawable campus.xml
 android/res/xml network.xml
-android/src CampusProfile.java PosterMatch.java ScheduleCheck.java ResumeTasks.java SitePair.java Api.java CameraScan.java ChatTurn.java EntryPass.java GateProtocol.java HelpApi.java HelpCapture.java HelpCrop.java HelpCropCamera.java HelpOcr.java HelpOcrText.java HelpPage.java HomeCard.java ShareDraft.java Library.java LibraryApi.java Main.java PeerApi.java PeerOfferRows.java PeerPage.java PlanApi.java PlanPage.java QrCodec.java RoundApi.java RoundPage.java StudyRoom.java StudyRoomState.java TaskNotice.java TicketAction.java Today.java
+android/src CampusProfile.java PosterMatch.java ScheduleCheck.java ResumeTasks.java SitePair.java Api.java CameraScan.java ChatTurn.java EdgeRoute.java EntryPass.java GateProtocol.java HelpApi.java HelpCapture.java HelpCrop.java HelpCropCamera.java HelpOcr.java HelpOcrText.java HelpPage.java HomeCard.java ShareDraft.java Library.java LibraryApi.java Main.java PeerApi.java PeerOfferRows.java PeerPage.java PlanApi.java PlanPage.java QrCodec.java RoundApi.java RoundPage.java StudyRoom.java StudyRoomState.java TaskNotice.java TicketAction.java Today.java
 android/tests Move260Test.java Resume245Test.java SitePairTest.java HelpApiTest.java Lesson255Test.java Home257Test.java HelpProbe.java PeerOfferProbe.java PeerOfferTest.java StudyRoomProbe.java StudyRoomStateTest.java
 android/tools SitePoster.java HelpCropProbe.java Sign.java bootstrap.py
 lab study-help.sql
@@ -49,9 +49,9 @@ src/test/java/campus/service PlanReviewTest.java VenueImpactTest.java
 ui index.html release.properties tsconfig.json vite.config.ts
 ui/src App.vue main.ts
 ui/src/assets/styles access.css experience.css services.css shore.css style.css theme.css
-ui/src/components ActionCards.vue ArrivalView.vue AssistantAlerts.vue AssistantDock.vue CalendarImport.vue Camera.vue CampusMap.vue Chart.vue ChatMarkdown.vue Collaboration.vue DemandDesk.vue DeviceKey.vue DevicePrivacy.vue Dictation.vue EventCover.vue EventServices.vue FaceLogin.vue Graph.vue HelpDesk.vue HelpReference.vue ImageReader.vue Itinerary.vue JourneyChoices.vue Learning.vue NoticeDraft.vue PeerDesk.vue PersonalCard.vue PlanCoach.vue PlanPulse.vue Practice.vue Rehearsal.vue Review.vue ReviewActions.vue ReviewTask.vue RoadPlans.vue RoleDesk.vue RoundInvite.vue RoundPanel.vue SeatInvite.vue StudyCard.vue StudyHints.vue StudyLab.vue TodayCopilot.vue TodoPanel.vue TransferReview.vue WorkEvidence.vue WorkQueue.vue
+ui/src/components ActionCards.vue ArrivalView.vue AssistantAlerts.vue AssistantDock.vue CalendarImport.vue Camera.vue CampusMap.vue Chart.vue ChatMarkdown.vue Collaboration.vue DemandDesk.vue DeviceKey.vue DevicePrivacy.vue Dictation.vue EventCover.vue EventServices.vue FaceLogin.vue Graph.vue HelpDesk.vue HelpReference.vue ImageReader.vue InferenceBadge.vue Itinerary.vue JourneyChoices.vue Learning.vue NoticeDraft.vue PeerDesk.vue PersonalCard.vue PlanCoach.vue PlanPulse.vue Practice.vue Rehearsal.vue Review.vue ReviewActions.vue ReviewTask.vue RoadPlans.vue RoleDesk.vue RoundInvite.vue RoundPanel.vue SeatInvite.vue StudyCard.vue StudyHints.vue StudyLab.vue TodayCopilot.vue TodoPanel.vue TransferReview.vue WorkEvidence.vue WorkQueue.vue
 ui/src/components/services AccountDesk.vue BuddyPanel.vue CampusList.vue CampusPlan.vue CanvasDesk.vue EventDeskUI.vue EventReviewPanel.vue ForumDesk.vue GuidePanel.vue HelpDesk.vue ModelDraft.vue PreparationPanel.vue SessionRoomPanel.vue ShiftManager.vue VenueDesk.vue VenueImpact.vue WishBoard.vue WishMix.vue WishPlanner.vue WishTimeCheck.vue WorkbenchDialog.vue
-ui/src/services actionCards.ts agentJourney.ts applications.ts arrival.ts artwork.ts attendance.ts calendarImport.ts calendarMemory.ts campusProfile.ts decision.ts faceDevice.ts geo.ts GeoScene.ts helpHandoff.ts http.ts itinerary.ts journey.ts learning.ts notice.ts noticeLedger.ts noticePlan.ts noticeTime.ts places.ts planCoach.ts planPatch.ts planReview.ts practice.ts preciseIntent.ts preferences.ts profileMemory.ts rounds.ts router.ts speech.ts store.ts ticketView.ts timeWindow.ts today.ts transfers.ts useWebSocket.ts wishPriority.ts wishTime.ts
+ui/src/services actionCards.ts agentJourney.ts applications.ts arrival.ts artwork.ts assetGate.ts attendance.ts calendarImport.ts calendarMemory.ts campusProfile.ts decision.ts edgeRoute.ts faceDevice.ts geo.ts GeoScene.ts helpHandoff.ts http.ts itinerary.ts journey.ts learning.ts notice.ts noticeLedger.ts noticePlan.ts noticeTime.ts places.ts planCoach.ts planPatch.ts planReview.ts practice.ts preciseIntent.ts preferences.ts profileMemory.ts rounds.ts router.ts speech.ts store.ts ticketView.ts timeWindow.ts today.ts transfers.ts useWebSocket.ts venueStats.ts wishPriority.ts wishTime.ts
 ui/src/views Apps.vue Audit.vue Chat.vue Events.vue Home.vue Knowledge.vue Login.vue Map.vue Ops.vue Planning.vue Profile.vue Screen.vue ServicePage.vue
 ui/twin engine.js landscape.js models.js network.mjs panel.js
 """
@@ -74,7 +74,8 @@ Android 构建另需 Windows、Python 3、JAVA_HOME 和独立空目录 CAMPUS_AN
 若要运行这两步，先核对下载来源、依赖校验值和本机新建演示签名的使用权限。
 
 源码按文件白名单复制并统一换行，校名、校区、地图地址和路径已替换。
-不包含账号、真实地图、原始场馆数据、图片、导览内容、运维配置、签名、构建缓存或安装成品。
+不包含账号、真实地图、原始场馆数据、图片、生成 GLB、导览内容、运维配置、签名、构建缓存或安装成品。
+地图资源未随包提供时，前端保留程序化建筑回退；运行时资产仍需单独授权和核验。
 空账号表、中性资源占位和仅含建表语句的数据库脚本用于源码构建。无生产服务和演示数据。
 与原地图绑定的两组测试和依赖外部容器的集成测试不在包内。
 第三方包、OCR 模型、Android 工具和依赖许可仍需单独核验。代码风格及公开仓库仍可能关联作者。
@@ -100,14 +101,14 @@ SYNTHETIC = {
     "ui/src/placeholder.svg": PLACEHOLDER,
     "src/main/webapp/assets/placeholder.svg": PLACEHOLDER,
 }
-MEDIA_SUFFIXES = {".webp", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg"}
+MEDIA_SUFFIXES = {".webp", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg", ".glb"}
 MEDIA_ROOTS = ("ui/src/assets", "src/main/webapp/assets", "android/res/drawable")
 MEDIA_REF = re.compile(
     r"(?P<prefix>(?:/|\.\./|\./)?assets/(?:[A-Za-z0-9_.-]+/)*|\.\./images/)"
-    r"[A-Za-z0-9_.$+{}*-]+\.(?:webp|jpe?g|png|gif|bmp|svg)",
+    r"[A-Za-z0-9_.$+{}*-]+\.(?:webp|jpe?g|png|gif|bmp|svg|glb)",
     re.IGNORECASE,
 )
-MEDIA_SUFFIX_REF = re.compile(r"\.(?:webp|jpe?g|gif|bmp|svg)\b", re.IGNORECASE)
+MEDIA_SUFFIX_REF = re.compile(r"\.(?:webp|jpe?g|gif|bmp|svg|glb)\b", re.IGNORECASE)
 FORBID = re.compile(r"(?i)(?:https?://[^/\s]+:[^/\s]+@|(?:ghp_|github_pat_|xox[baprs]-)[a-z0-9_-]{12,}|"
                     r"(?:^|[\s'\"=])(?:[a-z]:[\\/]+users[\\/]|/(?:home|users)/)[a-z0-9_.-]+[\\/]|"
                     r"(?:\b[A-Z0-9._%+-]+@[\w.-]+\.(?:com|org|cn|edu|net)\b)|"
@@ -169,6 +170,16 @@ def redact(path, text):
     for old, replacement in REPLACEMENTS.items():
         text = text.replace(old, replacement)
     text = re.sub(r"https?://[\w.-]*upc\.edu\.cn/[^'\"<> \t\r\n]+", "https://example.invalid/", text)
+    text = re.sub(
+        r"`[^`\r\n]*?\.glb`",
+        "`/assets/placeholder.svg`",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if path == "ui/twin/engine.js":
+        # The source candidate ships no models, so its URL allowlist must not
+        # retain the original generated-model suffix.
+        text = text.replace(".glb", ".dat")
     media_names = sorted(
         {path.name for path in original_media(ROOT)}, key=lambda value: (-len(value), value)
     )

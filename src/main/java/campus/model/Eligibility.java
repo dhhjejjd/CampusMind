@@ -14,6 +14,12 @@ import java.rmi.registry.*;
 import java.rmi.server.*;
 public class Eligibility {
   public interface Rules extends Remote { boolean eligible(String student) throws RemoteException; }
+  public boolean eligible(String student) throws Exception {
+    try(var c=Api.db("replica");var p=Api.query(c,"SELECT eligible FROM identities WHERE uid=? AND status='active'",student);
+        var rs=p.executeQuery()){
+      return rs.next()&&rs.getInt(1)==1;
+    }
+  }
   public static final class TimedSockets implements RMIClientSocketFactory, Serializable {
     private static final long serialVersionUID=1L;
     public Socket createSocket(String host,int port) throws IOException {

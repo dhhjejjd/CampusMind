@@ -3,6 +3,8 @@ import { displayCopy } from "../services/campusProfile"
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch} from 'vue'
 import {walk,type Geo,type XY} from '../services/geo'
 import type {EventRow} from '../services/store'
+import {venueStats as calculateVenueStats} from '../services/venueStats'
+import type {VenueStat} from '../services/venueStats'
 import { campusLabel } from '../services/campusProfile'
 const p=defineProps<{events:EventRow[],focus:string,initialThree?:boolean,initialAvoid?:boolean}>()
 const emit=defineEmits<{select:[name:string],open:[id:number]}>()
@@ -15,13 +17,17 @@ function beginRoute(){
  if(dest.value===from.value)from.value='东门'
  if(navigation.value)navigation.value.open=true
 }
+function compareVenue(){ if(navigation.value) navigation.value.open=true }
 const canRoute=computed(()=>!!pin.value?.anchor)
 const endpoint=computed(()=>geo.value?.pois.find(x=>x.name===dest.value))
 defineExpose({beginRoute,canRoute})
 const pin=computed(()=>geo.value?.pois.find(x=>x.name===p.focus))
 const illustrated=ref(false)
+const performanceMode=ref(false)
 const floor=ref(0)
-const rows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus&&(!floor.value||Number(e.floor_no)===floor.value)))
+const venueRows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus))
+const rows=computed(()=>venueRows.value.filter(e=>!floor.value||Number(e.floor_no)===floor.value))
+const floorOptions=computed(()=>{ const max=Math.max(3,...venueRows.value.map(e=>Number(e.floor_no||0))); return Array.from({length:max},(_,i)=>i+1) })
 const svg=ref<SVGSVGElement>()
 const size=ref([480,420]),zoom=ref(1),pan=ref<XY>([0,0])
 function reset(){zoom.value=1;pan.value=[0,0]}
@@ -70,6 +76,11 @@ const counts=computed(()=>{
  for(const e of p.events)m.set(e.place,(m.get(e.place)||0)+1)
  return m
 })
+const venueStats=computed(()=>calculateVenueStats(p.events))
+const selectedStat=computed(()=>venueStats.value.find(v=>v.venue===p.focus))
+const alternatives=computed(()=>p.events.filter(e=>e.place!==p.focus&&e.ends>Date.now()/1000).sort((a,b)=>a.starts-b.starts).slice(0,3))
+const night=ref(false)
+function toggleNight(){night.value=!night.value;window.dispatchEvent(new CustomEvent('zx-map-night',{detail:{night:night.value}}))}
 // Fit captions in screen pixels. Never move the underlying feature.
 const captions=computed(()=>{
  const {x,y,w,h,unit:scale}=frame.value
@@ -98,38 +109,49 @@ const captions=computed(()=>{
 })
 const line=(pts:XY[])=>'M'+pts.join('L')
 const roads=computed(()=>geo.value?.roads.map(([a,b])=>line([geo.value!.points[a],geo.value!.points[b]])).join(''))
-const controller=new AbortController()
+const abortController=new AbortController()
+let sceneController:{focus:(name:string)=>void,overview:()=>void,setRoute:(path:XY[])=>void,setStats:(stats:VenueStat[])=>void,dispose:()=>void}|undefined
 onMounted(async()=>{
+ if ((navigator.hardwareConcurrency || 8) <= 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { performanceMode.value=true; three.value=false; fail.value='已启用性能保护，当前设备使用清晰平面导览。可在设备性能充足时切换 3D 校园。' }
  try{
-  const r=await fetch('/assets/upc-geo.json',{signal:controller.signal})
+  const r=await fetch('/assets/campus-geo.json',{signal:abortController.signal})
   if(!r.ok)throw Error()
   geo.value=await r.json()
  }catch{fail.value='校区地理数据暂未载入'}
 })
 watch(()=>p.focus,()=>{dest.value='';floor.value=0})
-watch([three,geo,host,route,()=>p.focus],async(_,__,cleanup)=>{
+watch([three,geo,host],async(_,__,cleanup)=>{
  if(!three.value||!host.value||!geo.value)return
- let active=true,dispose:(()=>void)|undefined
- cleanup(()=>{active=false;dispose?.()})
+ let active=true
+ cleanup(()=>{active=false;sceneController?.dispose();sceneController=undefined})
  try{
   const {draw}=await import('../services/GeoScene')
-  if(active)dispose=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name))
+  if(active){sceneController=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name),{stats:venueStats.value,night:night.value});sceneController.setRoute(route.value?.path||[]);if(p.focus)sceneController.focus(p.focus);else sceneController.overview()}
  }catch{if(active){three.value=false;fail.value='无法使用三维视图，已恢复平面地图'}}
 },{flush:'post'})
-onBeforeUnmount(()=>controller.abort())
+watch([route,()=>p.focus],()=>{ if(three.value){ sceneController?.setRoute(route.value?.path||[]); if(p.focus)sceneController?.focus(p.focus); else sceneController?.overview() } })
+watch(venueStats,stats=>{ if(three.value)sceneController?.setStats(stats) })
+onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
 </script>
 <template>
 <div class="geoview" :class="{illustrated:illustrated&&!three}">
- <div class="modes">
+  <div class="modes">
   <button :aria-pressed="!three&&!illustrated" @click="three=false;illustrated=false">平面分布</button>
   <button :aria-pressed="illustrated&&!three" @click="three=false;illustrated=true">插画导览</button>
-  <button :aria-pressed="three" @click="three=true">3D 校园</button>
+  <button :aria-pressed="three" :disabled="performanceMode" @click="three=true">3D 校园</button>
+  <button v-if="performanceMode" aria-pressed="true" @click="performanceMode=false; three=true; fail=''">启用 3D</button>
+   <button v-if="three" :aria-pressed="night" @click="toggleNight">{{night?'日间光照':'夜间光照'}}</button>
   <button v-if="p.focus||dest" @click="emit('select','');dest=''">全校</button>
  </div>
  <p role="alert" v-if="fail">{{fail}}</p>
  <template v-if="geo">
   <div v-if="three" class="space" ref="host"></div>
-  <svg v-else ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
+  <section v-if="three&&focus" class="venue-brief" aria-live="polite">
+   <div><strong>{{displayCopy(focus)}}</strong><span v-if="selectedStat">{{selectedStat.events}} 场 · 余 {{Math.max(0,selectedStat.capacity-selectedStat.booked)}} 席（报名与预留估算）</span><span v-else>暂无实时场次</span></div>
+   <div class="venue-actions"><button v-if="rows.length" @click="emit('open',rows[0].id)">查看当日活动</button><button @click="compareVenue">换场比选</button></div>
+   <small v-if="alternatives.length">可比较场地：{{alternatives.map(e=>displayCopy(e.place)).filter((x,i,a)=>a.indexOf(x)===i).join('、')}}</small>
+  </section>
+  <svg v-if="!three" ref="svg" tabindex="0" @pointerdown="start" @pointermove="slide" @lostpointercapture="drag=undefined"
    @keydown.left.prevent="move(-48,0)" @keydown.right.prevent="move(48,0)" @keydown.up.prevent="move(0,-48)" @keydown.down.prevent="move(0,48)" :viewBox="bounds" class="space" :aria-label="campusLabel()+'道路与建筑'">
    <defs><pattern id="sea-ripple" width="90" height="65" patternUnits="userSpaceOnUse"><path d="M10 36 q10 10 20 0 t20 0" fill="none" stroke="#fff" stroke-opacity=".52" stroke-width="3"/></pattern></defs>
    <rect v-if="illustrated" x="-1200" y="-1200" width="4000" height="4000" fill="url(#sea-ripple)"/>
@@ -162,11 +184,11 @@ onBeforeUnmount(()=>controller.abort())
    </select>
   </div>
   <small v-if="!three">可拖动或按方向键平移 · 圆点为地点，连线指向名称 · 红环为跑道<span v-if="route"> · 蓝线为步行参考路线</span></small><br/>
-  <div v-if="illustrated&&!three" class="guide-note"><span class="shore-guide thinking"></span>点选地点查看活动。波纹为装饰，校外区域未绘制。</div>
-  <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转':'上北下南'}}</small>
+  <div v-if="illustrated&&!three" class="guide-note"><span class="campus-guide thinking"></span>点选地点查看活动。波纹为装饰，校外区域未绘制。</div>
+  <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · {{three?'楼高为估算，可拖动旋转 · 彩色光柱表示拥挤度，标签显示余票':'上北下南'}}</small>
   <p v-if="pin?.note" class="place-note">{{pin.note}}</p>
   <p v-if="focus&&!pin">「{{focus}}」尚未确认对应建筑，暂不提供定位。</p>
-  <label v-if="focus&&focus!=='田径场'&&focus!=='游泳馆'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in 3" :key="i" :value="i">{{i}} 楼</option></select></label>
+  <label v-if="focus&&focus!=='田径场'&&focus!=='游泳馆'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in floorOptions" :key="i" :value="i">{{i}} 楼</option></select></label>
   <p v-if="focus&&!rows.length">暂无符合条件的活动</p>
   <div v-if="focus" class="matches"><button v-for="e in rows" :key="e.id" @click="emit('open',e.id)">{{ displayCopy(e.title) }} {{e.room_name}} · 已签到 {{e.arrived}} 人 ›</button></div>
   <details ref="navigation">
@@ -212,6 +234,8 @@ details summary,.route select,.route .stairs{min-height:44px}
 svg.space{touch-action:none;user-select:none;cursor:grab}
 .space g .plate.chosen,.space g:focus .plate{fill:#315bd6;stroke:white;stroke-width:2}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.venue-brief{display:grid;gap:8px;padding:12px 14px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--el-fill-color-light)}
+.venue-brief>div:first-child{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.venue-brief span,.venue-brief small{color:var(--muted)}.venue-actions{display:flex;gap:8px;flex-wrap:wrap}.venue-actions button{background:var(--el-color-primary);color:#fff}
 .geoview button,.geoview select{min-height:44px;min-width:44px;max-width:100%;border-radius:9px}
 .tools button:disabled{opacity:.55}
 </style>

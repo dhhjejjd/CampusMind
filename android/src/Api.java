@@ -31,29 +31,33 @@ final class Api {
  }
  JSONObject get(String path)throws Exception{return request(false,path);}
  JSONObject post(String path,String... kv)throws Exception{return request(true,path,kv);}
- synchronized JSONObject postJson(String path,JSONObject body,java.util.function.BooleanSupplier current)throws Exception{
+ JSONObject postJson(String path,JSONObject body,java.util.function.BooleanSupplier current)throws Exception{
   renewIfDue();
   if(!current.getAsBoolean())throw new InterruptedIOException();
   return exchange("application/json;charset=UTF-8",path,body.toString().getBytes(UTF_8),current);
  }
  long refreshAt;
- synchronized JSONObject request(boolean post,String path,String... kv)throws Exception{
+ JSONObject request(boolean post,String path,String... kv)throws Exception{
   // Serial refresh before dispatch. Never replay a write after an unknown outcome.
   if(post)return postForm(path,()->true,kv);
   renewIfDue();
   return exchange(null,path,null);
  }
- synchronized JSONObject postForm(String path,java.util.function.BooleanSupplier current,String... kv)throws Exception{
+ JSONObject postForm(String path,java.util.function.BooleanSupplier current,String... kv)throws Exception{
   if(!path.equals("/api/auth/logout")&&!path.equals("/api/auth/refresh"))renewIfDue();
   if(!current.getAsBoolean())throw new InterruptedIOException();
   StringJoiner j=new StringJoiner("&");
   for(int i=0;i<kv.length;i+=2)j.add(kv[i]+"="+URLEncoder.encode(kv[i+1],"UTF-8"));
   return exchange(FORM,path,j.toString().getBytes(UTF_8),current);
  }
- synchronized void renewIfDue()throws Exception{
+ void renewIfDue()throws Exception{
   if(!token.isEmpty()&&System.nanoTime()>=refreshAt){
-   token=exchange(FORM,"/api/auth/refresh",new byte[0]).getString("token");
-   refreshAt=System.nanoTime()+180_000_000_000L;
+   synchronized(this){
+    if(!token.isEmpty()&&System.nanoTime()>=refreshAt){
+     token=exchange(FORM,"/api/auth/refresh",new byte[0]).getString("token");
+     refreshAt=System.nanoTime()+180_000_000_000L;
+    }
+   }
   }
  }
  static final class RequestUnavailable extends SecurityException{}
@@ -69,7 +73,7 @@ final class Api {
   HttpURLConnection h=(HttpURLConnection)new URL(base+path).openConnection();
   try{
    h.setConnectTimeout(7000);h.setReadTimeout(path.startsWith("/api/attendance/")?6500:
-     path.startsWith("/api/rounds")||path.equals("/peer-study.jsp")?10000:65000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
+     path.startsWith("/api/rounds")||path.equals("/peer-study.jsp")?10000:20000);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
    if(!token.isEmpty())h.setRequestProperty("Authorization","Bearer "+token);
    if(post){
     h.setRequestMethod("POST");h.setRequestProperty("Content-Type",contentType);

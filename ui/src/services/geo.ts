@@ -8,7 +8,7 @@ export interface Geo{
 }
 export function walk(g:Geo,from:string,to:string,noStairs:boolean){
  const a=g.pois.find(p=>p.name===from)?.anchor,b=g.pois.find(p=>p.name===to)?.anchor
- if(!a||!b||a===b)return null
+ if(a===undefined||b===undefined||a===null||b===null||a===b)return null
  const edges=new Map<number,number[]>()
  function link(i:number,j:number){if(!edges.has(i))edges.set(i,[]);edges.get(i)!.push(j)}
  for(const [i,j,type] of g.roads){

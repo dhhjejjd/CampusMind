@@ -26,6 +26,7 @@ import { form, http, sessionHeaders } from './services/http'
 import {available,remember} from './services/applications'
 import {MapPin,LayoutGrid} from 'lucide-vue-next'
 import { brandName } from './services/campusProfile'
+import InferenceBadge from './components/InferenceBadge.vue'
 const icons = {MapPin,LayoutGrid,
   DocumentChecked,
   House,
@@ -283,7 +284,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
             @click="compact"
           /><span class="crumb"
             >校园空间 <small>/</small> <b>{{ section }}</b></span
-          ><span id="pocket-assistant"></span><button class="quickfind" aria-label="搜索校园内容" @click="search = true">
+          ><span id="pocket-assistant"></span><InferenceBadge /><button class="quickfind" aria-label="搜索校园内容" @click="search = true">
             <el-icon><Search /></el-icon><span>搜索校园内容</span
             ><kbd>Ctrl K</kbd></button
           ><el-button

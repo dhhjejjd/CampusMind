@@ -20,7 +20,11 @@
 | 独立 AI 对照协议 | [AI287.md](AI287.md) |
 | RAG / GraphRAG 题集与评分 | [daily-ai/README.md](../competition/daily-ai/README.md)、[SCORECARD.md](../competition/SCORECARD.md) |
 | 匿名扫描与全量媒体复核 | [blind-review/README.md](../competition/blind-review/README.md) |
-| 匿名源码候选与人工阻断 | [ANON206.md](ANON206.md)、[audit/README.md](../competition/audit/README.md) |
+| 匿名源码候选、真实构建与人工阻断 | [ANON206.md](ANON206.md)、[FIX335-candidate-build.md](FIX335-candidate-build.md)、[audit/README.md](../competition/audit/README.md) |
+| 盲审展示资产与推理徽标边界 | [FIX321-blind-export.md](FIX321-blind-export.md)、[FIX322-inference-header.md](FIX322-inference-header.md) |
+| 3D 场景、GLB 资产、POI 入口、实时统计与停帧恢复 | [3d-engine.md](3d-engine.md)、[FIX327-map-runtime.md](FIX327-map-runtime.md)、[FIX336-3d-entry-stats.md](FIX336-3d-entry-stats.md) |
+| 离线笔记账号绑定、草稿保留、夜景重建与迟到 GLB 释放 | [FIX333-state-restore.md](FIX333-state-restore.md)、[FIX334-merge-boundaries.md](FIX334-merge-boundaries.md) |
+| 源码审计硬伤收口与验证边界 | [FIX337-audit-hardening.md](FIX337-audit-hardening.md) |
 | Windows 本地演示与全新 checkout 验收 | [LOCAL-WEB-WINDOWS.md](LOCAL-WEB-WINDOWS.md) |
 | 配置与部署 | [CONFIGURATION.md](CONFIGURATION.md)、[ENVIRONMENT.md](ENVIRONMENT.md) |
 | AI 服务与模型路径 | [LLMOps.md](../ops/LLMOps.md) |

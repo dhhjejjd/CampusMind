@@ -23,6 +23,12 @@ export type ActionCard = {
   actions: AgentAction[]
 }
 
+export function requiresConfirmation(
+  actions: readonly Pick<AgentAction, 'requiresConfirmation'>[],
+): boolean {
+  return actions.some(action => action.requiresConfirmation)
+}
+
 function exact(obj: unknown, fields: string) {
   return !!obj && typeof obj === 'object' && Object.keys(obj).sort().join(',') === fields
 }
@@ -53,8 +59,10 @@ export function normalizedCards(message: any): ActionCard[] {
       ]
     }
     seen.add(c.id)
-    const requiresConfirmation = expected.some(([, , , confirm]) => confirm)
-    return c.requiresConfirmation === requiresConfirmation &&
+    const needsConfirmation = requiresConfirmation(
+      expected.map(([, , , confirm]) => ({requiresConfirmation: confirm})),
+    )
+    return c.requiresConfirmation === needsConfirmation &&
       c.actions.length === expected.length && expected.every(([id,type,label,confirm,target],i) => {
       const a = c.actions[i]
       return exact(a,'id,label,requiresConfirmation,target,type') && a.id === id && a.type === type &&

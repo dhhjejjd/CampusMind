@@ -52,10 +52,23 @@ function expired() {
 }
 const inflight = new Set<string>()
 http.interceptors.request.use(async (c) => {
-  const t = await credential()
-  if (t) c.headers.Authorization = 'Bearer ' + t
-  if (sessionStorage.getItem('zx-grant'))
-    c.headers['X-Campus-Grant'] = sessionStorage.getItem('zx-grant')
+  const explicitAuthorization = c.headers.get('Authorization')
+  if (explicitAuthorization) {
+    const session = await credential()
+    if (String(explicitAuthorization) !== 'Bearer ' + session)
+      throw new axios.CanceledError('账号已切换')
+  } else {
+    const t = await credential()
+    if (t) c.headers.Authorization = 'Bearer ' + t
+  }
+  const grant = sessionStorage.getItem('zx-grant') || ''
+  if (c.headers.has('X-Campus-Grant')) {
+    if (String(c.headers.get('X-Campus-Grant') || '') !== grant)
+      throw new axios.CanceledError('账号已切换')
+  } else if (grant) {
+    c.headers['X-Campus-Grant'] = grant
+  }
+  const t = String(c.headers.get('Authorization') || '').replace(/^Bearer /, '')
   if (!['get', 'head'].includes(c.method || 'get')) {
     const id = [
       t,
@@ -65,7 +78,7 @@ http.interceptors.request.use(async (c) => {
       c.data instanceof URLSearchParams
         ? c.data.toString()
         : c.data instanceof Blob
-          ? c.data.size
+          ? `${c.data.type}:${c.data.size}:${await c.data.slice(0, 64).text()}`
           : JSON.stringify(c.data),
     ].join('|')
     if (inflight.has(id)) throw new axios.CanceledError('操作正在提交')

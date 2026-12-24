@@ -39,7 +39,7 @@ for(const width of [1366,390]){
   const file=new URL(r.request().url()).pathname
   if(file==='/')return r.fulfill({contentType:'text/html',body:html})
   if(file==='/fixture.js')return r.fulfill({contentType:'text/javascript',body:assets.find(x=>x.type==='chunk').code})
-  if(file==='/assets/upc-geo.json')return r.fulfill({contentType:'application/json',body:fs.readFileSync('src/main/webapp/assets/upc-geo.json')})
+  if(file==='/assets/campus-geo.json')return r.fulfill({contentType:'application/json',body:fs.readFileSync('src/main/webapp/assets/campus-geo.json')})
   return r.abort()
  })
  await p.goto('http://fixture.invalid/')
@@ -51,7 +51,7 @@ for(const width of [1366,390]){
  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
  // Each caption has a transparent 44px touch target and a smaller visual plate.
  const boxes=await labels.evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON()))
- const pois=JSON.parse(fs.readFileSync('src/main/webapp/assets/upc-geo.json','utf8')).pois
+ const pois=JSON.parse(fs.readFileSync('src/main/webapp/assets/campus-geo.json','utf8')).pois
  const names=await labels.evaluateAll(all=>all.map(e=>e.getAttribute('aria-label')))
  assert.equal(pois.length,13)
  assert.equal(new Set(names).size,boxes.length)

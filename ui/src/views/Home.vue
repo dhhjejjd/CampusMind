@@ -226,7 +226,7 @@ function deskRoute(id: number) {
   </section>
   <TodayCopilot v-else-if="personalDesk" :key="s.user" :now="now" @review="reviewSaved"/>
   <section v-else class="hero focus13 campus-welcome">
-    <span v-if="s.role==='student'" class="shore-guide" aria-hidden="true"></span>
+    <span v-if="s.role==='student'" class="campus-guide" aria-hidden="true"></span>
     <div>
       <span class="campus-date">{{date}} · {{ campusLabel() }}</span>
       <h1>{{nextTrip?.title||'今天，想去哪儿？'}}</h1>

@@ -43,7 +43,7 @@ async function main(){
  await p.route('**/*',async route=>{
   const url=route.request().url()
   if(url==='https://fixture.invalid/')return route.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><style>:root{--muted:#566782;--line:#dfe6f0;--surface:#fff;color:#202b3d;background:#f4f7fc}.dark{--muted:#b7c5d8;--line:#34445a;--surface:#182239;color:#efeff1;background:#080f19;--el-color-primary:#95baff}body{font:14px system-ui;margin:16px}'+style.code+'</style><main></main>'})
-  if(url==='https://fixture.invalid/assets/upc-geo.json')return route.fulfill({json:{pois:[{name:'田径场',anchor:1,gap:0},{name:'南教楼',anchor:2,gap:0},{name:'讲堂群',anchor:3,gap:0}],roads:[[1,2,'path'],[1,3,'path']],points:{1:[0,0],2:[180,0],3:[36,0]}}})
+  if(url==='https://fixture.invalid/assets/campus-geo.json')return route.fulfill({json:{pois:[{name:'田径场',anchor:1,gap:0},{name:'南教楼',anchor:2,gap:0},{name:'讲堂群',anchor:3,gap:0}],roads:[[1,2,'path'],[1,3,'path']],points:{1:[0,0],2:[180,0],3:[36,0]}}})
   network.push(url);return route.abort()
  })
  p.on('pageerror',e=>issues.push(e.message))
