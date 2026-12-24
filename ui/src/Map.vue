@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { displayCopy } from "./campusProfile"
-import {ref,computed,onActivated,onDeactivated,nextTick} from 'vue'
+import {ref,computed,watch,onActivated,onDeactivated,nextTick} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import CampusMap from './CampusMap.vue'
 import {useCampus} from './store'
@@ -10,7 +10,11 @@ const s=useCampus(),r=useRoute(),router=useRouter(),query=ref(''),focus=ref(''),
 const now=ref(0)
 let timer=0
 function tick(){now.value=Math.floor((s.synced+performance.now())/1000)}
-onActivated(()=>{focus.value=String(r.query.venue||'');query.value='';active.value=true;tick();timer=window.setInterval(tick,15000)})
+const routeFrom=computed(()=>String(r.query.from||''))
+const routeDest=computed(()=>String(r.query.dest||''))
+const routeTour=computed(()=>r.query.tour==='1')
+watch(()=>r.query.venue,v=>{if(active.value&&typeof v==='string')focus.value=v})
+onActivated(()=>{focus.value=String(r.query.venue||r.query.dest||'');query.value='';active.value=true;tick();timer=window.setInterval(tick,15000)})
 onDeactivated(()=>{active.value=false;clearInterval(timer)})
 const places=computed(()=>[...new Set(s.venues.map(v=>v.name).concat(s.catalog.map(e=>e.place)))].filter(Boolean))
 const events=computed(()=>s.catalog.filter(e=>e.phase==='live'&&e.ends>now.value).sort((a,b)=>a.starts-b.starts))
@@ -45,9 +49,9 @@ async function plan(){
  </aside>
  <section>
   <div class="line"><h2>{{ displayCopy(focus||campusLabel()) }}</h2><button v-if="view?.canRoute" @click="plan">规划步行路线</button></div>
-  <button v-if="s.role==='club'&&selected?.availability==='open'" class="host-here" @click="router.push({path:'/events',query:{create:'1',venue:focus}})">在{{focus}}发起活动 <span>上限 {{selected.seats}} 人 ›</span></button>
+  <button v-if="s.role==='club'&&selected?.availability==='open'" class="host-here" @click="router.push({path:'/events',query:{create:'1',venue:focus}})">在{{ displayCopy(focus) }}发起活动 <span>上限 {{selected.seats}} 人 ›</span></button>
   <p v-else-if="selected?.availability==='maintenance'">此处暂不接受新活动。</p>
-  <CampusMap v-if="active" ref="view" :initial-three="r.query.view==='3d'" :initial-avoid="r.query.avoid==='1'" :focus="focus" :events="events" @select="select" @open="router.push('/events?id='+$event)"/>
+  <CampusMap v-if="active" ref="view" :initial-three="r.query.view==='3d'" :initial-avoid="r.query.avoid==='1'" :initial-from="routeFrom" :initial-dest="routeDest" :initial-tour="routeTour" :focus="focus" :events="events" @select="select" @open="router.push('/events?id='+$event)"/>
  </section>
 </div>
 </template>

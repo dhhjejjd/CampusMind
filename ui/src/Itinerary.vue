@@ -28,12 +28,13 @@ const list=computed(()=>plan(s.events,s.tickets,p.now,p.day,gap.value,interest.v
  <label>跨场馆间隔<select v-model.number="gap"><option v-for="n in [0,15,30,60]" :key="n" :value="n">{{n}} 分钟</option></select></label>
  </div>
  <p>已避开已报名、有效预留和建议之间的时间冲突。间隔为预留时间，未计算实际路程。可在个人中心管理偏好同步。</p>
- <article v-for="e in list" :key="e.id">
+ <article v-for="(e, idx) in list" :key="e.id">
  <time>{{shanghai(e.starts)}} — {{shanghai(e.ends)}}</time>
  <strong>{{ displayCopy(e.title) }}</strong>
  <span>{{ displayCopy(e.place) }} · {{interest===themes[topic(e.title)]?'符合兴趣 · ':''}}余 {{e.capacity-e.booked-Number(e.offered||0)}} 席</span>
  <div><el-button link type="primary" @click="router.push('/events?id='+e.id)">查看详情</el-button>
  <el-button link type="primary" @click="router.push('/chat?event='+e.id)">问小知</el-button>
+ <el-button v-if="e.place" link type="primary" @click="router.push({path:'/map',query:{view:'3d',venue:e.place,from:idx>0&&list[idx-1].place&&list[idx-1].place!==e.place?list[idx-1].place:'北门',dest:e.place,tour:'1'}})">3D 路线</el-button>
  <el-button link @click="skip.push(e.id)">换掉这场</el-button></div>
  </article>
  <p v-if="!list.length">暂无满足条件的可报名活动。可切换日期或调整间隔。</p>

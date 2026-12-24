@@ -5,11 +5,22 @@ import {walk,type Geo,type XY} from './geo'
 import type {EventRow} from './store'
 import {venueStats as calculateVenueStats} from './venueStats'
 import { campusLabel } from './campusProfile'
-const p=defineProps<{events:EventRow[],focus:string,initialThree?:boolean,initialAvoid?:boolean}>()
+const p=defineProps<{events:EventRow[],focus:string,initialThree?:boolean,initialAvoid?:boolean,initialFrom?:string,initialDest?:string,initialTour?:boolean}>()
 const emit=defineEmits<{select:[name:string],open:[id:number]}>()
-const geo=shallowRef<Geo>(),host=ref<HTMLElement>(),three=ref(!!p.initialThree),fail=ref(''),from=ref('北门'),dest=ref(''),avoid=ref(!!p.initialAvoid)
+const geo=shallowRef<Geo>(),host=ref<HTMLElement>(),three=ref(!!p.initialThree),fail=ref(''),from=ref(p.initialFrom||'北门'),dest=ref(p.initialDest||''),avoid=ref(!!p.initialAvoid)
 const route=computed(()=>geo.value&&walk(geo.value,from.value,dest.value,avoid.value))
 const navigation=ref<HTMLDetailsElement>()
+watch(()=>[p.initialThree,p.initialAvoid,p.initialFrom,p.initialDest],([t,av,fr,ds])=>{
+ if(t&&!performanceMode.value)three.value=true
+ if(typeof av==='boolean')avoid.value=av
+ if(typeof fr==='string'&&fr)from.value=fr
+ if(typeof ds==='string'&&ds){dest.value=ds;if(from.value===ds)from.value='东门';if(navigation.value)navigation.value.open=true}
+})
+watch(geo,g=>{
+ if(!g||!dest.value)return
+ if(from.value===dest.value)from.value='东门'
+ if(navigation.value)navigation.value.open=true
+})
 function beginRoute(){
  if(!geo.value?.pois.some(v=>v.name===p.focus))return
  dest.value=p.focus
@@ -118,14 +129,17 @@ onMounted(async()=>{
   geo.value=await r.json()
  }catch{fail.value='校区地理数据暂未载入'}
 })
-watch(()=>p.focus,()=>{dest.value='';floor.value=0})
+watch(()=>p.focus,v=>{if(v!==dest.value)dest.value='';floor.value=0})
 watch([three,geo,host],async(_,__,cleanup)=>{
  if(!three.value||!host.value||!geo.value)return
  let active=true
  cleanup(()=>{active=false;sceneController?.dispose();sceneController=undefined})
  try{
   const {draw}=await import('./GeoScene')
-  if(active)sceneController=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name),{stats:venueStats.value})
+  if(active){
+   sceneController=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name),{stats:venueStats.value})
+   if(p.initialTour&&route.value?.path?.length&&!performanceMode.value)window.setTimeout(()=>{if(active)sceneController?.tourRoute()},350)
+  }
  }catch(error){if(active){console.error('campus 3D scene failed',error);three.value=false;fail.value='无法使用三维视图，已恢复平面地图'}}
 },{flush:'post'})
 watch([route,()=>p.focus],()=>{ if(three.value){ sceneController?.setRoute(route.value?.path||[]); if(p.focus)sceneController?.focus(p.focus) } })

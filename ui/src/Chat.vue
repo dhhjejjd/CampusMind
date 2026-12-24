@@ -1432,6 +1432,7 @@ defineExpose({fromHome,ready:computed(()=>!loading.value)})
               <div>
                 <strong>{{ displayCopy(fact.title) }}</strong>
                 <el-button v-if="fact.place" type="primary" link @click.stop="router.push({path:'/map',query:{venue:fact.place}})">查看位置</el-button>
+                <el-button v-if="fact.place" type="primary" link @click.stop="router.push({path:'/map',query:{view:'3d',venue:fact.place,dest:fact.place,tour:'1'}})">3D 路线</el-button>
                 <template v-if="fact.reason">
                   <p>{{ fact.reason }} · {{ fact.schedule }}</p>
                   <p>

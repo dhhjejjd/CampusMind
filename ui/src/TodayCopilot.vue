@@ -63,11 +63,17 @@ const cards = computed(() => {
       key: 'window',
       eyebrow: '时间窗推荐',
       title: suggestion.value?.title ?? (nextRow ? nextRow.event!.title : '今天还有哪些空档？'),
-      text: suggestion.value ? `${shanghai(suggestion.value.starts)} · ${suggestion.value.place} · ${pick.value.reason}，${pick.value.schedule}` : nextRow
+      text: suggestion.value ? `${shanghai(suggestion.value.starts)} · ${displayVenue(suggestion.value.place)} · ${pick.value.reason}，${pick.value.schedule}` : nextRow
         ? `${shanghai(nextRow.event!.starts)} · ${displayVenue(nextRow.event!.place)}`
         : '当前没有已确认的下一场安排，可以让小知按兴趣寻找活动。',
       action: suggestion.value ? '查看推荐' : nextRow ? '查看行程' : '让小知安排',
       route: suggestion.value ? '/events?id='+suggestion.value.id : nextRow ? `/events?id=${nextRow.event!.id}` : '',
+      mapRoute: (() => {
+        const dest = suggestion.value?.place || nextRow?.event?.place || ''
+        if (!dest) return ''
+        const from = suggestion.value && nextRow?.event?.place && nextRow.event.place !== dest ? nextRow.event.place : '北门'
+        return `/map?view=3d&venue=${encodeURIComponent(dest)}&from=${encodeURIComponent(from)}&dest=${encodeURIComponent(dest)}&tour=1`
+      })(),
       ask: suggestion.value || nextRow ? '' : '帮我安排今天的时间窗',
       icon: CalendarClock,
     },
@@ -187,7 +193,7 @@ onBeforeUnmount(clearMemory)
         </div>
         <h2>{{ displayCopy(card.title) }}</h2>
         <p>{{ displayCopy(card.text) }}</p>
-        <button type="button" @click="open(card)">{{ card.action }} <ArrowRight :size="15" /></button>
+        <div class="copilot-card-actions"><button type="button" @click="open(card)">{{ card.action }} <ArrowRight :size="15" /></button><button v-if="'mapRoute' in card && card.mapRoute" type="button" class="copilot-3d" @click="router.push(card.mapRoute)">3D 路线 <ArrowRight :size="14" /></button></div>
       </article>
     </div>
     <div class="copilot-bubbles" aria-label="情境快捷气泡">
@@ -266,6 +272,17 @@ onBeforeUnmount(clearMemory)
   color: var(--muted);
   font-size: 13px;
   line-height: 1.65;
+}
+.copilot-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.copilot-card-actions button {
+  flex: 1 1 auto;
+}
+.copilot-card button.copilot-3d {
+  background: var(--soft);
 }
 .copilot-card button,
 .copilot-bubbles button {
