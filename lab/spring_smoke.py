@@ -213,7 +213,8 @@ def main():
     held=next(t for t in requests.get(args.url+"/api/state",headers=student).json()["mine"] if t["event_id"]==timed_id)
     check("timed seat held for student",held["state"]=="offered" and held["expires"]>time.time())
     check("stale ticket cannot release new seat",requests.post(args.url+"/api/cancel",headers=student,data={"id":timed_id,"ticketId":held["ticket_id"]+1}).status_code==400)
-    check("legacy dashboard and replica header",requests.get(node+"/board-metrics.jsp").headers.get("X-Read-Source") in {"replica","local-h2"})
+    legacy=requests.get(node+"/board-metrics.jsp",headers=host)
+    check("legacy dashboard and replica header",legacy.ok and legacy.headers.get("X-Read-Source") in {"replica","local-h2"})
     check("actuator readiness",requests.get(node+"/actuator/health").json().get("status")=="UP")
     for name,member in [("plan.docx","word/document.xml"),("review.xlsx","xl/worksheets/sheet2.xml")]:
         resp=requests.get(node+event+"/exports/"+name,headers=host);resp.raise_for_status()
