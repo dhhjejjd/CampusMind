@@ -10,7 +10,7 @@ function load(entry){
   return mod.exports
 }
 const {journeys}=load('journey'), {meterLookup}=load('agentJourney')
-const graph=require('../../src/main/webapp/assets/upc-geo.json')
+const graph=require('../../src/main/webapp/assets/campus-geo.json')
 const capacities=fs.readFileSync('lab/activities183.tsv','utf8').trim().split(/\r?\n/).map(s=>Number(s.split('\t')[4]))
 const sites=graph.pois.filter(p=>!p.name.endsWith('门')).map(p=>p.name)
 assert.ok(sites.length>=3)

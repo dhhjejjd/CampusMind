@@ -8,7 +8,7 @@ import org.json.JSONObject;
 
 /** Display-only profile. It never changes API hosts, accounts, or business data. */
 final class CampusProfile {
- private static CampusProfile active=new CampusProfile("知行校园","唐岛湾校区",new JSONObject(),false);
+ private static CampusProfile active=new CampusProfile("知行校园","主校区",new JSONObject(),false);
  final String brand,campus;
  final JSONObject aliases;
  final boolean blind;

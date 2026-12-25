@@ -2,7 +2,7 @@
 window.CampusScene = {
   props: ['events','venues','entries','updated','connected','focus'],
   emits: ['select','open'],
-  template: '<section ref="host" aria-label="唐岛湾校园地图"></section>',
+  template: '<section ref="host" aria-label="校园三维地图"></section>',
   async mounted() {
     const host=this.$refs.host;
     try {

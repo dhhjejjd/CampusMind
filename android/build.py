@@ -2,8 +2,9 @@ from pathlib import Path
 import os,subprocess as sp,zipfile,hashlib,secrets,shutil
 base=Path(__file__).resolve().parent
 os.chdir(base)
-tools=Path(os.environ.get('CAMPUS_ANDROID_TOOLS','D:/CampusMindTools'))
-os.environ['PATH']=os.environ.get('JAVA_HOME','D:/soft')+'/bin'+os.pathsep+os.environ['PATH']
+tools=Path(os.environ.get('CAMPUS_ANDROID_TOOLS',str(Path.home()/'.campusmind-android-tools')))
+if os.environ.get('JAVA_HOME'):
+ os.environ['PATH']=str(Path(os.environ['JAVA_HOME'])/'bin')+os.pathsep+os.environ['PATH']
 def run(*cmd):sp.run(list(map(str,cmd)),check=True)
 out=tools/'work'
 out.mkdir(exist_ok=True)

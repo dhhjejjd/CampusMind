@@ -12,10 +12,10 @@ import static campus.PersonalPlan.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlanReviewTest {
-    private static final Path MAP=Path.of("src/main/webapp/assets/upc-geo.json");
+    private static final Path MAP=Path.of("src/main/webapp/assets/campus-geo.json");
     private static final ServletContext CONTEXT=(ServletContext)Proxy.newProxyInstance(
         PlanReviewTest.class.getClassLoader(),new Class[]{ServletContext.class},(proxy,m,args)->{
-            if(!m.getName().equals("getResourceAsStream")||!args[0].equals("/assets/upc-geo.json"))
+            if(!m.getName().equals("getResourceAsStream")||!args[0].equals("/assets/campus-geo.json"))
                 throw new UnsupportedOperationException();
             return Files.newInputStream(MAP);
         });

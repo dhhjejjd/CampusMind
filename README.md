@@ -19,7 +19,7 @@ flowchart LR
   API --> SEC[ECDSA 设备绑定 / 6 类动作白名单 / 审计与加密库]
 ```
 
-## 30 秒启动
+## Windows 一键启动
 
 Windows 用户双击 `CampusMind-一键启动.cmd`。停止服务双击 `CampusMind-一键停止.cmd`。启动入口会根据当前环境选择已配置的本地运行方式，可选 AI 准备不阻塞 Web 启动，启动完成后打开终端提示的地址。（`start-campus.cmd`、`start-demo.ps1` 等旧脚本作为兼容/进阶入口保留。）
 

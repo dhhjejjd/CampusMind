@@ -50,7 +50,7 @@ adb shell am start -n app.campusmind.mobile/.Main
 
 ## 回归和构建
 
-Windows、JDK 17 或 21、Python 3.10+。设置 JAVA_HOME 和私有目录 CAMPUS_ANDROID_TOOLS，默认工具目录 D:/CampusMindTools。下载脚本校验哈希。首次构建生成本机测试证书，仅在私有工具目录保存。换机生成的签名无法直接覆盖原包，请使用独立测试机。私钥与账号未随包提供。
+Windows、JDK 17 或 21、Python 3.10+。设置 JAVA_HOME 和私有目录 CAMPUS_ANDROID_TOOLS，默认工具目录 ~/.campusmind-android-tools。下载脚本校验哈希。首次构建生成本机测试证书，仅在私有工具目录保存。换机生成的签名无法直接覆盖原包，请使用独立测试机。私钥与账号未随包提供。
 
 ~~~powershell
 python android/tools/bootstrap.py

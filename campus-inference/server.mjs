@@ -1,15 +1,25 @@
 import {getLlama,LlamaChatSession} from 'node-llama-cpp'
+import fs from 'node:fs'
 import http from 'node:http'
-const name='qwen2.5-1.5b'
+import path from 'node:path'
+
+const name=process.env.CAMPUS_LLM_MODEL||'qwen2.5-1.5b'
+const port=Number(process.env.CAMPUS_LLM_PORT||11435)
+const modelPath=process.env.CAMPUS_GGUF||path.resolve(process.cwd(),'.runtime/models/qwen2.5-1.5b.gguf')
+if(!fs.existsSync(modelPath)){
+ console.error(`Local GGUF model not found at ${modelPath}. Set CAMPUS_GGUF to a valid .gguf file path.`)
+ process.exit(2)
+}
 const llama=await getLlama({gpu:false,build:'never'})
-const model=await llama.loadModel({modelPath:process.env.CAMPUS_GGUF||'D:/BigDataLab/campus-agent17/qwen2.5-1.5b.gguf'})
+const model=await llama.loadModel({modelPath})
 const ctx=await model.createContext({contextSize:8192,threads:4})
 const seq=ctx.getSequence()
 let busy=false
+const allowedHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`])
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  const json=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
- if(req.headers.origin||!['127.0.0.1:11435','localhost:11435'].includes(req.headers.host))return json(403,{})
+ if(req.headers.origin||!allowedHosts.has(req.headers.host||''))return json(403,{})
  if(req.url==='/v1/models')return json(200,{data:[{id:name}]})
  if(req.url==='/health')return json(200,{busy})
  if(req.url!=='/v1/chat/completions'||req.method!=='POST')return json(404,{})
@@ -41,5 +51,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){console.error(e.name);if(!res.headersSent)json(503,{});else res.end()}
  finally{clearTimeout(timer);session?.dispose({disposeSequence:false});busy=false}
 })
-server.listen(11435,'127.0.0.1',()=>console.log('Qwen CPU ready'))
-
+server.listen(port,'127.0.0.1',()=>console.log(`Local CPU inference ready on 127.0.0.1:${port} (${name})`))

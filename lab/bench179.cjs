@@ -7,7 +7,7 @@ function unit(file){
 }
 const {journeys}=unit('journey'),{legs,midpoint,closeRoad}=unit('transfers')
 const {meterLookup}=unit('agentJourney')
-const map=require('../src/main/webapp/assets/upc-geo.json')
+const map=require('../src/main/webapp/assets/campus-geo.json')
 const metres=meterLookup(map),segment=midpoint(map,'体育馆','讲堂群',false)
 const rerouted=meterLookup(closeRoad(map,segment))('体育馆','讲堂群')
 assert.ok(rerouted===undefined||rerouted>852)

@@ -1,7 +1,7 @@
 # BENCH343 — Windows 便携版实测基准报告
 
 > 采样时间：`2026-12-24`（UTC `08:42–09:06`）
-> 数据文件：[measure-portable.json](file:///C:/Users/39494/Documents/Codex/2026-11-29/new-chat/work/campus/outputs/measure-portable.json)、[path_cost_live.json](file:///C:/Users/39494/Documents/Codex/2026-11-29/new-chat/work/campus/outputs/path_cost_live.json)、[path_cost_live.csv](file:///C:/Users/39494/Documents/Codex/2026-11-29/new-chat/work/campus/outputs/path_cost_live.csv)（均位于未跟踪目录 `outputs/`，不随源码包提交）。
+> 数据文件：`outputs/measure-portable.json`、`outputs/path_cost_live.json`、`outputs/path_cost_live.csv`（均位于未跟踪目录 `outputs/`，不随源码包提交）。
 
 ## 1. 测试环境与版本
 
@@ -32,7 +32,9 @@
 
 ### 3.1 稳态与 8 并发 5 秒压测
 
-`lab/measure.py` 默认断言服务端返回 `Content-Encoding: gzip`，而 `local_run.py` 未在便携版 Tomcat `Connector` 上开启 `compression="on"`，因此直接运行 `python -B lab/measure.py ...` 在第 27 行 `assert encoding=="gzip"` 处退出（exit `1`）。为如实反映便携版真实状态，使用相同 8 并发 5 秒回环采样循环单独记录状态码分布与延迟（详见 `outputs/measure-portable.json`）：
+> 后续演进说明：在该次初始基线采样完成后，`local_run.py` 已在便携版 Tomcat HTTP `Connector` 上启用 `compression="on"`；下文保留初始基线采样当时的原始记录。
+
+`lab/measure.py` 默认断言服务端返回 `Content-Encoding: gzip`，而初始采样时 `local_run.py` 尚未在便携版 Tomcat `Connector` 上开启 `compression="on"`，因此直接运行 `python -B lab/measure.py ...` 在第 27 行 `assert encoding=="gzip"` 处退出（exit `1`）。为如实反映当时便携版真实状态，使用相同 8 并发 5 秒回环采样循环单独记录状态码分布与延迟（详见 `outputs/measure-portable.json`）：
 
 | 场景 | 并发 | 时长 | 总请求 | 吞吐（RPS） | HTTP 200 | HTTP 429 | HTTP 5xx | 200 min | 200 P50 | 200 P95 | 200 P99 | 200 max |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

@@ -6,7 +6,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 base = Path(__file__).resolve().parents[1]
-jar = Path(os.environ.get("CAMPUS_ANDROID_TOOLS", "D:/CampusMindTools")).resolve() / "json.jar"
+jar = Path(os.environ.get("CAMPUS_ANDROID_TOOLS", str(Path.home() / ".campusmind-android-tools"))).resolve() / "json.jar"
 if hashlib.sha256(jar.read_bytes()).hexdigest() != "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed":
     raise SystemExit("Verified org.json dependency required")
 classes = ["Api", "PlanApi", "TicketAction", "ScheduleCheck", "PosterMatch"]

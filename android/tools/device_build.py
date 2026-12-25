@@ -2,7 +2,7 @@ from pathlib import Path
 import os,subprocess as sp,zipfile,tempfile
 base=Path(__file__).resolve().parents[1]
 os.chdir(base)
-t=Path(os.environ.get("CAMPUS_ANDROID_TOOLS","D:/CampusMindTools"))
+t=Path(os.environ.get("CAMPUS_ANDROID_TOOLS",str(Path.home()/".campusmind-android-tools")))
 def run(*cmd):sp.run(list(map(str,cmd)),check=True)
 with tempfile.TemporaryDirectory(dir=t) as path:
  d=Path(path)

@@ -1,7 +1,8 @@
 from pathlib import Path
 import requests,hashlib,concurrent.futures,os,time
 h='85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9'
-base=Path('D:/BigDataLab/campus-agent17')
+base=Path(os.environ.get('CAMPUS_MODEL_DIR','.runtime/models'))
+base.mkdir(parents=True,exist_ok=True)
 dest=base/'qwen3-4b-instruct-2507-q4_K_M.gguf'
 if dest.exists():assert hashlib.file_digest(dest.open('rb'),'sha256').hexdigest()==h;quit()
 url='https://registry.ollama.ai/v2/library/qwen3/blobs/sha256:'+h

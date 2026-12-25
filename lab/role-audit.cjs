@@ -39,7 +39,7 @@ row.destination=page.url().split('#')[1]
 row.heading=await page.locator('h1,h2').first().innerText({timeout:1500}).catch(()=>null)
 console.log(user,row.mobile.overflow,row.destination,row.heading)
 if(process.env.AFTER){
- const expected=['唐岛湾校区 · 活动概览','我的票夹','我的申请','现场核验','待我审批','运维中心','权限审计'][i]
+ const expected=['主校区 · 活动概览','我的票夹','我的申请','现场核验','待我审批','运维中心','权限审计'][i]
  await page.getByRole('heading',{name:expected,exact:true}).first().waitFor()
  }
  rows.push(row)

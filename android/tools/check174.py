@@ -3,7 +3,7 @@ import hashlib,os,sys,subprocess as sp,tempfile,zipfile,re
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 os.chdir(root)
-tools=Path(os.environ.get("CAMPUS_ANDROID_TOOLS","D:/CampusMindTools"))
+tools=Path(os.environ.get("CAMPUS_ANDROID_TOOLS",str(Path.home()/".campusmind-android-tools")))
 app=Path('android/CampusMind.apk')
 runner=Path('android/CampusMind-check.apk')
 base=Path('work/mobile174')
@@ -21,7 +21,7 @@ def check():
   for name in tests[:6]:run('java','-cp',cp,'app.campusmind.mobile.'+name)
  run('java','-cp',tools/'apksig.jar','android/tools/VerifyPair.java',app,runner)
  data=sp.check_output([str(tools/'aapt2.exe'),'dump','badging',str(app)]).decode('utf8','replace')
- assert "versionName='0.12'" in data and "versionCode='12'" in data and "minSdkVersion:'26'" in data and "targetSdkVersion:'34'" in data
+ assert "versionName='0.13'" in data and "versionCode='13'" in data and "minSdkVersion:'26'" in data and "targetSdkVersion:'34'" in data
  assert set(re.findall("uses-permission: name='android.permission.([^']+)'",data))=={'INTERNET','CAMERA','POST_NOTIFICATIONS'}
  for path in [app,runner]:
   with zipfile.ZipFile(path) as z:

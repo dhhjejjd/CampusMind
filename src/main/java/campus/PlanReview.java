@@ -60,7 +60,7 @@ final class PlanReview {
     private static volatile Network network;
     static Network network(ServletContext context){
         if(network==null)synchronized(PlanReview.class){
-            if(network==null)try(var stream=context.getResourceAsStream("/assets/upc-geo.json")){
+            if(network==null)try(var stream=context.getResourceAsStream("/assets/campus-geo.json")){
                 network=new Network(json.readTree(Objects.requireNonNull(stream)));
             }catch(Exception e){
                 log.warn("Walking network unavailable; cross-venue paths will be marked unknown");

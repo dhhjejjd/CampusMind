@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import urllib.request as u,zipfile,hashlib,pathlib
 import os, tempfile, time, shutil, urllib.error
-root=pathlib.Path(os.environ.get('CAMPUS_ANDROID_TOOLS','D:/CampusMindTools'))
+root=pathlib.Path(os.environ.get('CAMPUS_ANDROID_TOOLS',str(pathlib.Path.home()/'.campusmind-android-tools')))
 
 
 pins={'zxing':'8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82','android': '6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977', 'r8': '58366f77067207c39a17d469de7b05701d2877212a9c55201bcb0af43e59e903', 'apksig': 'c070ed1394629d74641aa0906f60b2ffa1ee77e6366a1f93437f59717b1aeb89', 'aapt': '9406af8e4742da01e4ce65773e23bda40ed5f599917b38cacc261c9ba0952331', 'json': '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed'}

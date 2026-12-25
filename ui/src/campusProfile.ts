@@ -14,7 +14,7 @@ const fallback: Record<CampusProfileName, CampusProfile> = {
   standard: {
     label: '校园模式',
     brand: '知行校园',
-    campus: '唐岛湾校区',
+    campus: '主校区',
     documentTitle: '知行校园 · 校园工作台',
     venueAliases: {},
     showSchoolName: true,

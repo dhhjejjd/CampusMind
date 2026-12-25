@@ -14,7 +14,7 @@ function load(n) {
 }
 const { journeys } = load('journey'),
   { walk } = load('geo')
-const g = require('../../src/main/webapp/assets/upc-geo.json')
+const g = require('../../src/main/webapp/assets/campus-geo.json')
 // Independent repeated relaxation, without A* queue or heuristic.
 let paths = 0,
   unreachable = 0

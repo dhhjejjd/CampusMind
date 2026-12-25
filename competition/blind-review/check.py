@@ -41,12 +41,22 @@ CREDENTIAL = re.compile(
     re.IGNORECASE,
 )
 SCHOOL = re.compile(TERMS, re.IGNORECASE)
+_CORE_SCHOOL_B64 = (
+    "5Lit5Zu955+z5rK55aSn5a2mfOS4reefs+Wkp3znn7PlpKd8Y2hpbmFccyt1bml2ZXJzaXR5XHMr"
+    "b2ZccytwZXRyb2xldW185ZSQ5bKb5rm+fHRhbmdkYW986Z2S5bKbfOm7hOWym3xcYnVwY1xifHVw"
+    "Y1wuZWR1XC5jbnx1cGNlXC51cGNcLmVkdVwuY258bmV3c1wudXBjXC5lZHVcLmNufHVwYy1nZW8="
+)
+CORE_SCHOOL = re.compile(base64.b64decode(_CORE_SCHOOL_B64).decode("utf-8"), re.IGNORECASE)
+DEV_PATH = re.compile(
+    r"(?:^|[\s'\"=(`])([A-Za-z]:[/\\](?:BigDataLab|CampusMindTools|soft|codex|Users[/\\](?!Test\b)[A-Za-z0-9_.-]+))",
+    re.IGNORECASE,
+)
 HIDDEN = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 TEXT_SUFFIXES = {
-    ".c", ".cjs", ".conf", ".cpp", ".css", ".csv", ".env", ".gradle", ".h",
+    ".c", ".cjs", ".conf", ".cpp", ".css", ".csv", ".dockerfile", ".env", ".gradle", ".h",
     ".hpp", ".htm", ".html", ".ini", ".java", ".js", ".json", ".jsx", ".kt",
     ".kts", ".md", ".mjs", ".properties", ".ps1", ".py", ".rs", ".scss", ".sh",
-    ".sql", ".svg", ".toml", ".ts", ".tsx", ".txt", ".vue", ".xml", ".yaml",
+    ".sql", ".svg", ".toml", ".ts", ".tsv", ".tsx", ".txt", ".vue", ".xml", ".yaml",
     ".yml",
 }
 TEXT_NAMES = {"dockerfile", "makefile"}
@@ -56,13 +66,15 @@ MAX_FILE = 2_000_000
 MAX_ARCHIVE_FILE = 8_000_000
 
 
-def scan_text(text: str, label: str) -> list[str]:
+def scan_text(text: str, label: str, *, school_pattern: re.Pattern[str] = SCHOOL) -> list[str]:
     findings = []
     for number, line in enumerate(text.splitlines(), 1):
-        if SCHOOL.search(line):
+        if school_pattern.search(line):
             findings.append(f"{label}:{number}: school-specific term")
         if CREDENTIAL.search(line):
             findings.append(f"{label}:{number}: credential-like value")
+        if DEV_PATH.search(line):
+            findings.append(f"{label}:{number}: developer-local disk path")
         if HIDDEN.search(line):
             findings.append(f"{label}:{number}: hidden format or control character")
     return findings
@@ -155,6 +167,9 @@ def scan_directory(path: pathlib.Path) -> tuple[list[str], int]:
         directories.sort()
         names.sort()
         for name in list(directories):
+            if name == "__pycache__":
+                directories.remove(name)
+                continue
             candidate = pathlib.Path(current) / name
             if candidate.is_symlink():
                 findings.append(f"{candidate}: symbolic link directory is not scanned")
@@ -208,11 +223,97 @@ def scan_paths(paths: list[str]) -> tuple[list[str], int]:
     return findings, scanned
 
 
+DEFAULT_PATHS = [
+    "README.blind-review.md",
+    "competition/daily-ai",
+    "src/main/java",
+    "src/main/resources",
+    "ai-service",
+    "android/src",
+    "android/assets",
+    "android/res",
+    "android/tools",
+    "android/build.py",
+    "local-llm/server.mjs",
+    "campus-inference/server.mjs",
+    "campus-inference/download.py",
+    "campus-inference/health.py",
+    "ops",
+]
+
+REPO_SCAN_ROOTS = [
+    "README.md",
+    "README.blind-review.md",
+    "docs",
+    "competition/SCORECARD.md",
+    "competition/BUSINESS_VALUE.md",
+    "competition/daily-ai",
+    "src/main/java",
+    "src/main/resources",
+    "ui/src",
+    "ai-service",
+    "android/src",
+    "android/assets",
+    "android/res",
+    "android/tools",
+    "android/build.py",
+    "android/README.md",
+    "local-llm/server.mjs",
+    "campus-inference/server.mjs",
+    "campus-inference/download.py",
+    "campus-inference/health.py",
+    "ops",
+]
+
+
+def scan_repo_tree() -> tuple[list[str], int]:
+    """Scan all production source & documentation text files across the repository for school/city/dev-path leaks."""
+    import struct
+    findings: list[str] = []
+    scanned = 0
+    skip_dirs = {".git", "__pycache__", "node_modules", "target", "dist190", "acceptance198"}
+    for raw in REPO_SCAN_ROOTS:
+        p = pathlib.Path(raw)
+        if not p.exists():
+            continue
+        targets = [p] if p.is_file() else [
+            f for f in p.rglob("*")
+            if f.is_file() and not any(part in skip_dirs for part in f.parts)
+        ]
+        for f in sorted(targets):
+            if not is_text_name(f.name):
+                continue
+            try:
+                text = f.read_bytes().decode("utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                findings.append(f"{f}: {exc}")
+                continue
+            scanned += 1
+            for number, line in enumerate(text.splitlines(), 1):
+                if CORE_SCHOOL.search(line):
+                    findings.append(f"{f}:{number}: school-specific term")
+                if DEV_PATH.search(line):
+                    findings.append(f"{f}:{number}: developer-local disk path")
+                if HIDDEN.search(line):
+                    findings.append(f"{f}:{number}: hidden format or control character")
+    glb = pathlib.Path("src/main/webapp/assets/campus-world-v3.glb")
+    if glb.is_file():
+        data = glb.read_bytes()
+        if len(data) > 20 and data[:4] == b"glTF":
+            chunk_len = struct.unpack("<I", data[12:16])[0]
+            json_text = data[20 : 20 + chunk_len].decode("utf-8", errors="replace")
+            scanned += 1
+            if CORE_SCHOOL.search(json_text):
+                findings.append(f"{glb}:1: school-specific term in glTF JSON chunk")
+    return findings, scanned
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("paths", nargs="*", default=["README.blind-review.md", "competition/daily-ai"])
+    parser.add_argument("--repo", action="store_true", help="scan full production repository source & docs tree")
+    parser.add_argument("paths", nargs="*", default=DEFAULT_PATHS)
     args = parser.parse_args()
-    findings, scanned = scan_paths(args.paths)
+    findings, scanned = scan_repo_tree() if args.repo else scan_paths(args.paths)
     if findings:
         print("\n".join(findings))
         return 1

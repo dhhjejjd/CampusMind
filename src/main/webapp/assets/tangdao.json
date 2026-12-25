@@ -1,25 +1,25 @@
 {
-  "campus": "中国石油大学（华东）唐岛湾校区",
+  "campus": "示范高校主校区",
   "notice": "校园示意模型，非测绘成果。方位、比例与建筑形态经简化。",
   "sources": [
     {
       "date": "2026-11-29",
-      "url": "https://upce.upc.edu.cn/2018/0404/c8300a143081/pagem.htm",
+      "url": "https://campus.example.edu/guide/overview",
       "use": "高清导览图与三维底图纹理来源；位置按图示意"
     },
     {
       "date": "2026-11-29",
-      "url": "https://sports.upc.edu.cn/7677/list.htm",
+      "url": "https://campus.example.edu/guide/sports",
       "use": "体育馆与东侧田径场的相对关系"
     },
     {
       "date": "2026-11-29",
-      "url": "https://library.upc.edu.cn/info/1123/2171.htm",
+      "url": "https://campus.example.edu/guide/library",
       "use": "总馆、东馆名称"
     },
     {
       "date": "2026-11-29",
-      "url": "https://hqc.upc.edu.cn/2026/0904/c22148a499027/page.htm",
+      "url": "https://campus.example.edu/guide/teaching",
       "use": "讲堂群与南教楼名称"
     }
   ],

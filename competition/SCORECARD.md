@@ -7,7 +7,7 @@
 | 维度 | 核心落地实现 | 代码与证据入口 |
 | :--- | :--- | :--- |
 | **日常无感副驾驶** | 「今日副驾驶」自动聚合时间窗推荐、冲突预警、待确认席位与复习续读；受控 Action Card 基于结构化工具意图与否定词约束动态推导 `requiresConfirmation` | [TodayCopilot.vue](../ui/src/TodayCopilot.vue)、[AgentActionCards.java](../src/main/java/campus/AgentActionCards.java) |
-| **可信执行与跨栈安全** | `/api/**` 与 `/compat/**` 默认认证闭锁（仅显式开放登录引导与公开只读目录）、右起 CIDR 可信代理链防 `X-Forwarded-For` 伪造、6 类动作白名单、ECDSA 设备挑战绑定、`anti-spoof-mn3` 活体与 AES-256-GCM 保险库 | [CampusSecurity.java](../src/main/java/campus/CampusSecurity.java)、[FaceDevice.java](../src/main/java/campus/FaceDevice.java)、[FIX344 审计硬化](../docs/FIX344-audit-hardening.md) |
+| **可信执行与跨栈安全** | `/api/**` 与 `/compat/**` 默认认证闭锁（仅显式开放登录引导与公开只读目录）、右起 CIDR 可信代理链防 `X-Forwarded-For` 伪造、6 类动作白名单、ECDSA 设备挑战绑定、`anti-spoof-mn3` 活体与 AES-256-GCM 保险库 | [CampusSecurity.java](../src/main/java/campus/CampusSecurity.java)、[FaceDevice.java](../src/main/java/campus/FaceDevice.java)、[FIX344 审计硬化](../docs/fixes/FIX344-audit-hardening.md) |
 | **端云协同与接地 GraphRAG** | 身份接口多节点有序故障转移、生命周期级异步 Redis 复用、SQLite WAL + 审计微批提交；流式问答在清单版本与词法证据接地全部通过后才重放增量（零未校验幻觉泄露）；分布式回收站/恢复与容错实体归一化 GraphRAG | [app.py](../ai-service/app.py)、[knowledge.py](../ai-service/knowledge.py)、[graph_rag.py](../ai-service/graph_rag.py) |
 | **交互式 3D 数字孪生** | Three.js + GSAP + Draco 压缩 1:1 校园全景模型（`27.32 MB -> 2.29 MB`，缩减 `91.6%`）+ 本地 `DRACOLoader`、动态距离比例尺悬浮标签/瘦身光柱、建筑实体点击聚焦、真 A* 路网漫游与 WebGL 停帧恢复保护 | [GeoScene.ts](../ui/src/GeoScene.ts)、[CampusMap.vue](../ui/src/CampusMap.vue)、[3d-engine.md](../docs/3d-engine.md) |
 | **双模式运行底座与移动并发** | **便携演示模式**（Tomcat 10.1.34 + Gzip + H2 单机极速启动）与 **分布式容器拓扑**（Spring Boot 3.3.13 + 事务外资格校验 + 请求内鉴权缓存/GET 读副本 + 单次 Lua 原子 Redis 限流 + MySQL 主从 + RabbitMQ）；Android 端采用 `ReentrantReadWriteLock` 并发请求与端点分级超时 | [BookingController.java](../src/main/java/campus/BookingController.java)、[android/src/Api.java](../android/src/Api.java)、[http.ts](../ui/src/http.ts) |
@@ -16,7 +16,7 @@
 
 | 验证项 | 类别 | 执行命令 | 当前结果与边界说明 |
 | :--- | :---: | :--- | :--- |
-| 跨栈架构与安全硬化守卫 | **实测（单测+门禁）** | `mvnw.cmd -B -Dtest=ArchitectureHardening344Test test` / `python -B lab/audit344.py` | 通过（Java 6 项 + AI 服务 17 项 + `httpDedup344.cjs` + `audit344.py` 全栈静态与行为回归通过，见 [FIX344](../docs/FIX344-audit-hardening.md)） |
+| 跨栈架构与安全硬化守卫 | **实测（单测+门禁）** | `mvnw.cmd -B -Dtest=ArchitectureHardening344Test test` / `python -B lab/audit344.py` | 通过（Java 6 项 + AI 服务 17 项 + `httpDedup344.cjs` + `audit344.py` 全栈静态与行为回归通过，见 [FIX344](../docs/fixes/FIX344-audit-hardening.md)） |
 | 便携单机 8 并发与 3D 载荷传输 | **实测（本机回环）** | 见 [BENCH343-portable.md](../docs/BENCH343-portable.md) | `/api/board` 8 并发 5s 达 `998.4 RPS`（HTTP 200 P50 `5.82 ms` / P95 `25.21 ms`，`0` 5xx）；`campus-world-v3.glb` `2,400,888 B` 回环中位 `17.0–30.5 ms`；**仅代表本机单节点回环，不代表多机生产容量** |
 | 认证态浏览器 4 任务交互成本 | **实测（Playwright）** | `node competition/daily-ai/path_cost_eval.cjs --base http://127.0.0.1:18088` | 认证学生态 4 任务实测：路由跳转 `7 -> 4`（`-42.9%`）、交互点击 `12 -> 4`（`-66.7%`）、脚本耗时 `-45.6%`；**属自动化脚本路径对比，不代表真人用户节时结论** |
 | 盲审脱敏扫描与中性资产导出 | **实测（本地）** | `python -B competition/blind-review/check.py` / `export.py --verify` | 通过（`BLIND_REVIEW_CLEAN=8`，`export.py --verify` 逐字节校验通过，8+5 项单测通过；默认扫描针对公开盲审清单，不替代整仓人工匿名审查） |
@@ -33,6 +33,6 @@
 ## 3. 评委快速复核路径
 
 1. **看定位与 30 秒启动**：[项目主 README](../README.md) · [匿名评审展示版](../README.blind-review.md)
-2. **看文档总索引与审计硬化**：[CampusMind 阅读导航](../docs/INDEX.md) · [跨栈审计硬化记录](../docs/FIX344-audit-hardening.md) · [便携单机实测基准](../docs/BENCH343-portable.md)
+2. **看文档总索引与审计硬化**：[CampusMind 阅读导航](../docs/INDEX.md) · [跨栈审计硬化记录](../docs/fixes/FIX344-audit-hardening.md) · [便携单机实测基准](../docs/BENCH343-portable.md)
 3. **看商业与社会价值边界**：[商业价值证据包](BUSINESS_VALUE.md)
 4. **看 2–3 分钟演示剧本与越权负例**：[演示剧本](daily-ai/demo-2min.md) · [越权拦截报告](daily-ai/overreach-report.md)

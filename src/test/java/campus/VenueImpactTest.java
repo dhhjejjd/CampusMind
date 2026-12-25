@@ -23,7 +23,7 @@ class VenueImpactTest {
             if(sql.strip().matches("(?s)CREATE TABLE (IF NOT EXISTS )?(events|tickets|campus_venues|event_resource|event_shift|venue_changes|change_receipts|move_answers|move_previews|calendar_lock|notices|event_room)\\s*\\(.*"))
                 change(c,sql.strip());
         }
-        network=new PlanReview.Network(json.readTree(Path.of("src/main/webapp/assets/upc-geo.json").toFile()));
+        network=new PlanReview.Network(json.readTree(Path.of("src/main/webapp/assets/campus-geo.json").toFile()));
         change(c,"INSERT INTO calendar_lock VALUES (1)");
         change(c,"INSERT INTO campus_venues VALUES('a','体育馆',120,'投影','open','',1),('b','图书馆总馆',120,'投影','open','',1),('c','讲堂群',120,'投影','open','',1)");
         event(1,"体育馆",start,end,"organizer");

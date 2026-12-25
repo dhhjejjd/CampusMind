@@ -3,7 +3,7 @@ import os,sys,subprocess as sp,tempfile,time,psutil,urllib.request as url,socket
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 os.chdir(root)
-tools=Path(os.environ.get("CAMPUS_ANDROID_TOOLS","D:/CampusMindTools"))
+tools=Path(os.environ.get("CAMPUS_ANDROID_TOOLS",str(Path.home()/".campusmind-android-tools")))
 tomcat=Path(os.environ.get('CM_TOMCAT','../tomcat/apache-tomcat-10.1.34')).resolve()
 h2=Path(os.environ.get('CM_H2',str(Path.home()/'.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar')))
 python=Path(os.environ.get('CM_LIBRARY_PYTHON','../campus-ai-check/Scripts/python.exe')).resolve()
