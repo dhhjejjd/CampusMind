@@ -68,3 +68,4 @@
 |Action Card 的卡片级确认提示固定为 true，未来只读卡片会被错误标注，前端也未校验卡片与动作的一致性|[Action Card 确认语义](fixes/FIX325-action-confirmation.md)|src/main/java/campus/AgentActionCards.java|ui/tests/actionCards325.cjs|
 |建筑子网格无法点击或点亮夜景，换路线会重建 WebGL，拥挤度也混入非当前场次，生成 GLB 加载后还会覆盖窗灯状态|[3D 地图运行时与统计回归](fixes/FIX327-map-runtime.md)|ui/src/GeoScene.ts|lab/map327.mjs|
 |事务内同步 RMI、重复主库鉴权、先输出后校验、Android 全局网络锁与默认放行仍可能拖垮或绕过关键边界|[审计硬化与回归](fixes/FIX344-audit-hardening.md)|src/main/java/campus/CampusSecurity.java|lab/audit344.py|
+|盲审导出删除 JSP 转发壳后，Android、Vue 与遗留静态脚本仍请求 JSP，导致跨端 404|[盲审导出跨端路由](fixes/FIX353-export-routes.md)|competition/export_submission.py|competition/test_export_submission.py|

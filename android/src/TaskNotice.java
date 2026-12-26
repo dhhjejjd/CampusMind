@@ -165,7 +165,7 @@ final class TaskNotice {
             executor.execute(() -> {
                 if (attempt != generation) return;
                 try {
-                    DueRounds.Snapshot snapshot = DueRounds.read(current.get("/todo.jsp"));
+                    DueRounds.Snapshot snapshot = DueRounds.read(current.get("/compat/todo"));
                     handler.post(() -> {
                         if (attempt != generation || current != api) return;
                         if (!allowed()) { stop("系统通知不可用，请检查权限。"); return; }

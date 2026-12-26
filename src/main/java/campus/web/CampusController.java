@@ -1,5 +1,9 @@
 package campus.web;
 
+import campus.AssistantAlerts;
+import campus.AssistantPreference;
+import campus.AssistantTodo;
+import campus.BuildInfo;
 import campus.StudentChat;
 import campus.StudentIntent;
 import campus.Wishes;
@@ -37,6 +41,9 @@ public class CampusController {
     @RequestMapping("/compat/buddies") void buddies(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");Buddies.serve(request,response);
     }
+    @RequestMapping("/compat/alerts") void alerts(HttpServletRequest request,HttpServletResponse response)throws Exception {
+        request.setCharacterEncoding("UTF-8");AssistantAlerts.serve(request,response);
+    }
     @RequestMapping("/compat/canvas") void prepCanvas(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");PrepCanvas.serve(request,response);
     }
@@ -61,6 +68,9 @@ public class CampusController {
     @RequestMapping("/compat/plan-ai") void planAssistant(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");PlanAssistant.serve(request,response);
     }
+    @RequestMapping("/compat/preference") void preference(HttpServletRequest request,HttpServletResponse response)throws Exception {
+        request.setCharacterEncoding("UTF-8");AssistantPreference.serve(request,response);
+    }
     @RequestMapping("/compat/preparation") void eventPreparation(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");EventPreparation.serve(request,response);
     }
@@ -69,6 +79,9 @@ public class CampusController {
     }
     @RequestMapping("/compat/room") void sessionRoom(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");SessionRoom.serve(request,response);
+    }
+    @RequestMapping("/compat/release") void release(HttpServletRequest request,HttpServletResponse response)throws Exception {
+        BuildInfo.read(request,response);
     }
     @RequestMapping("/compat/shifts") void staffShift(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");StaffShift.serve(request,response);
@@ -84,6 +97,9 @@ public class CampusController {
     }
     @RequestMapping("/compat/student-resume") void studentResume(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");StudentResume.serve(request,response);
+    }
+    @RequestMapping("/compat/todo") void todo(HttpServletRequest request,HttpServletResponse response)throws Exception {
+        request.setCharacterEncoding("UTF-8");AssistantTodo.serve(request,response);
     }
     @RequestMapping("/compat/wish-follow") void wishFollow(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");WishFollow.serve(request,response);

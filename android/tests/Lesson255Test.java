@@ -42,7 +42,7 @@ public final class Lesson255Test {
                 result = new JSONObject().put("user",user).put("effective",effective).put("role",role);
             } else if (!chatPath.isEmpty() && (chatPath+"?cloud=status").equals(path) && "GET".equals(method)) {
                 result = new JSONObject().put("configured",true).put("provider",provider).put("model",modelName);
-            } else if (("/study-help.jsp".equals(path) || (!chatPath.isEmpty() && chatPath.equals(path))) && "POST".equals(method)) {
+            } else if (("/compat/study-help".equals(path) || (!chatPath.isEmpty() && chatPath.equals(path))) && "POST".equals(method)) {
                 posts++;
                 var fields = new HashMap<String,String>();
                 for (var field : new String(x.getRequestBody().readAllBytes(),UTF_8).split("&")) {
@@ -303,7 +303,7 @@ public final class Lesson255Test {
         var me = new JSONObject().put("user",user).put("effective",effective);
         for (String staff : List.of("student","gate","club","admin","system","auditor")) {
             role = staff;
-            chatPath = staff.equals("student") ? "/student-chat.jsp" : "/api/agent/chat/stream";
+            chatPath = staff.equals("student") ? "/compat/student-chat" : "/api/agent/chat/stream";
             String id = UUID.randomUUID().toString();
             var turn = new ChatTurn(me.put("role",role),id,"3","　合成问题　");
             require("合成问题".equals(turn.question));

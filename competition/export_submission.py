@@ -54,6 +54,11 @@ NAMES = {
     "逸夫实验楼": "实验楼A", "逸夫楼": "实验楼",
 }
 LEGACY = re.compile(r"zhixing|知行校园|\bzx-|南教楼|文理楼|讲堂群|逸夫|topics217", re.I)
+LEGACY_ROUTE = re.compile(r"/([a-z][a-z0-9-]*)\.jsp\b")
+CLIENT_PREFIXES = ("ui/", "android/", WEB)
+ROUTE_ANNOTATION = re.compile(r"@(?:Get|Post|Put|Delete|Patch|Request)Mapping\s*\(([^)]*)\)", re.S)
+ROUTE_LITERAL = re.compile(r'"((?:/)[^"]*)"')
+CLIENT_ROUTE_LITERAL = re.compile(r'"(/(?:api|compat)/[^"]*)"')
 # These are exactly the Vue bindings, form references and TS type in the reviewed source.
 # The scanner also flags expressions such as password: pass.value as literal secrets.
 EXPRESSIONS = {
@@ -153,7 +158,54 @@ def transform(name: str, text: str) -> str:
         text = text.replace("if (name && VENUE_ASSETS[name])", "if (externalModels && name && VENUE_ASSETS[name])")
         text = text.replace("  venueLoader.load('/assets/campus-world", "  if (externalModels) venueLoader.load('/assets/campus-world")
     text = text.replace("/assets/campus-overview-map.webp", "/assets/placeholder.svg")
-    return re.sub(r"/assets/twin-materials/(?:plaza|athletics)\.webp", "/assets/placeholder.svg", text)
+    text = re.sub(r"/assets/twin-materials/(?:plaza|athletics)\.webp", "/assets/placeholder.svg", text)
+    if name.startswith(CLIENT_PREFIXES):
+        # The review export omits legacy JSP forwarding shells. Clients therefore use the
+        # equivalent Spring compatibility routes that remain part of the buildable source.
+        text = LEGACY_ROUTE.sub(r"/compat/\1", text)
+    return text
+
+
+def route_pattern(route: str) -> re.Pattern[str]:
+    pieces = ["^"]
+    cursor = 0
+    for match in re.finditer(r"\{([^}]+)\}", route):
+        pieces.append(re.escape(route[cursor:match.start()]))
+        spec = match.group(1)
+        pieces.append("(?:" + spec.split(":", 1)[1] + ")" if ":" in spec else "[^/]+")
+        cursor = match.end()
+    pieces.append(re.escape(route[cursor:]) + "$")
+    return re.compile("".join(pieces))
+
+
+def verify_client_routes(parts: dict[str, bytes]) -> None:
+    declared = []
+    for name, data in parts.items():
+        if not name.startswith("src/main/java/") or not name.endswith(".java"):
+            continue
+        text = data.decode()
+        for annotation in ROUTE_ANNOTATION.finditer(text):
+            declared.extend(route for route in ROUTE_LITERAL.findall(annotation.group(1))
+                            if route.startswith(("/api/", "/compat/")))
+    patterns = [(route, route_pattern(route)) for route in declared]
+
+    def exists(path: str) -> bool:
+        return any(pattern.fullmatch(path) for _, pattern in patterns)
+
+    for name, data in parts.items():
+        if not name.startswith(CLIENT_PREFIXES):
+            continue
+        text = data.decode()
+        legacy = LEGACY_ROUTE.search(text)
+        require(legacy is None, f"unresolved JSP route in {name}: {legacy.group(0) if legacy else ''}")
+        if name.startswith("android/"):
+            for raw in CLIENT_ROUTE_LITERAL.findall(text):
+                path = raw.split("?", 1)[0]
+                if path in {"/api/", "/compat/"} or path.endswith("/"):
+                    continue
+                require(exists(path), f"Android route has no backend mapping: {name}: {path}")
+        for path in re.findall(r"/compat/[a-z][a-z0-9-]*", text):
+            require(exists(path), f"compat route has no backend mapping: {name}: {path}")
 
 
 def synthetic_assets(root: Path) -> dict[str, str]:
@@ -205,6 +257,7 @@ def collect(root: Path) -> dict[str, bytes]:
         value = transform(path, text)
         scan(key, value)
         parts[key] = value.encode()
+    verify_client_routes(parts)
     parts["SHA256.txt"] = "".join(hashlib.sha256(b).hexdigest() + "  " + key + "\n"
                                  for key, b in sorted(parts.items())).encode("ascii")
     return parts

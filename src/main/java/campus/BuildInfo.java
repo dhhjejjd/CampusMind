@@ -9,6 +9,8 @@ import static campus.infra.Jdbc.db;
 
 public final class BuildInfo {
  public static void read(HttpServletRequest r,HttpServletResponse out)throws IOException{
+  out.setHeader("Cache-Control","private,no-store");
+  out.setContentType("application/json;charset=UTF-8");
   try(var c=db(r,"primary")){
    var u=Identity.identify(c,r);
    if(!Set.of("system","admin").contains(u.role()))throw new SecurityException();

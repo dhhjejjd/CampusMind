@@ -3,8 +3,12 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 import tempfile
 import unittest
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from competition import export_submission as review
 
@@ -69,6 +73,25 @@ class SubmissionTest(unittest.TestCase):
         for name in review.source.allowed():
             if name.startswith("ui/src/"):
                 self.assertIn(review.rename(name), self.parts)
+
+    def test_exported_clients_use_declared_rest_routes(self):
+        review.verify_client_routes(self.parts)
+        self.assertIn(b"/compat/todo", self.parts["android/src/Main.java"])
+        self.assertIn(b"/compat/study-help", self.parts["android/src/HelpApi.java"])
+        self.assertIn(b"/compat/student-chat", self.parts["ui/src/Chat.vue"])
+        self.assertIn(b"/compat/alerts", self.parts["ui/src/AssistantAlerts.vue"])
+        for name, data in self.parts.items():
+            if name.startswith(review.CLIENT_PREFIXES):
+                self.assertNotRegex(data.decode(), review.LEGACY_ROUTE, name)
+
+        unresolved = dict(self.parts)
+        unresolved["android/src/Main.java"] = b'api.get("/todo.jsp");'
+        with self.assertRaisesRegex(ValueError, "unresolved JSP route"):
+            review.verify_client_routes(unresolved)
+        missing = dict(self.parts)
+        missing["android/src/Main.java"] = b'api.get("/compat/missing-route");'
+        with self.assertRaisesRegex(ValueError, "no backend mapping"):
+            review.verify_client_routes(missing)
 
     def test_reviewed_bindings_do_not_allow_secrets(self):
         for secret in ("password='syntheticPassword'", "sk-"+"Z"*28, "test@example.com",
