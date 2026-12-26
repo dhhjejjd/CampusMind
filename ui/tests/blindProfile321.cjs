@@ -38,8 +38,8 @@ async function main() {
   await loaded.exports.loadCampusProfile()
   assert.equal(loaded.exports.profileName(), 'blind-review')
   assert.equal(loaded.exports.campusLabel(), '示范校园')
-  assert.equal(loaded.exports.brandName(), '知行校园')
-  assert.equal(document.title, '知行校园 · 匿名评审演示')
+  assert.equal(loaded.exports.brandName(), 'CampusMind')
+  assert.equal(document.title, 'CampusMind · 匿名评审演示')
 
   window.location.search = '?profile=standard'
   await loaded.exports.loadCampusProfile()
