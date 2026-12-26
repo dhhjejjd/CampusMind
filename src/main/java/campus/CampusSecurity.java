@@ -185,7 +185,11 @@ class ApiFilter extends OncePerRequestFilter {
     }
     static void unauthenticated(HttpServletRequest r,HttpServletResponse s)throws IOException{
         // Legacy servlet endpoints expose a single redacted error field.
-        int status=r.getRequestURI().endsWith("/study-lab.jsp")?403:401;
+        // These two legacy projections deliberately use a redacted forbidden
+        // response for anonymous reads.  Their callers must not be able to
+        // distinguish an absent session from a hidden/private projection.
+        String path=r.getRequestURI();
+        int status=(path.endsWith("/study-lab.jsp")||path.endsWith("/demand.jsp"))?403:401;
         s.setStatus(status);HttpSupport.output(s,Map.of("error",status==403?"当前没有查看权限":"请先登录"));
     }
     @Override protected void doFilterInternal(HttpServletRequest r,HttpServletResponse s,FilterChain chain)throws ServletException,IOException{
