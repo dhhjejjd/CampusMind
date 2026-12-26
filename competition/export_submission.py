@@ -32,6 +32,7 @@ ai-service/portable-requirements.txt ai-service/preflight.py ai-service/requirem
 ai-service/store.py ai-service/tts.py ai-service/worker.py
 campus-inference/package.json campus-inference/server.mjs campus-inference/download.py
 campus-inference/health.py local-llm/package.json local-llm/server.mjs
+src/test/java/campus/AndroidRoutesTest.java
 src/test/java/campus/AgentActionCards319Test.java src/test/java/campus/AgentContract319Test.java
 src/test/java/campus/StudyMemoryTest.java src/test/java/campus/Diagnosis297Test.java
 src/test/java/campus/AiControllerTest.java src/test/java/campus/ArchitectureHardening344Test.java
@@ -56,7 +57,7 @@ NAMES = {
 LEGACY = re.compile(r"zhixing|知行校园|\bzx-|南教楼|文理楼|讲堂群|逸夫|topics217", re.I)
 LEGACY_ROUTE = re.compile(r"/([a-z][a-z0-9-]*)\.jsp\b")
 CLIENT_PREFIXES = ("ui/", "android/", WEB)
-ROUTE_ANNOTATION = re.compile(r"@(?:Get|Post|Put|Delete|Patch|Request)Mapping\s*\(([^)]*)\)", re.S)
+ROUTE_ANNOTATION = re.compile(r"@(Get|Post|Put|Delete|Patch|Request)Mapping\s*\(([^)]*)\)", re.S)
 ROUTE_LITERAL = re.compile(r'"((?:/)[^"]*)"')
 CLIENT_ROUTE_LITERAL = re.compile(r'"(/(?:api|compat)/[^"]*)"')
 # These are exactly the Vue bindings, form references and TS type in the reviewed source.
@@ -179,18 +180,26 @@ def route_pattern(route: str) -> re.Pattern[str]:
 
 
 def verify_client_routes(parts: dict[str, bytes]) -> None:
-    declared = []
+    # Ignore comments and non-path literals. AndroidRoutesTest also checks
+    # composed paths with Spring's own mapping resolver after compilation.
+    tokens = re.compile(r'//[^\r\n]*|/\*.*?\*/|"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|'
+                        r"'(?:\\.|[^'\\])*'", re.S)
+    patterns = []
     for name, data in parts.items():
         if not name.startswith("src/main/java/") or not name.endswith(".java"):
             continue
-        text = data.decode()
-        for annotation in ROUTE_ANNOTATION.finditer(text):
-            declared.extend(route for route in ROUTE_LITERAL.findall(annotation.group(1))
-                            if route.startswith(("/api/", "/compat/")))
-    patterns = [(route, route_pattern(route)) for route in declared]
+        text = tokens.sub(lambda m: m[0] if m[0].startswith('"/') else ' ', data.decode())
+        if not re.search(r"@(?:Rest)?Controller\b", text):
+            continue
+        for kind, args in ROUTE_ANNOTATION.findall(text):
+            methods = set(re.findall(r"RequestMethod\.(\w+)", args)) if kind == "Request" else {kind.upper()}
+            for route in ROUTE_LITERAL.findall(args):
+                if route.startswith(("/api/", "/compat/")):
+                    patterns.append((route_pattern(route), methods))
 
-    def exists(path: str) -> bool:
-        return any(pattern.fullmatch(path) for _, pattern in patterns)
+    def exists(path: str, verb: str = "") -> bool:
+        return any(pattern.fullmatch(path) and (not verb or not methods or verb in methods)
+                   for pattern, methods in patterns)
 
     for name, data in parts.items():
         if not name.startswith(CLIENT_PREFIXES):
@@ -204,8 +213,25 @@ def verify_client_routes(parts: dict[str, bytes]) -> None:
                 if path in {"/api/", "/compat/"} or path.endswith("/"):
                     continue
                 require(exists(path), f"Android route has no backend mapping: {name}: {path}")
+                if name.startswith("android/src/"):
+                    require(path.startswith("/api/"), "Android must use API routes")
+                    if path.startswith(("/api/auth/", "/api/attendance/")):
+                        require(path in {"/api/auth/" + v for v in ("login", "logout", "me", "refresh", "register")}
+                                | {"/api/attendance/" + v for v in ("issue", "status", "verify")},
+                                "unreviewed Android action")
         for path in re.findall(r"/compat/[a-z][a-z0-9-]*", text):
             require(exists(path), f"compat route has no backend mapping: {name}: {path}")
+
+    library = parts["android/src/LibraryApi.java"].decode()
+    require('return "/personal/"+id;' in library and 'checked(row)+"/preview"' in library
+            and 'api.base+ROOT+path' in library, "review Android knowledge URL composition")
+    for verb, paths in {
+        "GET": "student-chat todo study-help peer-study personal-plan rounds knowledge/personal/id/preview",
+        "POST": "student-chat study-help demand peer-study study-lab personal-plan rounds",
+        "PUT": "knowledge/personal/id", "DELETE": "knowledge/personal/id",
+    }.items():
+        for suffix in paths.split():
+            require(exists("/api/" + suffix, verb), f"missing Android mapping: {verb} {suffix}")
 
 
 def synthetic_assets(root: Path) -> dict[str, str]:

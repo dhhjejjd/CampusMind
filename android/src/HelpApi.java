@@ -8,7 +8,7 @@ import org.json.*;
 
 /** Account-bound transport. Only explicit commands may send text, create help or opt into a count. */
 final class HelpApi {
- private static final String HELP="/compat/study-help", DEMAND="/compat/demand";
+ private static final String HELP="/api/study-help", DEMAND="/api/demand";
  private static final List<String> TOPICS=Arrays.asList("boundary","containment","travel","literature","other");
  private final Api api;
  private final String uid;

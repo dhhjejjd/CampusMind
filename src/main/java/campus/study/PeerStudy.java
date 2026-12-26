@@ -77,7 +77,8 @@ public final class PeerStudy {
         allow(Set.of("student","admin").contains(u.role())&&u.uid().equals(u.effective())&&u.scope().isEmpty()&&r.getHeader("X-Campus-Grant")==null);
         return u;
     }
-    @RequestMapping("/compat/peer-study")
+    @RequestMapping(value = {"/compat/peer-study", "/api/peer-study"},
+            method = {RequestMethod.GET, RequestMethod.POST})
     public void handle(HttpServletRequest r,HttpServletResponse out)throws IOException{
         r.setAttribute("trace",UUID.randomUUID().toString());
         r.setCharacterEncoding("UTF-8");

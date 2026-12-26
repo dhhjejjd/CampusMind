@@ -102,7 +102,7 @@ public class Main extends Activity {
     // Optional suggestion must not delay publication of the verified snapshot.
     io.execute(()->{
      try{
-      JSONArray picks=current.get("/compat/student-chat?view=today&paused=1").getJSONArray("picks");
+      JSONArray picks=current.get("/api/student-chat?view=today&paused=1").getJSONArray("picks");
       JSONObject pick=picks.optJSONObject(0);
       if(pick==null)return;
       JSONObject event=TicketAction.find(update.snapshot.state,"events","id",pick.optInt("id"));
@@ -843,7 +843,7 @@ public class Main extends Activity {
  }
  private void reminders(){
   job(()->{
-   JSONObject data=api.get("/compat/todo");
+   JSONObject data=api.get("/api/todo");
    JSONArray tasks=data.getJSONArray("tasks");long now=data.getLong("now");
    return ()->{
     detail=true;page("我的提醒");notice.controls(col);

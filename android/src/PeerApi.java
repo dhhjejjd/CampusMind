@@ -8,7 +8,7 @@ import org.json.*;
 
 /** Student-only booking transport. A displayed row belongs to one screen and account. */
 final class PeerApi {
- private static final String PATH="/compat/peer-study";
+ private static final String PATH="/api/peer-study";
  private final Api api;
  private final String uid;
  PeerApi(Api api,String uid){
@@ -136,7 +136,7 @@ final class PeerApi {
    JSONArray slots=data.getJSONArray("slots"),requests=new JSONArray();
    for(int i=0;i<slots.length();i++){
     if(!slots.getJSONObject(i).getBoolean("mine")){
-     requests=api.get("/compat/study-help").getJSONArray("items");
+     requests=api.get("/api/study-help").getJSONArray("items");
      break;
     }
    }
@@ -176,7 +176,7 @@ final class PeerApi {
   synchronized(api){
    if(!current.getAsBoolean())throw new InterruptedIOException();
    verifyOwner();
-   JSONObject result=api.postForm("/compat/study-lab",current,fields);
+   JSONObject result=api.postForm("/api/study-lab",current,fields);
    if(!current.getAsBoolean())throw new InterruptedIOException();
    return result;
   }

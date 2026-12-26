@@ -128,9 +128,10 @@ def middleware():
     id=ctx["id"];relocate(id,"体育馆")
     details,headers=api(f"detail?id={id}","club")
     assert headers["X-Cache"]=="HIT" and details[0]["place"]=="体育馆"
+    denied(lambda: api("history"), 401)
     def matches_board():
         expected={e["id"]:(e["title"],e["place"],e["capacity"]) for e in state()["events"]}
-        history,h=api("history")
+        history,h=api("history","s001")
         actual={e["id"]:(e["title"],e["place"],e["capacity"]) for e in history}
         assert h["X-Read-Source"]=="replica" and id not in actual
         return actual==expected

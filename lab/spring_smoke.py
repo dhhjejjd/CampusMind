@@ -8,6 +8,34 @@ import uuid
 import zipfile
 import requests
 
+def mobile_routes(node, student):
+    """Probe the routes used by the APK without sending prompts or changing bookings."""
+    reads = {
+        "student-chat?view=today&paused=1": "picks",
+        "todo": "tasks",
+        "study-help": "items",
+        "peer-study": "slots",
+        "personal-plan": "revision",
+    }
+    for suffix, key in reads.items():
+        url = node + "/api/" + suffix
+        assert requests.get(url, timeout=10).status_code == 401, suffix
+        response = requests.get(url, headers=student, timeout=10)
+        assert response.status_code == 200 and key in response.json(), (suffix, response.status_code)
+        assert "no-store" in response.headers.get("Cache-Control", ""), suffix
+    lab = node + "/api/study-lab"
+    exercise = {"action": "read", "topic": "boundary"}
+    assert requests.post(lab, data=exercise, timeout=10).status_code == 401
+    result = requests.post(lab, data=exercise, headers=student, timeout=10)
+    assert result.status_code == 200 and result.json()["topic"] == "boundary", result.status_code
+    demand = node + "/api/demand"
+    hidden = {"action": "read", "rid": str(uuid.uuid4())}
+    assert requests.post(demand, data=hidden, timeout=10).status_code == 401
+    assert requests.post(demand, data=hidden, headers=student, timeout=10).status_code == 403
+    assert requests.get(demand, headers=student, timeout=10).status_code == 405
+    print("PASS mobile REST: five private reads, practice, hidden demand and wrong method", flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--url",required=True)
@@ -34,6 +62,8 @@ def main():
     check("public screen anonymous policy",requests.get(node+"/api/board").ok and requests.get(node+"/api/auth/users").status_code==401)
     student=login("s001")
     check("second endpoint recognizes signed session",requests.get(node+"/api/auth/me",headers=student).json()["user"]=="s001")
+    mobile_routes(node, student)
+    check("anonymous history rejected", requests.get(node+"/api/history").status_code == 401)
     history=requests.get(node+"/api/history",headers=student)
     check("history retains array and read-source",history.ok and isinstance(history.json(),list) and history.headers["X-Read-Source"] in {"replica","local-h2"})
     check("anonymous private knowledge rejected",requests.get(node+"/api/knowledge/demo/"+str(uuid.uuid4())).status_code==401)

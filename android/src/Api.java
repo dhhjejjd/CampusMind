@@ -95,7 +95,7 @@ final class Api {
    // A slow AI response must not hold a global client lock. Ordinary calls fail fast,
    // while the explicitly streaming AI endpoints get a bounded, independent budget.
    int readTimeout=path.startsWith("/api/attendance/")?6500:
-     path.startsWith("/api/rounds")||path.equals("/compat/peer-study")?10000:
+     path.startsWith("/api/rounds")||path.equals("/api/peer-study")?10000:
      path.startsWith("/api/ai/")||path.equals("/api/agent/chat/stream")?65000:15000;
    h.setReadTimeout(readTimeout);h.setRequestProperty("Cache-Control","no-store");h.setUseCaches(false);h.setInstanceFollowRedirects(false);
    if(!token.isEmpty())h.setRequestProperty("Authorization","Bearer "+token);
@@ -109,7 +109,7 @@ final class Api {
     }
    }
    int status=h.getResponseCode();
-   if(status==403&&"/compat/demand".equals(path))throw new RequestUnavailable();
+   if(status==403&&"/api/demand".equals(path))throw new RequestUnavailable();
    if(status==401||status==403)throw new SecurityException();
    if((status>=400&&status<500)||status==501){
     String error="";
@@ -121,7 +121,7 @@ final class Api {
    }
    if(status!=200)throw new IOException();
    try(BufferedReader in=new BufferedReader(new InputStreamReader(h.getInputStream(),UTF_8))){
-    if(post&&(path.equals("/compat/student-chat")||path.equals("/api/agent/chat/stream")))return readChat(in);
+    if(post&&(path.equals("/api/student-chat")||path.equals("/api/agent/chat/stream")))return readChat(in);
     StringBuilder b=new StringBuilder();String line;
     while((line=in.readLine())!=null){
      if(b.length()+line.length()>5000000)throw new IOException();

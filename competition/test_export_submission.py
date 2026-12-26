@@ -76,8 +76,8 @@ class SubmissionTest(unittest.TestCase):
 
     def test_exported_clients_use_declared_rest_routes(self):
         review.verify_client_routes(self.parts)
-        self.assertIn(b"/compat/todo", self.parts["android/src/Main.java"])
-        self.assertIn(b"/compat/study-help", self.parts["android/src/HelpApi.java"])
+        self.assertIn(b"/api/todo", self.parts["android/src/Main.java"])
+        self.assertIn(b"/api/study-help", self.parts["android/src/HelpApi.java"])
         self.assertIn(b"/compat/student-chat", self.parts["ui/src/Chat.vue"])
         self.assertIn(b"/compat/alerts", self.parts["ui/src/AssistantAlerts.vue"])
         for name, data in self.parts.items():
@@ -92,6 +92,23 @@ class SubmissionTest(unittest.TestCase):
         missing["android/src/Main.java"] = b'api.get("/compat/missing-route");'
         with self.assertRaisesRegex(ValueError, "no backend mapping"):
             review.verify_client_routes(missing)
+
+    def test_export_rejects_wrong_methods_commented_routes_and_dynamic_path_drift(self):
+        self.assertIn(b"'/compat/'", self.parts["ui/vite.config.ts"])
+        self.assertIn("src/test/java/campus/AndroidRoutesTest.java", self.parts)
+        for tail, before, after in (
+            ("Demand.java", '@PostMapping({"/compat/demand"', '@GetMapping({"/compat/demand"'),
+            ("CampusController.java", '@RequestMapping(value = {"/compat/todo"', '// @RequestMapping(value = {"/compat/todo"'),
+            ("RoundController.java", '@PostMapping(value="/api/rounds"', '@GetMapping(value="/api/rounds"'),
+            ("AiController.java", '/{id}/preview"', '/{id}/removed"'),
+            ("Main.java", '"/api/auth/register"', '"/api/auth/unknown"'),
+            ("LibraryApi.java", '"/personal/"', '"/personalx/"'),
+        ):
+            with self.subTest(source=tail):
+                key, = [k for k in self.parts if k.endswith("/" + tail) and before.encode() in self.parts[k]]
+                changed = {**self.parts, key: self.parts[key].replace(before.encode(), after.encode())}
+                with self.assertRaises(ValueError):
+                    review.verify_client_routes(changed)
 
     def test_reviewed_bindings_do_not_allow_secrets(self):
         for secret in ("password='syntheticPassword'", "sk-"+"Z"*28, "test@example.com",

@@ -32,7 +32,7 @@ final class ChatTurn {
   String input=question==null?"":Api.strip(question);
   if(input.isEmpty()||input.length()>600)throw new IllegalArgumentException();
   this.owner=identity.optString("user");this.role=identity.optString("role");
-  this.path="student".equals(role)?"/compat/student-chat":"/api/agent/chat/stream";
+  this.path="student".equals(role)?"/api/student-chat":"/api/agent/chat/stream";
   this.thread=thread;this.revision=revision;this.question=input;
  }
  boolean current(JSONObject me,String activeThread,String seq){

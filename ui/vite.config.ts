@@ -77,6 +77,7 @@ export default defineConfig(({ command }) => ({
     ...(backend ? { proxy: Object.fromEntries(
       [
         '/api/',
+        '/compat/',
         '/ai/',
         '/assets/',
         '/classic.html',

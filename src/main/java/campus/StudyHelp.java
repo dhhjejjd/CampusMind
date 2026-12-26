@@ -52,7 +52,8 @@ public final class StudyHelp {
      * yes/no are candidate keys, independent of ranking. Neither answer creates a request.
      * POST variant takes key and an optional zero-based choice to reveal the explanation.
      */
-    @RequestMapping("/compat/study-help")
+    @RequestMapping(value = {"/compat/study-help", "/api/study-help"},
+            method = {RequestMethod.GET, RequestMethod.POST})
     public void handle(HttpServletRequest r,HttpServletResponse out) throws IOException {
         out.setHeader("Cache-Control","private, no-store");
         r.setCharacterEncoding("UTF-8");

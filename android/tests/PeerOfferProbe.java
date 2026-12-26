@@ -38,8 +38,8 @@ public final class PeerOfferProbe {
   catch(InterruptedIOException expected){}
   check(!learner.read().bookings.containsKey(offer.holdId));
   if(action.equals("withdraw")||action.equals("revoke")){
-   if(action.equals("withdraw"))api.post("/compat/study-help","action","withdraw","id",offer.demand);
-   else login(vault,port,"admin").post("/compat/peer-study","action","revoke","id",args[6]);
+   if(action.equals("withdraw"))api.post("/api/study-help","action","withdraw","id",offer.demand);
+   else login(vault,port,"admin").post("/api/peer-study","action","revoke","id",args[6]);
    stale(learner,offer);
    var fresh=learner.read();
    check(!fresh.offers.containsKey(slot)&&!fresh.bookings.containsKey(offer.holdId));

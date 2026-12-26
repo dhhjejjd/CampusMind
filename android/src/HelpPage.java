@@ -199,7 +199,7 @@ final class HelpPage {
     host.runOnUiThread(()->{
      if(epoch!=token)return;
      busy=false;if(write)text.setEnabled(true);
-     // Only /compat/demand can report this item-specific denial. A sign-in failure still
+     // Only /api/demand can report this item-specific denial. A sign-in failure still
      // invalidates the entire page, even if the student edited the draft in flight.
      boolean unavailable=error instanceof Api.RequestUnavailable;
      if(error instanceof SecurityException&&!unavailable){

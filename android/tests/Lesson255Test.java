@@ -42,7 +42,12 @@ public final class Lesson255Test {
                 result = new JSONObject().put("user",user).put("effective",effective).put("role",role);
             } else if (!chatPath.isEmpty() && (chatPath+"?cloud=status").equals(path) && "GET".equals(method)) {
                 result = new JSONObject().put("configured",true).put("provider",provider).put("model",modelName);
-            } else if (("/compat/study-help".equals(path) || (!chatPath.isEmpty() && chatPath.equals(path))) && "POST".equals(method)) {
+            } else if ("/api/demand".equals(path) && "POST".equals(method)) {
+                posts++;
+                require(new String(x.getRequestBody().readAllBytes(), UTF_8).equals("action=read&rid=" + demandId));
+                result = new JSONObject().put("rid", demandId).put("topic", "travel")
+                        .put("shared", false).put("solved", false).put("events", new JSONArray());
+            } else if (("/api/study-help".equals(path) || (!chatPath.isEmpty() && chatPath.equals(path))) && "POST".equals(method)) {
                 posts++;
                 var fields = new HashMap<String,String>();
                 for (var field : new String(x.getRequestBody().readAllBytes(),UTF_8).split("&")) {
@@ -303,7 +308,7 @@ public final class Lesson255Test {
         var me = new JSONObject().put("user",user).put("effective",effective);
         for (String staff : List.of("student","gate","club","admin","system","auditor")) {
             role = staff;
-            chatPath = staff.equals("student") ? "/compat/student-chat" : "/api/agent/chat/stream";
+            chatPath = staff.equals("student") ? "/api/student-chat" : "/api/agent/chat/stream";
             String id = UUID.randomUUID().toString();
             var turn = new ChatTurn(me.put("role",role),id,"3","　合成问题　");
             require("合成问题".equals(turn.question));
@@ -355,6 +360,25 @@ public final class Lesson255Test {
         require(!ChatTurn.supported(me.put("role","student").put("effective","another")));
     }
 
+    private final String demandId = UUID.randomUUID().toString();
+
+    private void demandContract() throws Exception {
+        int before = posts;
+        require(api.demand(() -> true, "read", demandId).getString("rid").equals(demandId));
+        status = 403;
+        HelpApiTest.expect(Api.RequestUnavailable.class, () -> api.demand(() -> true, "read", demandId));
+        status = 401;
+        try {
+            api.demand(() -> true, "read", demandId);
+            throw new AssertionError("expected sign-in failure");
+        } catch (SecurityException expired) {
+            require(!(expired instanceof Api.RequestUnavailable));
+        } finally {
+            status = 200;
+        }
+        require(posts == before + 3);
+    }
+
     public static void main(String[] args) throws Exception {
         var data = new JSONObject(new String(System.in.readAllBytes(),UTF_8));
         var check = new Lesson255Test();
@@ -362,6 +386,7 @@ public final class Lesson255Test {
             var output = check.compare(data.getJSONArray("corpus"));
             check.paths(data.getJSONObject("practice"));
             check.guards(data.getJSONObject("practice"));
+            check.demandContract();
             check.chat();
             stream();
             System.out.write(output.toString().getBytes(UTF_8));

@@ -6,7 +6,7 @@ import java.util.*;
 
 /** Memory only. A displayed plan is bound to one authenticated client and revision. */
 final class PlanApi {
- static final String PATH="/compat/personal-plan";
+ static final String PATH="/api/personal-plan";
  private final Api api;
  private final String uid;
  PlanApi(Api api,String uid){this.api=api;this.uid=uid;}

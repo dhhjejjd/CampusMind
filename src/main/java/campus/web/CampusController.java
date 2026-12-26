@@ -62,7 +62,8 @@ public class CampusController {
     @RequestMapping("/compat/help") void eventHelp(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");EventHelp.serve(request,response);
     }
-    @RequestMapping("/compat/personal-plan") void personalPlan(HttpServletRequest request,HttpServletResponse response)throws Exception {
+    @RequestMapping(value = {"/compat/personal-plan", "/api/personal-plan"},
+            method = {RequestMethod.GET, RequestMethod.POST}) void personalPlan(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");PersonalPlan.serve(request,response);
     }
     @RequestMapping("/compat/plan-ai") void planAssistant(HttpServletRequest request,HttpServletResponse response)throws Exception {
@@ -89,7 +90,8 @@ public class CampusController {
     @RequestMapping("/api/agent/chat/stream") void agentChat(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");StudentChat.serve(request,response,true);
     }
-    @RequestMapping("/compat/student-chat") void studentChat(HttpServletRequest request,HttpServletResponse response)throws Exception {
+    @RequestMapping(value = {"/compat/student-chat", "/api/student-chat"},
+            method = {RequestMethod.GET, RequestMethod.POST}) void studentChat(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");StudentChat.serve(request,response);
     }
     @RequestMapping("/compat/student-intent") void studentIntent(HttpServletRequest request,HttpServletResponse response)throws Exception {
@@ -98,7 +100,8 @@ public class CampusController {
     @RequestMapping("/compat/student-resume") void studentResume(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");StudentResume.serve(request,response);
     }
-    @RequestMapping("/compat/todo") void todo(HttpServletRequest request,HttpServletResponse response)throws Exception {
+    @RequestMapping(value = {"/compat/todo", "/api/todo"},
+            method = {RequestMethod.GET, RequestMethod.POST}) void todo(HttpServletRequest request,HttpServletResponse response)throws Exception {
         request.setCharacterEncoding("UTF-8");AssistantTodo.serve(request,response);
     }
     @RequestMapping("/compat/wish-follow") void wishFollow(HttpServletRequest request,HttpServletResponse response)throws Exception {

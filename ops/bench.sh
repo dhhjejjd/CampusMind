@@ -15,6 +15,6 @@ for policy in round-robin least-connections ip-hash; do
   chmod 644 "$dir/$policy.conf"
   CAMPUS_NGINX_CONFIG="$dir/$policy.conf" dc up -d --no-deps --force-recreate gateway
   endpoint="http://$(dc port gateway 80)"
-  curl --retry 12 --retry-connrefused --fail -s "$endpoint/api/accounts" >/dev/null
+  curl --retry 12 --retry-connrefused --fail -s "$endpoint/api/board" >/dev/null
   BASE="$endpoint" POLICY="$policy" REPORT="$out/$policy.json" k6 run lab/k6/gateway.js
 done

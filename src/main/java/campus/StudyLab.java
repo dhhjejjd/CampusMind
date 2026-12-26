@@ -59,7 +59,7 @@ public final class StudyLab {
         return u;
     }
 
-    @PostMapping("/compat/study-lab")
+    @PostMapping({"/compat/study-lab", "/api/study-lab"})
     public void handle(HttpServletRequest r,HttpServletResponse out)throws IOException {
         r.setCharacterEncoding("UTF-8");
         r.setAttribute("trace",UUID.randomUUID().toString());

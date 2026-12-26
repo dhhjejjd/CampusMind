@@ -32,7 +32,8 @@ class CampusStackIT {
 
     @Container
     static final GenericContainer<?> observer = new GenericContainer<>("mysql:8.4")
-        .withNetworkMode(System.getenv().getOrDefault("CAMPUS_TEST_NETWORK","zhixing_campus_default"))
+        .withNetworkMode(System.getenv().getOrDefault("CAMPUS_TEST_NETWORK",
+            System.getenv().getOrDefault("COMPOSE_PROJECT_NAME","zhixing_campus")+"_default"))
         .withEnv("MYSQL_PWD",Objects.requireNonNull(System.getenv("CAMPUS_DB_PASSWORD")))
         .withCommand("sleep","infinity");
 
@@ -125,9 +126,11 @@ class CampusStackIT {
         assertEquals("0",sql("primary","SELECT @@read_only"));
         assertEquals("1",sql("replica","SELECT @@read_only"));
         assertNotEquals(sql("primary","SELECT @@server_uuid"),sql("replica","SELECT @@server_uuid"));
+        assertEquals(401,request("GET","/api/history",null,null).statusCode());
         long deadline=System.nanoTime()+Duration.ofSeconds(30).toNanos();
         while(System.nanoTime()<deadline){
-            var response=request("GET","/api/history",null,null);
+            var response=request("GET","/api/history","s001",null);
+            assertEquals(200, response.statusCode());
             assertEquals("replica",response.headers().firstValue("X-Read-Source").orElse(""));
             for(var row:success(response))if(row.get("id").asLong()==id){
                 assertEquals("讲堂群",row.required("place").asText());

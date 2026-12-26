@@ -52,7 +52,7 @@ public final class Demand {
                 && Set.of("student","admin","club").contains(u.role()));
         return u;
     }
-    @PostMapping("/compat/demand")
+    @PostMapping({"/compat/demand", "/api/demand"})
     public void handle(HttpServletRequest r,HttpServletResponse out)throws IOException{
         out.setHeader("Cache-Control","private, no-store");
         r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());
