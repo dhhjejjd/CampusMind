@@ -54,6 +54,10 @@ _DEV_PATH_B64 = (
 )
 DEV_PATH = re.compile(base64.b64decode(_DEV_PATH_B64).decode("utf-8"), re.IGNORECASE)
 HIDDEN = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# A blind-review bundle must not expose a map-provider URL with a precise
+# campus bounding box. The layout may remain synthetic, but the source URL is
+# physical location metadata and is therefore treated as a leak.
+GEO_SOURCE = re.compile(r"(?:api\.openstreetmap\.org|google\.(?:com|cn)/maps|bbox\s*[=:]\s*\d{2,3}\.\d+\s*[,;]\s*\d{2,3}\.\d+)", re.IGNORECASE)
 TEXT_SUFFIXES = {
     ".c", ".cjs", ".conf", ".cpp", ".css", ".csv", ".dockerfile", ".env", ".gradle", ".h",
     ".hpp", ".htm", ".html", ".ini", ".java", ".js", ".json", ".jsx", ".kt",
@@ -79,6 +83,8 @@ def scan_text(text: str, label: str, *, school_pattern: re.Pattern[str] = SCHOOL
             findings.append(f"{label}:{number}: developer-local disk path")
         if HIDDEN.search(line):
             findings.append(f"{label}:{number}: hidden format or control character")
+        if GEO_SOURCE.search(line):
+            findings.append(f"{label}:{number}: precise map source or bounding box")
     return findings
 
 
