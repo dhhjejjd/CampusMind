@@ -206,7 +206,31 @@ jobs:
           set -a
           . .private/compose.env
           set +a
-          mvn -B -Pstack-it verify
+          # Maven Central can answer 429 while the dependencies are already
+          # cached by setup-java. Retry only that network class, and fail fast
+          # for test or application defects. Each retry starts a clean stack
+          # without rebuilding the images or skipping integration.
+          status=1
+          for attempt in 1 2 3; do
+            echo "stack-it attempt $attempt/3"
+            set +e
+            mvn -B -Pstack-it verify 2>&1 | tee "target/stack-it-$attempt.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            if test "$status" -eq 0; then exit 0; fi
+            if ! grep -Eqi '429|too many requests|could not transfer|non-resolvable import POM' "target/stack-it-$attempt.log"; then
+              echo "stack-it failed for a non-network reason; no retry"
+              exit "$status"
+            fi
+            if test "$attempt" -lt 3; then
+              echo "Maven Central rate-limited the integration dependency lookup; retrying with bounded backoff"
+              docker compose --env-file .private/compose.env down --volumes --remove-orphans || true
+              sleep $((attempt * 20))
+              sh lab/deploy.sh up
+            fi
+          done
+          echo "stack-it exhausted three bounded network retries"
+          exit "$status"
       - name: Compare three gateway policies
         run: sh ops/bench.sh
       - name: Upload evidence
