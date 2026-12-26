@@ -1,0 +1,55 @@
+{
+  "schema": "historical-loopback-summary-v1",
+  "receipt_sha256": "3169d45e3a59c8d6708320346d9317e61524a0155b31a70a2444f370a54dc1aa",
+  "producer_sha256": "0b6c7a9d6c2c796be5c143b7d3f6eb71205014d08b361ecb824bf8dd7a56606f",
+  "scope": "Historical local loopback aggregate, not a Docker, production, physical-device or human trial. No WAR hash or per-request traces available. HTTP 200 counted without response body validation.",
+  "probe": "gzip_negotiated_header was recorded only on a separate GET /api/auth/me probe on node 2. The empty value gives no evidence of compression in either suite.",
+  "workload": "Both suites sent bearer tokens and requested gzip. GET /api/board allows anonymous access. GET /api/state has a public fallback. In the mixed suite the original index rotation pinned /api/auth/me and /api/state to node 1 and /api/history and /compat/personal-plan to node 2. Each of the first three paths used five of the ten accounts, personal-plan rotated through the eligible students.",
+  "original": {
+    "kind": "live-dual-node-loopback-benchmark",
+    "utc": "2026-12-26T09:52:39Z",
+    "topology": "2x Apache Tomcat 10.1.34 + 1x Shared H2 TCP + 1x RMI Eligibility JVM (10 authenticated accounts, round-robin)",
+    "node1_boot_s": 32.63,
+    "node2_boot_s": 28.53,
+    "authenticated_accounts": 10,
+    "gzip_negotiated_header": "",
+    "suites": [
+      {
+        "scenario": "dual_node_board_gzip_16c",
+        "concurrency": 16,
+        "total_requests": 2400,
+        "elapsed_s": 3.458,
+        "rps_total": 694.0,
+        "rps_http200": 694.0,
+        "status_counts": {
+          "200": 2400
+        },
+        "http429_rate": 0.0,
+        "latency_ms": {
+          "mean": 22.69,
+          "p50": 15.42,
+          "p95": 56.63,
+          "p99": 106.87
+        }
+      },
+      {
+        "scenario": "dual_node_authenticated_mixed_10accounts_12c",
+        "concurrency": 12,
+        "total_requests": 1200,
+        "elapsed_s": 1.701,
+        "rps_total": 705.7,
+        "rps_http200": 705.7,
+        "status_counts": {
+          "200": 1200
+        },
+        "http429_rate": 0.0,
+        "latency_ms": {
+          "mean": 16.72,
+          "p50": 11.53,
+          "p95": 38.95,
+          "p99": 111.77
+        }
+      }
+    ]
+  }
+}

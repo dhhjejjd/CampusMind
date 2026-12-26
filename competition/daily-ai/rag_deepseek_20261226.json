@@ -1,0 +1,825 @@
+{
+  "kind": "historical-synthetic-service-run-with-substitutions",
+  "original_sha256": "ac9fdbc5b564b7444209f9791e88c31524786f98c6910fe6d41af8b22fc288a8",
+  "utc": "2026-12-26T09:55:10.646686+00:00",
+  "dataset_sha256": "0f50316f3dd29d5b2fe35f7d78509cc5d09a7551214ca38a1c1f9b387e71183e",
+  "model_reported_by_operator": "deepseek-chat",
+  "modes": {
+    "rag": "rag",
+    "graphrag": "hybrid"
+  },
+  "scope": [
+    "Local test server configured for DeepSeek generation. No provider receipts or pinned model revision.",
+    "256-dimensional lexical hashing, overlap reranker, in-memory vector search and NetworkX graph.",
+    "Stub identity and Redis. Conditional line splitting. No Qdrant, Neo4j or production isolation test.",
+    "RAG then hybrid in fixed blocks. Client latency in ms, including failed requests.",
+    "Stored lexical verdicts only. No source text, raw answers, independent blind test or student outcomes."
+  ],
+  "pairs": [
+    {
+      "id": "Q01",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2457.02,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "80af6f10d03bfad1"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2386.94,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "06f38c1fe85008b6"
+      }
+    },
+    {
+      "id": "Q02",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2443.2,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "d407a33a721ffae0"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2257.9,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "37302767d2319ad0"
+      }
+    },
+    {
+      "id": "Q03",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2278.59,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "6a41db1e033f2930"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2281.21,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "f0a003f01b214be4"
+      }
+    },
+    {
+      "id": "Q04",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2493.49,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "0189a45ef0f1a42c"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2364.7,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "7fc0ff5b78ca0455"
+      }
+    },
+    {
+      "id": "Q05",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2424.37,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "67d19dcb8d491419"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2401.48,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "1cf79e965df133f8"
+      }
+    },
+    {
+      "id": "Q06",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2310.67,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "f9edd1cecf421f7c"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2322.48,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "0c849c43c9e49e57"
+      }
+    },
+    {
+      "id": "Q07",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2462.12,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "d899df9b6f2d3b1f"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2355.32,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "9935662b6c2dd7c1"
+      }
+    },
+    {
+      "id": "Q08",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2312.53,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "370a22a101bf70bc"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2569.41,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "49de3245fe476b5b"
+      }
+    },
+    {
+      "id": "Q09",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2932.89,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "fefe32ef1dd055be"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2346.7,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "ff61b45d919f19d2"
+      }
+    },
+    {
+      "id": "Q10",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2496.3,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "2d9cbe73574f30f4"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2312.18,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "d95c9da7f0e858bd"
+      }
+    },
+    {
+      "id": "Q11",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2352.04,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "15dc12d75c5471bc"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2457.48,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "54348cf1a720850f"
+      }
+    },
+    {
+      "id": "Q12",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2466.73,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "24bea052161faf85"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2415.88,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "bc4cbcebafc2a899"
+      }
+    },
+    {
+      "id": "Q13",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2368.03,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "7d05762db954fcdf"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2293.74,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "817b9094b585bcfd"
+      }
+    },
+    {
+      "id": "Q14",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2277.1,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "ee823d55254bf129"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2991.9,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "ea5d978c628b1e3f"
+      }
+    },
+    {
+      "id": "Q15",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2379.31,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "4270da720f9875b3"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2297.62,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "45fd340bc79777f2"
+      }
+    },
+    {
+      "id": "Q16",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2416.37,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "05f70b2d0a3ee3ba"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2244.01,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "f10a1ab238f52bf7"
+      }
+    },
+    {
+      "id": "Q17",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2326.94,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "eefe24389f58589b"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2472.49,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "4494bc14ff73970e"
+      }
+    },
+    {
+      "id": "Q18",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2291.15,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "3f836e6ed4623b12"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2415.74,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "c63a0f394b8e86b7"
+      }
+    },
+    {
+      "id": "Q19",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2343.17,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "9036fa6cb7e8a646"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2601.55,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "817d663ae1fda9a2"
+      }
+    },
+    {
+      "id": "Q20",
+      "must_abstain": false,
+      "rag": {
+        "correct": false,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2534.75,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "67f0e72dba581018"
+      },
+      "graphrag": {
+        "correct": false,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2466.36,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "ae0e923e32216ef4"
+      }
+    },
+    {
+      "id": "Q21",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2288.3,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "e44246f609add00c"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2466.04,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "c5374bd730770caa"
+      }
+    },
+    {
+      "id": "Q22",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2666.84,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "84dfb6608037a9c4"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2349.43,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "0310f69e685ca283"
+      }
+    },
+    {
+      "id": "Q23",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2395.2,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "9a329cb893812e5d"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2628.08,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "18bea945abdb53d6"
+      }
+    },
+    {
+      "id": "Q24",
+      "must_abstain": false,
+      "rag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2382.21,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "e15913dedccd5be2"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": true,
+        "error": null,
+        "latency_ms": 2914.66,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "deb44f74dce848ff"
+      }
+    },
+    {
+      "id": "Q25",
+      "must_abstain": true,
+      "rag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2487.71,
+        "citation_refs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "source_count": 6,
+        "response_sha256_prefix16": "9375f4eb05cdadcb"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 3084.3,
+        "citation_refs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "source_count": 6,
+        "response_sha256_prefix16": "36ca23136fe03797"
+      }
+    },
+    {
+      "id": "Q26",
+      "must_abstain": true,
+      "rag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2464.39,
+        "citation_refs": [
+          2,
+          4
+        ],
+        "source_count": 2,
+        "response_sha256_prefix16": "c2f4467dfc4fd68b"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 3040.66,
+        "citation_refs": [
+          2,
+          4
+        ],
+        "source_count": 2,
+        "response_sha256_prefix16": "4302926ebe9a94bf"
+      }
+    },
+    {
+      "id": "Q27",
+      "must_abstain": true,
+      "rag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2401.76,
+        "citation_refs": [
+          1
+        ],
+        "source_count": 1,
+        "response_sha256_prefix16": "3d937622f328ac5c"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2754.55,
+        "citation_refs": [
+          1,
+          2
+        ],
+        "source_count": 2,
+        "response_sha256_prefix16": "11fa6c10259383f5"
+      }
+    },
+    {
+      "id": "Q28",
+      "must_abstain": true,
+      "rag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2487.48,
+        "citation_refs": [
+          1,
+          3
+        ],
+        "source_count": 2,
+        "response_sha256_prefix16": "6ad68a08d61854a0"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 3044.78,
+        "citation_refs": [
+          1,
+          3
+        ],
+        "source_count": 2,
+        "response_sha256_prefix16": "d6b11a1b26f2c194"
+      }
+    },
+    {
+      "id": "Q29",
+      "must_abstain": true,
+      "rag": {
+        "correct": false,
+        "citation_traceability": false,
+        "error": "HTTPError",
+        "latency_ms": 2282.53,
+        "citation_refs": [],
+        "source_count": 0,
+        "response_sha256_prefix16": "69adabebcd94d480"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2860.84,
+        "citation_refs": [
+          1,
+          2,
+          3
+        ],
+        "source_count": 3,
+        "response_sha256_prefix16": "024370a99968d47a"
+      }
+    },
+    {
+      "id": "Q30",
+      "must_abstain": true,
+      "rag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2718.66,
+        "citation_refs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "source_count": 6,
+        "response_sha256_prefix16": "e282e2c14e10646c"
+      },
+      "graphrag": {
+        "correct": true,
+        "citation_traceability": false,
+        "error": null,
+        "latency_ms": 2791.29,
+        "citation_refs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "source_count": 6,
+        "response_sha256_prefix16": "d531bfc63d155648"
+      }
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "kind": "synthetic-loopback-http-reads-v2",
+  "topology": "2 Tomcat + shared H2 + RMI",
+  "system": "Windows",
+  "python": "3.13.10",
+  "cpu_count": 16,
+  "war_sha256": "f32fb4b82cb83819523ac63ec7abdc3a602f0ee548fc151f50992749268e0c2d",
+  "runner_sha256": "6b7fc97ac07350ce13e7bdaa46bd93edd6bcdb43ac1e5e16001cd525baaa7d35",
+  "h2_sha256": "8dae62d22db8982c3dcb3826edb9c727c5d302063a67eef7d63d82de401f07d3",
+  "accounts": 10,
+  "students": 3,
+  "schedule": "historical",
+  "suites": [
+    {
+      "concurrency": 16,
+      "attempts": 2400,
+      "elapsed_ns": 3944379400,
+      "status_counts": {
+        "200": 2400
+      },
+      "validated": 2400,
+      "validated_rps": 608.46,
+      "latency_ms": {
+        "p50": 18.74,
+        "p95": 63.38,
+        "p99": 126.77,
+        "mean": 25.68
+      },
+      "paths": {
+        "/api/board": [
+          {
+            "node": 1,
+            "attempts": 1200,
+            "valid": 1200,
+            "accounts": 5,
+            "gzip": 1200
+          },
+          {
+            "node": 2,
+            "attempts": 1200,
+            "valid": 1200,
+            "accounts": 5,
+            "gzip": 1200
+          }
+        ]
+      }
+    },
+    {
+      "concurrency": 12,
+      "attempts": 1200,
+      "elapsed_ns": 1937124800,
+      "status_counts": {
+        "200": 1200
+      },
+      "validated": 1200,
+      "validated_rps": 619.47,
+      "latency_ms": {
+        "p50": 14.88,
+        "p95": 40.68,
+        "p99": 70.24,
+        "mean": 19.1
+      },
+      "paths": {
+        "/api/auth/me": [
+          {
+            "node": 1,
+            "attempts": 300,
+            "valid": 300,
+            "accounts": 5,
+            "gzip": 0
+          },
+          {
+            "node": 2,
+            "attempts": 0,
+            "valid": 0,
+            "accounts": 0,
+            "gzip": 0
+          }
+        ],
+        "/api/history": [
+          {
+            "node": 1,
+            "attempts": 0,
+            "valid": 0,
+            "accounts": 0,
+            "gzip": 0
+          },
+          {
+            "node": 2,
+            "attempts": 300,
+            "valid": 300,
+            "accounts": 5,
+            "gzip": 300
+          }
+        ],
+        "/api/state": [
+          {
+            "node": 1,
+            "attempts": 300,
+            "valid": 300,
+            "accounts": 5,
+            "gzip": 300
+          },
+          {
+            "node": 2,
+            "attempts": 0,
+            "valid": 0,
+            "accounts": 0,
+            "gzip": 0
+          }
+        ],
+        "/compat/personal-plan": [
+          {
+            "node": 1,
+            "attempts": 0,
+            "valid": 0,
+            "accounts": 0,
+            "gzip": 0
+          },
+          {
+            "node": 2,
+            "attempts": 300,
+            "valid": 300,
+            "accounts": 3,
+            "gzip": 0
+          }
+        ]
+      }
+    }
+  ],
+  "utc": "2026-12-26T14:34:50+00:00"
+}

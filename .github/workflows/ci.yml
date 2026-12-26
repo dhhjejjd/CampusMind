@@ -63,6 +63,8 @@ jobs:
           python -B -m unittest lab.test_trial270 lab.test_market_score264
           python -B lab/competition_gate.py
           python -B lab/frozen244.py
+          python -B competition/daily-ai/test_frozen_history.py
+          python -B competition/daily-ai/test_rag_receipt.py
           python -B lab/replay246.py --self-test
           python -B lab/replay246.py
           node ui/tests/handoff283.cjs
@@ -115,6 +117,7 @@ jobs:
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil
+          python -B lab/test_dualnode_reads.py
           python -B lab/structured274/verify.py
           python -B lab/structured274/context_fix/verify.py
           cd "$RUNNER_TEMP"
