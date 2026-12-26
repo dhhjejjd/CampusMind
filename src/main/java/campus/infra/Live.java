@@ -8,16 +8,35 @@ import java.util.concurrent.ConcurrentHashMap;
 @ServerEndpoint("/live")
 public class Live {
     public static final ConcurrentHashMap<Session,Peer> peers=new ConcurrentHashMap<>();
+    static final int MAX_CONNECTIONS = configuredLimit();
+
+    private static int configuredLimit(){
+        try{
+            int value=Integer.parseInt(System.getenv().getOrDefault("CAMPUS_LIVE_MAX_CONNECTIONS","256"));
+            return Math.max(16,Math.min(value,4096));
+        }catch(NumberFormatException ignored){return 256;}
+    }
+
+    static boolean register(Session session,int limit){
+        synchronized(peers){
+            if(peers.size()>=limit)return false;
+            peers.put(session,new Peer(session));
+            return true;
+        }
+    }
 
     @OnOpen public void open(Session session){
         session.getAsyncRemote().setSendTimeout(5000);
-        peers.put(session,new Peer(session));
+        if(!register(session,MAX_CONNECTIONS)){
+            try{session.close(new CloseReason(CloseReason.CloseCodes.TRY_AGAIN_LATER,"Live connection limit"));}
+            catch(Exception ignored){}
+        }
     }
     @OnMessage(maxMessageSize=16) public void heartbeat(Session session,String message){
         Peer peer=peers.get(session);
         if(peer!=null && "ping".equals(message))peer.enqueue(true);
     }
-    @OnClose public void close(Session session){peers.remove(session);}
+    @OnClose public void close(Session session){synchronized(peers){peers.remove(session);}}
     @OnError public void failed(Session session,Throwable cause){
         Peer peer=peers.get(session);
         if(peer!=null)peer.disconnect();

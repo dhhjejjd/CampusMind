@@ -50,4 +50,30 @@ class LiveTest {
             assertEquals(3,messages.size());
         }finally{endpoint.close(session);}
     }
+
+    @Test void rejectsConnectionsAfterConfiguredLimit(){
+        var first=stub(Session.class,(obj,method,args)->switch(method.getName()){
+            case "hashCode" -> System.identityHashCode(obj);
+            case "equals" -> obj==args[0];
+            default -> null;
+        });
+        var second=stub(Session.class,(obj,method,args)->switch(method.getName()){
+            case "hashCode" -> System.identityHashCode(obj);
+            case "equals" -> obj==args[0];
+            default -> null;
+        });
+        boolean registered;
+        boolean rejected;
+        try{
+            var register=Live.class.getDeclaredMethod("register",Session.class,int.class);
+            register.setAccessible(true);
+            registered=(Boolean)register.invoke(null,first,1);
+            rejected=(Boolean)register.invoke(null,second,1);
+        }catch(ReflectiveOperationException error){throw new AssertionError(error);}
+        try{
+            assertTrue(registered);
+            assertFalse(rejected);
+            assertEquals(1,Live.peers.size());
+        }finally{Live.peers.remove(first);Live.peers.remove(second);}
+    }
 }
