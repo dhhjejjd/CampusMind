@@ -101,7 +101,10 @@ class Hardening344Tests(unittest.TestCase):
                 with patch("face.verify", return_value={"matched": True}):
                     fc = client.post(
                         "/internal/face-check",
-                        headers={"Authorization": "Bearer " + "A" * 43},
+                        headers={
+                            "Authorization": "Bearer " + "A" * 43,
+                            "X-Campus-Internal-Call": "face-login-v1",
+                        },
                         content=b"synthetic-image",
                     )
                 self.assertEqual(fc.status_code, 200)

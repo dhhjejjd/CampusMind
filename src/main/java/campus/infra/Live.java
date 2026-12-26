@@ -9,12 +9,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public class Live {
     public static final ConcurrentHashMap<Session,Peer> peers=new ConcurrentHashMap<>();
     static final int MAX_CONNECTIONS = configuredLimit();
+    static final int DEFAULT_MAX_CONNECTIONS = 256;
+    static final int MIN_MAX_CONNECTIONS = 16;
+    static final int HARD_MAX_CONNECTIONS = 4096;
 
     private static int configuredLimit(){
+        return parseLimit(System.getenv().get("CAMPUS_LIVE_MAX_CONNECTIONS"));
+    }
+
+    static int parseLimit(String raw){
+        if(raw==null||raw.isBlank())return DEFAULT_MAX_CONNECTIONS;
         try{
-            int value=Integer.parseInt(System.getenv().getOrDefault("CAMPUS_LIVE_MAX_CONNECTIONS","256"));
-            return Math.max(16,Math.min(value,4096));
-        }catch(NumberFormatException ignored){return 256;}
+            int value=Integer.parseInt(raw.trim());
+            return value<MIN_MAX_CONNECTIONS||value>HARD_MAX_CONNECTIONS?DEFAULT_MAX_CONNECTIONS:value;
+        }catch(NumberFormatException ignored){return DEFAULT_MAX_CONNECTIONS;}
     }
 
     static boolean register(Session session,int limit){
