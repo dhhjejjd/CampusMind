@@ -150,7 +150,7 @@ async function screen() {
 }
 
 function wall() {
-  const { env, sockets, retry, timers } = fixture()
+  const { env, sockets, retry, timers, intervals } = fixture()
   vm.runInNewContext(fs.readFileSync('src/main/webapp/assets/public-overview.js', 'utf8'), env)
   let reads = 0
   const view = { ...env.PublicOverview.methods, control: new AbortController(), queueRead() { reads++ } }
@@ -173,7 +173,12 @@ function wall() {
   current.frame('refresh')
   assert(view.streamConnected)
   assert.equal(reads, before + 1)
-  current.close(1006)
+  // A confirmed but silent half-open socket must be closed by the watchdog.
+  view.streamPongAt = 0
+  const pulse = Array.from(intervals.values()).find(t => t.ms === 15000)
+  assert(pulse, 'public stream heartbeat is scheduled')
+  pulse.fn()
+  assert.equal(current.readyState, 3)
   retry(2500)
   const silent = sockets.at(-1)
   silent.open()

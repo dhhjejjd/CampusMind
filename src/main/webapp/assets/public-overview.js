@@ -63,6 +63,8 @@ window.PublicOverview={
   time(t){return new Date(t*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})},
   stopStream(){
    clearTimeout(this.admissionTimer);
+   clearInterval(this.streamPingTimer);
+   this.streamPingTimer=null;
    if(this.control.signal.aborted){clearTimeout(this.reconnectTask);this.reconnectTask=null}
    const socket=this.socket;this.socket=null;this.streamConnected=false;if(socket)socket.close();
   },
@@ -74,8 +76,20 @@ window.PublicOverview={
    const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live?initial=refresh');
    this.socket=ws;
    this.admissionTimer=setTimeout(()=>{if(this.socket===ws&&!this.streamConnected)ws.close()},10000);
+   ws.onopen=()=>{
+    if(this.socket!==ws)return;
+    this.streamPongAt=Date.now();
+    clearInterval(this.streamPingTimer);
+    this.streamPingTimer=setInterval(()=>{
+     if(this.socket!==ws||ws.readyState!==WebSocket.OPEN)return;
+     if(Date.now()-this.streamPongAt>36000){ws.close();return}
+     ws.send('ping');
+    },15000);
+   };
    ws.onmessage=e=>{
-    if(this.socket!==ws||e.data!=='refresh')return;
+    if(this.socket!==ws||(e.data!=='refresh'&&e.data!=='pong'))return;
+    this.streamPongAt=Date.now();
+    if(e.data==='pong')return;
     clearTimeout(this.admissionTimer);
     this.retryCount=0;
     this.streamConnected=true;
@@ -84,6 +98,8 @@ window.PublicOverview={
    ws.onclose=({code})=>{
     if(this.socket!==ws)return;
     clearTimeout(this.admissionTimer);
+   clearInterval(this.streamPingTimer);
+   this.streamPingTimer=null;
     this.socket=null;
     this.streamConnected=false;
     if(!navigator.onLine||this.control.signal.aborted)return;

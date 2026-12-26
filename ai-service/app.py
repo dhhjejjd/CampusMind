@@ -442,8 +442,9 @@ def stream_answer(q:Question,request:Request,uid=Depends(owner),scope=Depends(sc
                 if ctx["manifest"]!=store.ready(uid,scope):
                     raise ValueError("index changed")
                 verified=knowledge.verify_answer(text,sources)
-                for item in pending_deltas:
-                    yield event("delta",item)
+                if not verified.get("abstained"):
+                    for item in pending_deltas:
+                        yield event("delta",item)
                 yield event("done",verified)
         except Exception as error:
             log_failure(request,"stream",error)
