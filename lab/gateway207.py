@@ -1,5 +1,6 @@
 """Check Nginx parsing without an application stack or real service credentials."""
 import argparse
+import os
 import re
 import subprocess
 import tempfile
@@ -73,6 +74,13 @@ def capture(args, cwd):
                           text=True, errors="replace", timeout=150)
 
 
+def compose_project_name():
+    project = os.environ.get("COMPOSE_PROJECT_NAME", "zhixing_campus")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", project):
+        raise SystemExit("invalid compose project name")
+    return project
+
+
 def run_with_retry(cmd, cwd, sleeper=time.sleep):
     """Run a Docker-backed Nginx check at most three total attempts."""
     attempts = 0
@@ -88,7 +96,7 @@ def run_with_retry(cmd, cwd, sleeper=time.sleep):
 
 
 def diagnose():
-    base = ["docker", "compose", "--env-file", ".private/compose.env", "-p", "zhixing_campus"]
+    base = ["docker", "compose", "--env-file", ".private/compose.env", "-p", compose_project_name()]
     for service in ("gateway", "frontend", "web1", "web2", "eligibility", "primary"):
         info = capture([*base, "ps", "-a", "-q", service], ROOT)
         state = "unavailable"

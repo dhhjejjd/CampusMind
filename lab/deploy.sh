@@ -2,12 +2,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
-dc() { docker compose --env-file .private/compose.env -p zhixing_campus "$@"; }
+PROJECT="${COMPOSE_PROJECT_NAME:-zhixing_campus}"
+dc() { docker compose --env-file .private/compose.env -p "$PROJECT" "$@"; }
 case "${1:-up}" in
  up)
    mkdir -p .private
    if [ ! -f .private/compose.env ]; then
-     volumes=$(docker volume ls -q --filter label=com.docker.compose.project=zhixing_campus)
+     volumes=$(docker volume ls -q --filter label=com.docker.compose.project="$PROJECT")
      if [ -n "$volumes" ]; then
        echo "Existing project volumes found. Restore the matching .private/compose.env before starting." >&2
        exit 1

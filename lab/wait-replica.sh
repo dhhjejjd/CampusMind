@@ -2,7 +2,8 @@
 # Wait until the replica can read a transaction set already committed on the primary.
 set -eu
 cd "$(dirname "$0")/.."
-dc() { docker compose --env-file .private/compose.env -p zhixing_campus "$@"; }
+PROJECT="${COMPOSE_PROJECT_NAME:-zhixing_campus}"
+dc() { docker compose --env-file .private/compose.env -p "$PROJECT" "$@"; }
 query() { node=$1; shift; dc exec -T "$node" sh -c 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql --batch --raw --user=root "$@"' sh "$@"; }
 attempt=0
 while [ "$attempt" -lt 24 ]; do

@@ -5,7 +5,7 @@ from unittest.mock import patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from gateway207 import retryable_docker_failure, diagnostic, run_with_retry
+from gateway207 import retryable_docker_failure, diagnostic, run_with_retry, compose_project_name
 
 class GatewayRetryTests(unittest.TestCase):
     def test_transient_runtime_and_pull_failures_retry(self):
@@ -45,6 +45,13 @@ class GatewayRetryTests(unittest.TestCase):
     def test_diagnostic_preserves_safe_categories(self):
         self.assertEqual(diagnostic("host not found in upstream"), "upstream-dns")
         self.assertEqual(diagnostic("TLS handshake timeout"), "docker-runtime")
+
+    def test_compose_project_name_is_scoped_and_validated(self):
+        with patch.dict('os.environ', {'COMPOSE_PROJECT_NAME': 'campus_123'}, clear=False):
+            self.assertEqual(compose_project_name(), 'campus_123')
+        with patch.dict('os.environ', {'COMPOSE_PROJECT_NAME': 'bad/project'}, clear=False):
+            with self.assertRaises(SystemExit):
+                compose_project_name()
 
 if __name__ == '__main__':
     unittest.main()

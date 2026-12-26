@@ -175,7 +175,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
-      COMPOSE_PROJECT_NAME: zhixing_campus
+      COMPOSE_PROJECT_NAME: campus_${{ github.run_id }}
       COMPOSE_PROFILES: ai,ops
       CAMPUS_ENV: .private/compose.env
       CAMPUS_TEST_CREDENTIALS: .private/accounts.json
