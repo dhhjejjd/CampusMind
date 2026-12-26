@@ -10,7 +10,7 @@ function load(file){
 const {candidates,initial,meterLookup}=load('agentJourney')
 const {localPatch}=load('planPatch')
 const {newDeparture,journeys}=load('journey')
-const graph=require('../src/main/webapp/assets/upc-geo.json')
+const graph=require('../src/main/webapp/assets/campus-geo.json')
 const standard=meterLookup(graph),avoid=meterLookup(graph,true)
 const now=Date.parse('2026-12-15T06:00:00+08:00')/1000
 const row=(id,delta=id*2400)=>({id,title:'阅读 '+id,place:'讲堂群',revision:1,starts:now+delta,ends:now+delta+1200,phase:'live',booked:0,waiting:0,deadline:now+delta,capacity:4})

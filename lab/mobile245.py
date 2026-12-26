@@ -9,7 +9,7 @@ def main():
     parser.add_argument('--isolated',action='store_true')
     args=parser.parse_args()
     client=Path(__file__).resolve().parents[1]/'android'
-    jar=Path(os.environ.get('CAMPUS_ANDROID_TOOLS','D:/CampusMindTools')).resolve()/'json.jar'
+    jar=Path(os.environ.get('CAMPUS_ANDROID_TOOLS','.runtime/android-tools')).resolve()/'json.jar'
     with tempfile.TemporaryDirectory() as d:
         cp=os.pathsep.join((d,str(jar)))
         subprocess.run(['javac','--release','17','-encoding','UTF-8','-proc:none','-cp',cp,'-d',d,

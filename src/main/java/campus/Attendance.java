@@ -1,30 +1,38 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.sql.*;
 import java.util.*;
 import jakarta.servlet.http.*;
 import static campus.Api.*;
 import static campus.Workflow.*;
 
-final class Attendance {
-    record Rule(String mode,String entrance,long register,long show,long start,long stop,long revision){}
+public final class Attendance {
+    public record Rule(String mode,String entrance,long register,long show,long start,long stop,long revision){}
     // Environment namespaces also protect deployments that accidentally share a database.
-    static String digest(String code)throws Exception{
+    public static String digest(String code)throws Exception{
         return Identity.sha(System.getenv().getOrDefault("CAMPUS_ATTENDANCE_ENV",LOCAL?"portable":"distributed")+"|"+code);
     }
-    static boolean within(long t,long begin,long end){return t>=begin&&t<end;}
-    static long nextRotation(long t,long stop){return Math.min(stop,(t/30+1)*30);}
-    static Rule rule(Connection c, Map<String,Object> e)throws SQLException{
+    public static boolean within(long t,long begin,long end){return t>=begin&&t<end;}
+    public static long nextRotation(long t,long stop){return Math.min(stop,(t/30+1)*30);}
+    public static Rule rule(Connection c, Map<String,Object> e)throws SQLException{
         var result=rows(c,"SELECT * FROM attendance_rule WHERE event_id=?",e.get("id"));
         long start=number(e,"starts"),end=number(e,"ends");
         if(result.isEmpty())return new Rule("personal","主入口",0,start,start,end,0);
         var r=result.get(0);
         return new Rule(r.get("mode_name").toString(),r.get("entrance").toString(),number(r,"register_at"),number(r,"show_at"),number(r,"start_at"),Math.min(end,number(r,"stop_at")),number(r,"version_no"));
     }
-    static boolean worker(Identity.User u,Map<String,Object> e){
+    public static boolean worker(Identity.User u,Map<String,Object> e){
         return u.role().equals("gate")&&(u.scope().isEmpty()?u.uid().equals(e.get("gate_user")):u.scope().equals(e.get("id").toString()));
     }
-    static void serve(HttpServletRequest req,HttpServletResponse res,String op,int id)throws Exception{
+    public static void serve(HttpServletRequest req,HttpServletResponse res,String op,int id)throws Exception{
         require(req.getQueryString()==null,"签到参数须通过表单正文提交");
         res.setHeader("Referrer-Policy","no-referrer");
         try(var c=db("primary")){

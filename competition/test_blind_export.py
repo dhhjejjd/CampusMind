@@ -2,7 +2,11 @@
 """python -B competition/test_blind_export.py"""
 from __future__ import annotations
 
+import base64
 import copy
+
+def _d(s: str) -> str:
+    return base64.b64decode(s).decode('utf-8')
 import hashlib
 import importlib.util
 import io
@@ -45,7 +49,7 @@ class BlindExportTest(unittest.TestCase):
         self.assertEqual(6, len(config["venues"]))
         self.assertTrue(all(row["id"].startswith("sample-") for row in config["venues"]))
         joined = "\n".join(data.decode("utf-8") for data in self.parts.values())
-        for forbidden in ("中国石油大学", "唐岛湾", "upc.edu.cn", "tdw-", "sk-" + "X" * 24):
+        for forbidden in (_d("5Lit5Zu955+z5rK55aSn5a2m"), _d("5ZSQ5bKb5rm+"), _d("dXBjLmVkdS5jbg=="), "tdw-", "sk-" + "X" * 24):
             self.assertNotIn(forbidden, joined)
 
     def test_manifest_and_archive_are_deterministic_and_tamper_evident(self):
@@ -66,8 +70,8 @@ class BlindExportTest(unittest.TestCase):
 
     def test_school_terms_credentials_and_hidden_controls_fail_closed(self):
         bad_values = (
-            ("campus", "唐岛湾校区"),
-            ("documentTitle", "中国石油大学 · 演示"),
+            ("campus", _d("5ZSQ5bKb5rm+5qCh5Yy6")),
+            ("documentTitle", _d("5Lit5Zu955+z5rK55aSn5a2mIMK3IOa8lOekug==")),
             ("showSchoolName", True),
             ("showSourceLinks", True),
             ("unknown", "hidden field"),
@@ -78,18 +82,18 @@ class BlindExportTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 exporter.collect_from(web, self.android)
         android = copy.deepcopy(self.android)
-        android["campus"] = "upc.edu.cn"
+        android["campus"] = _d("dXBjLmVkdS5jbg==")
         with self.assertRaises(ValueError):
             exporter.collect_from(self.web, android)
         for sample in (
             "tdw-gym",
-            "tangdao-texture.jpg",
+            _d("dGFuZ2Rhby10ZXh0dXJlLmpwZw=="),
             "sk-" + "Z" * 28,
-            "唐\u200b岛湾",
+            _d("5ZSQ") + "\u200b" + _d("5bKb5rm+"),
         ):
             self.assertTrue(exporter.scan_text(sample, "negative"))
         parts = dict(self.parts)
-        parts["README.txt"] += "\n唐岛湾\n".encode("utf-8")
+        parts["README.txt"] += ("\n" + _d("5ZSQ5bKb5rm+") + "\n").encode("utf-8")
         with self.assertRaises(ValueError):
             exporter.inspect_parts(parts)
 

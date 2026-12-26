@@ -8,8 +8,8 @@ Iteration 2 (Photorealistic Architectural Polish):
   - Smooth-shaded ribbed elliptical Gymnasium dome + tiered grandstand + soccer goals
   - Catmull-Rom smoothed 400m athletics track lanes (no jagged polygon corners)
   - Smooth-shaded multi-species trees (16-lobe branching sycamore, tapered coastal pine, golden ginkgo) + hedges
-  - Smooth high-res fractal Xiaozhushan mountain ridge + surrounding urban context + Tangdao Bay sea view
-  - 6 curated showcase cameras (including South-facing Tangdao Bay coastal aerial) + 240-frame eye-level walkthrough
+  - Smooth high-res fractal Northern mountain ridge + surrounding urban context + Coastal Bay sea view
+  - 6 curated showcase cameras (including South-facing Coastal Bay coastal aerial) + 240-frame eye-level walkthrough
 
 Usage:
   blender --background --python blender-project/build_campus_world.py -- --render-views --engine EEVEE --samples 32
@@ -316,7 +316,7 @@ class FastMeshBuilder:
         ny: int,
         mat_idx: int,
     ):
-        """Continuous smooth-shaded Xiaozhushan heightfield ridge (zero UV-pole pinching)."""
+        """Continuous smooth-shaded Northern heightfield ridge (zero UV-pole pinching)."""
         base = len(self.verts)
         for iy in range(ny + 1):
             ty = iy / ny
@@ -327,12 +327,12 @@ class FastMeshBuilder:
                 tx = ix / nx
                 x = x0 + (x1 - x0) * tx
                 env_x = math.sin(tx * math.pi) ** 0.55
-                # Multi-octave ridge harmonics for realistic Xiaozhushan silhouette
+                # Multi-octave ridge harmonics for realistic Northern silhouette
                 h1 = 155.0 * (0.55 + 0.45 * math.sin(tx * 5.2 + 0.6))
                 h2 = 78.0 * math.cos(tx * 11.4 - ty * 2.1 + 0.4)
                 h3 = 36.0 * math.sin(tx * 21.0 + ty * 6.5)
                 h4 = 16.0 * math.cos(tx * 37.0 - ty * 13.0)
-                # Main central-west peak near Xiaozhushan
+                # Main central-west peak near Northern
                 peak = 125.0 * math.exp(-(((tx - 0.42) / 0.16) ** 2 + ((ty - 0.52) / 0.30) ** 2))
                 peak2 = 90.0 * math.exp(-(((tx - 0.22) / 0.14) ** 2 + ((ty - 0.46) / 0.28) ** 2))
                 peak3 = 85.0 * math.exp(-(((tx - 0.70) / 0.17) ** 2 + ((ty - 0.55) / 0.30) ** 2))
@@ -693,14 +693,14 @@ def build_terrain_and_horizon(geo: dict, to_xy, mats: Dict[str, object], col):
     fb = FastMeshBuilder()
     b_pts = ensure_ccw([to_xy(p) for p in geo["boundary"]])
     fb.add_flat_poly(b_pts, 0.0, 0)
-    # Extended coastal plain north of Tangdao Bay seawall
+    # Extended coastal plain north of Coastal Bay seawall
     fb.add_flat_poly([(-6000.0, -612.0), (6000.0, -612.0), (6000.0, 4200.0), (-6000.0, 4200.0)], -0.35, 1)
-    # Tangdao Bay seawall promenade + coastal balustrade rail
+    # Coastal Bay seawall promenade + coastal balustrade rail
     fb.add_box(0.0, -612.0, -0.15, 12000.0, 16.0, 1.6, 0.0, 2)
     fb.add_box(0.0, -619.2, 1.05, 2400.0, 0.35, 0.95, 0.0, 2)
-    # Vast Tangdao Bay & Yellow Sea ocean plane extending to atmospheric horizon (no dark horizon gap!)
+    # Vast Coastal Bay ocean plane extending to atmospheric horizon (no dark horizon gap!)
     fb.add_flat_poly([(-14000.0, -14000.0), (14000.0, -14000.0), (14000.0, -608.0), (-14000.0, -608.0)], -0.95, 3)
-    # Continuous smooth-shaded Xiaozhushan mountain ridge heightfield (zero pole pinching)
+    # Continuous smooth-shaded Northern mountain ridge heightfield (zero pole pinching)
     fb.add_mountain_ridge_grid(-3800.0, 3800.0, 920.0, 3400.0, nx=96, ny=36, mat_idx=4)
     fb.to_object("Terrain_And_Horizon", [mats["lawn"], mats["coastal_ground"], mats["curb"], mats["sea"], mats["mountain"]], col)
 
@@ -1138,7 +1138,7 @@ def main():
     log(f"[1/7] Creating calibrated PBR material library (horizontal wall brick)... ({time.time()-t0:.1f}s)")
     mats = create_material_library()
 
-    log(f"[2/7] Building terrain, Tangdao Bay sea & smooth mountain horizon... ({time.time()-t0:.1f}s)")
+    log(f"[2/7] Building terrain, Coastal Bay sea & smooth mountain horizon... ({time.time()-t0:.1f}s)")
     build_terrain_and_horizon(geo, to_xy, mats, get_or_create_collection("01_Terrain_And_Coast"))
 
     log(f"[3/7] Building 1,805 roads, curbs & plazas... ({time.time()-t0:.1f}s)")

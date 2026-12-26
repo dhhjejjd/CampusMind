@@ -2,7 +2,7 @@ const {chromium}=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const base=process.env.CAMPUS_URL||'http://127.0.0.1:18080',out=path.resolve(process.argv[2]),frames=process.argv[3]&&path.resolve(process.argv[3]);
 const creds=JSON.parse(fs.readFileSync(process.env.CAMPUS_TEST_CREDENTIALS,'utf8'));
-const run='QA-'+crypto.randomUUID().replaceAll('-',''),title='唐岛湾 · 校园空间观察课',uid='v'+crypto.randomUUID().slice(0,8),pw=crypto.randomBytes(18).toString('hex');
+const run='QA-'+crypto.randomUUID().replaceAll('-',''),title='示范校区 · 校园空间观察课',uid='v'+crypto.randomUUID().slice(0,8),pw=crypto.randomBytes(18).toString('hex');
 const tokens={},results=[];let browser,active,stop=false;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(op,body,token,grant){
@@ -21,7 +21,7 @@ try{
  const screen=await page(1600,900),student=await page(390,844),staff=await page(),school=await page();
  if(frames)capture=(async()=>{let n=0;while(!stop){if(active)try{await active.screenshot({path:path.join(frames,String(n++).padStart(5,'0')+'.jpg'),type:'jpeg',quality:76})}catch{}await delay(180)}})();
  const scene=screen.locator('.scene-panel');await scene.locator('canvas').waitFor();
- await scene.getByText('自动巡览').click();await snap(screen,scene,'唐岛湾三维现场');await delay(1000);await scene.getByText('暂停巡览').click();active=null;
+ await scene.getByText('自动巡览').click();await snap(screen,scene,'示范校区三维现场');await delay(1000);await scene.getByText('暂停巡览').click();active=null;
  const acc=student.locator('.account-pane');await acc.locator('summary').first().click();await acc.getByLabel('办理事项').selectOption('register');await acc.getByLabel('账号',{exact:true}).fill(uid);await acc.getByLabel('密码',{exact:true}).fill(pw);await acc.getByText('提交',{exact:true}).click();await acc.getByText('请离线保存一次性恢复码',{exact:false}).waitFor();
  await acc.getByLabel('密码',{exact:true}).fill(pw);await acc.getByText('提交',{exact:true}).click();await acc.getByText('退出全部设备').waitFor();await acc.locator('summary').first().click();results.push('浏览器注册与登录');
  await login(staff,'club',creds.club);await login(school,'admin',creds.admin);

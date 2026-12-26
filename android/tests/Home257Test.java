@@ -103,7 +103,7 @@ public final class Home257Test {
   for(String invalid:new String[]{null,""," \n\t　","\u00a0","\u200b","\u200d","一\u0000二","a\u202e","\ud83c","\udf03","问".repeat(501),"问".repeat(499)+"🌃"}){
    expect(!ShareDraft.valid(invalid));
   }
-  for(String raw:new String[]{"第一步\r\n第二步","问".repeat(499),"问".repeat(500),"问".repeat(498)+"🌃","🔬🧑‍🔬"}){
+  for(String raw:new String[]{"第一步\r\n第二步","问".repeat(499),"问".repeat(500),"问".repeat(498)+"🌃","🔬\uD83E\uDDD1\u200D\uD83D\uDD2C"}){
    ShareDraft share=new ShareDraft(login,"one",100,raw);
    expect(share.current(login,"one",100));
    share.verify(Home257Test::identity);

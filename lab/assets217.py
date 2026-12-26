@@ -24,8 +24,8 @@ if __name__ == "__main__":
                 tile = sheet.crop((col * 768 + 6, round(row * 1024 / 3) + 3,
                                    col * 768 + 762, round((row + 1) * 1024 / 3) - 3))
                 write_copy(tile, topics / f"{6*i+k}.webp", 756, 84)
-    with Image.open(assets / "tangdao-guide.jpg") as image:
-        write_copy(image, assets / "tangdao-guide-217.webp", 2250, 77)
+    with Image.open(assets / "campus-overview-source.jpg") as image:
+        write_copy(image, assets / "campus-overview-map.webp", 2250, 77)
     for name, limit in (("guide", 640), ("bay", 1440)):
         with Image.open(ui / (name + ".webp")) as image:
             write_copy(image, ui / (name + "-217.webp"), limit, 82)

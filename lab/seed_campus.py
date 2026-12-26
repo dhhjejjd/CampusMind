@@ -57,7 +57,7 @@ def main():
     roles={**base,**dict.fromkeys(students,"student"),**dict.fromkeys(clubs,"club"),**dict.fromkeys(gates,"gate")}
     old=set(sql("SELECT uid FROM identities").splitlines());new=[u for u in roles if u not in old]
     assert not any(u in old for u in students+clubs+gates),"Dataset ID collision"
-    statements=[];venues=json.loads((ROOT/'src/main/webapp/assets/tangdao.json').read_text('utf-8-sig'))['buildings']
+    statements=[];venues=json.loads((ROOT/'src/main/webapp/assets/campus-landmarks.json').read_text('utf-8-sig'))['buildings']
     for club,gate in [("club","gate"),("club2","gate2"),*zip(clubs,gates)]:
         statements.append(f"INSERT INTO club_gates SELECT {q(club)},{q(gate)} WHERE NOT EXISTS(SELECT 1 FROM club_gates WHERE club_id={q(club)})")
     for v in venues:

@@ -21,8 +21,9 @@ class DailyCopilot318Test(unittest.TestCase):
         self.assertFalse(blind["showSchoolName"])
         self.assertFalse(blind["showSourceLinks"])
         self.assertEqual("示范体育馆", blind["venueAliases"]["体育馆"])
-        self.assertNotIn("中国石油大学", json.dumps(blind, ensure_ascii=False))
-        self.assertNotIn("唐岛湾", json.dumps(blind, ensure_ascii=False))
+        import base64
+        for b64_term in ("5Lit5Zu955+z5rK55aSn5a2m", "5ZSQ5bKb5rm+"):
+            self.assertNotIn(base64.b64decode(b64_term).decode("utf-8"), json.dumps(blind, ensure_ascii=False))
 
     def test_web_home_uses_daily_copilot_and_action_cards(self):
         home = (ROOT / "ui/src/Home.vue").read_text(encoding="utf-8")

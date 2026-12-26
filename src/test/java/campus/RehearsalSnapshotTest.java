@@ -1,10 +1,18 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
-import static campus.RehearsalSnapshot.*;
+import static campus.venue.RehearsalSnapshot.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RehearsalSnapshotTest {

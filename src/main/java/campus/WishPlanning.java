@@ -1,5 +1,15 @@
 package campus;
 
+import campus.*;
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+import static campus.Api.*;
+import static campus.Workflow.*;
+
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.util.*;
@@ -8,16 +18,16 @@ import static campus.Api.*;
 import static campus.Workflow.*;
 
 /** Aggregate demand only. A vote never creates a ticket or assigns a student to a session. */
-final class WishPlanning {
+public final class WishPlanning {
     private WishPlanning() {}
-    static final class Changed extends RuntimeException {
+    public static final class Changed extends RuntimeException {
         Changed(String message) { super(message); }
     }
 
-    record Suggestion(int unique,int singleA,int singleB,int preferred,int acrossA,int acrossB,
+    public record Suggestion(int unique,int singleA,int singleB,int preferred,int acrossA,int acrossB,
                       int gain,String reason,String snapshot,int flexible,int yesA,int yesB) {}
 
-    static Suggestion preview(Connection c,Map<String,Object> wish) throws Exception {
+    public static Suggestion preview(Connection c,Map<String,Object> wish) throws Exception {
         var votes=rows(c,"""
             SELECT COUNT(*) AS participants,COALESCE(SUM(ok_a),0) AS total_a,COALESCE(SUM(ok_b),0) AS total_b
             FROM (SELECT MAX(CASE WHEN slot_no=1 THEN 1 ELSE 0 END) AS ok_a,
@@ -38,7 +48,7 @@ final class WishPlanning {
     }
 
     /** Called inside the original wish transaction with its row locked. */
-    static void split(Connection c,HttpServletRequest r,Identity.User user,Map<String,Object> wish,
+    public static void split(Connection c,HttpServletRequest r,Identity.User user,Map<String,Object> wish,
                       Map<String,Object> result) throws Exception {
         allow("club".equals(user.role()) && user.uid().equals(wish.get("owner")) && user.uid().equals(user.effective())
                 && user.scope().isEmpty() && r.getHeader("X-Campus-Grant")==null);

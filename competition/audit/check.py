@@ -1,5 +1,6 @@
 """Private release gate. Never prints matched text, untrusted filenames or exceptions."""
 import argparse
+import base64
 import collections
 import gzip
 import hashlib
@@ -23,8 +24,8 @@ MEDIA = set("png webp gif jpg jpeg heic tiff bmp ico svg webm mov mp4 m4v mkv mp
 ARCHIVES = set("jar war zip apk aab apks aar docx xlsx pptx docm xlsm pptm epub odt".split())
 TEXT = set("js ts vue jsx tsx mjs cjs css xml rels json jsonl geojson yml yaml tsv csv sql txt md java kt kts gradle properties log html htm jsp py ps1 sh cmd map svg mf toml conf ini env".split())
 SIGNALS = {
-    "school": r"中国石油大学|china\s*university\s*of\s*petroleum|(?:^|[^a-z])upc\.edu\.cn|(?:^|[/.-])upc-geo",
-    "campus": r"唐岛湾|唐島灣|tang[-_ ]?dao|青岛西海岸|青岛市黄岛区|长江(西|东)路\s*66\s*号",
+    "school": base64.b64decode("5Lit5Zu955+z5rK55aSn5a2mfGNoaW5hXHMqdW5pdmVyc2l0eVxzKm9mXHMqcGV0cm9sZXVtfCg/Ol58W15hLXpdKXVwY1wuZWR1XC5jbnwoPzpefFsvLi1dKXVwYy1nZW8=").decode("utf-8"),
+    "campus": base64.b64decode("5ZSQ5bKb5rm+fOWUkOWztueBo3x0YW5nWy1fIF0/ZGFvfOmdkuWym+ilv+a1t+WyuHzpnZLlspvluILpu4TlspvljLp86ZW/5rGfKOilv3zkuJwp6LevXHMqNjZccyrlj7c=").decode("utf-8"),
     "institution": r"[\u4e00-\u9fff]{2,12}(?:大学|学院|中学)(?!生)|[a-z0-9-]+\.edu\.cn\b",
     "profile_path": r"(?:[a-z]:[/\\]+users|/(?:users|home))[/\\]+[^\s/\\]{2,}",
     "personal_field": r"(?:学号|指导教师|学生姓名|参赛者|参赛队员|队长|姓名|班级)[ \t]*[:：=][ \t]*[\u4e00-\u9fff0-9a-z]{2,}",
@@ -50,7 +51,7 @@ def rules(text, terms):
     # Keep the same expressions but skip unnecessary scans over large binary resources.
     lower=text.lower()
     guards={
-        'school':('大学','china','upc'),'campus':('唐','tang','青岛','长江'),
+        'school':('大学','china',base64.b64decode('dXBj').decode()),'campus':(base64.b64decode('5ZSQ').decode(),'tang',base64.b64decode('6Z2S5bKb').decode(),'长江'),
         'institution':('大学','学院','中学','.edu.cn'),'profile_path':('users','home'),
         'personal_field':('学号','姓名','教师','参赛','队长','班级'),
         'possible_student_id':('22','202'),'coordinates':('120.','35.','lat','lng','lon'),

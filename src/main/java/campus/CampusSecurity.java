@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import org.springframework.context.annotation.*;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -25,7 +33,7 @@ import org.redisson.config.Config;
 import org.springframework.http.HttpMethod;
 
 @Configuration
-class CampusSecurity {
+public class CampusSecurity {
     @Bean(destroyMethod="shutdown") @Lazy RedissonClient redisClient(){
         var config=new Config();config.setThreads(2).setNettyThreads(2);
         config.useSingleServer().setAddress(System.getenv().getOrDefault("CAMPUS_REDIS","redis://redis:6379"))
@@ -54,9 +62,29 @@ class CampusSecurity {
 class ApiFilter extends OncePerRequestFilter {
     private static final java.util.regex.Pattern SAFE_IP=java.util.regex.Pattern.compile("^[0-9a-fA-F:.]{2,64}$");
     private static final String RATE_LIMIT_LUA=
-        "local n = redis.call('INCR', KEYS[1])\n"+
-        "if n == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2])) end\n"+
-        "return n <= tonumber(ARGV[1]) and 1 or 0";
+        "local cap = tonumber(ARGV[1])\n"+
+        "local window_ms = tonumber(ARGV[2])\n"+
+        "local now_ms = tonumber(ARGV[3])\n"+
+        "local cur = redis.call('HMGET', KEYS[1], 't', 'ts')\n"+
+        "local tokens = tonumber(cur[1])\n"+
+        "local ts = tonumber(cur[2])\n"+
+        "if tokens == nil or ts == nil then\n"+
+        "  tokens = cap\n"+
+        "  ts = now_ms\n"+
+        "else\n"+
+        "  local elapsed = math.max(0, now_ms - ts)\n"+
+        "  tokens = math.min(cap, tokens + (elapsed * cap / window_ms))\n"+
+        "  ts = now_ms\n"+
+        "end\n"+
+        "if tokens < 1.0 then\n"+
+        "  redis.call('HMSET', KEYS[1], 't', tokens, 'ts', ts)\n"+
+        "  redis.call('PEXPIRE', KEYS[1], window_ms * 2)\n"+
+        "  return 0\n"+
+        "end\n"+
+        "tokens = tokens - 1.0\n"+
+        "redis.call('HMSET', KEYS[1], 't', tokens, 'ts', ts)\n"+
+        "redis.call('PEXPIRE', KEYS[1], window_ms * 2)\n"+
+        "return 1";
     private final org.springframework.beans.factory.ObjectProvider<RedissonClient> redis;
     private final Cache<String,Bucket> limits=CacheBuilder.newBuilder().maximumSize(16000)
         .expireAfterAccess(Duration.ofMinutes(3)).build();
@@ -147,7 +175,8 @@ class ApiFilter extends OncePerRequestFilter {
                 RScript.ReturnType.INTEGER,
                 List.<Object>of("campus:rl:"+key),
                 String.valueOf(board?3600:180),
-                "60");
+                "60000",
+                String.valueOf(System.currentTimeMillis()));
             return allowed==null?null:allowed==1L;
         }catch(Exception ex){
             return null;

@@ -117,7 +117,7 @@ const options = { headless: true, executablePath: process.env.CAMPUS_BROWSER }
             assert.equal(url.origin, 'https://www.google.com')
             assert.equal(
               url.searchParams.get(param),
-              '青岛市黄岛区长江西路66号 中国石油大学（华东）唐岛湾校区 ' +
+              '示范校园 主校区 ' +
                 venue,
             )
           }

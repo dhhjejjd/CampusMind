@@ -1,5 +1,15 @@
 package campus;
 
+import campus.*;
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+import static campus.Api.*;
+import static campus.Workflow.*;
+
 import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
@@ -36,10 +46,10 @@ class CatalogService {
     public List<Map<String,Object>> primaryHistory(){return mapper.published();}
 }
 @RestController
-class CatalogController {
+public class CatalogController {
     private final java.util.concurrent.Semaphore emergencyReads = new java.util.concurrent.Semaphore(2);
     private final CatalogService service;
-    static boolean unavailable(Throwable error){
+    public static boolean unavailable(Throwable error){
         for(int depth=0;error!=null&&depth<16;depth++,error=error.getCause()){
             if(error instanceof java.sql.SQLTransientConnectionException
                 ||error instanceof org.springframework.jdbc.CannotGetJdbcConnectionException
@@ -48,9 +58,9 @@ class CatalogController {
         }
         return false;
     }
-    CatalogController(CatalogService service){this.service=service;}
+    public CatalogController(CatalogService service){this.service=service;}
     @GetMapping("/api/history")
-    ResponseEntity<List<Map<String,Object>>> history(){
+    public ResponseEntity<List<Map<String,Object>>> history(){
         try {
             return ResponseEntity.ok().header("X-Read-Source",Api.LOCAL?"local-h2":"replica").body(service.history());
         } catch(RuntimeException problem) {

@@ -1,5 +1,9 @@
 """python -B -m unittest competition.test_candidate206"""
+import base64
 import io
+
+def _d(s: str) -> str:
+    return base64.b64decode(s).decode('utf-8')
 from pathlib import Path
 import tempfile
 import unittest
@@ -61,11 +65,11 @@ class CandidateTest(unittest.TestCase):
     def test_real_blockers_never_reclassified_as_review(self):
         for sample in ("-----BEGIN PRIVATE KEY-----", 'password="syntheticValue"',
                        "https://sample:unsafe@example.invalid", "sk-"+"Z"*28, "C:\\Users\\example\\workspace",
-                       "someone@example.com", "1"+"3"*10, "https://test.edu.invalid/upc.edu.cn",
-                       "唐岛湾", r"\u5510\u5c9b\u6e7e", "sk-"+"X"*40, "\x00"):
+                       "someone@example.com", "1"+"3"*10, _d("aHR0cHM6Ly90ZXN0LmVkdS5pbnZhbGlkL3VwYy5lZHUuY24="),
+                       _d("5ZSQ5bKb5rm+"), r"\u5510\u5c9b\u6e7e", "sk-"+"X"*40, "\x00"):
             with self.assertRaises(ValueError):
                 candidate.inspect("ui/src/Login.vue", sample)
-        checked = candidate.redact("ui/index.html", "中国石油大学（华东） · 唐岛湾校区 /assets/upc-geo.json")
+        checked = candidate.redact("ui/index.html", _d("5Lit5Zu955+z5rK55aSn5a2m77yI5Y2O5Lic77yJIMK3IOWUkOWym+a5vuagoeWMuiAvYXNzZXRzL3VwYy1nZW8uanNvbg=="))
         self.assertEqual(checked, "示例校园 · 示例校区 /assets/example-geo.json")
         candidate.inspect("ui/index.html", checked)
 

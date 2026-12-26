@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import campus.MixPlanner.Plan;
 import campus.WishBudget.Voter;
 import java.util.*;
@@ -9,18 +17,18 @@ import java.util.*;
  * short explanation at B. Confirmed arrangements and their capacity are already
  * removed from the pool. No per-person assignment is sent to the client.
  */
-final class WishChange {
+public final class WishChange {
     private WishChange() {}
     private static final int A=1, B=2, P=4;
     private static final int SORT_LIMIT=50_000;
 
-    record Impact(Plan plan, int minutes, int changed, int moved, int lost, int added) {}
-    record Report(Impact remaining, Impact extended, int budget, int protectedCount,
+    public record Impact(Plan plan, int minutes, int changed, int moved, int lost, int added) {}
+    public record Report(Impact remaining, Impact extended, int budget, int protectedCount,
                   int missingTime, int noShortSeat, int belowMinimum, int full, boolean historyKnown, boolean exact) {}
 
     // Internal witnesses for verifying individual eligibility. Never serialize a Trial or Option.
-    record Trial(int[] before, Option remaining, Option extended, Report report) {}
-    record Option(int[] seats, Impact impact, long burden, long queue) {
+    public record Trial(int[] before, Option remaining, Option extended, Report report) {}
+    public record Option(int[] seats, Impact impact, long burden, long queue) {
         // All competing witnesses already have maximum coverage within their own budget.
         boolean better(Option other) {
             if(impact.changed!=other.impact.changed)return impact.changed<other.impact.changed;
@@ -129,11 +137,11 @@ final class WishChange {
      * removed. Penalties require a complete, aligned and verified prior-loss vector.
      * No such durable history is inferred from a wait timestamp or a simulation.
      */
-    static Trial solve(List<Voter> voters,Plan baseline,int low,int capacity,boolean first,
+    public static Trial solve(List<Voter> voters,Plan baseline,int low,int capacity,boolean first,
                        boolean overlap,int peer,int[] losses,long nanos) {
         return solve(voters,baseline,low,capacity,first,overlap,peer,losses,nanos,System::nanoTime);
     }
-    static Trial solve(List<Voter> voters,Plan baseline,int low,int capacity,boolean first,
+    public static Trial solve(List<Voter> voters,Plan baseline,int low,int capacity,boolean first,
                        boolean overlap,int peer,int[] losses,long nanos,java.util.function.LongSupplier clock) {
         long start=clock.getAsLong();
         int n=voters.size(),cap=first?capacity:0;

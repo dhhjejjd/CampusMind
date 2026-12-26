@@ -64,7 +64,7 @@ export function mount(host, { select = () => {}, open = () => {} } = {}) {
     mapSearch = el('a', '', '在 Google 地图搜索 ↗'),
     walk = el('a', '', '步行导航 ↗')
   target.setAttribute('aria-label', '地图目的地')
-  target.add(opt('唐岛湾校区', ''))
+  target.add(opt('主校区', ''))
   target.onchange = () => {
     const name = target.value
     clearRoute()
@@ -91,8 +91,8 @@ export function mount(host, { select = () => {}, open = () => {} } = {}) {
       ''
     target.value = venue
     const q = [
-      '青岛市黄岛区长江西路66号',
-      '中国石油大学（华东）唐岛湾校区',
+      '示范校园',
+      '主校区',
       venue,
     ]
       .join(' ')
@@ -233,7 +233,7 @@ export function mount(host, { select = () => {}, open = () => {} } = {}) {
   const caption = el(
     'small',
     'tw-caption',
-    '唐岛湾校区示意图，仅供查看活动分布。外部地图按名称搜索，请核对目的地。',
+    '校园空间示意图，仅供查看活动分布。外部地图按名称搜索，请核对目的地。',
   )
   root.append(caption)
   function syncButtons() {
@@ -495,7 +495,7 @@ export function mount(host, { select = () => {}, open = () => {} } = {}) {
     }
   }, 30000)
   syncButtons()
-  fetch('/assets/tangdao.json', { signal: cancel.signal })
+  fetch('/assets/campus-landmarks.json', { signal: cancel.signal })
     .then((r) => {
       if (!r.ok) throw Error()
       return r.json()

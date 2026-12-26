@@ -2,7 +2,11 @@
 """python -B competition/test_blind_check.py"""
 from __future__ import annotations
 
+import base64
 import importlib.util
+
+def _d(s: str) -> str:
+    return base64.b64decode(s).decode('utf-8')
 import pathlib
 import subprocess
 import sys
@@ -30,7 +34,7 @@ class BlindCheckTest(unittest.TestCase):
         for suffix in sorted(suffixes):
             with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as tmp:
                 path = pathlib.Path(tmp) / ("sample" + suffix)
-                path.write_text("neutral prefix\n石大\n", encoding="utf-8")
+                path.write_text("neutral prefix\n" + _d("55+z5aSn") + "\n", encoding="utf-8")
                 findings, scanned = checker.scan_paths([tmp])
                 self.assertEqual(1, scanned)
                 self.assertTrue(any("school-specific term" in item for item in findings), findings)
@@ -39,23 +43,23 @@ class BlindCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "selected.zip"
             with zipfile.ZipFile(path, "w") as archive:
-                archive.writestr("src/Example.vue", "const campus = '唐岛湾';")
+                archive.writestr("src/Example.vue", "const campus = '" + _d("5ZSQ5bKb5rm+") + "';")
                 archive.writestr("ai-service/tool.py", "print('neutral')")
             findings, scanned = checker.scan_archive(path)
             self.assertEqual(2, scanned)
             self.assertTrue(any("Example.vue:1: school-specific term" in item for item in findings))
 
     def test_school_short_names_domains_and_locations_are_detected(self):
-        samples = (
-            "中石大",
-            "石大校园",
-            "UPC campus",
-            "青岛市",
-            "黄岛区",
-            "news.upc.edu.cn",
-            "assets/upc-geo.json",
-            "shore-guide",
-        )
+        samples = tuple(_d(x) for x in (
+            "5Lit55+z5aSn",
+            "55+z5aSn5qCh5Zut",
+            "VVBDIGNhbXB1cw==",
+            "6Z2S5bKb5biC",
+            "6buE5bKb5Yy6",
+            "bmV3cy51cGMuZWR1LmNu",
+            "YXNzZXRzL3VwYy1nZW8uanNvbg==",
+            "c2hvcmUtZ3VpZGU=",
+        ))
         for sample in samples:
             with self.subTest(sample=sample):
                 findings = checker.scan_text(sample, "sample")

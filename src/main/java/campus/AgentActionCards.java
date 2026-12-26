@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -8,7 +16,7 @@ import java.util.regex.Pattern;
  * Builds the narrow, user-confirmed action-card protocol from trusted query facts.
  * Model output never supplies executable targets, and this class never calls a write API.
  */
-final class AgentActionCards {
+public final class AgentActionCards {
     private static final Set<String> ACTION_TYPES = Set.of(
         "openEvent", "addToCalendar", "openGraph", "reviewBooking", "reviewSchedule", "openKnowledge"
     );

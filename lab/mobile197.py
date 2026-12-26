@@ -24,7 +24,7 @@ from rounds188 import Campus, UI_PAIR
 
 
 def compile_probes(output, env):
-    tools = Path(os.getenv("CAMPUS_ANDROID_TOOLS", "D:/CampusMindTools"))
+    tools = Path(os.getenv("CAMPUS_ANDROID_TOOLS", ".runtime/android-tools"))
     jar = tools / "json.jar"
     require(hashlib.sha256(jar.read_bytes()).hexdigest() ==
             "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",

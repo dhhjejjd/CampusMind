@@ -8,9 +8,9 @@
 | :--- | :--- | :--- |
 | **日常无感副驾驶** | 「今日副驾驶」自动聚合时间窗推荐、冲突预警、待确认席位与复习续读；受控 Action Card 基于结构化工具意图与否定词约束动态推导 `requiresConfirmation` | [TodayCopilot.vue](../ui/src/TodayCopilot.vue)、[AgentActionCards.java](../src/main/java/campus/AgentActionCards.java) |
 | **可信执行与跨栈安全** | `/api/**` 与 `/compat/**` 默认认证闭锁（仅显式开放登录引导与公开只读目录）、右起 CIDR 可信代理链防 `X-Forwarded-For` 伪造、6 类动作白名单、ECDSA 设备挑战绑定、`anti-spoof-mn3` 活体与 AES-256-GCM 保险库 | [CampusSecurity.java](../src/main/java/campus/CampusSecurity.java)、[FaceDevice.java](../src/main/java/campus/FaceDevice.java)、[FIX344 审计硬化](../docs/fixes/FIX344-audit-hardening.md) |
-| **端云协同与接地 GraphRAG** | 身份接口多节点有序故障转移、生命周期级异步 Redis 复用、SQLite WAL + 审计微批提交；流式问答在清单版本与词法证据接地全部通过后才重放增量（零未校验幻觉泄露）；分布式回收站/恢复与容错实体归一化 GraphRAG | [app.py](../ai-service/app.py)、[knowledge.py](../ai-service/knowledge.py)、[graph_rag.py](../ai-service/graph_rag.py) |
+| **端云协同与接地 GraphRAG** | 身份接口默认首跳对齐 `http://gateway/api/auth/me` 并支持多节点有序故障转移、生命周期级异步 Redis 复用、SQLite WAL + 审计微批提交；流式问答采用分句增量证据接地门控（保留流式首句响应且零未校验幻觉泄露）；分布式回收站/恢复与容错实体归一化 GraphRAG | [app.py](../ai-service/app.py)、[knowledge.py](../ai-service/knowledge.py)、[graph_rag.py](../ai-service/graph_rag.py) |
 | **交互式 3D 数字孪生** | Three.js + GSAP + Draco 压缩 1:1 校园全景模型（`27.32 MB -> 2.29 MB`，缩减 `91.6%`）+ 本地 `DRACOLoader`、动态距离比例尺悬浮标签/瘦身光柱、建筑实体点击聚焦、真 A* 路网漫游与 WebGL 停帧恢复保护 | [GeoScene.ts](../ui/src/GeoScene.ts)、[CampusMap.vue](../ui/src/CampusMap.vue)、[3d-engine.md](../docs/3d-engine.md) |
-| **双模式运行底座与移动并发** | **便携演示模式**（Tomcat 10.1.34 + Gzip + H2 单机极速启动）与 **分布式容器拓扑**（Spring Boot 3.3.13 + 事务外资格校验 + 请求内鉴权缓存/GET 读副本 + 单次 Lua 原子 Redis 限流 + MySQL 主从 + RabbitMQ）；Android 端采用 `ReentrantReadWriteLock` 并发请求与端点分级超时 | [BookingController.java](../src/main/java/campus/BookingController.java)、[android/src/Api.java](../android/src/Api.java)、[http.ts](../ui/src/http.ts) |
+| **双模式运行底座与移动并发** | **便携演示模式**（Tomcat 10.1.34 + Gzip + H2 单机一键启动）与 **分布式容器拓扑**（Spring Boot 3.3.13 + 事务外资格校验 + 请求内鉴权缓存/GET 读副本 + 毫秒令牌桶 Lua 原子 Redis 限流 + MySQL 主从 + RabbitMQ）；Android 端采用 `ReentrantReadWriteLock` 并发请求与端点分级超时 | [BookingController.java](../src/main/java/campus/BookingController.java)、[android/src/Api.java](../android/src/Api.java)、[http.ts](../ui/src/http.ts) |
 
 ## 2. 可复现验证记录（诚实分级）
 
@@ -32,7 +32,7 @@
 
 ## 3. 评委快速复核路径
 
-1. **看定位与 30 秒启动**：[项目主 README](../README.md) · [匿名评审展示版](../README.blind-review.md)
-2. **看文档总索引与审计硬化**：[CampusMind 阅读导航](../docs/INDEX.md) · [跨栈审计硬化记录](../docs/fixes/FIX344-audit-hardening.md) · [便携单机实测基准](../docs/BENCH343-portable.md)
+1. **看初赛必交计划书与四大官方报告**：[项目计划书](../docs/PROJECT-PROPOSAL.md) · [设计及创新性分析报告](../docs/DESIGN-INNOVATION-REPORT.md) · [技术研究报告](../docs/TECHNICAL-RESEARCH-REPORT.md) · [开发文档](../docs/DEVELOPMENT-DOCUMENTATION.md) · [测试与数据流量性能分析报告](../docs/TESTING-PERFORMANCE-REPORT.md)
+2. **看启动入口与审计硬化**：[项目主 README](../README.md) · [匿名评审展示版](../README.blind-review.md) · [CampusMind 阅读导航](../docs/INDEX.md) · [跨栈审计硬化记录](../docs/fixes/FIX344-audit-hardening.md) · [便携单机实测基准](../docs/BENCH343-portable.md)
 3. **看商业与社会价值边界**：[商业价值证据包](BUSINESS_VALUE.md)
 4. **看 2–3 分钟演示剧本与越权负例**：[演示剧本](daily-ai/demo-2min.md) · [越权拦截报告](daily-ai/overreach-report.md)

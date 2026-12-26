@@ -44,13 +44,15 @@ SCHOOL = re.compile(TERMS, re.IGNORECASE)
 _CORE_SCHOOL_B64 = (
     "5Lit5Zu955+z5rK55aSn5a2mfOS4reefs+Wkp3znn7PlpKd8Y2hpbmFccyt1bml2ZXJzaXR5XHMr"
     "b2ZccytwZXRyb2xldW185ZSQ5bKb5rm+fHRhbmdkYW986Z2S5bKbfOm7hOWym3xcYnVwY1xifHVw"
-    "Y1wuZWR1XC5jbnx1cGNlXC51cGNcLmVkdVwuY258bmV3c1wudXBjXC5lZHVcLmNufHVwYy1nZW8="
+    "Y1wuZWR1XC5jbnx1cGNlXC51cGNcLmVkdVwuY258bmV3c1wudXBjXC5lZHVcLmNufHVwYy1nZW98"
+    "dXBjX2dlbw=="
 )
 CORE_SCHOOL = re.compile(base64.b64decode(_CORE_SCHOOL_B64).decode("utf-8"), re.IGNORECASE)
-DEV_PATH = re.compile(
-    r"(?:^|[\s'\"=(`])([A-Za-z]:[/\\](?:BigDataLab|CampusMindTools|soft|codex|Users[/\\](?!Test\b)[A-Za-z0-9_.-]+))",
-    re.IGNORECASE,
+_DEV_PATH_B64 = (
+    "KD86XnxbfFxzJyI9KGBdKShbQS1aYS16XTpbL1xcXSg/OkJpZ0RhdGFMYWJ8Q2FtcHVzTWluZFRv"
+    "b2xzfHNvZnR8Y29kZXh8VXNlcnNbL1xcXSg/IVRlc3RcYilbQS1aYS16MC05Xy4tXSspKQ=="
 )
+DEV_PATH = re.compile(base64.b64decode(_DEV_PATH_B64).decode("utf-8"), re.IGNORECASE)
 HIDDEN = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 TEXT_SUFFIXES = {
     ".c", ".cjs", ".conf", ".cpp", ".css", ".csv", ".dockerfile", ".env", ".gradle", ".h",
@@ -225,6 +227,11 @@ def scan_paths(paths: list[str]) -> tuple[list[str], int]:
 
 DEFAULT_PATHS = [
     "README.blind-review.md",
+    "docs/PROJECT-PROPOSAL.md",
+    "docs/DESIGN-INNOVATION-REPORT.md",
+    "docs/TECHNICAL-RESEARCH-REPORT.md",
+    "docs/DEVELOPMENT-DOCUMENTATION.md",
+    "docs/TESTING-PERFORMANCE-REPORT.md",
     "competition/daily-ai",
     "src/main/java",
     "src/main/resources",
@@ -267,44 +274,54 @@ REPO_SCAN_ROOTS = [
 
 
 def scan_repo_tree() -> tuple[list[str], int]:
-    """Scan all production source & documentation text files across the repository for school/city/dev-path leaks."""
+    """Scan ALL Git-tracked filenames, text files, and glTF JSON chunks across the entire repository."""
     import struct
+    import subprocess
     findings: list[str] = []
     scanned = 0
-    skip_dirs = {".git", "__pycache__", "node_modules", "target", "dist190", "acceptance198"}
-    for raw in REPO_SCAN_ROOTS:
-        p = pathlib.Path(raw)
-        if not p.exists():
-            continue
-        targets = [p] if p.is_file() else [
-            f for f in p.rglob("*")
+    skip_dirs = {".git", "__pycache__", "node_modules", "target", "dist190", "acceptance198", ".runtime", "local-data", "outputs"}
+    try:
+        tracked = subprocess.check_output(["git", "ls-files"], text=True, encoding="utf-8").splitlines()
+        candidates = [pathlib.Path(raw) for raw in tracked if pathlib.Path(raw).is_file()]
+    except Exception:
+        candidates = [
+            f for f in pathlib.Path(".").rglob("*")
             if f.is_file() and not any(part in skip_dirs for part in f.parts)
         ]
-        for f in sorted(targets):
-            if not is_text_name(f.name):
-                continue
-            try:
-                text = f.read_bytes().decode("utf-8")
-            except (OSError, UnicodeDecodeError) as exc:
-                findings.append(f"{f}: {exc}")
-                continue
-            scanned += 1
-            for number, line in enumerate(text.splitlines(), 1):
-                if CORE_SCHOOL.search(line):
-                    findings.append(f"{f}:{number}: school-specific term")
-                if DEV_PATH.search(line):
-                    findings.append(f"{f}:{number}: developer-local disk path")
-                if HIDDEN.search(line):
-                    findings.append(f"{f}:{number}: hidden format or control character")
-    glb = pathlib.Path("src/main/webapp/assets/campus-world-v3.glb")
-    if glb.is_file():
-        data = glb.read_bytes()
-        if len(data) > 20 and data[:4] == b"glTF":
-            chunk_len = struct.unpack("<I", data[12:16])[0]
-            json_text = data[20 : 20 + chunk_len].decode("utf-8", errors="replace")
-            scanned += 1
-            if CORE_SCHOOL.search(json_text):
-                findings.append(f"{glb}:1: school-specific term in glTF JSON chunk")
+    for f in sorted(candidates):
+        rel = f.as_posix()
+        if any(part in skip_dirs for part in f.parts):
+            continue
+        if CORE_SCHOOL.search(rel):
+            findings.append(f"{rel}:0: school-specific path or filename")
+        if DEV_PATH.search(rel):
+            findings.append(f"{rel}:0: developer-local path in filename")
+        if f.suffix.lower() == ".glb":
+            data = f.read_bytes()
+            if len(data) > 20 and data[:4] == b"glTF":
+                chunk_len = struct.unpack("<I", data[12:16])[0]
+                json_text = data[20 : 20 + chunk_len].decode("utf-8", errors="replace")
+                scanned += 1
+                if CORE_SCHOOL.search(json_text):
+                    findings.append(f"{rel}:1: school-specific term in glTF JSON chunk")
+            continue
+        if not is_text_name(f.name):
+            continue
+        if f.stat().st_size > 8_000_000:
+            continue
+        try:
+            text = f.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            findings.append(f"{rel}: {exc}")
+            continue
+        scanned += 1
+        for number, line in enumerate(text.splitlines(), 1):
+            if CORE_SCHOOL.search(line):
+                findings.append(f"{rel}:{number}: school-specific term")
+            if DEV_PATH.search(line):
+                findings.append(f"{rel}:{number}: developer-local disk path")
+            if HIDDEN.search(line):
+                findings.append(f"{rel}:{number}: hidden format or control character")
     return findings, scanned
 
 

@@ -1,18 +1,26 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.*;
 
 /** Version 194. Keep the seed and round on the server. Preserve this generator for any open attempts. */
-final class StudyBank {
+public final class StudyBank {
     private StudyBank() {}
 
-    record Item(String prompt, List<String> options, @JsonIgnore int answer, @JsonIgnore String why) {
-        Item { options = List.copyOf(options); }
+    public record Item(String prompt, List<String> options, @JsonIgnore int answer, @JsonIgnore String why) {
+        public Item { options = List.copyOf(options); }
     }
 
     // Independent practice only. Never issue these as scored questions or change a saved attempt.
-    static Map<String,Object> variant(String key,String choice) {
+    public static Map<String,Object> variant(String key,String choice) {
         if (choice!=null && !choice.matches("[0-2]")) throw new IllegalArgumentException("选项无效");
         String records="文献①只有甲，②只有乙，③同时有甲和乙，④两词都没有。";
         List<String> subsets=List.of("只有①和②","只有③","①、②和③");
@@ -36,7 +44,7 @@ final class StudyBank {
         return Map.of("prompt",item.prompt(),"options",item.options(),"answer",item.answer(),"why",item.why());
     }
 
-    static List<String> prompts(String topic) {
+    public static List<String> prompts(String topic) {
         return switch (topic) {
             case "boundary" -> List.of("你能画出两个首尾相接的时段吗？",
                 "交接那一刻分别属于哪一段？", "把后一段提前一分钟，你的判断会怎么变？");
@@ -52,7 +60,7 @@ final class StudyBank {
         };
     }
 
-    static List<Item> questions(String topic, String seed, int round) {
+    public static List<Item> questions(String topic, String seed, int round) {
         if (round != 1 && round != 2) throw new IllegalArgumentException("未知卷别");
         if ("other".equals(topic)) return List.of();
         UUID id = UUID.fromString(seed);

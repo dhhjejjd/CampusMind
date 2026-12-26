@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.sql.Connection;
@@ -8,24 +16,24 @@ import java.util.*;
 import java.util.regex.*;
 import static campus.Api.*;
 
-final class StudentRecommendations {
-    static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
+public final class StudentRecommendations {
+    public static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
     private static final Map<String,String> TOPICS=Map.of(
         "运动","运动|体育|跑步|篮球|田径|配速|接力|羽毛球","摄影","摄影|影像|拍摄|相机",
         "阅读","读书|阅读|文学|馆藏|书评","艺术","艺术|音乐|舞蹈|绘画|展览",
         "科技","科技|科学|工程|科普|机器人|编程","公益","公益|志愿");
     private static final Pattern REF=Pattern.compile("第([一二两三四五六1-6])(?:个|场|项)?");
-    record Result(List<Map<String,Object>> facts,ObjectNode filters,String summary){}
-    static boolean follow(String q){
+    public record Result(List<Map<String,Object>> facts,ObjectNode filters,String summary){}
+    public static boolean follow(String q){
         return q.matches(".*(换成|改成|换到|只看|换个|不限|也可以|也行|为什么|为啥|理由|适合我|今天|明天|后天|周末|上午|下午|晚上|冲突|对比|比较|第[一二三四五六1-6]|这场|那场|刚才那|有没有别的|有余位|有空位|不限名额|今晚|全天).*");
     }
-    static boolean starts(String q){return q.contains("推荐")||q.contains("适合我");}
-    static boolean detail(String q){return REF.matcher(q).find()||q.matches(".*(这场|那场|刚才那|为什么|为啥|理由|对比|比较).*");}
-    static int ordinal(String s){int i="一二三四五六".indexOf(s.replace("两","二"));return i<0?Integer.parseInt(s):i+1;}
-    static String topic(String s){return TOPICS.keySet().stream().sorted().filter(k->Pattern.compile(TOPICS.get(k)).matcher(s).find()).findFirst().orElse("");}
-    static long num(Map<String,Object> r,String k){return ((Number)r.get(k)).longValue();}
-    static boolean overlap(long a,long b,long x,long y){return a<y&&x<b;}
-    static String stamp(long t){return Instant.ofEpochSecond(t).atZone(ZONE).toLocalDateTime().toString().replace('T',' ');}
+    public static boolean starts(String q){return q.contains("推荐")||q.contains("适合我");}
+    public static boolean detail(String q){return REF.matcher(q).find()||q.matches(".*(这场|那场|刚才那|为什么|为啥|理由|对比|比较).*");}
+    public static int ordinal(String s){int i="一二三四五六".indexOf(s.replace("两","二"));return i<0?Integer.parseInt(s):i+1;}
+    public static String topic(String s){return TOPICS.keySet().stream().sorted().filter(k->Pattern.compile(TOPICS.get(k)).matcher(s).find()).findFirst().orElse("");}
+    public static long num(Map<String,Object> r,String k){return ((Number)r.get(k)).longValue();}
+    public static boolean overlap(long a,long b,long x,long y){return a<y&&x<b;}
+    public static String stamp(long t){return Instant.ofEpochSecond(t).atZone(ZONE).toLocalDateTime().toString().replace('T',' ');}
     private static void filters(ObjectNode f,String q,LocalDate today,List<Map<String,Object>> places){
         String stripped=q;
         for(var row:places)stripped=stripped.replace(row.get("place").toString(),"");
@@ -62,7 +70,7 @@ final class StudentRecommendations {
         int h=time.getHour();
         return switch(f.path("period").asText()){case "上午" -> h<12;case "下午" -> h>=12&&h<18;case "晚上" -> h>=18;default -> true;};
     }
-    record Preference(String interest,int minutes,boolean paused){
+    public record Preference(String interest,int minutes,boolean paused){
         static Preference read(String interest,String gap,String pause){
             if(!"0".equals(pause))return new Preference("",0,true);
             String valid=interest!=null&&Set.of("羽毛球","讲座","阅读","摄影","音乐","志愿","运动","能源","检索","科技","社团","校园").contains(interest)?interest:"";
@@ -82,10 +90,10 @@ final class StudentRecommendations {
             };
         }
     }
-    static Result query(Connection c,String uid,String q,List<Map<String,Object>> history,long now)throws Exception{
+    public static Result query(Connection c,String uid,String q,List<Map<String,Object>> history,long now)throws Exception{
         return query(c,uid,q,history,now,new Preference("",0,false));
     }
-    static Result query(Connection c,String uid,String q,List<Map<String,Object>> history,long now,Preference pref)throws Exception{
+    public static Result query(Connection c,String uid,String q,List<Map<String,Object>> history,long now,Preference pref)throws Exception{
         var previous=history.isEmpty()?Map.<String,Object>of():history.get(history.size()-1);
         var saved=previous.get("filters");
         ObjectNode f=follow(q)&&saved instanceof ObjectNode?((ObjectNode)saved).deepCopy():json.createObjectNode();

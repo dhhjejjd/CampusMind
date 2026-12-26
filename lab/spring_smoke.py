@@ -91,7 +91,7 @@ def main():
     owner=login("club")
     catalog=requests.get(node+"/api/board").json()["venues"]
     assets=node+"/assets/"
-    buildings=requests.get(assets+"tangdao.json").json()["buildings"]
+    buildings=requests.get(assets+"campus-landmarks.json").json()["buildings"]
     pins={p["id"]:p for p in requests.get(assets+"campus-config.json").json()["venues"]}
     combined=next(p for p in requests.get(args.url+event,headers=host).json()["data"]["polls"] if p["id"]==other)
     check("one participant after merging two responses",combined["participants"]==1 and combined["submissions"]==2 and len(combined["responses"])==1)
@@ -115,7 +115,7 @@ def main():
     result=requests.get(node+event,headers=host).json()["data"]["teams"][0]
     check("cross-node refund wins against finalization",result["members"]==1 and result["stage"]=="forming")
     additions=json.loads((pathlib.Path(__file__).resolve().parents[1]/"ui/src/venueExtensions.json").read_text("utf8"))
-    points=requests.get(assets+"upc-geo.json").json()["pois"]
+    points=requests.get(assets+"campus-geo.json").json()["pois"]
     def keys(items):
         return {(v["id"],v["name"]) for v in items}
     check("six core venues and four distinct mapped extensions match the directory",

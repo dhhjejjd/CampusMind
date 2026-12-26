@@ -1,5 +1,15 @@
 package campus;
 
+import campus.*;
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+import static campus.Api.*;
+import static campus.Workflow.*;
+
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.util.*;
@@ -7,7 +17,7 @@ import static campus.Api.*;
 import static campus.Workflow.*;
 
 /** Compare alternatives on one locked proposal. No booking, invitation, or ticket may be created here. */
-final class WishMix {
+public final class WishMix {
     private WishMix(){}
     private static String topic(Map<String,Object> w) {
         // A category may rule out remote study, but only the published title can establish a topic.
@@ -26,7 +36,7 @@ final class WishMix {
         return !rows(c,"SELECT 1 FROM wish_short WHERE wish_id=? AND student=? AND topic=? AND starts=?",
                 w.get("id"),uid,topic,number(w,"slot_b")).isEmpty();
     }
-    static void describe(Connection c,Map<String,Object> w,Identity.User u)throws Exception{
+    public static void describe(Connection c,Map<String,Object> w,Identity.User u)throws Exception{
         if(w.get("event_id")!=null||number(w,"closed")!=0||number(w,"slot_b")<=now())return;
         String topic=topic(w);if(topic.isEmpty())return;
         w.put("mixTopic",topic);
@@ -39,19 +49,19 @@ final class WishMix {
         w.put("shortOnline",independent(c,w,u.uid(),topic));
     }
     // Changing B to no/maybe must also invalidate a late opt-in from a previous ballot.
-    static void reset(Connection c,String id,String uid)throws Exception{
+    public static void reset(Connection c,String id,String uid)throws Exception{
         if(number(decision(c,id,uid),"revision")!=0)change(c,"UPDATE wish_online SET willing=0,revision=revision+1 WHERE wish_id=? AND student=?",id,uid);
         else
             change(c,"INSERT INTO wish_online VALUES(?,?,0,1)",id,uid);
     }
     // Called after the vote while its proposal is locked. A retry or another yes cannot reset seniority.
-    static void track(Connection c,String id,String uid)throws Exception{
+    public static void track(Connection c,String id,String uid)throws Exception{
         if(rows(c,"SELECT 1 FROM wish_vote WHERE wish_id=? AND student=? AND answer='yes'",id,uid).isEmpty())
             change(c,"DELETE FROM wish_wait WHERE wish_id=? AND student=?",id,uid);
         else if(rows(c,"SELECT 1 FROM wish_wait WHERE wish_id=? AND student=?",id,uid).isEmpty())
             change(c,"INSERT INTO wish_wait VALUES(?,?,?)",id,uid,PeerStudy.serverTime(c));
     }
-    static void act(Connection c,HttpServletRequest r,Identity.User u,Map<String,Object> w,
+    public static void act(Connection c,HttpServletRequest r,Identity.User u,Map<String,Object> w,
                     Map<String,Object> out,String action)throws Exception{
         boolean separate="short".equals(action);
         boolean request="shortRequest".equals(action), hold="shortHold".equals(action);
@@ -153,7 +163,7 @@ final class WishMix {
             out.put("mix",result);
         }
     }
-    static String preview(Connection c,Object id,String uid,String topic,long starts,long at)throws Exception{
+    public static String preview(Connection c,Object id,String uid,String topic,long starts,long at)throws Exception{
         if(starts<=at)throw new WishPlanning.Changed("时段已开始");
         if(starts>=at+7*86400)return "later";
         if(committed(c,id,topic,at).contains(uid))return "committed";
@@ -173,7 +183,7 @@ final class WishMix {
                 WHERE s.wish_id=? AND s.starts=w.slot_b
             ) v WHERE (
             """;
-    static Set<String> busy(Connection c,Object id,long start,long length,long at,String place)throws Exception{
+    public static Set<String> busy(Connection c,Object id,long start,long length,long at,String place)throws Exception{
         var blocked=new HashSet<String>();
         for(var row:rows(c,PARTICIPANTS+"""
               EXISTS(SELECT 1 FROM tickets t JOIN events e ON e.id=t.event_id
@@ -190,7 +200,7 @@ final class WishMix {
         return blocked;
     }
     // A confirmed or unexpired same-topic seat is not an additional beneficiary, even at a different hour.
-    static Set<String> committed(Connection c,Object id,String topic,long at)throws Exception{
+    public static Set<String> committed(Connection c,Object id,String topic,long at)throws Exception{
         var fixed=new HashSet<String>();
         for(var row:rows(c,PARTICIPANTS+"""
               EXISTS(SELECT 1 FROM peer_booking p JOIN peer_slot s ON p.slot=s.id JOIN peer_skill k ON k.id=s.skill
@@ -204,7 +214,7 @@ final class WishMix {
         return fixed;
     }
     // Consent and availability are independent. A 15-minute opening alone can give mask 4 or 5.
-    static boolean mayDescribe(List<Map<String,Object>> votes,Set<String> fixed,int peerSeats){
+    public static boolean mayDescribe(List<Map<String,Object>> votes,Set<String> fixed,int peerSeats){
         if(peerSeats<2)return false;
         int optedIn=0,others=0;
         for(var voter:votes){

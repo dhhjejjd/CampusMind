@@ -19,7 +19,7 @@ with zipfile.ZipFile(war) as z:
     js = "ui-dist/assets/"+info["ui"]
     if js not in z.read("index.html").decode() or not z.read(js):
         raise ValueError("Bundle manifest mismatch")
-    if z.read("assets/upc-geo.json") != Path("src/main/webapp/assets/upc-geo.json").read_bytes():
+    if z.read("assets/campus-geo.json") != Path("src/main/webapp/assets/campus-geo.json").read_bytes():
         raise ValueError("Map data is out of date")
 print(info["build"], info["ui"], hashlib.sha256(war.read_bytes()).hexdigest(), flush=True)
 for script in ("lab/journey175.cjs","lab/plan_review176.cjs","lab/map176.cjs","competition/planner/verify.cjs"):

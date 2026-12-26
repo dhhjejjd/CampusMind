@@ -1,24 +1,32 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.util.*;
 import static campus.Api.*;
 
-final class RoleAgent {
-    static final Map<String,String> ROLES=Map.of(
+public final class RoleAgent {
+    public static final Map<String,String> ROLES=Map.of(
         "club","社团负责人","gate","签到员","admin","校方管理员","system","系统运维","auditor","审计员");
-    static String owner(Identity.User user,String grant)throws Exception{
+    public static String owner(Identity.User user,String grant)throws Exception{
         if(!ROLES.containsKey(user.role())||user.uid().isBlank())throw new SecurityException();
         String key=json.writeValueAsString(List.of(user.uid(),user.role(),user.effective(),user.scope(),Objects.toString(grant,"")));
         return "~work:"+HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)),0,28);
     }
-    static String clean(String text){
+    public static String clean(String text){
         return text.replaceAll("(?i)(?:bearer\\s+|sk-|eyJ)[a-zA-Z0-9_.-]{6,}|[a-zA-Z0-9_-]{32,}|[\\w.+-]+@[\\w.-]+|(?<![0-9])[0-9]{8,}(?![0-9])","[已隐藏]")
             .replaceAll("(?i)(密码|口令|密钥|票码|验证码|身份证号|手机号|学号|token|password|api[_ -]?key)\\s*[:：=]\\s*\\S+","[已隐藏]");
     }
-    static Map<String,Object> snapshot(Connection c,Identity.User user)throws Exception{
+    public static Map<String,Object> snapshot(Connection c,Identity.User user)throws Exception{
         String role=user.role();
         long now=Workflow.now();
         var data=new LinkedHashMap<String,Object>();

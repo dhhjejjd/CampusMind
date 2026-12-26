@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const os=require('node:os'),cp=require('node:child_process')
 const {buildSync}=require('esbuild')
 const venues=require('../ui/src/venueExtensions.json')
-const geo=require('../src/main/webapp/assets/upc-geo.json')
+const geo=require('../src/main/webapp/assets/campus-geo.json')
 function moduleFor(name){
  const m={exports:{}}
  new Function('module',buildSync({entryPoints:['ui/src/'+name+'.ts'],bundle:true,write:false,platform:'node'}).outputFiles[0].text)(m)

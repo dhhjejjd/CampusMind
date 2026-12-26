@@ -14,7 +14,7 @@ def require(ok, message):
 
 def main():
     base = Path(__file__).resolve().parents[1] / "android"
-    jar = Path(os.getenv("CAMPUS_ANDROID_TOOLS", "D:/CampusMindTools")).resolve() / "json.jar"
+    jar = Path(os.getenv("CAMPUS_ANDROID_TOOLS", ".runtime/android-tools")).resolve() / "json.jar"
     require(sha256(jar.read_bytes()).hexdigest() ==
             "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed", "verified org.json required")
     manifest = ET.parse(base / "AndroidManifest.xml")

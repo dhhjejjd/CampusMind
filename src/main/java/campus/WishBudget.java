@@ -1,31 +1,39 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.util.*;
 import campus.MixPlanner.Plan;
 
 /** Same participants and remaining resources on both sides. No identities or seat assignments leave the solver. */
-final class WishBudget {
+public final class WishBudget {
     private WishBudget() {}
     private static final int A=1,B=2,SHORT=4;
-    record Voter(int mask, long since, boolean committed) {
-        Voter {
+    public record Voter(int mask, long since, boolean committed) {
+        public Voter {
             if(mask<0 || mask>7 || since<0)throw new IllegalArgumentException();
         }
         // Legacy yes ballots predate wait tracking. Tie them first, but never guess their timestamps.
         long priority(){return since==Long.MAX_VALUE?Long.MIN_VALUE:since;}
     }
-    record Result(int limitMinutes,int usedMinutes,Plan plan,int gain,int waiting,
+    public record Result(int limitMinutes,int usedMinutes,Plan plan,int gain,int waiting,
                   long longestWaitSeconds,int protectedCount,String reason) {}
-    record Comparison(Plan baseline,Result equalBudget) {}
+    public record Comparison(Plan baseline,Result equalBudget) {}
     /**
      * Re-price the fallback after removing B, even before a real cancellation.
      * A short talk is an independent resource and is never a free replacement.
      * These figures must stay in the anonymous synthetic rehearsal only.
      */
-    record Outage(Result fixed, Plan expanded, int extraMinutes, int extraCovered,
+    public record Outage(Result fixed, Plan expanded, int extraMinutes, int extraCovered,
                   int unmet, int noMatchingTime, int belowQuorum, int seatLimit) {}
 
-    static Outage outage(List<Voter> all, int low, int cap, boolean a, int peer,
+    public static Outage outage(List<Voter> all, int low, int cap, boolean a, int peer,
                          long startA, long startB) {
         Result fixed=compare(all,low,cap,a,false,peer,false,startA,startB).equalBudget();
         int[] counts=new int[8];
@@ -54,7 +62,7 @@ final class WishBudget {
     }
     private record Choice(Plan plan,long[] selected,long oldestLeft) {}
 
-    static int minutes(Plan p) {
+    public static int minutes(Plan p) {
         return (p.a()>0?60:0)+(p.b()>0?60:0)+(p.peer()>0?15:0);
     }
     private static Plan original(int[] counts,int low,int cap,int open,boolean overlap) {
@@ -107,11 +115,11 @@ final class WishBudget {
         return new Choice(new Plan(x==A?seatsX:0,x==B?seatsX:y==B?seatsY:0,
                 x==SHORT?seatsX:y==SHORT?seatsY:0,n),selected,oldestLeft);
     }
-    static Comparison compare(List<Voter> all,int low,int cap,boolean a,boolean b,int peer,
+    public static Comparison compare(List<Voter> all,int low,int cap,boolean a,boolean b,int peer,
                               boolean overlap,long firstStart) {
         return compare(all,low,cap,a,b,peer,overlap,firstStart,firstStart);
     }
-    static Comparison compare(List<Voter> all,int low,int cap,boolean a,boolean b,int peer,
+    public static Comparison compare(List<Voter> all,int low,int cap,boolean a,boolean b,int peer,
                               boolean overlap,long startA,long startB) {
         if(startA<=0||startB<=0||peer<0||peer>3)throw new IllegalArgumentException();
         var voters=all.stream().filter(v->!v.committed).sorted(Comparator.comparingLong(Voter::priority)).toList();

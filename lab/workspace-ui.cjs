@@ -202,7 +202,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
     })
     await check('standalone screen, live connection and map', async () => {
       await page.goto(url + '/screen')
-      await page.getByRole('heading', { name: '唐岛湾校区 · 活动概览' }).waitFor()
+      await page.getByRole('heading', { name: '主校区 · 活动概览' }).waitFor()
       await page.getByText(/实时连接 · 最近同步/).waitFor()
       await page.locator('.geoview svg g').first().waitFor()
       await page.getByText('平面分布', { exact: true }).click()

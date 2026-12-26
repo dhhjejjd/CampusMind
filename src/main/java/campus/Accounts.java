@@ -1,14 +1,22 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
 /** Server-side demo identities. Public choices contain only id, role and display label. */
-final class Accounts {
-    record Account(String id,String role,String label,String gate,boolean eligible,boolean visible) {}
-    static final Map<String,Account> all=load();
+public final class Accounts {
+    public record Account(String id,String role,String label,String gate,boolean eligible,boolean visible) {}
+    public static final Map<String,Account> all=load();
     private static Map<String,Account> load(){
         String external=System.getenv("CAMPUS_ACCOUNTS_FILE");
         try(InputStream in=external==null?Accounts.class.getResourceAsStream("/demo-accounts.tsv"):Files.newInputStream(Path.of(external))){
@@ -27,6 +35,6 @@ final class Accounts {
             return Collections.unmodifiableMap(result);
         }catch(IOException ex){throw new ExceptionInInitializerError(ex);}
     }
-    static String role(String id){return Identity.role(id);}
-    static List<Map<String,String>> choices(){return all.values().stream().filter(Account::visible).map(a->Map.of("id",a.id(),"role",a.role(),"label",a.label())).toList();}
+    public static String role(String id){return Identity.role(id);}
+    public static List<Map<String,String>> choices(){return all.values().stream().filter(Account::visible).map(a->Map.of("id",a.id(),"role",a.role(),"label",a.label())).toList();}
 }

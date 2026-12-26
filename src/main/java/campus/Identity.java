@@ -1,4 +1,12 @@
 package campus;
+
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
 import java.sql.*;
 import java.util.*;
 import java.security.*;
@@ -8,29 +16,29 @@ import jakarta.servlet.http.*;
 import static campus.Api.*;
 import static campus.Workflow.*;
 
-final class Identity {
-    static final SecureRandom RANDOM=new SecureRandom();
-    static final Base64.Encoder B64=Base64.getUrlEncoder().withoutPadding();
-    static String secret(){byte[] b=new byte[32];RANDOM.nextBytes(b);return B64.encodeToString(b);}
-    static String sha(String s)throws Exception{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
-    static byte[] derive(String s,byte[] salt)throws Exception{
+public final class Identity {
+    public static final SecureRandom RANDOM=new SecureRandom();
+    public static final Base64.Encoder B64=Base64.getUrlEncoder().withoutPadding();
+    public static String secret(){byte[] b=new byte[32];RANDOM.nextBytes(b);return B64.encodeToString(b);}
+    public static String sha(String s)throws Exception{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
+    public static byte[] derive(String s,byte[] salt)throws Exception{
         var spec=new PBEKeySpec(s.toCharArray(),salt,600000,256);
         try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}finally{spec.clearPassword();}
     }
-    static String hash(String pw)throws Exception{
+    public static String hash(String pw)throws Exception{
         require(pw.length()>=12 && pw.length()<=128,"密码长度应为12至128字符");byte[] salt=new byte[16];RANDOM.nextBytes(salt);
         return B64.encodeToString(salt)+"."+B64.encodeToString(derive(pw,salt));
     }
-    static boolean matches(String password,String encoded)throws Exception{
+    public static boolean matches(String password,String encoded)throws Exception{
         String[] parts=encoded.split("\\.");return MessageDigest.isEqual(Base64.getUrlDecoder().decode(parts[1]),derive(password,Base64.getUrlDecoder().decode(parts[0])));
     }
-    record User(String uid,String role,String effective,String scope,String session){}
-    static final String AUTH_CACHE_ATTR=Identity.class.getName()+".verifiedAuth";
+    public record User(String uid,String role,String effective,String scope,String session){}
+    public static final String AUTH_CACHE_ATTR=Identity.class.getName()+".verifiedAuth";
     private record CachedAuth(String authorization,String grant,User user){}
-    static final User PUBLIC=new User("","","","","");
-    static final ThreadLocal<User> active=new ThreadLocal<>();
-    static String role(String id){User u=active.get();return u!=null && !id.isEmpty() && id.equals(u.effective)?u.role:"";}
-    static User cached(HttpServletRequest r){
+    public static final User PUBLIC=new User("","","","","");
+    public static final ThreadLocal<User> active=new ThreadLocal<>();
+    public static String role(String id){User u=active.get();return u!=null && !id.isEmpty() && id.equals(u.effective)?u.role:"";}
+    public static User cached(HttpServletRequest r){
         if(r==null)return null;
         Object attr=r.getAttribute(AUTH_CACHE_ATTR);
         if(!(attr instanceof CachedAuth entry))return null;
@@ -40,7 +48,7 @@ final class Identity {
         }
         return null;
     }
-    static User identify(Connection c,HttpServletRequest r)throws Exception{
+    public static User identify(Connection c,HttpServletRequest r)throws Exception{
         if(r!=null){
             User hit=cached(r);
             if(hit!=null)return hit;
@@ -62,13 +70,13 @@ final class Identity {
         r.setAttribute(AUTH_CACHE_ATTR,new CachedAuth(header,gid,resolved));
         return resolved;
     }
-    static void audit(Connection c,HttpServletRequest r,User u,String action,String resource,String result,String summary)throws Exception{
+    public static void audit(Connection c,HttpServletRequest r,User u,String action,String resource,String result,String summary)throws Exception{
         change(c,"INSERT INTO auth_audit(at_time,actor,role_name,action,resource_id,result,request_id,node,summary) VALUES(?,?,?,?,?,?,?,?,?)",now(),u.uid,u.role,action,resource,result,r.getAttribute("trace"),System.getProperty("campus.node",System.getenv().getOrDefault("HOSTNAME","tomcat")),summary);
     }
-    static boolean gate(String who,Map<String,Object> e){
+    public static boolean gate(String who,Map<String,Object> e){
         User u=active.get();return u!=null&&u.role.equals("gate")&&(u.scope.isEmpty()?who.equals(e.get("gate_user")):u.scope.equals(e.get("id").toString()));
     }
-    static void limit(Connection c,String key)throws Exception{
+    public static void limit(Connection c,String key)throws Exception{
         String k=sha(key);
         // Serialize creation of a new bucket as well as concurrent attempts on both nodes.
         scheduleLock(c);var found=rows(c,"SELECT attempts,since_time FROM auth_throttle WHERE bucket=?",k);
@@ -76,20 +84,20 @@ final class Identity {
         else if(number(found.get(0),"since_time")+60<=now())change(c,"UPDATE auth_throttle SET attempts=1,since_time=? WHERE bucket=?",now(),k);
         else {require(number(found.get(0),"attempts")<15,"尝试次数过多，请稍后再试");change(c,"UPDATE auth_throttle SET attempts=attempts+1 WHERE bucket=?",k);}
     }
-    static final java.util.regex.Pattern CREDENTIAL=java.util.regex.Pattern.compile("(?:[A-Za-z0-9_-]+\\.){2}[A-Za-z0-9_-]+|[A-Za-z0-9_-]{43,}");
-    static String safePrompt(String text){return CREDENTIAL.matcher(text).replaceAll("[已移除凭证]");}
-    static String timed(Connection c,String kind,String subject,int event,long revision,long ticket,long until)throws Exception{
+    public static final java.util.regex.Pattern CREDENTIAL=java.util.regex.Pattern.compile("(?:[A-Za-z0-9_-]+\\.){2}[A-Za-z0-9_-]+|[A-Za-z0-9_-]{43,}");
+    public static String safePrompt(String text){return CREDENTIAL.matcher(text).replaceAll("[已移除凭证]");}
+    public static String timed(Connection c,String kind,String subject,int event,long revision,long ticket,long until)throws Exception{
         String code=secret();
         change(c,"DELETE FROM campus_time_action WHERE kind=? AND subject_id=? AND event_id=?",kind,subject,event);
         change(c,"INSERT INTO campus_time_action VALUES(?,?,?,?,?,?,?)",sha(code),kind,subject,event,revision,ticket,until);
         return code;
     }
-    static void consume(Connection c,String code,String kind,String subject,int event,long revision,long ticket)throws Exception{
+    public static void consume(Connection c,String code,String kind,String subject,int event,long revision,long ticket)throws Exception{
         try(var q=query(c,"DELETE FROM campus_time_action WHERE digest=? AND kind=? AND subject_id=? AND event_id=? AND revision=? AND ticket_id=? AND expires>?",sha(code),kind,subject,event,revision,ticket,now())){
             require(q.executeUpdate()==1,"操作已过期、已使用或状态已变，请重新发起");
         }
     }
-    static Object handle(Connection c,HttpServletRequest r,String op,User u)throws Exception{
+    public static Object handle(Connection c,HttpServletRequest r,String op,User u)throws Exception{
         boolean get=r.getMethod().equals("GET");
         if(op.equals("reviewHistory")||op.equals("forgetReview")){
             allow(!u.uid.isBlank()&&u.scope.isEmpty()&&u.uid.equals(u.effective)&&Set.of("club","admin").contains(u.role));

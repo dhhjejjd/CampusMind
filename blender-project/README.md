@@ -1,4 +1,4 @@
-# CampusMind Tangdao walkable Blender scene
+# CampusMind Coastal Campus walkable Blender scene
 
 This folder contains an exploratory, walkable Blender scene for the campus
 digital-twin presentation. It is generated from the repository's
@@ -8,7 +8,7 @@ with six project-generated GLB venue assets.
 ## Open and preview
 
 - Blender version used: 4.5.10 LTS
-- Open `CampusMind_Tangdao_Walkable.blend` in Blender.
+- Open `CampusMind_Walkable.blend` in Blender.
 - Select `Walkthrough_Camera` and scrub the timeline from frame 1 to 240 to
   move along the connected campus road path.
 - `walkthrough-preview.png` is the verified first-frame render.

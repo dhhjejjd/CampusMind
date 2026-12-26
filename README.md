@@ -4,7 +4,7 @@
 
 **赛题映射**：第二十届全国大学生软件创新大赛「AI 融入日常」。项目以“今日副驾驶”为主线，将活动推荐、冲突检查、复习续读、隐私知识库、3D 空间导览、安全核验和跨端接续组合成可演示的日常场景。
 
-**评委快速入口**：[阅读导航](docs/INDEX.md) · [评委一页成绩单](competition/SCORECARD.md) · [商业价值证据包](competition/BUSINESS_VALUE.md) · [匿名评审展示版](README.blind-review.md)
+**评委快速入口**：[项目计划书](docs/PROJECT-PROPOSAL.md) · [设计及创新报告](docs/DESIGN-INNOVATION-REPORT.md) · [技术研究报告](docs/TECHNICAL-RESEARCH-REPORT.md) · [开发文档](docs/DEVELOPMENT-DOCUMENTATION.md) · [测试与流量性能报告](docs/TESTING-PERFORMANCE-REPORT.md) · [评委一页成绩单](competition/SCORECARD.md) · [阅读导航](docs/INDEX.md)
 
 ## 端云协同架构
 
@@ -21,7 +21,7 @@ flowchart LR
 
 ## Windows 一键启动
 
-Windows 用户双击 `CampusMind-一键启动.cmd`。停止服务双击 `CampusMind-一键停止.cmd`。启动入口会根据当前环境选择已配置的本地运行方式，可选 AI 准备不阻塞 Web 启动，启动完成后打开终端提示的地址。（`start-campus.cmd`、`start-demo.ps1` 等旧脚本作为兼容/进阶入口保留。）
+Windows 用户双击 `CampusMind-一键启动.cmd`。停止服务双击 `CampusMind-一键停止.cmd`。启动入口会根据当前环境选择已配置的本地运行方式，可选 AI 准备不阻塞 Web 启动，启动完成后打开终端提示的地址。（`start-campus.ps1`、`start-demo.ps1`、`local_run.py` 作为底层 PowerShell / Python 进阶入口保留。）
 
 匿名评审或竞赛演示可在地址后追加 `?profile=blind-review`，切换为“示范校区”文案。该开关只改变展示层，不修改数据库、账号、权限和 AI 服务。
 

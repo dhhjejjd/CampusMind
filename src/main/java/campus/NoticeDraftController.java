@@ -1,5 +1,15 @@
 package campus;
 
+import campus.*;
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+import static campus.Api.*;
+import static campus.Workflow.*;
+
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,7 +32,7 @@ import java.util.regex.Pattern;
 
 /** One consented notice in, literal excerpts out. No chat history, tools, draft or event writes. */
 @RestController
-class NoticeDraftController {
+public class NoticeDraftController {
     private static final List<String> FIELDS = List.of(
         "title", "place", "date", "start", "end", "deadline", "capacity", "team", "devices", "assistants");
     private static final ObjectMapper STRICT = new ObjectMapper()
@@ -51,17 +61,17 @@ class NoticeDraftController {
         .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
 
     @PostMapping(path = "/api/notice-draft", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<?> post(@AuthenticationPrincipal Identity.User actor, HttpServletRequest request) {
+    public ResponseEntity<?> post(@AuthenticationPrincipal Identity.User actor, HttpServletRequest request) {
         return handle(actor, request, text -> cloud(actor, request, text));
     }
 
     // Keep transport injectable so the permission and output checks run offline against hostile model replies.
     @FunctionalInterface
-    interface Model {
+    public interface Model {
         Reply extract(String text) throws Exception;
     }
 
-    record Reply(String json, Runnable onVerified) {}
+    public record Reply(String json, Runnable onVerified) {}
 
     private static final class Rejected extends Exception {
         final int status;
@@ -75,7 +85,7 @@ class NoticeDraftController {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(Map.of("error", message));
     }
 
-    static ResponseEntity<?> handle(Identity.User actor, HttpServletRequest request, Model model) {
+    public static ResponseEntity<?> handle(Identity.User actor, HttpServletRequest request, Model model) {
         if (actor == null || actor.uid().isBlank() || actor.session().isBlank()) return error(401, "请先登录");
         if (!"club".equals(actor.role()) || !actor.uid().equals(actor.effective())
             || !actor.scope().isEmpty() || request.getHeader("X-Campus-Grant") != null)

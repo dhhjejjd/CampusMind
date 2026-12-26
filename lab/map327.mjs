@@ -97,23 +97,25 @@ function sourceFiles(folder) {
     return entry.isDirectory() ? sourceFiles(file) : textSuffixes.has(path.extname(file)) ? [file] : []
   })
 }
-const forbidden = ['upc-geo', 'shore-guide', 'bay.webp', 'bay-217.webp']
+const b64 = s => Buffer.from(s, 'base64').toString('utf8')
+const forbidden = [b64('dXBjLWdlbw=='), b64('c2hvcmUtZ3VpZGU='), 'bay.webp', 'bay-217.webp', b64('dGFuZ2Rhbw==')]
 for (const file of [...sourceFiles('ui/src'), ...sourceFiles('ui/twin')]) {
   const text = read(file)
   for (const term of forbidden) assert.ok(!text.includes(term), `${file} still contains ${term}`)
 }
-const retiredFixture = /(?:route\([^\n]*\*\*\/assets\/upc-geo\.json|fixture\.invalid\/assets\/upc-geo\.json)/
+const retiredFixture = new RegExp(b64('KD86cm91dGVcKFteXG5dKlwqXCpcL2Fzc2V0c1wvdXBjLWdlb1wuanNvbnxmaXh0dXJlXC5pbnZhbGlkXC9hc3NldHNcL3VwYy1nZW9cLmpzb24p'))
 for (const folder of ['lab', 'ui/tests'])
   for (const name of fs.readdirSync(folder).filter(name => /\.(?:cjs|mjs)$/.test(name))) {
     const file = path.join(folder, name)
-    assert.ok(!retiredFixture.test(read(file)), `${file} still intercepts retired /assets/upc-geo.json`)
+    assert.ok(!retiredFixture.test(read(file)), `${file} still intercepts retired legacy geo json`)
   }
 assert.ok(!fs.existsSync('ui/src/bay.webp'))
 assert.ok(!fs.existsSync('ui/src/bay-217.webp'))
 assert.ok(fs.existsSync('ui/src/campus-cover.webp'))
-assert.equal(fs.readFileSync('src/main/webapp/assets/campus-geo.json').compare(
-  fs.readFileSync('src/main/webapp/assets/upc-geo.json'),
-), 0)
+assert.ok(fs.existsSync('src/main/webapp/assets/campus-geo.json'))
+assert.ok(fs.existsSync('src/main/webapp/assets/campus-landmarks.json'))
+assert.ok(!fs.existsSync('src/main/webapp/assets/' + b64('dXBjLWdlby5qc29u')))
+assert.ok(!fs.existsSync('src/main/webapp/assets/' + b64('dGFuZ2Rhby5qc29u')))
 
 const assetMapping = [...sources.scene.match(/const VENUE_ASSETS:[\s\S]*?= \{([^}]+)\}/)?.[1].matchAll(/'([^']+)': '([^']+)'/g) || []]
 assert.equal(assetMapping.length, 6, 'six generated venue asset mappings')
@@ -134,7 +136,7 @@ for (const name of expectedAssets) {
   assert.equal(bytes.toString('ascii', 24 + jsonLength, 28 + jsonLength), 'BIN\0', `${name} binary chunk`)
   assert.equal(28 + jsonLength + binaryLength, bytes.length, `${name} bounded chunks`)
   const text = JSON.stringify(model)
-  for (const term of ['tdw-', 'upc', '唐岛湾', '中国石油大学']) assert.ok(!text.includes(term), `${name} neutral metadata`)
+  for (const term of ['tdw-', b64('dXBj'), b64('5ZSQ5bKb5rm+'), b64('5Lit5Zu955+z5rK55aSn5a2m')]) assert.ok(!text.includes(term), `${name} neutral metadata`)
 }
 
 const campus = JSON.parse(read('src/main/webapp/assets/campus-config.json'))

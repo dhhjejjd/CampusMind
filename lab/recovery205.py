@@ -23,7 +23,7 @@ from plan_save175 import BLOCKED, PLAN, ROOT, NoRedirect, call, require
 HELP = "/study-help.jsp"
 SOURCES = [
     "local_run.py", "portable_accounts.py", "local-schema.sql", "target/ROOT.war",
-    "lab/seed_campus.py", "src/main/resources/demo-accounts.tsv", "src/main/webapp/assets/tangdao.json",
+    "lab/seed_campus.py", "src/main/resources/demo-accounts.tsv", "src/main/webapp/assets/campus-landmarks.json",
     *("lab/" + sql + ".sql" for sql in ("change-schema", "attendance", "student-chat", "spring-phase2",
                                       "shifts", "preparation", "forum", "venue-migration")),
     *("src/main/webapp/assets/event-posters/" + p + "-0.jpg" for p in ("sky", "workshop", "nature", "photo")),

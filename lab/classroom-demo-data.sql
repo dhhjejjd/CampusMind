@@ -1,4 +1,4 @@
--- 课堂演示样例数据。仅使用唐岛湾校区真实场馆，重复执行不会生成重复活动。
+-- 课堂演示样例数据。仅使用主校区真实场馆，重复执行不会生成重复活动。
 -- 先启动 H2/Tomcat，再通过数据库客户端执行本文件。
 
 INSERT INTO events(title,place,capacity,phase,owner,gate_user,starts,ends,deadline,offer_seconds,revision)

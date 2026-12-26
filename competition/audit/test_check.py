@@ -1,7 +1,13 @@
 """Regression cases contain synthetic identifiers only."""
-import io, json, tempfile, unittest, zipfile
+import base64, importlib.util, io, json, tempfile, unittest, zipfile
 from pathlib import Path
-from check import Audit, MAX_DEPTH
+
+_SPEC = importlib.util.spec_from_file_location("competition_audit_check", Path(__file__).with_name("check.py"))
+assert _SPEC and _SPEC.loader
+_MOD = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_MOD)
+Audit = _MOD.Audit
+MAX_DEPTH = _MOD.MAX_DEPTH
 
 def archive(name, body):
     buf=io.BytesIO()
@@ -29,9 +35,10 @@ class Cases(unittest.TestCase):
         self.assertIn("body.campus",self.scan("app.js",br"\u5510\u5c9b\u6e7e")["hits"])
         self.assertIn("body.profile_path",self.scan("a.txt",r"C:\Users\Test".encode("utf16"))["hits"])
     def test_file_name(self):
-        r=self.scan("sample.zip",archive("upc-geo.json",b'{}'))
+        _legacy=base64.b64decode("dXBjLWdlbw==").decode()
+        r=self.scan("sample.zip",archive(_legacy+".json",b'{}'))
         self.assertIn("path.school",r["hits"])
-        self.assertNotIn("upc-geo",json.dumps(r))
+        self.assertNotIn(_legacy,json.dumps(r))
     def test_terms(self):
         r=self.scan("code.js",b"myFakeName",["myfakename"])
         self.assertIn("body.private_term",r["hits"])

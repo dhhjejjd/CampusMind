@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import static org.junit.jupiter.api.Assertions.*;
 import java.net.ConnectException;
 import org.junit.jupiter.api.Test;

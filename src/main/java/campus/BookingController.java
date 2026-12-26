@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import com.baomidou.dynamic.datasource.annotation.DS;
 import jakarta.servlet.http.HttpServletRequest;
 import javax.sql.DataSource;
@@ -84,11 +92,11 @@ class BookingService {
     }
 }
 @RestController
-class BookingController {
+public class BookingController {
     private final BookingService service;
-    BookingController(BookingService service){this.service=service;}
+    public BookingController(BookingService service){this.service=service;}
     @PostMapping("/api/{action:join|confirm|cancel}")
-    Map<String,Object> write(@PathVariable String action,@RequestParam(defaultValue="1") int id,HttpServletRequest request)throws Exception{
+    public Map<String,Object> write(@PathVariable String action,@RequestParam(defaultValue="1") int id,HttpServletRequest request)throws Exception{
         if(id<=0)throw new IllegalArgumentException();return service.command(id,action,request);
     }
 }

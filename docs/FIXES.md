@@ -14,22 +14,22 @@
 |练习后要重新搜索校内活动|[学习](fixes/FIX185-learning.md)|ui/src/Learning185.vue|lab/entry183.py|
 |通知不完整仍自动填人数和时段|[通知导入](fixes/FIX186-notice.md)|ui/src/NoticeDraft.vue|lab/notice_ui186.py|
 |工位减少时无法判断应征求哪些组的同意|[工位预演](fixes/FIX187-rehearsal.md)|ui/src/Rehearsal.vue|lab/rehearsal187.py|
-|候补进出后旧征询可能恢复，队伍也可能被再次邀请|[逐人征询](fixes/FIX188-consent.md)|src/main/java/campus/RoundService.java|lab/rounds188.py|
-|确认响应丢失或新增票退出后旧回执可能复活|[确认和回执](fixes/FIX189-confirm.md)|src/main/java/campus/RoundConfirmation.java|lab/rounds189.py|
+|候补进出后旧征询可能恢复，队伍也可能被再次邀请|[逐人征询](fixes/FIX188-consent.md)|src/main/java/campus/venue/RoundService.java|lab/rounds188.py|
+|确认响应丢失或新增票退出后旧回执可能复活|[确认和回执](fixes/FIX189-confirm.md)|src/main/java/campus/venue/RoundConfirmation.java|lab/rounds189.py|
 |离开页面后可能继续答复或沿用换场前的旧地点|[安卓接续](fixes/FIX190-mobile.md)|android/src/RoundApi.java|lab/rounds190.py|
 |同一人双选会高估到场意向，第二场冲突易遗留草稿|[共学拼场](fixes/FIX191-wishes.md)|src/main/java/campus/WishPlanning.java|lab/wishes191.py|
 |重复登记与撤回后的延迟请求可能恢复需求|[求助隔离与旧请求](fixes/FIX192-help.md)|src/main/java/campus/StudyHelp.java|lab/help192.py|
-|多端同时确认、撤权和历史状态可能互相干扰|[跨端预约与到期](fixes/FIX193-peer.md)|src/main/java/campus/PeerStudy.java|lab/peer193.py|
+|多端同时确认、撤权和历史状态可能互相干扰|[跨端预约与到期](fixes/FIX193-peer.md)|src/main/java/campus/study/PeerStudy.java|lab/peer193.py|
 |可预测的复测种子或重复提交可能污染首答|[独立测验与预设反馈](fixes/FIX194-study.md)|src/main/java/campus/StudyLab.java|lab/study194.py|
-|登记等小班不代表允许汇总|[报名意愿与统计授权分开](fixes/FIX195-demand.md)|src/main/java/campus/Demand.java|lab/demand195.py|
+|登记等小班不代表允许汇总|[报名意愿与统计授权分开](fixes/FIX195-demand.md)|src/main/java/campus/community/Demand.java|lab/demand195.py|
 |拒绝也应废止待提交的旧决定|[撤票后旧页面不能恢复线上意愿](fixes/FIX196-mix.md)|src/main/java/campus/WishMix.java|lab/mix196.py|
 |网页先撤回会误登出，选题与测验会被旧响应重置|[多端回读和延迟响应保护](fixes/FIX197-mobile.md)|android/src/HelpPage.java|lab/mobile197.py|
 |不限时方案多开短讲容易夸大收益|[分开看资源投入与预计覆盖](fixes/FIX198-budget.md)|lab/Replay198.java|lab/replay198.py|
 |预览错误地以空白成功页掩盖缺失记录|[不可见资料统一返回未找到](fixes/FIX199-preview.md)|ai-service/app.py|lab/demo199.py|
-|同主题重开后旧页面可能误占新名额|[绑定求助编号](fixes/FIX200-request.md)|src/main/java/campus/PeerStudy.java|lab/mobile200.py|
+|同主题重开后旧页面可能误占新名额|[绑定求助编号](fixes/FIX200-request.md)|src/main/java/campus/study/PeerStudy.java|lab/mobile200.py|
 |单个建议容易掩盖歧义，资料引用可能进入草稿|[反问与资料分离](fixes/FIX201-contrast.md)|ui/src/HelpReference.vue|lab/demo199.py|
 |时间可行掩码不能替代线上授权|[授权与可行时间分别计数](fixes/FIX202-budget.md)|src/main/java/campus/WishMix.java|lab/mix196.py|
-|同秒反复投稿可能使有效授权排到历史记录后面|[保留学生撤回入口](fixes/FIX203-hint.md)|src/main/java/campus/StudyReview.java|lab/study203.py|
+|同秒反复投稿可能使有效授权排到历史记录后面|[保留学生撤回入口](fixes/FIX203-hint.md)|src/main/java/campus/study/StudyReview.java|lab/study203.py|
 |预试人数不足以说明学习收益|[预试与对照分开](fixes/FIX204-pretest.md)|lab/pilot204.py|lab/test_pilot204.py|
 |列表非空时新推荐被解释成单场余位查询|[列表追问与新推荐分开](fixes/FIX205-voice.md)|ui/src/Chat.vue|lab/voice_live183.py|
 |测试文件名与流水线入口不一致时纠错索引检查失败|[在暂存版本内预检](fixes/FIX206-index.md)|lab/preflight206.py|lab/preflight206.py|
@@ -48,7 +48,7 @@
 |独立 AI 对照缺少严格留出闸门|[独立 AI 对照协议](fixes/FIX287-ai.md)|lab/independent287.py|lab/test_ai_gate287.py|
 |Agent 查询与业务执行边界需要固定|[可控 Agent 闭环](fixes/FIX288-agent.md)|src/main/java/campus/StudentIntent.java|lab/agent_gate288.py|
 |推荐结果缺少可解释原因和隐私暂停入口|[情境推荐可解释性](fixes/FIX289-recommend.md)|ui/src/Chat.vue|lab/recommend_gate289.py|
-|跨设备 Agent 任务需要版本和账号绑定|[跨设备 Agent 任务接续](fixes/FIX290-handoff.md)|src/main/java/campus/PersonalPlan.java|ui/tests/handoff283.cjs|
+|跨设备 Agent 任务需要版本和账号绑定|[跨设备 Agent 任务接续](fixes/FIX290-handoff.md)|src/main/java/campus/community/PersonalPlan.java|ui/tests/handoff283.cjs|
 |复习记忆需要长期存储、并发和账号隔离验收|[长期学习记忆验收](fixes/FIX291-memory.md)|src/main/java/campus/StudyHelp.java|lab/practice253.cjs|
 |移动端需要保留任务接续和语音入口|[移动端任务体验](fixes/FIX292-mobile.md)|android/src/PlanPage.java|lab/mobile_gate292.py|
 |真实场景需要和真实场馆及无障碍约束一致|[真实校园场景](fixes/FIX293-scenario.md)|src/main/webapp/assets/campus-config.json|lab/scenario_gate293.py|
@@ -56,7 +56,7 @@
 |本地演示依赖需要可迁移配置|[本地环境启动](fixes/FIX295-environment.md)|tools/activate-campus.ps1|lab/preflight206.py|
 |离线检查仅在手动验收执行，单项移除缺少账号校验头|[常规回归与复习本](fixes/FIX296-regression.md)|lab/check_fixes.py|lab/practice253.cjs|
 |多端写入失败后状态必须一致|[多端HTTP验收](fixes/FIX301-http.md)|lab/help192.py|lab/help192.py|
-|私有计划响应不得跨账号缓存|[私有计划响应头](fixes/FIX302-303.md)|src/main/java/campus/PersonalPlan.java|lab/help192.py|
+|私有计划响应不得跨账号缓存|[私有计划响应头](fixes/FIX302-303.md)|src/main/java/campus/community/PersonalPlan.java|lab/help192.py|
 |Docker构建429与缓存回归范围|[Docker与缓存修复](fixes/FIX306-docker.md)|Dockerfile|lab/help192.py|
 |未配置本地 AI 服务时刷脸入口探测连接默认地址或返回 500|[本机刷脸能力探测失败关闭](fixes/FIX317-face-probe.md)|src/main/java/campus/AiController.java|lab/entry183.py|
 |模型输出夹带额外字段或重复任务时可绕过部分契约检查|[Agent 工具契约严格复验](fixes/FIX318-agent-contract.md)|src/main/java/campus/StudentChat.java|lab/student_intent308.py|

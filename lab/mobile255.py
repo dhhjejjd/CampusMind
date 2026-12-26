@@ -70,7 +70,7 @@ def regression_checks(rows):
 
 
 def main():
-    jar = Path(os.getenv("CAMPUS_ANDROID_TOOLS", "D:/CampusMindTools")).resolve()/"json.jar"
+    jar = Path(os.getenv("CAMPUS_ANDROID_TOOLS", ".runtime/android-tools")).resolve()/"json.jar"
     check(hashlib.sha256(jar.read_bytes()).hexdigest() ==
           '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed', "verified org.json required")
     rows = cases()

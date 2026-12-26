@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -85,12 +93,12 @@ class AiGateway {
 }
 
 @RestController @Validated
-class AiController {
+public class AiController {
     private final AiGateway ai;
     private final ObjectProvider<RedissonClient> redis;
-    AiController(AiGateway ai,ObjectProvider<RedissonClient> redis){this.ai=ai;this.redis=redis;}
-    static final String SCOPE="[A-Za-z0-9_-]{1,48}";
-    static boolean serviceReady(AiGateway ai){
+    public AiController(AiGateway ai,ObjectProvider<RedissonClient> redis){this.ai=ai;this.redis=redis;}
+    public static final String SCOPE="[A-Za-z0-9_-]{1,48}";
+    public static boolean serviceReady(AiGateway ai){
         try{
             var r=ai.send("GET","/internal/face-ready",null,null,null);
             return r.getStatusCode().is2xxSuccessful()&&Api.json.readTree(r.getBody()).path("ready").asBoolean(false);
@@ -116,7 +124,7 @@ class AiController {
         return (String)a.get(0).get("pw");
     }
     @PostMapping("/api/face/register")
-    ResponseEntity<byte[]> register(@AuthenticationPrincipal Identity.User user,HttpServletRequest r)throws Exception{
+    public ResponseEntity<byte[]> register(@AuthenticationPrincipal Identity.User user,HttpServletRequest r)throws Exception{
         personal(user);
         String device=r.getHeader("X-Face-Device");
         FaceDevice.parse(device);
@@ -143,7 +151,7 @@ class AiController {
         return response;
     }
     @RequestMapping(path="/api/face/manage",method={RequestMethod.GET,RequestMethod.DELETE})
-    ResponseEntity<byte[]> manage(@AuthenticationPrincipal Identity.User user,HttpServletRequest r)throws Exception{
+    public ResponseEntity<byte[]> manage(@AuthenticationPrincipal Identity.User user,HttpServletRequest r)throws Exception{
         personal(user);
         if(r.getMethod().equals("DELETE")){
             try(var c=Api.db("primary")){
@@ -155,7 +163,7 @@ class AiController {
         return ai.send(r.getMethod(),AiGateway.prefix(user)+"/face",null,r.getHeader("Authorization"),null);
     }
     @PostMapping("/api/face/prepare")
-    Map<String,Object> prepare(HttpServletRequest r)throws Exception{
+    public Map<String,Object> prepare(HttpServletRequest r)throws Exception{
         if(!available())return Map.of("state","unavailable");
         String device=r.getHeader("X-Face-Device");
         if(device==null)return Map.of("state","setup");
@@ -166,7 +174,7 @@ class AiController {
         }catch(SecurityException bad){return Map.of("state","setup");}
     }
     @PostMapping("/api/face/login")
-    Result<?> login(HttpServletRequest r)throws Exception{
+    public Result<?> login(HttpServletRequest r)throws Exception{
         requireFace();
         String device=r.getHeader("X-Face-Device"),challenge=r.getHeader("X-Face-Challenge");
         byte[] photo=AiGateway.bytes(r,3*1024*1024);
@@ -210,7 +218,7 @@ class AiController {
         }
     }
     @RequestMapping(value="/api/knowledge/{scope}/{id}",method={RequestMethod.GET,RequestMethod.PUT,RequestMethod.DELETE})
-    ResponseEntity<byte[]> doc(@AuthenticationPrincipal Identity.User u,@PathVariable("scope") @Pattern(regexp=SCOPE) String scope,
+    public ResponseEntity<byte[]> doc(@AuthenticationPrincipal Identity.User u,@PathVariable("scope") @Pattern(regexp=SCOPE) String scope,
         @PathVariable("id") UUID id,@RequestParam(name="format",defaultValue="txt") @Pattern(regexp="pdf|doc|docx|xls|xlsx|txt|md") String fmt,
         @RequestParam(name="download",defaultValue="false") boolean download,
         @RequestParam(name="expectedVersion",required=false) @Min(0) Long version,HttpServletRequest r)throws Exception{
@@ -222,45 +230,45 @@ class AiController {
         return ai.send(r.getMethod(),path,upload?AiGateway.bytes(r,8*1024*1024):null,r.getHeader("Authorization"),null);
     }
     @PostMapping("/api/knowledge/{scope}/{id}/retry")
-    ResponseEntity<byte[]> retry(@AuthenticationPrincipal Identity.User u,
+    public ResponseEntity<byte[]> retry(@AuthenticationPrincipal Identity.User u,
             @PathVariable("scope") @Pattern(regexp=SCOPE) String scope,@PathVariable("id") UUID id,
             @RequestParam("expectedVersion") @Min(1) long version,HttpServletRequest request)throws Exception{
         String path=AiGateway.prefix(u)+"/scopes/"+scope+"/documents/"+id+"/retry?expectedVersion="+version;
         return ai.send("POST",path,null,request.getHeader("Authorization"),null);
     }
-    record Ask(@NotBlank @Pattern(regexp=SCOPE) String scope,@NotBlank @Size(max=1200) String question,
+    public record Ask(@NotBlank @Pattern(regexp=SCOPE) String scope,@NotBlank @Size(max=1200) String question,
         @NotNull @Pattern(regexp="rag|graphrag|hybrid|local|global") String mode, boolean workflow){}
     @PostMapping("/api/knowledge/{scope}/{id}/edit")
-    ResponseEntity<byte[]> edit(@AuthenticationPrincipal Identity.User u,@PathVariable("scope") @Pattern(regexp=SCOPE) String scope,
+    public ResponseEntity<byte[]> edit(@AuthenticationPrincipal Identity.User u,@PathVariable("scope") @Pattern(regexp=SCOPE) String scope,
         @PathVariable("id") UUID id,HttpServletRequest r)throws Exception{
         return ai.send("POST",AiGateway.prefix(u)+"/scopes/"+scope+"/documents/"+id+"/edit",AiGateway.bytes(r,8192),r.getHeader("Authorization"),null);
     }
     @GetMapping("/api/knowledge/{scope}/{id}/preview")
-    ResponseEntity<byte[]> preview(@AuthenticationPrincipal Identity.User u,@PathVariable("scope") @Pattern(regexp=SCOPE) String scope,
+    public ResponseEntity<byte[]> preview(@AuthenticationPrincipal Identity.User u,@PathVariable("scope") @Pattern(regexp=SCOPE) String scope,
         @PathVariable("id") UUID id,HttpServletRequest r)throws Exception{
         return ai.send("GET",AiGateway.prefix(u)+"/scopes/"+scope+"/documents/"+id+"/preview",null,r.getHeader("Authorization"),null);
     }
     @GetMapping("/api/knowledge")
-    ResponseEntity<byte[]> list(@AuthenticationPrincipal Identity.User u,HttpServletRequest r)throws Exception{
+    public ResponseEntity<byte[]> list(@AuthenticationPrincipal Identity.User u,HttpServletRequest r)throws Exception{
         return ai.send("GET",AiGateway.prefix(u)+"/documents",null,r.getHeader("Authorization"),null);
     }
     @PostMapping("/api/ai/chat/stream")
-    void stream(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Ask q,HttpServletRequest r,jakarta.servlet.http.HttpServletResponse res)throws Exception{
+    public void stream(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Ask q,HttpServletRequest r,jakarta.servlet.http.HttpServletResponse res)throws Exception{
         var data=Map.of("question",q.question(),"mode",q.mode().equals("graphrag")?"local":q.mode(),"workflow",q.workflow());
         ai.stream(AiGateway.prefix(u)+"/scopes/"+q.scope()+"/ask/stream",Api.json.writeValueAsBytes(data),r.getHeader("Authorization"),res);
     }
     @PostMapping("/api/ai/chat")
-    ResponseEntity<byte[]> ask(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Ask q,HttpServletRequest r)throws Exception{
+    public ResponseEntity<byte[]> ask(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Ask q,HttpServletRequest r)throws Exception{
         var body=Map.of("question",q.question(),"mode",q.mode().equals("graphrag")?"local":q.mode(),"workflow",q.workflow());
         return ai.send("POST",AiGateway.prefix(u)+"/scopes/"+q.scope()+"/ask",Api.json.writeValueAsBytes(body),r.getHeader("Authorization"),null);
     }
-    record Tts(@NotBlank @Size(max=420) String text){ }
+    public record Tts(@NotBlank @Size(max=420) String text){ }
     @PostMapping("/api/ai/tts")
-    ResponseEntity<byte[]> tts(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Tts q,HttpServletRequest r)throws Exception{
+    public ResponseEntity<byte[]> tts(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Tts q,HttpServletRequest r)throws Exception{
         return ai.send("POST",AiGateway.prefix(u)+"/tts",Api.json.writeValueAsBytes(q),r.getHeader("Authorization"),null);
     }
     @GetMapping("/api/ai/graph")
-    ResponseEntity<byte[]> graph(@AuthenticationPrincipal Identity.User u,@RequestParam("scope") @Pattern(regexp=SCOPE) String scope,
+    public ResponseEntity<byte[]> graph(@AuthenticationPrincipal Identity.User u,@RequestParam("scope") @Pattern(regexp=SCOPE) String scope,
         @RequestParam(name="q",defaultValue="") @Size(max=1200) String q,@RequestParam(name="mode",defaultValue="hybrid") @Pattern(regexp="local|global|hybrid") String mode,HttpServletRequest r)throws Exception{
         return ai.send("GET",AiGateway.prefix(u)+"/scopes/"+scope+"/graph?q="+AiGateway.segment(q)+"&mode="+mode,null,r.getHeader("Authorization"),null);
     }

@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.Proxy;
@@ -187,6 +195,12 @@ class ArchitectureHardening344Test {
             (p, m, args) -> {
                 if ("eval".equals(m.getName())) {
                     evalCalls.incrementAndGet();
+                    String lua = String.valueOf(args[1]);
+                    assertTrue(lua.contains("HMGET") && lua.contains("PEXPIRE"), "Expected continuous token-bucket Lua");
+                    Object[] argv = (Object[]) args[4];
+                    assertEquals(3, argv.length);
+                    assertEquals("60000", String.valueOf(argv[1]));
+                    assertTrue(Long.parseLong(String.valueOf(argv[2])) > 1_700_000_000_000L);
                     if (nextReturn[0] instanceof RuntimeException ex) throw ex;
                     return nextReturn[0];
                 }

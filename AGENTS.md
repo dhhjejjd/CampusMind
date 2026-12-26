@@ -1,10 +1,10 @@
-# CampusMind (知行校园) — Workspace Rules
+# CampusMind — Workspace Rules
 
 ## Project Overview
-- Competition project: **CampusMind (知行校园)**, 20th National College Student Software Innovation Competition ("AI 融入日常" track).
+- Competition project: **CampusMind**, 20th National College Student Software Innovation Competition ("AI 融入日常" track).
 - Stack: Vue 3 + Vite + Three.js (`ui/`) + Spring / Tomcat 10.1.34 + Portable H2 (`src/main/java`, `local_run.py`) + optional Python FastAPI AI service (`ai-service/`).
-- Active Windows repo: `C:\Users\39494\Documents\Codex\2026-11-29\new-chat\work\campus` (NEVER edit or launch the old duplicate `work\campus-quality`).
-- Local Blender binary: `D:\codex\3D-Tools\blender-5.3.1-windows-x64\blender.exe` (Blender 5.3.1).
+- Active repository root: work strictly inside the current Git working tree root (never edit external or archived duplicate checkouts).
+- Local Blender binary: resolved via `$env:BLENDER_EXE` (Blender 5.3+) when rebuilding `.glb` assets.
 
 ## Launch & Build Workflow
 - User's double-click entrypoints: `CampusMind-一键启动.cmd` (start) and `CampusMind-一键停止.cmd` (stop). Keep the root directory clean—do not add redundant launcher scripts.

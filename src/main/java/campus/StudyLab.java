@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.io.IOException;
 import java.sql.Connection;
 import java.util.*;
@@ -11,9 +19,9 @@ import static campus.StudyHelp.*;
 
 /** Two independent first attempts, separated by a fixed delay. Guided prompts contain no test items. */
 @RestController
-final class StudyLab {
-    static final int OPEN=20*3600, CLOSE=28*3600, EDITION=2;
-    static String stage(Long first, Long next, long at){
+public final class StudyLab {
+    public static final int OPEN=20*3600, CLOSE=28*3600, EDITION=2;
+    public static String stage(Long first, Long next, long at){
         if(first==null)return "ready";
         if(next!=null)return "complete";
         if(at<first+OPEN)return "waiting";
@@ -21,7 +29,7 @@ final class StudyLab {
     }
     private static final List<String> REPLIES=List.of("我想先自己试一下","可以再举个例子吗？","这一步我明白了","我还不能确定，换个角度讲吧");
     private static void check(boolean ok,String text){if(!ok)throw new Changed(text);}
-    static void erase(Connection c,String uid)throws Exception {
+    public static void erase(Connection c,String uid)throws Exception {
         try(var tables=c.getMetaData().getTables(c.getCatalog(),null,"study_probe",null)){
             if(!tables.next())return;
         }
@@ -42,7 +50,7 @@ final class StudyLab {
     }
 
     @PostMapping("/compat/study-lab")
-    void handle(HttpServletRequest r,HttpServletResponse out)throws IOException {
+    public void handle(HttpServletRequest r,HttpServletResponse out)throws IOException {
         r.setCharacterEncoding("UTF-8");
         r.setAttribute("trace",UUID.randomUUID().toString());
         out.setHeader("Cache-Control","private, no-store");
@@ -190,7 +198,7 @@ final class StudyLab {
         result.put("test",test);
         return result;
     }
-    static List<StudyBank.Item> bank(Map<String,Object> row,int round){
+    public static List<StudyBank.Item> bank(Map<String,Object> row,int round){
         if(row.containsKey("edition")&&number(row,"edition")==2)
             return StudyPair.questions(row,round);
         return StudyBank.questions(row.get("topic").toString(),row.get(round==1?"initial_seed":"follow_seed").toString(),round);
@@ -202,7 +210,7 @@ final class StudyLab {
         return Map.of("answers",List.of(a,b),"correct",correct,"why",items.stream().map(StudyBank.Item::why).toList(),
                 "score",(a==correct.get(0)?1:0)+(b==correct.get(1)?1:0));
     }
-    static Map<String,Object> view(Map<String,Object> row,long at){
+    public static Map<String,Object> view(Map<String,Object> row,long at){
         Long first=time(row,"first_at"),next=time(row,"next_at");
         String state=stage(first,next,at);
         String id=row.get("id").toString(),topic=row.get("topic").toString();

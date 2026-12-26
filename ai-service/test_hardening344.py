@@ -102,7 +102,7 @@ class Hardening344Tests(unittest.TestCase):
 
             async def get(self, url, headers):
                 seen.append(url)
-                if "nginx" in url:
+                if "gateway" in url:
                     raise httpx.ConnectError("down", request=httpx.Request("GET", url))
                 if "web1" in url:
                     return httpx.Response(503, request=httpx.Request("GET", url))
@@ -117,7 +117,7 @@ class Hardening344Tests(unittest.TestCase):
             self.assertEqual(
                 app.identity_urls(),
                 [
-                    "http://nginx:8080/api/auth/me",
+                    "http://gateway/api/auth/me",
                     "http://web1:8080/api/auth/me",
                     "http://web2:8080/api/auth/me",
                 ],
@@ -132,7 +132,7 @@ class Hardening344Tests(unittest.TestCase):
             self.assertEqual(
                 seen,
                 [
-                    "http://nginx:8080/api/auth/me",
+                    "http://gateway/api/auth/me",
                     "http://web1:8080/api/auth/me",
                     "http://web2:8080/api/auth/me",
                 ],
@@ -360,9 +360,44 @@ class Hardening344Tests(unittest.TestCase):
         self.assertEqual(mid_events[-1]["type"], "error")
         self.assertEqual([e["type"] for e in mid_events], ["status", "error"])
 
-        # Valid citation passes and returns done
-        ok_events = run_stream(["体育馆工作日开放", "[1]。"])
-        self.assertEqual(ok_events[-1]["type"], "done")
+        # Sneaking 1 accidental matching word ("体育") into a fabricated claim must still fail >=20% grounding
+        with self.assertRaisesRegex(ValueError, "ungrounded citations"):
+            knowledge.verify_answer(
+                "虽然提到体育，但火星基地火箭发射窗口定于每周三凌晨并采用液态甲烷推进剂 [1]。",
+                context["sources"],
+            )
+
+        # Valid citation passes and streams incrementally BEFORE later chunks finish
+        emitted_before_second_sentence = []
+        timeline = []
+
+        def incremental_gen(sys_prompt, user_prompt):
+            yield "体育馆工作日开放时间为八点到二十二点"
+            yield " [1]。"
+            emitted_before_second_sentence.append("checkpoint")
+            yield "周末需要提前预约场地 [1]。"
+
+        with patch.object(app, "PORTABLE", False), \
+             patch.object(knowledge, "retrieve", return_value=context), \
+             patch.object(knowledge.be, "generate_stream", side_effect=incremental_gen), \
+             patch.object(store, "ready", return_value=context["manifest"]):
+            resp = app.stream_answer(app.Question(question="q"), None, uid="alice", scope="course")
+            frames_out = []
+            async def consume():
+                async for raw in resp.body_iterator:
+                    line = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw)
+                    for part in line.splitlines():
+                        if not part.strip():
+                            continue
+                        evt = json.loads(part)
+                        frames_out.append(evt)
+                        timeline.append((evt["type"], len(emitted_before_second_sentence)))
+            import asyncio
+            asyncio.run(consume())
+        # First two delta chunks MUST emit before generator hits checkpoint for sentence 2!
+        first_deltas = [chk for kind, chk in timeline if kind == "delta"]
+        self.assertEqual(first_deltas, [0, 0, 1], "first verified clause must stream incrementally before second sentence generates")
+        self.assertEqual(frames_out[-1]["type"], "done")
 
     def test_graph_rag_normalize_parse_and_bigram_idf_ranking(self):
         self.assertEqual(graph_rag.normalize_entity("  “ＥＣＤＳＡ  设备”  "), "ECDSA 设备")

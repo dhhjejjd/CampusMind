@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.time.*;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
@@ -36,11 +44,11 @@ class MetricsService {
     }
 }
 @RestController
-class BoardMetrics {
+public class BoardMetrics {
     private final MetricsService service;
-    BoardMetrics(MetricsService service){this.service=service;}
+    public BoardMetrics(MetricsService service){this.service=service;}
     @GetMapping("/compat/board-metrics")
-    ResponseEntity<?> report(@RequestParam(defaultValue="week") String period,@RequestParam(defaultValue="waiting") String metric,
+    public ResponseEntity<?> report(@RequestParam(defaultValue="week") String period,@RequestParam(defaultValue="waiting") String metric,
                              @RequestParam(defaultValue="") String place){
         return ResponseEntity.ok().header("X-Read-Source",Api.LOCAL?"local-h2":"replica").body(service.report(period,metric,place));
     }

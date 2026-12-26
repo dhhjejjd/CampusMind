@@ -3,16 +3,16 @@ import { readFileSync } from 'node:fs'
 import { network, shortest, stats } from '../ui/twin/network.mjs'
 const buildings = JSON.parse(
   readFileSync(
-    new URL('../src/main/webapp/assets/tangdao.json', import.meta.url),
+    new URL('../src/main/webapp/assets/campus-landmarks.json', import.meta.url),
   ),
 ).buildings
 const net = network(buildings)
 const guide = new URL('../src/main/webapp/assets/', import.meta.url)
-const manifest = JSON.parse(readFileSync(new URL('tangdao.json', guide)))
+const manifest = JSON.parse(readFileSync(new URL('campus-landmarks.json', guide)))
 const { createHash } = await import('node:crypto')
 assert.equal(
   createHash('sha256')
-    .update(readFileSync(new URL('tangdao-guide.jpg', guide)))
+    .update(readFileSync(new URL('campus-overview-source.jpg', guide)))
     .digest('hex'),
   manifest.guide.sha256,
 )

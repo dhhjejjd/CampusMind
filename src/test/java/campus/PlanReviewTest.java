@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import jakarta.servlet.ServletContext;
 import java.lang.reflect.Proxy;
 import java.nio.file.*;
@@ -8,7 +16,7 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 
 import static campus.Api.*;
-import static campus.PersonalPlan.*;
+import static campus.community.PersonalPlan.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlanReviewTest {

@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -13,11 +21,11 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /** Stateless, read-only intent parser. Its only dynamic prompt input is one student utterance. */
-final class JourneyIntent {
+public final class JourneyIntent {
     private JourneyIntent() {}
-    static final List<String> DAYS=List.of("keep","all","today","tomorrow","after","weekend","mon","tue","wed","thu","fri","sat","sun");
-    static final List<String> PERIODS=List.of("keep","all","上午","下午","晚上");
-    static final List<String> TOPICS=List.of("keep","all","羽毛球","讲座","阅读","摄影","音乐","志愿","运动","能源","检索","科技","社团","校园");
+    public static final List<String> DAYS=List.of("keep","all","today","tomorrow","after","weekend","mon","tue","wed","thu","fri","sat","sun");
+    public static final List<String> PERIODS=List.of("keep","all","上午","下午","晚上");
+    public static final List<String> TOPICS=List.of("keep","all","羽毛球","讲座","阅读","摄影","音乐","志愿","运动","能源","检索","科技","社团","校园");
     private static final List<String> FIELDS=List.of("intent","day","period","theme","gap","avoid");
     private static final Pattern PRIVATE=Pattern.compile("(?i)身份证|证件号|手机号|学号|密码|密钥|口令|验证码|票码|二维码|bearer|token|password|api.?key|https?://|sk-|[0-9]{8,}|[a-z0-9_-]{32,}|[^ ]+@[^ ]+");
     private static final Pattern WRITE=Pattern.compile("(?i)报名|抢票|订票|退票|签到|签退|核销|候补确认|确认候补|加[入到]日历|写入|购买|支付|发送|发布|审批|提交|删除|退订|撤销|预约|锁座|占座|选座|修改密码|创建|注册|sign.?up|book.?me|enroll|check.?in|reserve|cancel.?my");
@@ -35,11 +43,11 @@ final class JourneyIntent {
         {"intent":"filter","day":"weekend","period":"下午","theme":"摄影","avoid":"音乐","gap":15}
         改到后天上午 → {"intent":"filter","day":"after","period":"上午","theme":"keep","avoid":"keep","gap":-1}
         """;
-    static final class Rejected extends Exception {
+    public static final class Rejected extends Exception {
         final int status;
         Rejected(int status,String message){super(message);this.status=status;}
     }
-    static String validate(String q)throws Rejected{
+    public static String validate(String q)throws Rejected{
         String text=Normalizer.normalize(q,Normalizer.Form.NFKC).strip();
         String compact=text.replaceAll("[\\s\\p{Z}\\p{Cf}]","");
         if(q.length()>600||text.length()>600||compact.isEmpty()||Identity.CREDENTIAL.matcher(compact).find()||
@@ -49,7 +57,7 @@ final class JourneyIntent {
         return q.strip();
     }
     private static Map<String,Object> options(List<String> values){return Map.of("type","string","enum",values);}
-    static Map<String,Object> payload(String q)throws Rejected{
+    public static Map<String,Object> payload(String q)throws Rejected{
         var properties=Map.of("intent",options(List.of("filter","write","unsupported")),
             "day",options(DAYS),"period",options(PERIODS),"theme",options(TOPICS),"avoid",options(TOPICS),
             "gap",Map.of("type","integer","minimum",-1,"maximum",120));
@@ -63,7 +71,7 @@ final class JourneyIntent {
         if(!n.isTextual()||!choices.contains(n.textValue()))throw new IOException("invalid filter");
         return n.textValue();
     }
-    static Map<String,Object> parse(String raw)throws IOException,Rejected{
+    public static Map<String,Object> parse(String raw)throws IOException,Rejected{
         if(raw==null||raw.length()>2048)throw new IOException("invalid length");
         JsonNode result=STRICT.readTree(raw);
         if(result==null||!result.isObject()||result.size()!=FIELDS.size()||!FIELDS.stream().allMatch(result::has))
@@ -79,7 +87,7 @@ final class JourneyIntent {
             "theme",theme,"avoid",avoid,"gap",gap.intValue());
     }
     // A seven-day reset must also work after e.g. a previous "tomorrow" filter.
-    static Map<String,Object> reconcile(String q,Map<String,Object> parsed){
+    public static Map<String,Object> reconcile(String q,Map<String,Object> parsed){
         String text=Normalizer.normalize(q,Normalizer.Form.NFKC).strip();
         if(!text.matches(".*(?:未来[七7]天|不限日期).*")||
            text.matches(".*(?:今天|明天|后天|周[末一二三四五六日天]|星期|不要|排除|除了).*"))return parsed;
@@ -87,7 +95,7 @@ final class JourneyIntent {
         corrected.put("day","all");
         return Map.copyOf(corrected);
     }
-    static Map<String,Object> resolve(HttpClient client,String q)throws Exception{
+    public static Map<String,Object> resolve(HttpClient client,String q)throws Exception{
         var base=CloudGateway.request(payload(q));
         var request=HttpRequest.newBuilder(base,(key,value)->true).timeout(Duration.ofSeconds(15)).build();
         var response=client.send(request,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

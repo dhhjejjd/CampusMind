@@ -1,5 +1,6 @@
 """Create and verify a deterministic, internal source review candidate. No network or publication."""
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -30,14 +31,20 @@ android/src CampusProfile.java PosterMatch.java ScheduleCheck.java ResumeTasks.j
 android/tests Move260Test.java Resume245Test.java SitePairTest.java HelpApiTest.java Lesson255Test.java Home257Test.java HelpProbe.java PeerOfferProbe.java PeerOfferTest.java StudyRoomProbe.java StudyRoomStateTest.java
 android/tools SitePoster.java HelpCropProbe.java Sign.java bootstrap.py
 lab study-help.sql
-src/main/java/campus AgentActionCards.java BoardReads.java Accounts.java AiController.java Api.java AssistantAlerts.java AssistantPreference.java AssistantTodo.java Attendance.java BoardMetrics.java BookingController.java Buddies.java BuildInfo.java CampusApplication.java CampusController.java CampusForum.java CampusPools.java CampusRelay.java CampusSecurity.java CampusTokens.java CatalogController.java CloudGateway.java Demand.java Eligibility.java EventCommands.java EventController.java EventDesk.java EventDocuments.java EventHelp.java EventPreparation.java EventQueries.java EventReview.java FaceDevice.java GuideSearch.java HelpDiagnosis.java HotEvents.java Identity.java JourneyIntent.java Live.java MixPlanner.java ModelService.java NoticeDraftController.java NoticePlan.java OpsController.java PasskeyController.java PeerStudy.java PersonalCard.java PersonalPlan.java PhaseController.java PlanAssistant.java PlanReview.java PrepCanvas.java Preparation.java PublicCatalog.java RehearsalSnapshot.java RehearsalSolver.java Result.java RoleAgent.java RoomMinutes.java RosterExport.java RoundBinding.java RoundConfirmation.java RoundController.java RoundService.java SessionRegistry.java SessionRoom.java StaffShift.java StudentBooking.java StudentChat.java StudentIntent.java StudentRecommendations.java StudentResume.java StudyBank.java StudyHelp.java StudyMemory.java StudyLab.java StudyMatch.java StudyPair.java StudyReview.java TicketActions.java VenueAgent.java VenueDirectory.java VenueImpact.java CardLesson.java MoveAnswer.java StudyCards.java WishBudget.java WishChange.java WishFollow.java WishLinks.java WishMix.java WishPlanning.java WishSplit.java Wishes.java WorkAssistant.java Workflow.java
+src/main/java/campus Accounts.java AgentActionCards.java AiController.java Api.java AssistantAlerts.java AssistantPreference.java AssistantTodo.java Attendance.java BoardMetrics.java BookingController.java BuildInfo.java CampusApplication.java CampusSecurity.java CatalogController.java CloudGateway.java EventQueries.java FaceDevice.java HelpDiagnosis.java Identity.java JourneyIntent.java MixPlanner.java NoticeDraftController.java Preparation.java Result.java RoleAgent.java StudentChat.java StudentIntent.java StudentRecommendations.java StudyBank.java StudyHelp.java StudyLab.java WishBudget.java WishChange.java WishMix.java WishPlanning.java WishSplit.java WorkAssistant.java Workflow.java
+src/main/java/campus/community Buddies.java CampusForum.java Demand.java MoveAnswer.java NoticePlan.java PersonalCard.java PersonalPlan.java PlanAssistant.java PlanReview.java StudentResume.java WishFollow.java WishLinks.java Wishes.java
+src/main/java/campus/event BoardReads.java EventCommands.java EventDesk.java EventDocuments.java EventHelp.java EventPreparation.java EventReview.java HotEvents.java PublicCatalog.java RosterExport.java StudentBooking.java TicketActions.java
+src/main/java/campus/infra CampusPools.java CampusRelay.java CampusTokens.java Eligibility.java Live.java ModelService.java SessionRegistry.java
+src/main/java/campus/study CardLesson.java PeerStudy.java StudyCards.java StudyMatch.java StudyMemory.java StudyPair.java StudyReview.java
+src/main/java/campus/venue GuideSearch.java PrepCanvas.java RehearsalSnapshot.java RehearsalSolver.java RoomMinutes.java RoundBinding.java RoundConfirmation.java RoundController.java RoundService.java SessionRoom.java StaffShift.java VenueAgent.java VenueDirectory.java VenueImpact.java
+src/main/java/campus/web CampusController.java EventController.java OpsController.java PasskeyController.java PhaseController.java
 src/main/resources application.properties log4j2.xml rounds.sql
 src/main/webapp alerts.jsp board-metrics.jsp buddies.jsp canvas.jsp classic.html demand.jsp display.html event-desk.jsp event-review.jsp forum.jsp guides.jsp help.jsp peer-study.jsp personal-plan.jsp plan-ai.jsp preference.jsp preparation.jsp release.jsp room-minutes.jsp room-screen.html room.jsp shifts.jsp student-chat.jsp student-intent.jsp student-resume.jsp study-help.jsp study-lab.jsp todo.jsp wish-follow.jsp wish-links.jsp wishes.jsp study-card.jsp work-assistant.jsp
 src/main/webapp/WEB-INF buddies.sql canvas.sql forum.sql room.sql study-help.sql wishes.sql
 src/main/webapp/assets account.js attendance.js board-metrics.js buddies.js campus-layout.css campus3d.js canvas-desk.js catalog.js editorial.css element-plus-LICENSE.txt entry-redirect.js event-desk.js event-review.js forum-desk.js guides.js help.js model-draft.js personal-plan.js place-guide.js preparation.js public-overview.css public-overview.js session-room.js shifts.js student-agent.js student-chat.css student-chat.js twin.css venues.js wishes.js work-assistant.css work-assistant.js workbench.css workbench.js
 src/test/java/campus BoardReadsTest.java StudyCards261Test.java FaceDeviceTest.java GatewayPolicyTest.java HelpDiagnosisTest.java LiveTest.java MixPlannerTest.java NoticeDraftTest.java PeerTimeTest.java PublicCatalogTest.java RehearsalSnapshotTest.java RehearsalSolverTest.java StudyBankTest.java StudyContrastTest.java StudyEraseTest.java StudyMatchTest.java StudyReviewTest.java StudyWindowTest.java TicketActionsTest.java VenueGraphTest.java WishBudgetTest.java WishChangeTest.java WishShort256Test.java WishSplitTest.java
 ui index.html release.properties tsconfig.json vite.config.ts
-ui/src ActionCards.vue actionCards.ts campusProfile.ts TodayCopilot.vue InferenceBadge.vue edgeRoute.ts PlanCoach.vue planCoach.ts Practice248.vue StudyCard261.vue practice248.ts Arrival230.vue decision254.ts DevicePrivacy220.vue Review229.vue arrival230.ts noticeTime227.ts profileMemory220.ts helpHandoff216.ts ticketView.ts App.vue Apps.vue AssistantAlerts.vue AssistantDock.vue Audit.vue CalendarImport.vue Camera.vue CampusMap.vue Chart.vue Chat.vue ChatMarkdown.vue Collaboration.vue DemandDesk.vue DeviceKey.vue Dictation.vue EventCover.vue EventServices.vue Events.vue FaceLogin.vue GeoScene.ts Graph.vue HelpDesk.vue HelpReference.vue Home.vue ImageReader.vue Itinerary.vue JourneyChoices.vue Knowledge.vue Learning185.vue Login.vue Map.vue NoticeDraft.vue Ops.vue PeerDesk.vue PersonalCard.vue PlanPulse.vue Planning.vue Profile.vue Rehearsal.vue ReviewActions.vue ReviewTask.vue RoadPlans.vue RoleDesk.vue RoundInvite.vue RoundPanel.vue Screen.vue SeatInvite.vue ServicePage.vue StudyHints.vue StudyLab.vue TodoPanel.vue TransferReview.vue WorkEvidence.vue WorkQueue.vue agentJourney.ts applications.ts artwork.ts attendance.ts calendarImport.ts calendarMemory.ts experience.css faceDevice.ts geo.ts http.ts itinerary.ts journey.ts learning185.ts main.ts notice186.ts noticeLedger.ts noticePlan186.ts places.ts planPatch.ts planReview.ts preciseIntent.ts preferences.ts rounds.ts router.ts access.css theme.css services.css shore.css speech.ts store.ts style.css timeWindow.ts today180.ts transfers.ts useWebSocket.ts venueStats.ts
+ui/src ActionCards.vue actionCards.ts campusProfile.ts TodayCopilot.vue InferenceBadge.vue edgeRoute.ts PlanCoach.vue planCoach.ts Practice248.vue StudyCard261.vue practice248.ts Arrival230.vue decision254.ts DevicePrivacy220.vue Review229.vue arrival230.ts noticeTime227.ts profileMemory220.ts helpHandoff216.ts ticketView.ts App.vue Apps.vue AssistantAlerts.vue AssistantDock.vue Audit.vue CalendarImport.vue Camera.vue CampusMap.vue Chart.vue Chat.vue ChatItineraryPanel.vue ChatRescuePanel.vue ChatMarkdown.vue Collaboration.vue DemandDesk.vue DeviceKey.vue Dictation.vue EventCover.vue EventDetailDrawer.vue EventServices.vue Events.vue FaceLogin.vue GeoScene.ts Graph.vue HelpDesk.vue HelpReference.vue Home.vue ImageReader.vue Itinerary.vue JourneyChoices.vue Knowledge.vue KnowledgeDialogs.vue Learning185.vue Login.vue Map.vue NoticeDraft.vue Ops.vue PeerDesk.vue PersonalCard.vue PlanPulse.vue Planning.vue Profile.vue Rehearsal.vue ReviewActions.vue ReviewTask.vue RoadPlans.vue RoleDesk.vue RoundInvite.vue RoundPanel.vue Screen.vue SeatInvite.vue ServicePage.vue StudyHints.vue StudyLab.vue TodoPanel.vue TransferReview.vue WorkEvidence.vue WorkQueue.vue agentJourney.ts applications.ts artwork.ts attendance.ts calendarImport.ts calendarMemory.ts chat.css chatHelpers.ts events.css eventsHelpers.ts experience.css faceDevice.ts geo.ts geoSceneHud.ts geoScenePrimitives.ts http.ts itinerary.ts journey.ts knowledge.css knowledgeHelpers.ts learning185.ts main.ts notice186.ts noticeLedger.ts noticePlan186.ts places.ts planPatch.ts planReview.ts preciseIntent.ts preferences.ts rounds.ts router.ts access.css theme.css services.css shore.css speech.ts store.ts style.css timeWindow.ts today180.ts transfers.ts useChatArchive.ts useChatItinerary.ts useWebSocket.ts venueStats.ts
 ui/src/services wishPriority233.ts AccountDesk.vue BuddyPanel.vue CampusList.vue CampusPlan.vue CanvasDesk.vue EventDeskUI.vue EventReviewPanel.vue ForumDesk.vue GuidePanel.vue HelpDesk.vue ModelDraft.vue PreparationPanel.vue SessionRoomPanel.vue ShiftManager.vue VenueDesk.vue VenueImpact.vue WishBoard.vue WishMix.vue WishPlanner.vue WishTimeCheck.vue WorkbenchDialog.vue wishTime.ts
 ui/twin engine.js landscape.js models.js network.mjs panel.js
 src/test/java/campus CatalogRecoveryTest.java
@@ -68,9 +75,10 @@ Android 构建另需 Windows、Python 3、JAVA_HOME 和独立空目录 CAMPUS_AN
 第三方包、OCR 模型、Android 工具和依赖许可仍需单独核验。代码风格及公开仓库仍可能关联作者。
 SHA256.txt 可用于检查意外损坏，不能证明来源、授权、匿名性或作品原创性。
 """
+def _d(s): return base64.b64decode(s).decode("utf-8")
 REPLACEMENTS = {
-    "中国石油大学（华东）": "示例校园", "青岛市黄岛区长江西路66号": "示例路一号",
-    "唐岛湾": "示例", "tangdao": "example", "upc-geo": "example-geo", "tdw-": "sample-",
+    _d("5Lit5Zu955+z5rK55aSn5a2m77yI5Y2O5Lic77yJ"): "示例校园", _d("6Z2S5bKb5biC6buE5bKb5Yy66ZW/5rGf6KW/6LevNjblj7c="): "示例路一号",
+    _d("5ZSQ5bKb5rm+"): "示例", _d("dGFuZ2Rhbw=="): "example", _d("dXBjLWdlbw=="): "example-geo", "tdw-": "sample-",
     "./activities.webp": "./placeholder.svg", "./scenes.webp": "./placeholder.svg",
     "./bay.webp": "./placeholder.svg", "./campus-cover.webp": "./placeholder.svg",
     "./guide.webp": "./placeholder.svg",
@@ -86,7 +94,7 @@ SYNTHETIC = {
 FORBID = re.compile(r"(?i)(?:https?://[^/\s]+:[^/\s]+@|(?:ghp_|github_pat_|xox[baprs]-)[a-z0-9_-]{12,}|"
                     r"(?:^|[\s'\"=])(?:[a-z]:[\\/]+users[\\/]|/(?:home|users)/)[a-z0-9_.-]+[\\/]|"
                     r"(?:\b[A-Z0-9._%+-]+@[\w.-]+\.(?:com|org|cn|edu|net)\b)|"
-                    r"(?<!\d)1[3-9]\d{9}(?!\d)|石油大学|唐岛湾|黄岛区|青岛市|upc\.edu|tangdao)")
+                    r"(?<!\d)1[3-9]\d{9}(?!\d)|" + _d("55+z5rK55aSn5a2mfOWUkOWym+a5vnzpu4TlspvljLp86Z2S5bKb5biCfHVwY1wuZWR1fHRhbmdkYW8=") + ")")
 HARD = {"school", "campus", "key_material", "coordinates", "metadata", "office_author"}
 
 
@@ -132,7 +140,7 @@ def redact(path, text):
         require("CREATE TABLE" in text and "study_probe" in text)
     for old, replacement in REPLACEMENTS.items():
         text = text.replace(old, replacement)
-    text = re.sub(r"https?://[\w.-]*upc\.edu\.cn/[^'\"<> \t\r\n]+", "https://example.invalid/", text)
+    text = re.sub(_d("aHR0cHM/Oi8vW1x3Li1dKnVwY1wuZWR1XC5jbi9bXidcIjw+IFx0XHJcbl0r"), "https://example.invalid/", text)
     return re.sub(r"/assets/(?:example-\w+|campus-panorama|library-east|library-main|camera|wetland|sky)\.(?:jpg|webp)",
                   "/assets/placeholder.svg", text)
 

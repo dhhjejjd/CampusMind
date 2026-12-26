@@ -18,8 +18,10 @@ assert '"/api/rounds","/compat/room"' not in security
 assert "ipv4InCidr" in security and "i == hops.length" not in security
 
 ai = text("ai-service/app.py")
+assert '"http://gateway/api/auth/me,' in ai
 stream = ai[ai.index("def stream():"):ai.index("return StreamingResponse(stream()")]
-assert stream.index("verified=knowledge.verify_answer") < stream.index('yield event("delta"')
+assert stream.index("knowledge.verify_streaming_segment") < stream.index('yield event("delta"')
+assert stream.index("verified=knowledge.verify_answer") < stream.index('yield event("done",verified)')
 assert "supplied=internal if internal else" in ai
 
 gateway = text("src/main/java/campus/AiController.java")

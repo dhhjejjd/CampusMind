@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import jakarta.servlet.http.*;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,10 +23,10 @@ import org.springframework.transaction.annotation.*;
 @org.springframework.stereotype.Service
 @DS("primary")
 @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ,rollbackFor=Exception.class)
-class EventQueries {
+public class EventQueries {
     private final CampusRelay relay;
     private final DataSource db;
-    EventQueries(CampusRelay relay,DataSource ds){
+    public EventQueries(CampusRelay relay,DataSource ds){
         this.relay=relay;
         this.db=new TransactionAwareDataSourceProxy(ds);
     }

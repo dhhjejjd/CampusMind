@@ -8,7 +8,7 @@ def main():
     ap.add_argument('--preview',action='store_true',help='Also probe public localhost demo')
     args=ap.parse_args()
     client=Path(__file__).resolve().parents[1]/'android'
-    tools=Path(os.getenv('CAMPUS_ANDROID_TOOLS','D:/CampusMindTools')).resolve()
+    tools=Path(os.getenv('CAMPUS_ANDROID_TOOLS','.runtime/android-tools')).resolve()
     with tempfile.TemporaryDirectory() as d:
         cp=os.pathsep.join((d,str(tools/'json.jar'),str(tools/'zxing.jar')))
         subprocess.run(['javac','--release','17','-proc:none','-encoding','UTF-8','-cp',cp,'-d',d,

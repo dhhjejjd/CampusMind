@@ -1,4 +1,4 @@
-param([string]$Directory='D:\BigDataLab\campus-agent17')
+param([string]$Directory=(Join-Path $PSScriptRoot "..\.runtime\models"))
 $ErrorActionPreference='Stop'
 $Directory=[IO.Path]::GetFullPath($Directory)
 New-Item -ItemType Directory -Force -Path $Directory | Out-Null

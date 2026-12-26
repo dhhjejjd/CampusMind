@@ -43,7 +43,7 @@ assert.deepEqual(ids(test([a,e(2,1,'乙馆',{title:'运动'})],{interest:'运动
 for(const change of [{public_catalog:0},{phase:'cancelled'},{booked:1,offered:1},{deadline:now},{register_at:now+1}]){
  assert.equal(test([{...a,...change}]).routes.length,0)
 }
-const distance=meterLookup(JSON.parse(fs.readFileSync('src/main/webapp/assets/upc-geo.json','utf8')))
+const distance=meterLookup(JSON.parse(fs.readFileSync('src/main/webapp/assets/campus-geo.json','utf8')))
 assert.ok(distance('体育馆','南教楼')>0)
 assert.equal(distance('未知入口','南教楼'),undefined)
 assert.equal(distance('体育馆','体育馆'),0)

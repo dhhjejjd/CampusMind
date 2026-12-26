@@ -120,7 +120,7 @@ def health():
     with store.db() as c:c.execute("SELECT 1").fetchone()
     return {"status":"ok"}
 
-_DEFAULT_IDENTITY_URLS="http://nginx:8080/api/auth/me,http://web1:8080/api/auth/me,http://web2:8080/api/auth/me"
+_DEFAULT_IDENTITY_URLS="http://gateway/api/auth/me,http://web1:8080/api/auth/me,http://web2:8080/api/auth/me"
 _PRIVATE_NETS=(
     ipaddress.ip_network("10.0.0.0/8"),
     ipaddress.ip_network("172.16.0.0/12"),
@@ -426,23 +426,36 @@ def stream_answer(q:Question,request:Request,uid=Depends(owner),scope=Depends(sc
                     yield event("done",ctx);return
                 sources=ctx["sources"]
                 valid_ids={int(r["ref"]) for r in sources}
-                # Keep model output private until the complete answer passes citation
-                # and document-version checks. Sending deltas before verification lets a
-                # hallucinated or cross-document answer reach the client irreversibly.
+                # Sentence/clause-gated incremental streaming: flush deltas as soon as
+                # each cited clause or honest abstention sentence passes grounding &
+                # citation validation, preserving low TTFT while never leaking unverified
+                # or out-of-range claims.
                 text=""
-                chunks=[]
+                pending_text=""
+                pending_deltas=[]
                 for delta in knowledge.be.generate_stream(knowledge.SYSTEM,ctx["prompt"]):
                     if ctx["manifest"]!=store.ready(uid,scope):raise ValueError("index changed")
+                    if not delta:continue
                     text+=delta
-                    if delta:chunks.append(delta)
+                    pending_text+=delta
+                    pending_deltas.append(delta)
                     if len(text)>32000:raise ValueError("answer too long")
+                    inline_refs={int(n) for n in re.findall(r"\[(\d+)\]",pending_text)}
+                    if not inline_refs.issubset(valid_ids):
+                        raise ValueError("invalid citations")
+                    tail_after_close=pending_text.rsplit("]",1)[-1]
+                    has_open_bracket="[" in tail_after_close
+                    clause_closed=bool(re.search(r"(?:\[\d+\][。！？!?\n；;]*|[。！？!?\n])\s*$",pending_text))
+                    if not has_open_bracket and clause_closed and knowledge.verify_streaming_segment(pending_text,sources):
+                        for item in pending_deltas:
+                            yield event("delta",item)
+                        pending_deltas.clear()
+                        pending_text=""
                 if ctx["manifest"]!=store.ready(uid,scope):
                     raise ValueError("index changed")
                 verified=knowledge.verify_answer(text,sources)
-                # Replay the model's original chunks only after the complete answer has
-                # passed citation, grounding, and document-version validation.
-                for delta in chunks:
-                    yield event("delta",delta)
+                for item in pending_deltas:
+                    yield event("delta",item)
                 yield event("done",verified)
         except Exception as error:
             log_failure(request,"stream",error)

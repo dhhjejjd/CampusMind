@@ -1,6 +1,6 @@
 // Compare the shipped A* with an independent non-heuristic shortest path.
 const fs=require('node:fs'),assert=require('node:assert/strict')
-const g=require('../src/main/webapp/assets/upc-geo.json')
+const g=require('../src/main/webapp/assets/campus-geo.json')
 const extensions=require('../ui/src/venueExtensions.json')
 const box={}
 new Function('module',require('esbuild').transformSync(fs.readFileSync('ui/src/geo.ts','utf8'),{loader:'ts',format:'cjs'}).code)(box)

@@ -1,23 +1,28 @@
-# Antigravity Handoff — CampusMind 3D Campus & Audit Hardening
+# Antigravity Handoff — CampusMind Architecture, Blind-Review & Competition Deliverables
 
 ## Current Verified State
 1. **3D Campus Model (`V3_Interactive_Realism` + Draco Compression)**:
    - Exported to `src/main/webapp/assets/campus-world-v3.glb` with Draco mesh compression (`28,646,004 B -> 2,400,888 B`, **2.29 MB**, 91.6% reduction, zero blind-review leaks in glTF JSON nodes/materials).
-   - `ui/src/GeoScene.ts`: `DRACOLoader` (`/assets/twin-codecs/draco/`) + `dracoLoader.dispose()`, dynamic distance-scaled venue sprites & slimmer occupancy beams, `controls.maxDistance = 1450` + `BLENDER_FOG_DENSITY = 0.00034`, compact single-row preset bar, direct 3D building click-to-focus, and `gsap.killTweensOf` tween safety.
-2. **Cross-Stack Architectural & Security Audit Hardening (`FIX344`)**:
-   - **Java Backend**: Moved RMI eligibility check outside `@Transactional` (`BookingController.java`); added request-scoped identity cache + read-replica `GET` auth (`Identity.java`); 1-roundtrip atomic Lua Redis rate limiter, right-to-left CIDR `X-Forwarded-For` parsing, and default-authenticated `/api/**` + `/compat/**` (`CampusSecurity.java`); structured tool + negation constraints (`AgentActionCards.java`).
-   - **Python AI Service**: Shared lifecycle async Redis client + multi-URL identity failover + internal token/subnet guard on `/metrics` & `/internal/face-ready` + full-buffer grounded streaming (`ai-service/app.py`); SQLite WAL + coalescing audit micro-batcher (`store.py`); distributed trash/restore + lexical citation grounding (`knowledge.py`); fault-tolerant JSON triple extraction + entity normalization + Chinese bigram ranking (`graph_rag.py`).
-   - **Android & Frontend**: `ReentrantReadWriteLock` concurrent requests + endpoint-tiered timeouts (`android/src/Api.java`); `WeakMap` object-tag `Blob`/`FormData` deduplication (`ui/src/http.ts` + `ui/tests/httpDedup344.cjs`); `TodayCopilot.vue` `loadMemory()` lifecycle + responsive 4-card UI; `CampusMap.vue` glassmorphic 3D `.venue-brief` + blind-review `displayCopy`/`showSourceLinks`; `Chat.vue` smart 3D route origin handoff.
-3. **Portable Fast Boot & Live Benchmarks (`BENCH343`)**:
-   - `local_run.py`: Tomcat HTTP Gzip compression enabled, auto-syncs `ui-dist`, root `index.html`, `campus-world-v3.glb`, and `twin-codecs`.
-   - `portable_accounts.py`: Re-seeds missing H2 demo accounts even when `private-accounts.json` already exists on disk; reads neutral `campus-config.json`.
-   - `stop-campus.ps1` / `CampusMind-一键停止.cmd`: String-keyed `OrderedDictionary` PID cleanup across Tomcat, `local_run.py`, H2, RMI, and workspace `uvicorn`.
-   - Live portable benchmarks recorded in `docs/BENCH343-portable.md` and `competition/SCORECARD.md`.
+   - Modularized 3D engine: `ui/src/GeoScene.ts` (`438` lines) + `geoScenePrimitives.ts` + `geoSceneHud.ts` with `DRACOLoader` (`/assets/twin-codecs/draco/`), distance-scaled venue sprites & slimmer occupancy beams, `controls.maxDistance = 1450`, compact single-row preset bar, direct 3D building click-to-focus, and clean `dispose()`.
+2. **Modular Layered Codebase & Cross-Stack Hardening (`FIX344`)**:
+   - **Java Backend (7-Package Domain Layering)**: Split flat 96-class package into `campus` (core entrypoints, security & frozen contracts) + 6 domain subpackages (`campus.web`, `campus.infra`, `campus.event`, `campus.venue`, `campus.study`, `campus.community`). Moved RMI eligibility outside transactions, added request-scoped identity cache + read-replica `GET` auth, continuous millisecond token-bucket Lua Redis rate limiter, right-to-left CIDR `X-Forwarded-For` parsing, and default-authenticated `/api/**` + `/compat/**`.
+   - **Frontend Monoliths Refactored**:
+     - `ui/src/Chat.vue` (`1,970 -> 958` lines) -> `Chat.vue` + `ChatItineraryPanel.vue` + `ChatRescuePanel.vue` + `useChatItinerary.ts` + `useChatArchive.ts` + `chatHelpers.ts` + `chat.css`.
+     - `ui/src/Events.vue` (`897 -> 570` lines) -> `Events.vue` + `EventDetailDrawer.vue` + `eventsHelpers.ts` + `events.css`.
+     - `ui/src/GeoScene.ts` (`737 -> 438` lines) -> `GeoScene.ts` + `geoScenePrimitives.ts` + `geoSceneHud.ts`.
+     - `ui/src/Knowledge.vue` (`618 -> 447` lines) -> `Knowledge.vue` + `KnowledgeDialogs.vue` + `knowledgeHelpers.ts` + `knowledge.css`.
+     - Deduplicated `local-llm/server.mjs` and `campus-inference/server.mjs` via shared `startLocalInferenceServer`.
+   - **Python AI Service**: Lifecycle async Redis reuse, `http://gateway/api/auth/me` first-hop ordered identity failover, internal token/subnet guard on `/metrics` & `/internal/face-ready`, incremental sentence/clause-gated lexical grounding streaming (`verify_streaming_segment`, >=20% / >=2 distinct domain terms), SQLite WAL + audit micro-batcher, distributed trash/restore, and fault-tolerant normalized GraphRAG.
+   - **Full-Repo Blind-Review Clean (`1,148+` Git-tracked files)**: Neutralized `ui/twin/panel.js`, renamed/removed legacy campus geo & landmark static assets (`campus-landmarks.json`, `campus-overview-map.webp`, `campus-plan-map.webp`, `campus-ground-texture.jpg`) and legacy sprite variants, removed all private developer paths across `AGENTS.md` and `lab/`, fixed `unittest` module collision in `competition/audit/test_check.py`, and upgraded `competition/blind-review/check.py --repo` to scan every `git ls-files` path, text file, and `.glb` JSON chunk.
+3. **Complete Official Competition Document Suite (1 Proposal + 4 Reports)**:
+   - `docs/PROJECT-PROPOSAL.md`（《项目计划书》— 初赛必交）
+   - `docs/DESIGN-INNOVATION-REPORT.md`（《设计及创新性分析报告》）
+   - `docs/TECHNICAL-RESEARCH-REPORT.md`（《技术研究报告》）
+   - `docs/DEVELOPMENT-DOCUMENTATION.md`（《开发文档》）
+   - `docs/TESTING-PERFORMANCE-REPORT.md`（《测试与数据流量性能分析报告》）
 
-## Remaining Non-Code Competition Gates (Before 2027-01-15 / Regional Finals)
+## Remaining Non-Code Real-World Gates (Before Regional Semifinals / Finals)
 1. **Real Cloud-Model 30-Question RAG/GraphRAG Blind Test & Docker Dual-Node Load Test**:
-   - Run `competition/daily-ai/eval_rag_graphrag.py` against a live cloud LLM + Qdrant/Neo4j stack, and run `lab/measure.py` against the Docker Compose dual-node MySQL/Redis topology.
+   - Run `competition/daily-ai/eval_rag_graphrag.py` against a live cloud LLM + Qdrant/Neo4j stack, and run multi-account load benchmarks against the Docker Compose dual-node MySQL/Redis topology.
 2. **Consented Human Paired Study & Android Real-Device Screen Recording**:
-   - Collect 12–18 real student paired A/B/C trials (`competition/study.html` + `lab/paired281.py`) and complete USB/HTTPS real-device Android v0.13 walkthrough + camera QR/OCR verification.
-3. **Blind-Review Packaging**:
-   - Package with `python -B competition/blind-review/export.py --verify` and exclude `blender-project/`, `.agents/`, and legacy internal lab scripts from any blind-review archive.
+   - Collect 15+ real student paired BA trials (`competition/study.html` + `docs/PILOT204.md`) and record a physical Android v0.13 real-device walkthrough + demo video + defense PPT.

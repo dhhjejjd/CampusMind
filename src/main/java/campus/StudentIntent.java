@@ -1,4 +1,12 @@
 package campus;
+
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.*;
 import java.io.IOException;
@@ -12,8 +20,8 @@ public final class StudentIntent {
     private static final Semaphore SLOTS=new Semaphore(1);
     private static final Set<String> TOOLS=Set.of("find","recommend","mine","invites","waiting","detail","ticket","join","cancel","confirm","unknown");
     private static final HttpClient CLIENT=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-    record IntentChoice(String tool,String keyword){}
-    static IntentChoice checkedIntent(String q,JsonNode intent)throws IOException{
+    public record IntentChoice(String tool,String keyword){}
+    public static IntentChoice checkedIntent(String q,JsonNode intent)throws IOException{
         // The provider schema is advisory. Enforce the contract again before
         // any lookup so malformed, prompt-injected or multi-intent output is
         // always reduced to the safe shortcut path.

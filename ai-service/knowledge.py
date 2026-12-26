@@ -100,7 +100,7 @@ _STOP_WORDS={
     "them","which","would","could","should","about","according","source","sources","data",
 }
 _STOP_PHRASE_RE=re.compile(
-    r"根据|依据|资料|文档|来源|所述|显示|表明|说明|提示|提到|给出|给定|如下|可以|应该|需要|进行|通过|关于|以及|并且|因此|所以|因为|但是|如果|相关|当前|目前|以上|没有|无法|可能|或者|其中|这些|那些|这个|那个|就是|只是|还是"
+    r"根据|依据|资料|文档|来源|所述|显示|表明|说明|提示|提到|给出|给定|如下|可以|应该|需要|进行|通过|关于|以及|并且|因此|所以|因为|但是|如果|相关|当前|目前|以上|没有|无法|可能|或者|其中|这些|那些|这个|那个|就是|只是|还是|活动|校园|学校|地点|时间|学生|人员|方式|内容|信息|问题|结果|情况|规定|要求|流程|系统|平台|服务"
 )
 
 def _grounding_terms(text):
@@ -118,6 +118,45 @@ def rerank_passage(row):
     text=(row.get("text") or "").strip()
     return f"{heading}\n{text}" if heading else text
 
+def _check_clause_grounding(clause,source_terms,cited_pool,valid_ids):
+    sent_refs={int(n) for n in re.findall(r"\[(\d+)\]",clause or "")}
+    if not sent_refs:
+        return False
+    if not sent_refs.issubset(valid_ids):
+        raise ValueError("invalid citations")
+    sent_terms=_grounding_terms(clause)
+    local_pool=set().union(*(source_terms.get(ref_id,set()) for ref_id in sent_refs))
+    target_pool=local_pool if local_pool else cited_pool
+    if len(target_pool)>=5 and len(sent_terms)>=5:
+        overlap=len(sent_terms.intersection(target_pool))
+        required=max(2,(len(sent_terms)+4)//5)
+        if overlap<required:
+            raise ValueError("ungrounded citations")
+    return True
+
+def verify_streaming_segment(segment,sources):
+    """Incrementally verify a completed sentence/clause before streaming deltas to client."""
+    raw=(segment or "").strip()
+    if not raw:
+        return False
+    valid_ids={int(r["ref"]) for r in sources}
+    refs={int(n) for n in re.findall(r"\[(\d+)\]",raw)}
+    if refs:
+        if not refs.issubset(valid_ids):
+            raise ValueError("invalid citations")
+        source_terms={int(r["ref"]):_grounding_terms(rerank_passage(r)) for r in sources if int(r["ref"]) in valid_ids}
+        cited_pool=set().union(*(source_terms[k] for k in refs if k in source_terms)) if refs else set()
+        for sent in [s.strip() for s in re.split(r"[。！？!?\n]+",raw) if s.strip()]:
+            s_refs={int(n) for n in re.findall(r"\[(\d+)\]",sent)}
+            if s_refs:
+                _check_clause_grounding(sent,source_terms,cited_pool,valid_ids)
+        return True
+    if ABSTAIN_RE.search(raw) and len(raw)<=240:
+        sentences=[s.strip() for s in re.split(r"[。！？!?\n]+",raw) if s.strip()]
+        if all(ABSTAIN_RE.search(s) for s in sentences):
+            return True
+    return False
+
 def verify_answer(text,sources):
     raw=text or ""
     refs={int(n) for n in re.findall(r"\[(\d+)\]",raw)}
@@ -128,17 +167,14 @@ def verify_answer(text,sources):
         source_terms={int(r["ref"]):_grounding_terms(rerank_passage(r)) for r in cited_sources}
         cited_pool=set().union(*source_terms.values()) if source_terms else set()
         answer_terms=_grounding_terms(raw)
-        if len(cited_pool)>=6 and len(answer_terms)>=6:
-            if not answer_terms.intersection(cited_pool):
+        if len(cited_pool)>=5 and len(answer_terms)>=5:
+            overlap=len(answer_terms.intersection(cited_pool))
+            required=max(2,(len(answer_terms)+4)//5)
+            if overlap<required:
                 raise ValueError("ungrounded citations")
             for sent in re.split(r"[。！？!?\n]+",raw):
-                sent_refs={int(n) for n in re.findall(r"\[(\d+)\]",sent)}
-                if not sent_refs:continue
-                sent_terms=_grounding_terms(sent)
-                if len(sent_terms)>=8:
-                    local_pool=set().union(*(source_terms.get(ref_id,set()) for ref_id in sent_refs))
-                    if not sent_terms.intersection(local_pool or cited_pool) and not sent_terms.intersection(cited_pool):
-                        raise ValueError("ungrounded citations")
+                if re.search(r"\[\d+\]",sent):
+                    _check_clause_grounding(sent,source_terms,cited_pool,valid_ids)
         return {"answer":text,"sources":cited_sources}
     stripped=raw.strip()
     if ABSTAIN_RE.search(stripped):

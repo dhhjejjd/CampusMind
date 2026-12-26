@@ -1,25 +1,33 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import java.sql.*;
 import java.util.*;
 import jakarta.servlet.http.HttpServletRequest;
 import static campus.Api.*;
 
-final class Workflow {
-  static long now(){return System.currentTimeMillis()/1000;}
-  static boolean club(String who){return Accounts.role(who).equals("club");}
-  static void require(boolean valid,String message){if(!valid)throw new IllegalArgumentException(message);}
-  static long number(Map<String,Object> row,String key){return ((Number)row.get(key)).longValue();}
-  static long param(HttpServletRequest r,String key,long fallback){String value=r.getParameter(key);return value==null||value.isBlank()?fallback:Long.parseLong(value);}
-  static Map<String,Object> event(Connection c,int id) throws SQLException {
+public final class Workflow {
+  public static long now(){return System.currentTimeMillis()/1000;}
+  public static boolean club(String who){return Accounts.role(who).equals("club");}
+  public static void require(boolean valid,String message){if(!valid)throw new IllegalArgumentException(message);}
+  public static long number(Map<String,Object> row,String key){return ((Number)row.get(key)).longValue();}
+  public static long param(HttpServletRequest r,String key,long fallback){String value=r.getParameter(key);return value==null||value.isBlank()?fallback:Long.parseLong(value);}
+  public static Map<String,Object> event(Connection c,int id) throws SQLException {
     var result=rows(c,"SELECT * FROM events WHERE id=? FOR UPDATE",id);
     require(!result.isEmpty(),"场次不存在");return result.get(0);
   }
-  static long occupied(Connection c,int id) throws SQLException {
+  public static long occupied(Connection c,int id) throws SQLException {
     return number(rows(c,"SELECT COUNT(*) n FROM tickets WHERE event_id=? AND state IN ('offered','booked','in')",id).get(0),"n");
   }
-  static void scheduleLock(Connection c)throws SQLException {rows(c,"SELECT id FROM calendar_lock WHERE id=1 FOR UPDATE");}
-  static void conflict(Connection c,int id,String place,long begin,long end)throws SQLException{
+  public static void scheduleLock(Connection c)throws SQLException {rows(c,"SELECT id FROM calendar_lock WHERE id=1 FOR UPDATE");}
+  public static void conflict(Connection c,int id,String place,long begin,long end)throws SQLException{
     require(begin<end,"开始时间必须早于结束时间");
     var busy=rows(c,"SELECT title,starts,ends FROM events WHERE id<>? AND place=? AND phase='live' AND starts<? AND ends>? ORDER BY starts LIMIT 1",id,place,end,begin);
     var resources=rows(c,"SELECT 1 FROM event_resource other WHERE other.event_id<>? AND other.starts<? AND other.ends>? AND ((other.kind='venue' AND other.resource_key=?) OR EXISTS(SELECT 1 FROM event_resource mine WHERE mine.event_id=? AND mine.kind<>'venue' AND mine.kind=other.kind AND mine.resource_key=other.resource_key)) LIMIT 1",id,end,begin,place,id);
@@ -29,11 +37,11 @@ final class Workflow {
         "AND s.starts<? AND s.ends>? LIMIT 1",id,id,end,begin).isEmpty(),"岗位人员在该时段另有排班");
     if(!busy.isEmpty()){var e=busy.get(0);throw new IllegalArgumentException("场地冲突："+e.get("title")+" "+java.time.Instant.ofEpochSecond(number(e,"starts"))+" 至 "+java.time.Instant.ofEpochSecond(number(e,"ends")));}
   }
-  static void notify(Connection c,int id,String text)throws SQLException{
+  public static void notify(Connection c,int id,String text)throws SQLException{
     change(c,"INSERT INTO notices(event_id,student,body) SELECT event_id,student,? FROM tickets WHERE event_id=?",text,id);
   }
   // Caller holds the event row lock through ticket release and promotion.
-  static void releaseMembership(Connection c,int id,String uid,boolean closing) throws SQLException {
+  public static void releaseMembership(Connection c,int id,String uid,boolean closing) throws SQLException {
     var teams=rows(c,"SELECT t.id,t.leader FROM project_team t JOIN project_member m ON m.team=t.id WHERE m.event_id=? AND m.student=?",id,uid);
     if(teams.isEmpty())return;
     var team=teams.get(0).get("id");
@@ -47,7 +55,7 @@ final class Workflow {
       change(c,"UPDATE project_team SET stage='forming',revision=revision+1 WHERE id=?",team);
     }
   }
-  static void fill(Connection c,Map<String,Object> e)throws SQLException{
+  public static void fill(Connection c,Map<String,Object> e)throws SQLException{
     int id=(int)number(e,"id");if(!"live".equals(e.get("phase"))||now()>=number(e,"ends"))return;
     long free=number(e,"capacity")-occupied(c,id);
     if(free<=0)return;
@@ -59,7 +67,7 @@ final class Workflow {
       change(c,"INSERT INTO notices(event_id,student,body) VALUES(?,?,?)",id,t.get("student"),seconds>0?"有席位可确认，请在截止前确认。":"候补成功，已获得入场票。");
     }
   }
-  static void expire(Connection c,Map<String,Object> e)throws SQLException{
+  public static void expire(Connection c,Map<String,Object> e)throws SQLException{
     int id=(int)number(e,"id");
     var old=rows(c,"SELECT id,student FROM tickets WHERE event_id=? AND state='offered' AND expires<=?",id,now());
     if(old.isEmpty())return;
@@ -70,7 +78,7 @@ final class Workflow {
     fill(c,e);change(c,"INSERT INTO outbox(event_id,action) VALUES(?,'offer_expired')",id);
   }
   // Caller holds the calendar lock. Both a regular activity and a split use the same validation and gate.
-  static int createDraft(Connection c,String who,String title,String place,long cap,long start,long end,long deadline,long seconds)throws Exception{
+  public static int createDraft(Connection c,String who,String title,String place,long cap,long start,long end,long deadline,long seconds)throws Exception{
       allow(club(who));
       validate(cap,deadline,start,end,seconds);VenueDirectory.validateCapacity(c,place,cap);conflict(c,0,place,start,end);
       try(var p=c.prepareStatement("INSERT INTO events(title,place,capacity,owner,gate_user,starts,ends,deadline,offer_seconds) VALUES(?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
@@ -78,7 +86,7 @@ final class Workflow {
         try(var keys=p.getGeneratedKeys()){keys.next();return keys.getInt(1);}
       }
     }
-  static int apply(Connection c,HttpServletRequest r,String op,String who,int id)throws Exception{
+  public static int apply(Connection c,HttpServletRequest r,String op,String who,int id)throws Exception{
     if(Set.of("/create","/edit","/approve","/submit","/move","/end","/withdraw").contains(op))scheduleLock(c);
     if(op.equals("/create")){
       allow(club(who));long cap=param(r,"capacity",30),start=param(r,"starts",now()+3600),end=param(r,"ends",start+3600),deadline=param(r,"deadline",start),seconds=param(r,"offer_seconds",0);
@@ -173,7 +181,7 @@ final class Workflow {
     }
     return id;
   }
-  static void validate(long cap,long deadline,long start,long end,long seconds){
+  public static void validate(long cap,long deadline,long start,long end,long seconds){
     require(cap>=1&&cap<=10000,"容量范围 1–10000");require(deadline<=start&&start<end,"截止、开始、结束时间顺序错误");require(seconds==0||(seconds>=3&&seconds<=86400),"邀请时限范围 3–86400 秒");
   }
 }

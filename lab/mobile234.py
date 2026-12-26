@@ -6,7 +6,7 @@ import tempfile
 import zipfile
 
 root = Path(__file__).resolve().parents[1] / "android"
-tools = Path(os.getenv("CAMPUS_ANDROID_TOOLS", "D:/CampusMindTools"))
+tools = Path(os.getenv("CAMPUS_ANDROID_TOOLS", ".runtime/android-tools"))
 with tempfile.TemporaryDirectory() as temp:
     jar = tools / "json.jar"
     subprocess.run(["javac", "--release", "17", "-encoding", "UTF-8", "-proc:none", "-cp", jar,

@@ -1,5 +1,13 @@
 package campus;
 
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+
+
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.*;
 import java.io.*;
@@ -18,12 +26,12 @@ public final class StudentChat {
     private static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
     private static final HttpClient HTTP=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private static final Semaphore CAPACITY=new Semaphore(2);
-    static final String MODEL=CloudGateway.model;
+    public static final String MODEL=CloudGateway.model;
     private static final Pattern ORDINAL=Pattern.compile("第\\s*([一二两三四五六123456])\\s*(?:个|场|项|条|次)?");
     private static final String THREADS="SELECT id,title,revision,updated_at FROM student_chat_thread WHERE owner_uid=? ORDER BY updated_at DESC,id";
     private static final String TURNS="SELECT t.seq,t.request_id,t.question,t.reply,t.facts,t.model_name,f.criteria,b.event_id,b.expires,b.status,b.ticket_ref FROM student_chat_turn t LEFT JOIN student_chat_filter f ON f.thread_id=t.thread_id AND f.seq=t.seq LEFT JOIN student_chat_booking b ON b.thread_id=t.thread_id AND b.seq=t.seq WHERE t.thread_id=? ORDER BY t.seq";
-    record ReadChoice(String tool,String keyword,String day,int position){}
-    record BatchChoice(String tool,String day){}
+    public record ReadChoice(String tool,String keyword,String day,int position){}
+    public record BatchChoice(String tool,String day){}
     private static final class Problem extends Exception {
         final int status;
         Problem(int status,String message){super(message);this.status=status;}
@@ -62,7 +70,7 @@ public final class StudentChat {
         if(result.isEmpty())throw new Problem(404,"找不到这段对话");
         return ((Number)result.get(0).get("revision")).intValue();
     }
-    static HttpRequest modelRequest(Map<String,Object> body)throws Exception{
+    public static HttpRequest modelRequest(Map<String,Object> body)throws Exception{
         return CloudGateway.request(body);
     }
     private static Map<String,String> msg(String role,String content){return Map.of("role",role,"content",content);}
@@ -108,7 +116,7 @@ public final class StudentChat {
         }catch(InterruptedException stop){Thread.currentThread().interrupt();return Map.of();}
         catch(Exception ignored){return Map.of();}
     }
-    static ReadChoice checkedReadPlan(JsonNode selected){
+    public static ReadChoice checkedReadPlan(JsonNode selected){
         if(selected==null||!selected.isObject()||selected.size()!=4
                 ||!selected.has("tool")||!selected.has("keyword")||!selected.has("day")||!selected.has("position")
                 ||!selected.get("tool").isTextual()||!selected.get("keyword").isTextual()
@@ -120,14 +128,14 @@ public final class StudentChat {
                 ||position<0||position>6)return null;
         return new ReadChoice(tool,keyword,day,position);
     }
-    static JsonNode checkedPlanNode(JsonNode selected){
+    public static JsonNode checkedPlanNode(JsonNode selected){
         var choice=checkedReadPlan(selected);
         if(choice==null)return null;
         var normalized=json.createObjectNode();
         normalized.put("tool",choice.tool()).put("keyword",choice.keyword()).put("day",choice.day()).put("position",choice.position());
         return normalized;
     }
-    static List<BatchChoice> checkedTasks(JsonNode envelope,Map<String,String> tools,List<String> dates){
+    public static List<BatchChoice> checkedTasks(JsonNode envelope,Map<String,String> tools,List<String> dates){
         if(envelope==null||!envelope.isObject()||envelope.size()!=1||!envelope.has("tasks"))return null;
         var tasks=envelope.get("tasks");
         if(!tasks.isArray()||tasks.size()<2||tasks.size()>4)return null;
@@ -307,7 +315,7 @@ public final class StudentChat {
     public static void serve(HttpServletRequest req,HttpServletResponse res)throws IOException{
         serve(req,res,false);
     }
-    static void serve(HttpServletRequest req,HttpServletResponse res,boolean unified)throws IOException{
+    public static void serve(HttpServletRequest req,HttpServletResponse res,boolean unified)throws IOException{
         res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Accel-Buffering","no");
         boolean slot=false;
         try(var c=db("primary")){

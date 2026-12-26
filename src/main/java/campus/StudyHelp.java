@@ -1,5 +1,15 @@
 package campus;
 
+import campus.*;
+import campus.web.*;
+import campus.infra.*;
+import campus.event.*;
+import campus.venue.*;
+import campus.study.*;
+import campus.community.*;
+import static campus.Api.*;
+import static campus.Workflow.*;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -11,12 +21,12 @@ import static campus.Workflow.*;
 
 /** Student-owned requests. Never store input text, diagnoses, or personal calendars. */
 @RestController
-final class StudyHelp {
-    static final Set<String> TOPICS = Set.of("boundary","containment","travel","literature","other");
+public final class StudyHelp {
+    public static final Set<String> TOPICS = Set.of("boundary","containment","travel","literature","other");
     private static final String FIELDS = "id,topic,channel,created,expires";
     private static boolean ready;
 
-    static synchronized void schema(Connection c,HttpServletRequest r) throws Exception {
+    public static synchronized void schema(Connection c,HttpServletRequest r) throws Exception {
         if (!LOCAL || ready) return;
         try(var in=r.getServletContext().getResourceAsStream("/WEB-INF/study-help.sql")){
             String ddl=new String(in.readAllBytes(),StandardCharsets.UTF_8);
@@ -25,7 +35,7 @@ final class StudyHelp {
         ready=true;
     }
     // The local profile creates optional tables lazily. Never run DDL during account closure.
-    static void erase(Connection c,String uid) throws Exception {
+    public static void erase(Connection c,String uid) throws Exception {
         StudyMemory.erase(c,uid);
         try (var tables=c.getMetaData().getTables(c.getCatalog(),null,"wish_short",null)) {
             if(tables.next())change(c,"DELETE FROM wish_short WHERE student=?",uid);
@@ -38,20 +48,20 @@ final class StudyHelp {
         change(c,"DELETE FROM study_replay WHERE request_id IN (SELECT id FROM study_request WHERE student=?)",uid);
         change(c,"DELETE FROM study_request WHERE student=?",uid);
     }
-    static final class Changed extends RuntimeException {
-        Changed(String message){super(message);}
+    public static final class Changed extends RuntimeException {
+        public Changed(String message){super(message);}
     }
-    static void fields(HttpServletRequest r,String... names){
+    public static void fields(HttpServletRequest r,String... names){
         require(r.getParameterMap().keySet().equals(Set.of(names))
                 && r.getParameterMap().values().stream().allMatch(v->v.length==1),"请检查提交内容");
     }
-    static Identity.User student(Connection c,HttpServletRequest r) throws Exception {
+    public static Identity.User student(Connection c,HttpServletRequest r) throws Exception {
         var u=Identity.identify(c,r);
         allow(u.role().equals("student") && u.scope().isEmpty() && u.uid().equals(u.effective())
                 && r.getHeader("X-Campus-Grant")==null);
         return u;
     }
-    static String uuid(HttpServletRequest r,String key){
+    public static String uuid(HttpServletRequest r,String key){
         String id=field(r,key,36);
         require(id.equalsIgnoreCase(UUID.fromString(id).toString()),"请重新打开页面");
         return id.toLowerCase(Locale.ROOT);
@@ -63,7 +73,7 @@ final class StudyHelp {
      * POST variant takes key and an optional zero-based choice to reveal the explanation.
      */
     @RequestMapping("/compat/study-help")
-    void handle(HttpServletRequest r,HttpServletResponse out) throws IOException {
+    public void handle(HttpServletRequest r,HttpServletResponse out) throws IOException {
         out.setHeader("Cache-Control","private, no-store");
         r.setCharacterEncoding("UTF-8");
         r.setAttribute("trace",UUID.randomUUID().toString());
@@ -147,24 +157,24 @@ final class StudyHelp {
         }
     }
 
-    static void lockStudent(Connection c,String uid)throws Exception{
+    public static void lockStudent(Connection c,String uid)throws Exception{
         allow(rows(c,"SELECT uid FROM identities WHERE uid=? FOR UPDATE",uid).size()==1);
     }
 
     // Keep the existing package API for callers that already own a transaction.
-    static void checkMemoryOwner(String action,String expected,String uid){
+    public static void checkMemoryOwner(String action,String expected,String uid){
         StudyMemory.checkMemoryOwner(action,expected,uid);
     }
 
-    static String revision(Connection c,String uid)throws Exception{
+    public static String revision(Connection c,String uid)throws Exception{
         return StudyMemory.revision(c,uid);
     }
 
-    static Map<String,Object> memory(Connection c,String uid,long at)throws Exception{
+    public static Map<String,Object> memory(Connection c,String uid,long at)throws Exception{
         return StudyMemory.memory(c,uid,at);
     }
 
-    static Map<String,Object> removeMemory(Connection c,String uid,String expected,String key,long at)throws Exception{
+    public static Map<String,Object> removeMemory(Connection c,String uid,String expected,String key,long at)throws Exception{
         try {
             return StudyMemory.removeMemory(c,uid,expected,key,at);
         } catch(StudyMemory.StaleRevision conflict) {
@@ -172,7 +182,7 @@ final class StudyHelp {
         }
     }
 
-    static Map<String,Object> updateMemory(Connection c,String uid,String expected,String key,
+    public static Map<String,Object> updateMemory(Connection c,String uid,String expected,String key,
                                             String choice,long at)throws Exception{
         try {
             return StudyMemory.updateMemory(c,uid,expected,key,choice,at);
@@ -205,9 +215,9 @@ final class StudyHelp {
         return result.row();
     }
 
-    record Registration(Map<String,Object> row,boolean created){}
+    public record Registration(Map<String,Object> row,boolean created){}
     // Caller checks consent and locks the student. No proposal or vote data enters the request service.
-    static Registration register(Connection c,String uid,String id,String topic,String channel,long at)throws Exception{
+    public static Registration register(Connection c,String uid,String id,String topic,String channel,long at)throws Exception{
         String key=Identity.sha(uid+":"+topic), command=Identity.sha(uid+":"+id);
         var prior=rows(c,"SELECT "+FIELDS+",active_key FROM study_request WHERE student=? AND id=(SELECT request_id FROM study_replay WHERE request_key=?)",uid,command);
         if(!prior.isEmpty()){

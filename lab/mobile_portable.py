@@ -25,7 +25,7 @@ def main():
     if allowed != {"127.0.0.1", "10.0.2.2"}:
         raise ValueError("Unexpected debug host list")
     print("PASS manifest binding and explicit cleartext hosts")
-    jar = Path(os.getenv("CAMPUS_ANDROID_TOOLS", "D:/CampusMindTools")).resolve() / "json.jar"
+    jar = Path(os.getenv("CAMPUS_ANDROID_TOOLS", ".runtime/android-tools")).resolve() / "json.jar"
     with tempfile.TemporaryDirectory(prefix="campus-tls-") as tmp:
         hosts = Path(tmp) / "hosts"
         hosts.write_text("127.0.0.1 a.campus.test\n127.0.0.1 b.campus.test\n", encoding="ascii")

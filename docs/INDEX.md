@@ -6,12 +6,17 @@
 
 |顺序|材料|回答的问题|
 |---|---|---|
-|1|[评委一页成绩单](../competition/SCORECARD.md)|核心技术壁垒、可复现验证状态与诚实边界总览|
-|2|[竞赛要求与证据矩阵](../competition/rules.md)|赛题、评分项、交付关卡与证据缺口|
-|3|[商业价值证据包](../competition/BUSINESS_VALUE.md)|哪些价值已经验证，哪些仍待真人、真机和真实机构数据|
-|4|[全国赛升级路线](COMPETITION-NEXT-PLAN.md)|作品主线、技术边界和下一阶段验收|
-|5|[首选分流与移动核对](ACCEPT282.md)|合成评测结果、失败项及尚未达到严格放行线的依据|
-|6|[团队交接手册](HANDOVER.md)|已有交付、复现入口与不能外推的范围|
+|1|[项目计划书](PROJECT-PROPOSAL.md)|初赛必交方案：背景痛点、核心创新、系统架构、可行性与里程碑排期|
+|2|[设计及创新性分析报告](DESIGN-INNOVATION-REPORT.md)|复决赛四大报告之一：题材/方案/体验三维创新、竞品对比与人本可控设计|
+|3|[技术研究报告](TECHNICAL-RESEARCH-REPORT.md)|复决赛四大报告之二：A* 时空求解器、分句增量接地流式 RAG、令牌桶限流与 Draco 3D|
+|4|[开发文档](DEVELOPMENT-DOCUMENTATION.md)|复决赛四大报告之三：应用结构、构建环境、界面图谱、共享数据契约与数据流转|
+|5|[测试与数据流量性能分析报告](TESTING-PERFORMANCE-REPORT.md)|复决赛四大报告之四：跨栈测试矩阵、Gzip 与 2.29 MB Draco 流量优化、时延分位与边界|
+|6|[评委一页成绩单](../competition/SCORECARD.md)|核心技术壁垒、可复现验证状态与诚实边界总览|
+|7|[竞赛要求与证据矩阵](../competition/rules.md)|赛题、评分项、交付关卡与证据缺口|
+|8|[商业价值证据包](../competition/BUSINESS_VALUE.md)|哪些价值已经验证，哪些仍待真人、真机和真实机构数据|
+|9|[全国赛升级路线](COMPETITION-NEXT-PLAN.md)|作品主线、技术边界和下一阶段验收|
+|10|[首选分流与移动核对](ACCEPT282.md)|合成评测结果、失败项及尚未达到严格放行线的依据|
+|11|[团队交接手册](HANDOVER.md)|已有交付、复现入口与不能外推的范围|
 
 ## 部署与运行
 

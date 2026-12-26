@@ -31,14 +31,6 @@ export default defineConfig(({ command }) => ({
         return source.replace(setup,m=>m+'\n'+inject+'\n')
       }
     },
-    {
-      name: 'responsive-artwork',
-      enforce: 'pre',
-      transform(source,id) {
-        if(!id.endsWith('/shore.css')&&!id.endsWith('/PersonalCard.vue'))return
-        return source.replace(/\.\/(guide|bay)\.webp/g,'./$1-217.webp')
-      }
-    },
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     {
       name: 'war-entry',
