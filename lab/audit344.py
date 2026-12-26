@@ -29,7 +29,14 @@ assert 'request.header("X-Internal-Token",internal)' in gateway
 assert 'setRequestProperty("X-Internal-Token",internal)' in gateway
 
 compose = text("compose.yaml")
-assert compose.count('INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:-}"') >= 2
+assert compose.count('INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:?generate private env}"') >= 2
+assert 'TTS_MODEL_SHA256: "${TTS_MODEL_SHA256:-cb2ce4ca1f5a36a7b23ae48f0651ce2c854c331ef7a804e5c5dc643d0f74f0e2}"' in compose
+assert 'TTS_CONFIG_SHA256: "${TTS_CONFIG_SHA256:-e1ec027b7065959643c1463705398d413ed4fdaa626d7d8ef1d12ab87e9a0320}"' in compose
+assert 'TTS_MODEL_URL: "${TTS_MODEL_URL:-https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/zh_CN-xiao_ya-medium.onnx}"' in compose
+assert 'TTS_CONFIG_URL: "${TTS_CONFIG_URL:-https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/zh_CN-xiao_ya-medium.onnx.json}"' in compose
+assert 'TTS_REQUIRE_SHA256: "${TTS_REQUIRE_SHA256:-1}"' in compose
+env_builder = text("lab/create_env.py")
+assert "'INTERNAL_API_TOKEN'" in env_builder
 assert "ipv4_address: 172.30.0.10" not in compose
 assert 'CAMPUS_TRUSTED_PROXY_IPS: "${CAMPUS_TRUSTED_PROXY_IPS:-127.0.0.1,::1,172.30.0.0/24}"' in compose
 assert "subnet: ${CAMPUS_SUBNET:-172.30.0.0/24}" in compose

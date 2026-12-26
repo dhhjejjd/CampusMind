@@ -1,6 +1,7 @@
 package campus.web;
 
 import campus.access.Identity;
+import campus.CampusSecurity;
 import campus.infra.CampusTokens;
 import campus.infra.Jdbc;
 import campus.infra.RuntimeSettings;
@@ -68,7 +69,7 @@ public class PasskeyController {
                     c.commit();return Map.of("enabled",!all.isEmpty(),"devices",all,"others",sessions);
                 }
             }
-            Identity.limit(c,"pkey:"+r.getRemoteAddr());
+            Identity.limit(c,"pkey:"+CampusSecurity.clientIp(r));
             Jdbc.change(c,"DELETE FROM campus_challenges WHERE expires<=?",now);
             if(op.equals("start")||op.equals("bind")){
                 String value=Identity.secret();

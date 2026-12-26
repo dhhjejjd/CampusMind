@@ -1,11 +1,45 @@
 import json
+import atexit
 import os
+import threading
 from functools import lru_cache
 
 import httpx
 
 DOCS="campus_documents_v1"
 FACES="campus_faces_v1"
+
+_UPSTREAM_CLIENTS: list[httpx.Client] = []
+_UPSTREAM_LOCK = threading.Lock()
+
+
+def _new_upstream_client(url: str, timeout: float, api_key: str = "") -> httpx.Client:
+    headers = {"Authorization": "Bearer " + api_key} if api_key else {}
+    client = httpx.Client(timeout=timeout, headers=headers, trust_env=False)
+    with _UPSTREAM_LOCK:
+        _UPSTREAM_CLIENTS.append(client)
+    return client
+
+
+@lru_cache(maxsize=8)
+def upstream_client(url: str, timeout: float, api_key: str = "") -> httpx.Client:
+    # The cache key includes URL, timeout, and credential so test/runtime config
+    # changes cannot accidentally reuse a client for another upstream.
+    return _new_upstream_client(url, timeout, api_key)
+
+
+def _close_upstream_clients() -> None:
+    with _UPSTREAM_LOCK:
+        clients = list(_UPSTREAM_CLIENTS)
+        _UPSTREAM_CLIENTS.clear()
+    for client in clients:
+        try:
+            client.close()
+        except Exception:
+            pass
+
+
+atexit.register(_close_upstream_clients)
 
 @lru_cache
 def qclient():
@@ -58,21 +92,23 @@ def generate(system,prompt):
     messages=[{"role":"system","content":system},{"role":"user","content":prompt}]
     model=os.environ["AI_LLM_MODEL"]
     if provider=="ollama":
-        r=httpx.post(os.environ["AI_LLM_URL"].rstrip("/")+"/api/chat",timeout=100,json={
+        url=os.environ["AI_LLM_URL"].rstrip("/")+"/api/chat"
+        r=upstream_client(url,100).post(url,json={
             "model":model,"messages":messages,"stream":False,"options":{"temperature":0}})
         r.raise_for_status()
         return r.json()["message"]["content"]
     if provider!="openai": raise ValueError("unknown provider")
-    r=httpx.post(os.environ["AI_LLM_URL"].rstrip("/")+"/chat/completions",timeout=100,
-                 headers={"Authorization":"Bearer "+os.environ["AI_LLM_KEY"]} if os.getenv("AI_LLM_KEY") else {},
+    url=os.environ["AI_LLM_URL"].rstrip("/")+"/chat/completions"
+    key=os.getenv("AI_LLM_KEY","")
+    r=upstream_client(url,100,key).post(url,
                  json={"model":model,"messages":messages,"temperature":0,"max_tokens":1100})
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"]
 
 def dify(question,context,owner):
     import hashlib
-    r=httpx.post(os.environ["DIFY_URL"].rstrip("/")+"/workflows/run",timeout=120,
-        headers={"Authorization":"Bearer "+os.environ["DIFY_KEY"]},json={
+    url=os.environ["DIFY_URL"].rstrip("/")+"/workflows/run"
+    r=upstream_client(url,120,os.environ["DIFY_KEY"]).post(url,json={
         "inputs":{"question":question,"context":json.dumps(context,ensure_ascii=False)},
         "response_mode":"blocking","user":hashlib.sha256(owner.encode()).hexdigest()})
     r.raise_for_status()
@@ -85,10 +121,10 @@ def generate_stream(system,prompt):
     if provider not in ("ollama","openai"):raise ValueError("unknown provider")
     local=provider=="ollama"
     url=os.environ["AI_LLM_URL"].rstrip("/")+("/api/chat" if local else "/chat/completions")
-    headers={"Authorization":"Bearer "+os.environ["AI_LLM_KEY"]} if not local and os.getenv("AI_LLM_KEY") else {}
     data={"model":os.environ["AI_LLM_MODEL"],"stream":True,"messages":[{"role":"system","content":system},{"role":"user","content":prompt}]}
     finished=False
-    with httpx.stream("POST",url,json=data,headers=headers,timeout=100) as response:
+    key=os.getenv("AI_LLM_KEY","") if not local else ""
+    with upstream_client(url,100,key).stream("POST",url,json=data) as response:
         response.raise_for_status()
         for line in response.iter_lines():
             if not line or (not local and not line.startswith("data:")):continue

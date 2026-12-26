@@ -36,6 +36,9 @@ class SubmissionTest(unittest.TestCase):
             if key.startswith("ui/"):
                 self.assertNotRegex(key, r"\d{3}")
                 self.assertNotRegex(data.decode(), review.BATCH)
+            if key.startswith(("android/", "src/test/")):
+                self.assertNotRegex(key, r"\d{3}")
+                self.assertNotRegex(data.decode(), review.TEST_BATCH)
         for name in ("package.json", "package-lock.json"):
             self.assertEqual((review.ROOT/name).read_text("utf-8"), self.parts[name].decode())
 

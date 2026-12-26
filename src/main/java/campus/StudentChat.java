@@ -436,7 +436,14 @@ public final class StudentChat {
                 output(res,Map.of("position",position,"model",MODEL));
                 return;
             }
-            int expected=Integer.parseInt(req.getParameter("revision"));
+            int expected;
+            try {
+                String rawRevision=req.getParameter("revision");
+                if(rawRevision==null||!rawRevision.matches("[0-9]{1,9}"))throw new NumberFormatException();
+                expected=Integer.parseInt(rawRevision);
+            } catch(NumberFormatException bad) {
+                throw new Problem(400,"对话版本无效");
+            }
             var thread=rows(c,"SELECT owner_uid FROM student_chat_thread WHERE id=?",id);
             if(thread.isEmpty()){
                 if(expected!=0)throw new Problem(409,"请刷新对话");

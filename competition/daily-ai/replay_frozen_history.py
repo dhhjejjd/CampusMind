@@ -6,6 +6,7 @@ and every Java outcome against this redacted projection. No network or credentia
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -154,6 +155,10 @@ def report(data, original=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-original", type=Path, help="optional private historical log, never transmitted")
+    parser.add_argument("--war", type=Path,
+                        help="built ROOT.war used for Java replay (defaults to target/ROOT.war)")
     args = parser.parse_args()
+    if args.war is not None:
+        os.environ["CAMPUS_WAR"] = str(args.war.resolve())
     raw = args.verify_original.read_bytes() if args.verify_original else None
     print(json.dumps(report(load(RECEIPT.read_bytes()), raw), indent=2, allow_nan=False))

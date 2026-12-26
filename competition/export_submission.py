@@ -48,6 +48,24 @@ MODULES = {
     "wishPriority233": "wishPriority", "today180": "dailySummary", "topics217": "topics",
 }
 BATCH = re.compile(r"\b(?:" + "|".join(MODULES) + r")\b")
+TEST_RENAMES = {
+    "Ocr200.md": "OcrGuide.md",
+    "Home257Test": "HomeLayoutTest",
+    "Lesson255Test": "LessonContractTest",
+    "Move260Test": "MoveWorkflowTest",
+    "Resume245Test": "ResumeFlowTest",
+    "AgentActionCards319Test": "AgentActionCardsTest",
+    "AgentContract319Test": "AgentContractTest",
+    "ArchitectureHardening344Test": "ArchitectureHardeningTest",
+    "Clarification224Test": "ClarificationTest",
+    "Diagnosis297Test": "DiagnosisTest",
+    "HelpDiagnosis246Test": "HelpDiagnosisPolicyTest",
+    "HelpDiagnosis271Test": "HelpDiagnosisSafetyTest",
+    "Routing283Test": "RoutingTest",
+    "StudyCards261Test": "StudyCardsTest",
+    "WishShort256Test": "WishShortTest",
+}
+TEST_BATCH = re.compile(r"(?:" + "|".join(map(re.escape, TEST_RENAMES)) + r")")
 NAMES = {
     "知行校园": "CampusMind", "ZHIXING CAMPUS": "CampusMind",
     "zhixing-campus": "campusmind-review", "zx-": "cm-review-",
@@ -118,11 +136,12 @@ def scan(name: str, text: str) -> None:
 
 
 def rename(text: str) -> str:
-    return BATCH.sub(lambda m: MODULES[m[0]], text)
+    text = BATCH.sub(lambda m: MODULES[m[0]], text)
+    return TEST_BATCH.sub(lambda m: TEST_RENAMES[m[0]], text)
 
 
 def transform(name: str, text: str) -> str:
-    if name.startswith("ui/"):
+    if name.startswith(("ui/", "android/", "src/test/")):
         text = rename(text)
     if name.startswith(("ui/", "src/", "android/")):
         for old, new in NAMES.items():
@@ -275,7 +294,7 @@ def collect(root: Path) -> dict[str, bytes]:
     parts = {}
     seen = set()
     for path, text in sorted(inputs.items()):
-        key = rename(path) if path.startswith("ui/") else path
+        key = rename(path) if path.startswith(("ui/", "android/", "src/test/")) else path
         require(key.casefold() not in seen, "output path collision")
         seen.add(key.casefold())
         require(PurePosixPath(key).parts[0] in {"src", "ui", "ai-service", "android",

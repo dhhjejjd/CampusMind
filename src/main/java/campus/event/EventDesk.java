@@ -17,6 +17,13 @@ import static campus.infra.Jdbc.db;
 public final class EventDesk {
     private static final int MAX_IMAGE = 900_000;
 
+    private static int integerParameter(HttpServletRequest request,String name,int fallback) {
+        String raw=Objects.toString(request.getParameter(name),"").trim();
+        if(raw.isEmpty() && fallback>=0)return fallback;
+        if(!raw.matches("[0-9]{1,9}"))throw new IllegalArgumentException("参数无效");
+        try{return Integer.parseInt(raw);}catch(NumberFormatException bad){throw new IllegalArgumentException("参数无效",bad);}
+    }
+
     private static byte[] readCover(HttpServletRequest request) throws IOException {
         byte[] input=request.getInputStream().readNBytes(MAX_IMAGE+1);
         if(input.length>MAX_IMAGE) throw new IllegalArgumentException("图片过大");
@@ -47,7 +54,7 @@ public final class EventDesk {
                 var records=Jdbc.rows(c,"SELECT a.event_id,a.version FROM event_art a JOIN events e ON e.id=a.event_id WHERE e.phase='live' OR e.owner=? OR (?='admin' AND (?='' OR e.id=?))",u.effective(),u.role(),u.scope(),u.scope().matches("[0-9]{1,9}")?Integer.parseInt(u.scope()):-1);
                 HttpSupport.output(res,records);return;
             }
-            int id=Integer.parseInt(req.getParameter("id"));
+            int id=integerParameter(req,"id",-1);
             var found=Jdbc.rows(c,"SELECT owner,phase FROM events WHERE id=?",id);
             if(found.isEmpty()){res.sendError(404);return;}
             var e=found.get(0);
@@ -62,7 +69,7 @@ public final class EventDesk {
             }
             if(!owner&&!admin){res.sendError(403);return;}
             if(get&&op.equals("report")){
-                int page=Math.max(0,Math.min(100000,Integer.parseInt(Objects.toString(req.getParameter("page"),"0"))));
+                int page=Math.max(0,Math.min(100000,integerParameter(req,"page",0)));
                 String student=Objects.toString(req.getParameter("student"),"").trim();
                 String state=Objects.toString(req.getParameter("state"),"");
                 if(student.length()>64||!Set.of("","booked","in","waiting","offered").contains(state)){res.sendError(400);return;}

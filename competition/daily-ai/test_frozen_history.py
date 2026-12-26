@@ -1,5 +1,6 @@
 """Integrity, redaction and end-to-end Java replay of the public historical receipt."""
 from pathlib import Path
+import os
 import sys
 import unittest
 
@@ -59,6 +60,18 @@ class FrozenHistoryTest(unittest.TestCase):
         self.assertGreater(report["familyBootstrap"]["wrongDelta"][1], 0)
         self.assertFalse(report["targetMet"])
         self.assertFalse(report["archiveCheckedThisRun"])
+
+    def test_missing_war_reports_rebuild_instruction(self):
+        previous = os.environ.get("CAMPUS_WAR")
+        os.environ["CAMPUS_WAR"] = str(Path(__file__).with_name("missing-campusmind.war"))
+        try:
+            with self.assertRaisesRegex(ValueError, r"target/ROOT\.war.*CAMPUS_WAR"):
+                history.report(self.data)
+        finally:
+            if previous is None:
+                os.environ.pop("CAMPUS_WAR", None)
+            else:
+                os.environ["CAMPUS_WAR"] = previous
 
 
 if __name__ == "__main__":

@@ -196,18 +196,28 @@ class Hardening344Tests(unittest.TestCase):
                         200,
                     )
 
-            # No token configured: reject public IP, allow loopback/private/testclient
-            env_clean = {k: v for k, v in os.environ.items() if k not in ("INTERNAL_API_TOKEN", "METRICS_TOKEN")}
+            # Missing token fails closed. Private Docker/LAN addresses are not
+            # trusted because every tenant would otherwise share the same bucket.
+            env_clean = {k: v for k, v in os.environ.items() if k not in ("INTERNAL_API_TOKEN", "METRICS_TOKEN", "INTERNAL_API_ALLOW_LOOPBACK")}
             with patch.dict(os.environ, env_clean, clear=True):
+                with TestClient(app.app) as client:
+                    self.assertEqual(client.get("/metrics").status_code, 503)
+                    self.assertEqual(client.get("/internal/face-ready").status_code, 503)
+                with TestClient(app.app, client=("8.8.8.8", 12345)) as ext_client:
+                    self.assertEqual(ext_client.get("/metrics").status_code, 503)
+                    self.assertEqual(ext_client.get("/internal/face-ready").status_code, 503)
+                with TestClient(app.app, client=("172.18.0.5", 12345)) as priv_client:
+                    self.assertEqual(priv_client.get("/metrics").status_code, 503)
+                    self.assertEqual(priv_client.get("/internal/face-ready").status_code, 503)
+
+            # Explicit loopback-only development override never trusts a LAN address.
+            with patch.dict(os.environ, {**env_clean, "INTERNAL_API_ALLOW_LOOPBACK": "1"}, clear=True):
                 with TestClient(app.app) as client:
                     self.assertEqual(client.get("/metrics").status_code, 200)
                     self.assertEqual(client.get("/internal/face-ready").status_code, 200)
-                with TestClient(app.app, client=("8.8.8.8", 12345)) as ext_client:
-                    self.assertEqual(ext_client.get("/metrics").status_code, 403)
-                    self.assertEqual(ext_client.get("/internal/face-ready").status_code, 403)
                 with TestClient(app.app, client=("172.18.0.5", 12345)) as priv_client:
-                    self.assertEqual(priv_client.get("/metrics").status_code, 200)
-                    self.assertEqual(priv_client.get("/internal/face-ready").status_code, 200)
+                    self.assertEqual(priv_client.get("/metrics").status_code, 503)
+                    self.assertEqual(priv_client.get("/internal/face-ready").status_code, 503)
 
     def test_distributed_trash_and_restore_and_process(self):
         doc_id = str(uuid4())

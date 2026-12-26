@@ -167,18 +167,24 @@ def require_internal(request:Request):
         if not hmac.compare_digest(supplied.encode("utf-8"),token.encode("utf-8")):
             raise HTTPException(403,"invalid internal token")
         return True
-    host=(request.client.host if request.client else "") or ""
-    if host.lower() in {"localhost","testclient"}:
-        return True
-    try:
-        ip=ipaddress.ip_address(host)
-    except ValueError:
-        raise HTTPException(403,"internal endpoint restricted")
-    if isinstance(ip,ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip=ip.ipv4_mapped
-    if ip.is_loopback or (isinstance(ip,ipaddress.IPv4Address) and any(ip in net for net in _PRIVATE_NETS)):
-        return True
-    raise HTTPException(403,"internal endpoint restricted")
+    # Internal endpoints fail closed when operators forget to configure a token.
+    # A loopback-only escape hatch is available for disposable local development
+    # and tests, but it must be explicitly enabled and never trusts a private
+    # Docker/LAN address by default.
+    allow_loopback = os.getenv("INTERNAL_API_ALLOW_LOOPBACK", "").strip().lower() in {"1", "true", "yes", "on"}
+    if allow_loopback:
+        host=(request.client.host if request.client else "") or ""
+        if host.lower() in {"localhost", "testclient"}:
+            return True
+        try:
+            ip=ipaddress.ip_address(host)
+        except ValueError:
+            raise HTTPException(403,"internal endpoint restricted")
+        if isinstance(ip,ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+            ip=ip.ipv4_mapped
+        if ip.is_loopback:
+            return True
+    raise HTTPException(503,"internal token not configured")
 
 @app.get("/metrics",dependencies=[Depends(require_internal)])
 def metrics():return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)

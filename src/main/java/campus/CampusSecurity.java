@@ -32,6 +32,7 @@ import static campus.infra.Jdbc.db;
 
 @Configuration
 public class CampusSecurity {
+    public static String clientIp(HttpServletRequest request){return ApiFilter.clientIp(request);}
     @Bean(destroyMethod="shutdown") @Lazy RedissonClient redisClient(){
         var config=new Config();config.setThreads(2).setNettyThreads(2);
         config.useSingleServer().setAddress(System.getenv().getOrDefault("CAMPUS_REDIS","redis://redis:6379"))
@@ -131,7 +132,7 @@ class ApiFilter extends OncePerRequestFilter {
     private static boolean trustedProxy(HttpServletRequest req){
         return isTrustedProxyIp(Objects.toString(req.getRemoteAddr(),""));
     }
-    static String clientIp(HttpServletRequest req){
+    public static String clientIp(HttpServletRequest req){
         String remote=Objects.toString(req.getRemoteAddr(),"unknown");
         if(!trustedProxy(req))return remote;
         String xff=req.getHeader("X-Forwarded-For");

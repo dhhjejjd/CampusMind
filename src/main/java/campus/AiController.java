@@ -168,7 +168,7 @@ public class AiController {
         String device=r.getHeader("X-Face-Device");
         if(device==null)return Map.of("state","setup");
         try(var c=db(r,"primary")){
-            c.setAutoCommit(false);Identity.limit(c,"face-start:"+r.getRemoteAddr());c.commit();
+            c.setAutoCommit(false);Identity.limit(c,"face-start:"+CampusSecurity.clientIp(r));c.commit();
             String challenge=FaceDevice.start(c,device,Values.now());
             c.commit();return Map.of("state","ready","challenge",challenge);
         }catch(SecurityException bad){return Map.of("state","setup");}
@@ -181,7 +181,7 @@ public class AiController {
         String uid,hash;
         try(var c=db(r,"primary")){
             c.setAutoCommit(false);
-            Identity.limit(c,"facelogin:"+r.getRemoteAddr());c.commit();
+            Identity.limit(c,"facelogin:"+CampusSecurity.clientIp(r));c.commit();
             uid=FaceDevice.consume(c,device,challenge,photo,r.getHeader("X-Face-Proof"));
             hash=activeHash(c,uid);c.commit();
             Identity.limit(c,"facelogin:"+uid);c.commit();

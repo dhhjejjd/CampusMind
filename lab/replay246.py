@@ -42,8 +42,11 @@ def inputs(record):
 
 def replay(rows):
     raw = "".join(json.dumps(x, ensure_ascii=False)+"\n" for x in rows)
+    war = Path(os.environ.get("CAMPUS_WAR", ROOT / "target/ROOT.war"))
+    require(war.is_file() and war.stat().st_size > 0,
+            "target/ROOT.war is missing; run mvn -B package or set CAMPUS_WAR to a built WAR")
     with tempfile.TemporaryDirectory() as tmp:
-        with zipfile.ZipFile(ROOT/"target/ROOT.war") as archive:
+        with zipfile.ZipFile(war) as archive:
             for name in archive.namelist():
                 if name.startswith(("WEB-INF/classes/", "WEB-INF/lib/")) and not name.endswith("/"):
                     archive.extract(name, tmp)
