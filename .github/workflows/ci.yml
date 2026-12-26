@@ -48,6 +48,7 @@ jobs:
           python -B lab/docs326.py
           python -B competition/test_blind_export.py
           python -B competition/test_blind_check.py
+          python -B -m unittest competition.test_export_submission
           python -B lab/preflight206.py
           python -B lab/test_economics205.py
           python -B lab/economics205.py

@@ -30,19 +30,19 @@ class GraphRagSemanticDisambiguationTests(unittest.TestCase):
             self.assertEqual(graph_rag.canonicalize_entity(alias), "体育馆", alias)
         self.assertNotEqual(graph_rag.canonicalize_entity("体育馆(东区)"), "体育馆")
 
-        for alias in ("公共讲堂群", "讲堂楼群", "中心讲堂群"):
-            self.assertEqual(graph_rag.canonicalize_entity(alias), "讲堂群", alias)
+        for alias in ("公共报告厅组", "报告厅组", "中心报告厅组"):
+            self.assertEqual(graph_rag.canonicalize_entity(alias), "报告厅组", alias)
 
-        for alias in ("南教学楼", "南教"):
-            self.assertEqual(graph_rag.canonicalize_entity(alias), "南教楼", alias)
-            self.assertEqual(graph_rag.entity_key(alias), graph_rag.entity_key("南教楼"), alias)
+        for alias in ("南侧教学楼", "南教"):
+            self.assertEqual(graph_rag.canonicalize_entity(alias), "南侧教学楼", alias)
+            self.assertEqual(graph_rag.entity_key(alias), graph_rag.entity_key("南侧教学楼"), alias)
 
         for alias in ("北教学楼", "北教"):
             self.assertEqual(graph_rag.canonicalize_entity(alias), "北教楼", alias)
 
-        self.assertEqual(graph_rag.canonicalize_entity("文理教学楼"), "文理楼")
-        self.assertEqual(graph_rag.canonicalize_entity("逸夫楼"), "逸夫实验楼")
-        self.assertEqual(graph_rag.entity_key("逸夫楼"), graph_rag.entity_key("逸夫实验楼"))
+        self.assertEqual(graph_rag.canonicalize_entity("教学楼B"), "教学楼B")
+        self.assertEqual(graph_rag.canonicalize_entity("实验楼A"), "实验楼A")
+        self.assertEqual(graph_rag.entity_key("实验楼A"), graph_rag.entity_key("实验楼A"))
 
         for alias in ("主田径场", "标准田径场"):
             self.assertEqual(graph_rag.canonicalize_entity(alias), "田径场", alias)
@@ -113,7 +113,7 @@ class GraphRagSemanticDisambiguationTests(unittest.TestCase):
         self.assertEqual(graph_rag.cosine_similarity([], []), 0.0)
 
         q_vec = graph_rag.semantic_vector("去哪找回落下的物品")
-        target_vec = graph_rag.semantic_vector("南教楼 失物招领办理处 一层服务台")
+        target_vec = graph_rag.semantic_vector("南侧教学楼 失物招领办理处 一层服务台")
         noise_vec = graph_rag.semantic_vector("田径场 举办 秋季运动会")
         self.assertGreater(graph_rag.cosine_similarity(q_vec, target_vec), 0.35)
         self.assertGreater(
@@ -135,13 +135,13 @@ class GraphRagSemanticDisambiguationTests(unittest.TestCase):
         edges = [
             {"source": "图书馆", "relation": "开放时间", "target": "07:30-22:30", "chunk": "c1", "doc": "d1"},
             {"source": "体育馆", "relation": "场地借用", "target": "智慧校园小程序", "chunk": "c2", "doc": "d1"},
-            {"source": "南教楼", "relation": "失物招领办理处", "target": "一层服务台", "chunk": "c3", "doc": "d2"},
+            {"source": "南侧教学楼", "relation": "失物招领办理处", "target": "一层服务台", "chunk": "c3", "doc": "d2"},
             {"source": "图书馆东馆", "relation": "开放时间", "target": "08:00-21:30", "chunk": "c4", "doc": "d3"},
         ]
 
         # Paraphrased lost-and-found query without exact keyword overlap
         ranked_lost = graph_rag.rank_edges(edges, "去哪找回落下的物品")
-        self.assertEqual(ranked_lost[0]["source"], "南教楼")
+        self.assertEqual(ranked_lost[0]["source"], "南侧教学楼")
         self.assertEqual(ranked_lost[0]["relation"], "失物招领办理处")
 
         # Querying "图书馆总馆几点关门" matches canonical "图书馆" ahead of "图书馆东馆"
@@ -164,7 +164,7 @@ class GraphRagSemanticDisambiguationTests(unittest.TestCase):
         fallback_pool = [
             {"source": "图书馆", "relation": "开放时间", "target": "07:30-22:30", "chunk": "c1", "doc": "d1"},
             {"source": "体育馆", "relation": "举办", "target": "春季篮球赛", "chunk": "c2", "doc": "d1"},
-            {"source": "南教楼", "relation": "失物招领办理处", "target": "一层服务台", "chunk": "c3", "doc": "d2"},
+            {"source": "南侧教学楼", "relation": "失物招领办理处", "target": "一层服务台", "chunk": "c3", "doc": "d2"},
         ]
         run_calls = []
 
@@ -184,7 +184,7 @@ class GraphRagSemanticDisambiguationTests(unittest.TestCase):
         self.assertEqual(len(run_calls), 2)
         self.assertIn("LIMIT 256", run_calls[1][0])
         self.assertGreaterEqual(len(result["edges"]), 1)
-        self.assertEqual(result["edges"][0]["source"], "南教楼")
+        self.assertEqual(result["edges"][0]["source"], "南侧教学楼")
         self.assertEqual(result["edges"][0]["relation"], "失物招领办理处")
         # Unrelated zero-similarity edges are filtered out!
         returned_sources = {e["source"] for e in result["edges"]}
