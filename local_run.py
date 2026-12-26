@@ -1,6 +1,6 @@
 """Start an isolated Tomcat + H2 + separate RMI JVM. No Docker required."""
 from contextlib import contextmanager
-import argparse, hashlib, os, pathlib, shutil, socket, subprocess, tempfile, time, zipfile
+import argparse, hashlib, os, pathlib, secrets, shutil, socket, subprocess, tempfile, time, zipfile
 
 def auxiliary_port(args):
     # Tomcat and RMI start later. Do not reassign their requested ports to H2 or the library.
@@ -208,6 +208,9 @@ def main():
             env=dict(os.environ)
             library=None
             if not args.native and not env.get("CAMPUS_AI_URL") and env.get("CAMPUS_LIBRARY_PYTHON"):
+                # Share only with this child pair, never via argv or a file.
+                if not env.get("INTERNAL_API_TOKEN", "").strip():
+                    env["INTERNAL_API_TOKEN"] = secrets.token_urlsafe(32)
                 port=auxiliary_port(args)
                 library_host=env.get("CAMPUS_LIBRARY_HOST",args.bind_host)
                 library=subprocess.Popen([env["CAMPUS_LIBRARY_PYTHON"],"-m","uvicorn","app:app","--host",library_host,"--port",str(port),"--no-access-log"],

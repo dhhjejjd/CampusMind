@@ -1,4 +1,6 @@
 import base64
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import os
 from pathlib import Path
 import sys
@@ -31,6 +33,16 @@ class FaceTicketTest(unittest.TestCase):
         self.assertFalse(face_ticket.consume_local(self.uid, self.token, self.now))
         face_ticket.reset_for_tests()
         self.assertFalse(face_ticket.consume_local("s002", self.token, self.now))
+
+    def test_concurrent_consumers_accept_one_ticket_once(self):
+        barrier = Barrier(16, timeout=10)
+
+        def consume(_):
+            barrier.wait()
+            return face_ticket.consume_local(self.uid, self.token, self.now)
+
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            self.assertEqual(sum(pool.map(consume, range(16))), 1)
 
     def test_tampered_expired_and_overlong_tickets_are_rejected(self):
         self.assertFalse(face_ticket.consume_local(self.uid, self.token[:-1] + "B", self.now))

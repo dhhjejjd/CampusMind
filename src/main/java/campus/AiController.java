@@ -197,10 +197,8 @@ public class AiController {
             redis.getObject().getBucket("campus:face-login:"+Identity.sha(nonce),StringCodec.INSTANCE).set(uid,Duration.ofSeconds(30));
         }
         var checked=localTicket==null
-            ? ai.send("POST","/internal/face-check",photo,"Bearer "+nonce,null,
-                Map.of("X-Campus-Internal-Call","face-login-v1"))
+            ? ai.send("POST","/internal/face-check",photo,"Bearer "+nonce,null)
             : ai.send("POST","/internal/face-check",photo,null,null,Map.of(
-                "X-Campus-Internal-Call","face-login-v1",
                 "X-Campus-Face-User",uid,"X-Campus-Face-Ticket",localTicket.token()));
         if(!checked.getStatusCode().is2xxSuccessful() || !HttpSupport.json.readTree(checked.getBody()).path("matched").asBoolean(false)){
             if(localTicket!=null)try(var c=db(r,"primary")){FaceDevice.cancelTicket(c,uid,localTicket);}

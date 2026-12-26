@@ -186,31 +186,17 @@ def require_internal(request:Request):
             return True
     raise HTTPException(503,"internal token not configured")
 
-def require_face_internal(request:Request):
-    """Allow face verification only from the campus gateway.
+def require_face_internal(request: Request):
+    """Authenticate the gateway before consuming the separate one-time login proof."""
+    token = os.getenv("INTERNAL_API_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(503, "internal token not configured")
+    supplied = request.headers.getlist("X-Internal-Token")
+    if not supplied:
+        raise HTTPException(401, "internal token required")
+    if len(supplied) != 1 or not hmac.compare_digest(supplied[0].encode(), token.encode()):
+        raise HTTPException(403, "invalid internal token")
 
-    A one-time face ticket is still checked by the handler. This dependency
-    adds a separate boundary so the endpoint cannot be used as a generic
-    public image matcher. Deployments with an internal token use the same
-    constant-time token check as the other internal routes. Disposable local
-    stacks may omit the token, but must come from a private/loopback peer and
-    carry the gateway marker added by AiGateway.
-    """
-    configured=(os.getenv("INTERNAL_API_TOKEN") or os.getenv("METRICS_TOKEN") or "").strip()
-    if configured:
-        return require_internal(request)
-    marker=request.headers.get("X-Campus-Internal-Call","").strip()
-    if marker!="face-login-v1":
-        raise HTTPException(401,"internal face route required")
-    host=(request.client.host if request.client else "") or ""
-    if host.lower() != "testclient":
-        try:
-            address=ipaddress.ip_address(host)
-        except ValueError:
-            raise HTTPException(403,"internal face route unavailable")
-        if not (address.is_loopback or address.is_private):
-            raise HTTPException(403,"internal face route unavailable")
-    return True
 
 @app.get("/metrics",dependencies=[Depends(require_internal)])
 def metrics():return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)

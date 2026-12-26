@@ -88,7 +88,7 @@ class Hardening344Tests(unittest.TestCase):
 
         fake_redis_mod = type("FakeRedisModule", (), {"Redis": type("Redis", (), {"from_url": staticmethod(FakeRedis)})})
         with patch.object(app, "PORTABLE", False), \
-             patch.dict(os.environ, {"CAMPUS_REDIS": "redis://test-pool:6379"}), \
+             patch.dict(os.environ, {"CAMPUS_REDIS": "redis://test-pool:6379", "INTERNAL_API_TOKEN": "fixture"}), \
              patch.object(app.httpx, "AsyncClient", IdentityOk), \
              patch.dict(sys.modules, {"redis.asyncio": fake_redis_mod}):
             with TestClient(app.app) as client:
@@ -103,7 +103,7 @@ class Hardening344Tests(unittest.TestCase):
                         "/internal/face-check",
                         headers={
                             "Authorization": "Bearer " + "A" * 43,
-                            "X-Campus-Internal-Call": "face-login-v1",
+                            "X-Internal-Token": "fixture",
                         },
                         content=b"synthetic-image",
                     )
