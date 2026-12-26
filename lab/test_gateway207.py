@@ -5,7 +5,13 @@ from unittest.mock import patch
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from gateway207 import retryable_docker_failure, diagnostic, run_with_retry, compose_project_name
+from gateway207 import (
+    ci_network,
+    compose_project_name,
+    diagnostic,
+    retryable_docker_failure,
+    run_with_retry,
+)
 
 class GatewayRetryTests(unittest.TestCase):
     def test_transient_runtime_and_pull_failures_retry(self):
@@ -52,6 +58,17 @@ class GatewayRetryTests(unittest.TestCase):
         with patch.dict('os.environ', {'COMPOSE_PROJECT_NAME': 'bad/project'}, clear=False):
             with self.assertRaises(SystemExit):
                 compose_project_name()
+
+    def test_ci_network_is_run_scoped_and_trusts_only_its_subnet(self):
+        first = ci_network("1")
+        second = ci_network("2")
+        self.assertEqual(first["CAMPUS_SUBNET"], "192.168.2.0/24")
+        self.assertEqual(first["CAMPUS_TRUSTED_PROXY_IPS"],
+                         "127.0.0.1,::1,192.168.2.0/24")
+        self.assertNotEqual(first["CAMPUS_SUBNET"], second["CAMPUS_SUBNET"])
+        self.assertEqual(ci_network("250")["CAMPUS_SUBNET"], "192.168.1.0/24")
+        with self.assertRaises(SystemExit):
+            ci_network("0")
 
 if __name__ == '__main__':
     unittest.main()

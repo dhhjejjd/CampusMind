@@ -81,6 +81,18 @@ def compose_project_name():
     return project
 
 
+def ci_network(run_id):
+    """Return one deterministic /24 for this GitHub run without a fixed gateway IP."""
+    value = int(run_id)
+    if value < 1:
+        raise SystemExit("invalid GitHub run id")
+    subnet = f"192.168.{value % 250 + 1}.0/24"
+    return {
+        "CAMPUS_SUBNET": subnet,
+        "CAMPUS_TRUSTED_PROXY_IPS": f"127.0.0.1,::1,{subnet}",
+    }
+
+
 def run_with_retry(cmd, cwd, sleeper=time.sleep):
     """Run a Docker-backed Nginx check at most three total attempts."""
     attempts = 0
@@ -147,8 +159,12 @@ if __name__ == "__main__":
     mode.add_argument("--docker", action="store_true")
     mode.add_argument("--nginx", type=Path)
     mode.add_argument("--diagnose", action="store_true")
+    mode.add_argument("--ci-network", metavar="RUN_ID")
     args = parser.parse_args()
     if args.diagnose:
         diagnose()
+    elif args.ci_network is not None:
+        for key, value in ci_network(args.ci_network).items():
+            print(f"{key}={value}")
     else:
         check(args.nginx)

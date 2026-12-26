@@ -115,7 +115,7 @@ flowchart TB
 ### 5.2 双拓扑部署模式
 
 1. **便携单机演示拓扑（Windows 一键启动）**：通过 `CampusMind-一键启动.cmd` 驱动嵌入式/便携 Apache Tomcat `10.1.34`（开启服务端 Gzip 压缩）与本地 H2 TCP 数据库，利用 `.schema.stamp` 与 `webapp-cache` 增量同步机制实现免 Docker 依赖的本机开箱演示。
-2. **分布式容器拓扑（`compose.yaml`）**：由固定内网网关 `gateway`（Nginx `172.30.0.10`）统一接入，后端多实例 `web1`/`web2` 连接 MySQL 主从复制、Redis、Memcached 与 RabbitMQ；`ai-service` 通过 `http://gateway/api/auth/me` 多跳有序故障转移完成身份复核，并复用生命周期级异步 Redis 连接池。
+2. **分布式容器拓扑（`compose.yaml`）**：由内网网关 `gateway`（Nginx）统一接入，默认使用 `172.30.0.0/24` 并仅信任该网段，CI 按运行覆盖独立网段且动态分配网关地址；后端多实例 `web1`/`web2` 连接 MySQL 主从复制、Redis、Memcached 与 RabbitMQ；`ai-service` 通过 `http://gateway/api/auth/me` 多跳有序故障转移完成身份复核，并复用生命周期级异步 Redis 连接池。
 
 ### 5.3 安全闭锁设计
 - **默认拒绝未授权访问**：`/api/**`、`/compat/**` 与历史兼容入口默认要求已认证会话，仅显式开放登录引导、Passkey 挑战与公开只读目录。

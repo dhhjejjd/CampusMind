@@ -69,3 +69,4 @@
 |建筑子网格无法点击或点亮夜景，换路线会重建 WebGL，拥挤度也混入非当前场次，生成 GLB 加载后还会覆盖窗灯状态|[3D 地图运行时与统计回归](fixes/FIX327-map-runtime.md)|ui/src/GeoScene.ts|lab/map327.mjs|
 |事务内同步 RMI、重复主库鉴权、先输出后校验、Android 全局网络锁与默认放行仍可能拖垮或绕过关键边界|[审计硬化与回归](fixes/FIX344-audit-hardening.md)|src/main/java/campus/CampusSecurity.java|lab/audit344.py|
 |盲审导出删除 JSP 转发壳后，Android、Vue 与遗留静态脚本仍请求 JSP，导致跨端 404|[盲审导出跨端路由](fixes/FIX353-export-routes.md)|competition/export_submission.py|competition/test_export_submission.py|
+|CI 每个 Compose 项目仍共用固定 Docker 网关地址与网段，并发环境会在启动 gateway 时报 Address already in use|[CI 运行级 Docker 网络隔离](fixes/FIX354-ci-network.md)|compose.yaml|lab/test_gateway207.py|

@@ -26,6 +26,7 @@ jobs:
         with: {node-version: '22', cache: npm}
       - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250
       - run: python -B lab/audit344.py
+      - run: python -B lab/test_gateway207.py
       - run: python -B -m unittest lab.test_architecture_check
       - run: python -B lab/architecture_check.py --report
       - run: npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node ui/tests/inferenceBadge.mjs && node ui/tests/actionCards325.cjs && node ui/tests/httpDedup344.cjs && node lab/map327.mjs && node lab/map-glb327.mjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
@@ -188,6 +189,8 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: grafana/setup-k6-action@v1
         with: {k6-version: '0.57.0'}
+      - name: Reserve run-scoped Docker network
+        run: python3 -B lab/gateway207.py --ci-network "$GITHUB_RUN_ID" >> "$GITHUB_ENV"
       - name: Build services and exercise the seeded business stack
         run: |
           python3 -B lab/docker_build307.py

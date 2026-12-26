@@ -30,8 +30,9 @@ assert 'setRequestProperty("X-Internal-Token",internal)' in gateway
 
 compose = text("compose.yaml")
 assert compose.count('INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:-}"') >= 2
-assert "ipv4_address: 172.30.0.10" in compose
-assert 'CAMPUS_TRUSTED_PROXY_IPS: "${CAMPUS_TRUSTED_PROXY_IPS:-127.0.0.1,::1,172.30.0.10}"' in compose
+assert "ipv4_address: 172.30.0.10" not in compose
+assert 'CAMPUS_TRUSTED_PROXY_IPS: "${CAMPUS_TRUSTED_PROXY_IPS:-127.0.0.1,::1,172.30.0.0/24}"' in compose
+assert "subnet: ${CAMPUS_SUBNET:-172.30.0.0/24}" in compose
 assert "172.16.0.0/12" not in compose
 
 nginx = text("nginx.conf")
