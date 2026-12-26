@@ -1,5 +1,6 @@
 package campus.infra;
 
+import campus.event.HotEvents;
 import campus.Api;
 import campus.AssistantAlerts;
 import campus.Workflow;
