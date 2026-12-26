@@ -175,7 +175,7 @@ def main():
         base=pathlib.Path(tmp)
         shutil.copytree(home/"conf",base/"conf")
         xml=base/"conf/server.xml"
-        gzip_attrs=' compression="on" compressionMinSize="256" compressableMimeType="text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,application/wasm"'
+        gzip_attrs=' compression="on" compressionMinSize="256" compressibleMimeType="text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,application/wasm"'
         conf=xml.read_text(encoding="utf-8").replace('port="8005"','port="-1"').replace('port="8080"','address="'+args.bind_host+'" port="'+str(args.port)+'"'+gzip_attrs)
         # Point Tomcat Host appBase directly to cached webapp-cache via ROOT.xml context
         conf = conf.replace("%r", "%m %U %H")
@@ -198,12 +198,13 @@ def main():
         rmi_db="jdbc:mysql://"+os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1")+":"+os.getenv("CAMPUS_PRIMARY_PORT","19361")+"/campus?allowPublicKeyRetrieval=true&useSSL=false" if args.native else jdbc
         rmi_env=dict(os.environ)
         if not args.native:rmi_env["CAMPUS_DB_PASSWORD"]=""
-        registry=None if args.second else subprocess.Popen(common+["-Dcampus.identityJdbc="+rmi_db,"-Dcampus.identityUser="+("app" if args.native else "sa"),"-cp",rmi_cp,"campus.Eligibility"],env=rmi_env)
+        registry=None if args.second else subprocess.Popen(common+["-Dcampus.identityJdbc="+rmi_db,"-Dcampus.identityUser="+("app" if args.native else "sa"),"-cp",rmi_cp,"campus.infra.Eligibility"],env=rmi_env)
         try:
             cp=os.pathsep.join(str(home/"bin"/name) for name in ("bootstrap.jar","tomcat-juli.jar"))
             native=["-Dcampus.primary="+os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1")+":"+os.getenv("CAMPUS_PRIMARY_PORT","19361"),"-Dcampus.replica="+os.getenv("CAMPUS_REPLICA_HOST",os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1"))+":"+os.getenv("CAMPUS_REPLICA_PORT","19362"),"-Dcampus.mq="+os.getenv("CAMPUS_MQ_HOST",args.bind_host),"-Dcampus.mqPort="+os.getenv("CAMPUS_MQ_PORT","15673"),"-Dcampus.cache="+os.getenv("CAMPUS_CACHE_HOST",args.bind_host),"-Dcampus.cachePort="+os.getenv("CAMPUS_CACHE_PORT","11221"),"-Dcampus.graph="+os.getenv("CAMPUS_GRAPH_URL","bolt://"+args.bind_host+":17687"),"-Dcampus.graphLab=true"]
             mode=native if args.native else ["-Dcampus.local=true","-Dcampus.jdbc="+jdbc]
-            cmd=common+mode+["-Dcampus.node=tomcat-"+str(args.port),"-Dsun.rmi.transport.tcp.responseTimeout=3000","-Dsun.rmi.transport.connectionTimeout=3000","-Dcatalina.home="+str(home),"-Dcatalina.base="+str(base),"-Djava.io.tmpdir="+str(base/"temp"),"-cp",cp,"org.apache.catalina.startup.Bootstrap","start"]
+            opens=["--add-opens=java.base/java.lang=ALL-UNNAMED","--add-opens=java.base/java.io=ALL-UNNAMED","--add-opens=java.base/java.util=ALL-UNNAMED","--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"]
+            cmd=[args.java,*opens,*common[1:],*mode,"-Dcampus.node=tomcat-"+str(args.port),"-Dsun.rmi.transport.tcp.responseTimeout=3000","-Dsun.rmi.transport.connectionTimeout=3000","-Dcatalina.home="+str(home),"-Dcatalina.base="+str(base),"-Djava.io.tmpdir="+str(base/"temp"),"-cp",cp,"org.apache.catalina.startup.Bootstrap","start"]
             env=dict(os.environ)
             library=None
             if not args.native and not env.get("CAMPUS_AI_URL") and env.get("CAMPUS_LIBRARY_PYTHON"):

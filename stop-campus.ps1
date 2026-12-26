@@ -68,7 +68,7 @@ foreach ($proc in $allProcs) {
     if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'local_run.py' }
   } elseif ($name -eq 'java.exe' -and $cmd -match 'org\.h2\.tools\.Server' -and $cmd -match $dataPattern) {
     if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'H2 Server' }
-  } elseif ($name -eq 'java.exe' -and $cmd -match 'campus\.Eligibility' -and $cmd -match $dataPattern) {
+  } elseif ($name -eq 'java.exe' -and $cmd -match 'campus\.(?:infra\.)?Eligibility' -and $cmd -match $dataPattern) {
     if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'RMI Eligibility' }
   } elseif ($name -eq 'java.exe' -and $cmd -match 'org\.apache\.catalina\.startup\.Bootstrap' -and $cmd -match $dataPattern) {
     if (-not $targets.Contains($pidKey)) { $targets[$pidKey] = 'Tomcat' }
@@ -85,7 +85,7 @@ if ($launcherPids.Count -gt 0) {
     $parentId = [int]$proc.ParentProcessId
     if ($launcherPids.Contains($parentId) -and -not $targets.Contains($pidKey)) {
       $cmd = [string]$proc.CommandLine
-      if ($cmd -match 'uvicorn|org\.h2\.tools\.Server|campus\.Eligibility|org\.apache\.catalina\.startup\.Bootstrap') {
+      if ($cmd -match 'uvicorn|org\.h2\.tools\.Server|campus\.(?:infra\.)?Eligibility|org\.apache\.catalina\.startup\.Bootstrap') {
         $targets[$pidKey] = "Child ($($proc.Name))"
       }
     }

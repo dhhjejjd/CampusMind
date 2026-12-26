@@ -65,6 +65,11 @@ function Test-NeedsUiBuild {
 }
 
 function Test-NeedsSync {
+  $warPath = Join-Path $root 'target\ROOT.war'
+  $warStamp = Join-Path $DataDirectory '.war.stamp'
+  if ((Test-Path $warPath) -and ((-not (Test-Path $warStamp)) -or ((Get-Item $warPath).LastWriteTimeUtc -gt (Get-Item $warStamp).LastWriteTimeUtc))) {
+    return $true
+  }
   $cacheIdx = Join-Path $DataDirectory 'webapp-cache\ui-dist\index.html'
   $distIdx = Join-Path $root 'src\main\webapp\ui-dist\index.html'
   if ((Test-Path $distIdx) -and (Test-Path $cacheIdx)) {
@@ -106,7 +111,7 @@ if ($needsRestart -and (Test-CampusWeb $Port)) {
 $dataPattern = [regex]::Escape($DataDirectory)
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
   Where-Object {
-    ($_.Name -eq 'java.exe' -and $_.CommandLine -match 'org\.h2\.tools\.Server|campus\.Eligibility' -and $_.CommandLine -match $dataPattern) -or
+    ($_.Name -eq 'java.exe' -and $_.CommandLine -match 'org\.h2\.tools\.Server|campus\.(?:infra\.)?Eligibility|org\.apache\.catalina\.startup\.Bootstrap' -and $_.CommandLine -match $dataPattern) -or
     ($_.Name -eq 'python.exe' -and $_.CommandLine -match 'local_run\.py' -and $_.CommandLine -match $dataPattern)
   } |
   ForEach-Object {
@@ -157,7 +162,9 @@ if ($runtimeReady) {
   Write-Host 'Preparing verified portable Tomcat and H2. Docker is not used.'
 }
 Write-Host 'Starting CampusMind backend...'
-Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null
+if (Test-Path $stdoutLog) { Remove-Item -Force $stdoutLog -ErrorAction SilentlyContinue }
+if (Test-Path $stderrLog) { Remove-Item -Force $stderrLog -ErrorAction SilentlyContinue }
+$launcherProc = Start-Process powershell.exe -ArgumentList $args -WindowStyle Minimized -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -PassThru
 
 $startedAt = Get-Date
 $deadline = $startedAt.AddSeconds(150)
@@ -169,6 +176,10 @@ do {
     Write-Host "CampusMind is ready in ${elapsed}s: $url"
     Start-Process $url
     exit 0
+  }
+  if ($launcherProc.HasExited -or ((Test-Path $stderrLog) -and (Select-String -Path $stderrLog -Pattern 'Context\[\]\u542f\u52a8\u5931\u8d25|Context \[\] startup failed' -Quiet -ErrorAction SilentlyContinue))) {
+    & (Join-Path $root 'stop-campus.ps1') -Port $Port -DataDirectory $DataDirectory | Out-Null
+    break
   }
   if ((Get-Date) -ge $nextTick) {
     $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds

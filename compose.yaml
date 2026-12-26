@@ -46,7 +46,7 @@ services:
       retries: 12
     environment: {CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"}
     volumes: ["./src/main/resources/demo-accounts.tsv:/etc/campus/demo-accounts.tsv:ro"]
-    command: ["java","-cp","/usr/local/tomcat/webapps/ROOT/WEB-INF/classes:/usr/local/tomcat/webapps/ROOT/WEB-INF/lib/*","campus.Eligibility"]
+    command: ["java","-cp","/usr/local/tomcat/webapps/ROOT/WEB-INF/classes:/usr/local/tomcat/webapps/ROOT/WEB-INF/lib/*","campus.infra.Eligibility"]
   frontend:
     build: {context: ., dockerfile: ops/frontend.Dockerfile}
     mem_limit: 96m
