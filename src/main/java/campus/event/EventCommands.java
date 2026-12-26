@@ -1,24 +1,23 @@
 package campus.event;
 
-import campus.Accounts;
-import campus.Identity;
-import campus.Workflow;
-import campus.venue.VenueAgent;
-import campus.venue.VenueDirectory;
+import campus.access.Accounts;
+import campus.access.Identity;
+import campus.booking.Workflow;
 import campus.community.MoveAnswer;
 import campus.community.NoticePlan;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.infra.Jdbc;
+import campus.infra.Values;
+import campus.venue.VenueAgent;
+import campus.venue.VenueDirectory;
+import com.baomidou.dynamic.datasource.annotation.DS;
 import jakarta.servlet.http.*;
 import java.util.*;
-import static campus.Api.*;
-
-
 import javax.sql.DataSource;
-import com.baomidou.dynamic.datasource.annotation.DS;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.annotation.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
 
 @org.springframework.stereotype.Service
 @DS("primary")
@@ -42,7 +41,7 @@ public class EventCommands {
         if(path.equals("/cleanup")){
           allow(Accounts.role(who).equals("admin"));String run=req.getParameter("run");
           allow(run!=null && run.matches("QA-[0-9a-f]{32}"));
-          try(var c=db.getConnection()){Workflow.scheduleLock(c);
+          try(var c=db.getConnection()){Jdbc.scheduleLock(c);
             for(var row:rows(c,"SELECT id FROM events WHERE title LIKE ? FOR UPDATE",run+"-%")){
               change(c,"DELETE FROM move_previews WHERE event_id=?",row.get("id"));change(c,"DELETE FROM change_receipts WHERE batch IN (SELECT id FROM venue_changes WHERE event_id=?)",row.get("id"));change(c,"DELETE FROM venue_changes WHERE event_id=?",row.get("id"));
               for(String tbl:List.of("attendance_challenge","attendance_receipt","attendance_correction","attendance_rule","campus_time_action","entry_history","tickets","audit_log","notices","outbox"))change(c,"DELETE FROM "+tbl+" WHERE event_id=?",row.get("id"));
@@ -63,13 +62,13 @@ public class EventCommands {
             NoticePlan checklist = path.equals("/create") ? NoticePlan.parse(req, principal) : null;
             String summary="";
             if(Set.of("/edit","/move","/approve","/reject","/venueApprove").contains(path)){
-              Workflow.scheduleLock(c);var old=Workflow.event(c,id);summary=old.get("phase")+" v"+old.get("revision")+" "+old.get("place");
+              Jdbc.scheduleLock(c);var old=Workflow.event(c,id);summary=old.get("phase")+" v"+old.get("revision")+" "+old.get("place");
             }
             if(path.equals("/venueSubmit"))VenueDirectory.submit(c,req,who,id);
             else if(Set.of("/venueRequest","/venueApprove","/venueRemind").contains(path))VenueAgent.apply(c,req,path,who,id);
             else id=Workflow.apply(c,req,path,who,id);
             if (checklist != null) checklist.attach(c,req,principal,id);
-            if(!Set.of("/seen","/read").contains(path))change(c,"INSERT INTO audit_log(event_id,actor,action,at_time) VALUES(?,?,?,?)",id,who,path,Workflow.now());
+            if(!Set.of("/seen","/read").contains(path))change(c,"INSERT INTO audit_log(event_id,actor,action,at_time) VALUES(?,?,?,?)",id,who,path,Values.now());
             if(!summary.isEmpty()){var after=Workflow.event(c,id);summary+=" → "+after.get("phase")+" v"+after.get("revision")+" "+after.get("place");}
             Identity.audit(c,req,principal,path,String.valueOf(id),"ok",summary.substring(0,Math.min(240,summary.length())));
             change(c,"INSERT INTO outbox(event_id,action) VALUES(?,?)",id,path);

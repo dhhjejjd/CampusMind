@@ -1,15 +1,15 @@
-package campus;
+package campus.event;
 
-import campus.event.PublicCatalog;
-
-
+import campus.catalog.PublicCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.sql.Connection;
 import java.time.*;
 import java.util.*;
 import java.util.regex.*;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
 
 public final class StudentRecommendations {
     public static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
@@ -66,13 +66,13 @@ public final class StudentRecommendations {
         return switch(f.path("period").asText()){case "上午" -> h<12;case "下午" -> h>=12&&h<18;case "晚上" -> h>=18;default -> true;};
     }
     public record Preference(String interest,int minutes,boolean paused){
-        static Preference read(String interest,String gap,String pause){
+        public static Preference read(String interest,String gap,String pause){
             if(!"0".equals(pause))return new Preference("",0,true);
             String valid=interest!=null&&Set.of("羽毛球","讲座","阅读","摄影","音乐","志愿","运动","能源","检索","科技","社团","校园").contains(interest)?interest:"";
             int minutes=gap!=null&&Set.of("0","15","30","60").contains(gap)?Integer.parseInt(gap):0;
             return new Preference(valid,minutes,false);
         }
-        boolean likes(String title){
+        public boolean likes(String title){
             if(paused||interest.isEmpty())return false;
             return title.contains(interest)||switch(interest){
                 case "能源" -> title.contains("风力");

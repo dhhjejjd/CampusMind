@@ -1,9 +1,6 @@
 package campus.community;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import jakarta.servlet.http.HttpServletRequest;
 import java.awt.image.BufferedImage;
 import java.io.*;
@@ -11,8 +8,12 @@ import java.sql.*;
 import java.util.*;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
-import static campus.Api.*;
-import static campus.Workflow.require;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.Values.require;
 
 /** Account-only decoration. No photos are shared with the face service or public profile. */
 public final class PersonalCard {

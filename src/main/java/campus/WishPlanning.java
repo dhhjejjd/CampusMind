@@ -1,14 +1,19 @@
 package campus;
 
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.util.*;
-
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.createDraft;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
 
 /** Aggregate demand only. A vote never creates a ticket or assigns a student to a session. */
 public final class WishPlanning {

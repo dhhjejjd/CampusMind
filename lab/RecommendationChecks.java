@@ -1,4 +1,5 @@
 package campus;
+import campus.event.StudentRecommendations;
 
 import java.sql.*;
 import java.util.*;

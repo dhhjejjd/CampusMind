@@ -1,13 +1,16 @@
 package campus;
 
-import campus.event.PublicCatalog;
-
-
+import campus.access.Identity;
+import campus.booking.Attendance;
+import campus.catalog.PublicCatalog;
+import campus.event.StudentRecommendations;
+import campus.infra.Values;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.util.*;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.rows;
 
 public final class RoleAgent {
     public static final Map<String,String> ROLES=Map.of(
@@ -23,7 +26,7 @@ public final class RoleAgent {
     }
     public static Map<String,Object> snapshot(Connection c,Identity.User user)throws Exception{
         String role=user.role();
-        long now=Workflow.now();
+        long now=Values.now();
         var data=new LinkedHashMap<String,Object>();
         data.put("核对时间",StudentRecommendations.stamp(now));
         if(role.equals("system")){

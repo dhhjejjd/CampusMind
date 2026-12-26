@@ -1,16 +1,18 @@
 package campus.study;
 
-import campus.Identity;
-import campus.StudyLab;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
+import campus.study.StudyInput.Changed;
+import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.util.*;
-import jakarta.servlet.http.HttpServletRequest;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import static campus.StudyHelp.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
+import static campus.study.StudyInput.fields;
+import static campus.study.StudyInput.uuid;
 
 /** Reviewers see a fresh case id and teaching material, never the author's id, attempt or choice. */
 public final class StudyReview {
@@ -157,7 +159,7 @@ public final class StudyReview {
         var cases=new ArrayList<Map<String,Object>>();
         for(var row:rows(c,"SELECT a.id,a.round_no,a.item_no,a.reason,p.topic,p.edition,p.initial_seed,p.follow_seed "
                 +"FROM study_appeal a JOIN study_probe p ON p.id=a.probe_id WHERE a.state='pending' AND p.student<>? ORDER BY a.created,a.id LIMIT 50",user.uid())){
-            var item=StudyLab.bank(row,(int)number(row,"round_no")).get((int)number(row,"item_no"));
+            var item=StudyPair.bank(row,(int)number(row,"round_no")).get((int)number(row,"item_no"));
             cases.add(Map.of("id",row.get("id"),"topic",row.get("topic"),"reason",row.get("reason"),"prompt",item.prompt(),
                 "options",item.options(),"answer",item.answer(),"why",item.why()));
         }

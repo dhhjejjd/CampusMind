@@ -1,7 +1,4 @@
-package campus.event;
-
-import static campus.Api.*;
-import static campus.Workflow.*;
+package campus.catalog;
 
 /** Reserved naming conventions used by the acceptance-data producers in lab/. All queries alias events as e. */
 public final class PublicCatalog {

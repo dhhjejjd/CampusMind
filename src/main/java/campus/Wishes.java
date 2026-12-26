@@ -1,16 +1,23 @@
-package campus.community;
+package campus;
 
-import campus.Identity;
-import campus.StudyHelp;
-import campus.WishMix;
-import campus.WishPlanning;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
+import campus.study.StudyInput;
 import jakarta.servlet.http.*;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.createDraft;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
 
 public final class Wishes {
     private static boolean ready;
@@ -26,13 +33,13 @@ public final class Wishes {
         res.setHeader("Cache-Control","private,no-store");
         r.setCharacterEncoding("UTF-8");
         r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             var u=Identity.identify(c,r);allow(Set.of("student","club","admin").contains(u.role())&&u.scope().isEmpty());
             localSchema(c,r);
             String intent=Objects.toString(r.getParameter("action"),"").trim();
             boolean guided="shortRequest".equals(intent)||"shortHold".equals(intent);
             boolean compare="mix".equals(intent)||"shortPreview".equals(intent)||guided;
-            if(compare)StudyHelp.schema(c,r);
+            if(compare)StudyInput.schema(c,r);
             if("GET".equals(r.getMethod()))c.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
             else if("short".equals(intent)||"online".equals(intent)||compare)
                 c.setTransactionIsolation(java.sql.Connection.TRANSACTION_READ_COMMITTED);
@@ -93,7 +100,7 @@ public final class Wishes {
             c.commit();
             } catch(Exception ex) { c.rollback(); throw ex; }
             output(res,result);
-        }catch(WishPlanning.Changed|StudyHelp.Changed ex){res.setStatus(409);output(res,Map.of("error",ex.getMessage()));
+        }catch(WishPlanning.Changed|StudyInput.Changed ex){res.setStatus(409);output(res,Map.of("error",ex.getMessage()));
         }catch(SecurityException ex){res.setStatus(403);output(res,Map.of("error","无此操作权限"));}
         catch(IllegalArgumentException ex){res.setStatus(400);output(res,Map.of("error",Objects.toString(ex.getMessage(),"输入无效")));}
         catch(java.sql.SQLIntegrityConstraintViolationException ex){res.setStatus(409);output(res,Map.of("error","记录已存在，请刷新"));}

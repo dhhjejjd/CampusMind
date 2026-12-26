@@ -1,16 +1,15 @@
 package campus.venue;
 
-import campus.Identity;
+import campus.access.Identity;
 import campus.community.PlanReview;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
-import static campus.Api.allow;
-import static campus.Api.rows;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.conflict;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
 
 /** Read-only impact estimate. Never reads private plans, calendars, chat or the location of a person. */
 public final class VenueImpact {

@@ -1,13 +1,12 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
+import campus.access.Identity;
 import campus.community.*;
-
-
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.venue.*;
+import campus.web.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.Proxy;
@@ -31,7 +30,6 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class ArchitectureHardening344Test {

@@ -1,23 +1,26 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
+import campus.access.Identity;
+import campus.booking.TicketActions;
+import campus.booking.Workflow;
 import campus.community.*;
-
-
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.venue.*;
+import campus.web.*;
 import jakarta.servlet.http.HttpServletRequest;
-import org.junit.jupiter.api.*;
 import java.lang.reflect.Proxy;
 import java.nio.file.*;
 import java.sql.*;
 import java.util.*;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.now;
 import static org.junit.jupiter.api.Assertions.*;
-import static campus.Api.*;
-import static campus.Workflow.now;
 
 class TicketActionsTest {
     private final String db="jdbc:h2:mem:t"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;LOCK_TIMEOUT=5000";
@@ -146,12 +149,12 @@ class TicketActionsTest {
 
     @Test void oldAssistantIntentCannotReleaseChangedSeat() throws Exception {
         change(c,"UPDATE tickets SET state='offered',expires=? WHERE id=5",now()+80);
-        var prepared=(Map<?,?>)Identity.handle(c,request(Map.of("action","cancel","id","1")),"prepareAction",student);
+        var prepared=(Map<?,?>)AccountActions.handle(c,request(Map.of("action","cancel","id","1")),"prepareAction",student);
         assertEquals(mine().get("expires"),prepared.get("expires"));
         apply("confirm",snapshot());
         assertThrows(IllegalArgumentException.class,()->apply("cancel",Map.of("intent",prepared.get("code").toString())));
         assertEquals("booked",mine().get("state"));
-        var fresh=(Map<?,?>)Identity.handle(c,request(Map.of("action","cancel","id","1")),"prepareAction",student);
+        var fresh=(Map<?,?>)AccountActions.handle(c,request(Map.of("action","cancel","id","1")),"prepareAction",student);
         apply("cancel",Map.of("intent",fresh.get("code").toString()));
         assertTrue(rows(c,"SELECT * FROM campus_time_action").isEmpty());
     }

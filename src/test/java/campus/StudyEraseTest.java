@@ -1,16 +1,15 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
 import campus.community.*;
-
-
-import org.junit.jupiter.api.Test;
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.study.StudyInput;
+import campus.venue.*;
+import campus.web.*;
 import java.nio.file.*;
 import java.sql.DriverManager;
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StudyEraseTest {
@@ -26,7 +25,7 @@ class StudyEraseTest {
             final String stale=rev;
             var after=StudyHelp.removeMemory(c,"a",rev,"travel",100);
             assertEquals(1,((java.util.List<?>)after.get("items")).size());
-            assertThrows(StudyHelp.Changed.class,()->StudyHelp.removeMemory(c,"a",stale,"or",100));
+            assertThrows(StudyInput.Changed.class,()->StudyHelp.removeMemory(c,"a",stale,"or",100));
             assertThrows(SecurityException.class,()->StudyHelp.checkMemoryOwner("forgetOne",null,"a"));
             var current=StudyHelp.revision(c,"a");
             assertEquals(current,StudyHelp.removeMemory(c,"a",current,"travel",101).get("revision"));
@@ -60,7 +59,7 @@ class StudyEraseTest {
                                     StudyHelp.updateMemory(c,"student",version,key,key==null?null:"2",100);
                                     c.commit();
                                     return true;
-                                }catch(StudyHelp.Changed stale){
+                                }catch(StudyInput.Changed stale){
                                     c.rollback();
                                     return false;
                                 }
@@ -119,14 +118,14 @@ class StudyEraseTest {
                 StudyHelp.checkMemoryOwner(action,"a","a");
                 if(!action.equals("variant"))assertThrows(SecurityException.class,()->StudyHelp.checkMemoryOwner(action,null,"a"));
             }
-            assertThrows(StudyHelp.Changed.class,()->StudyHelp.updateMemory(anchor,"b",emptyA,"travel","2",0));
+            assertThrows(StudyInput.Changed.class,()->StudyHelp.updateMemory(anchor,"b",emptyA,"travel","2",0));
             String version;
             try(var c=DriverManager.getConnection(url)){
                 c.setAutoCommit(false);
                 assertThrows(IllegalArgumentException.class,()->StudyHelp.updateMemory(c,"a",emptyA,"invalid","0",1));
                 StudyHelp.updateMemory(c,"a",emptyA,"travel","0",10);
                 version=StudyHelp.revision(c,"a");
-                assertThrows(StudyHelp.Changed.class,()->StudyHelp.updateMemory(c,"a",emptyA,"travel","0",10));
+                assertThrows(StudyInput.Changed.class,()->StudyHelp.updateMemory(c,"a",emptyA,"travel","0",10));
                 c.commit();
             }
             try(var c=DriverManager.getConnection(url)){
@@ -152,8 +151,8 @@ class StudyEraseTest {
                 StudyHelp.updateMemory(c,"a",before,null,null,now);
                 c.commit();
                 assertEquals(java.util.List.of(),StudyHelp.memory(c,"a",now).get("items"));
-                assertThrows(StudyHelp.Changed.class,()->StudyHelp.updateMemory(c,"a",before,"travel","2",100));
-                assertThrows(StudyHelp.Changed.class,()->StudyHelp.updateMemory(c,"a",emptyA,"travel","2",100));
+                assertThrows(StudyInput.Changed.class,()->StudyHelp.updateMemory(c,"a",before,"travel","2",100));
+                assertThrows(StudyInput.Changed.class,()->StudyHelp.updateMemory(c,"a",emptyA,"travel","2",100));
                 StudyHelp.erase(c,"a");
                 assertEquals(emptyA,StudyHelp.revision(c,"a"));
                 assertEquals(1,Api.rows(c,"SELECT * FROM study_memory WHERE student='b'").size());

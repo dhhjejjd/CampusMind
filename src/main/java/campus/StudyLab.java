@@ -1,18 +1,31 @@
 package campus;
 
+import campus.access.Identity;
 import campus.study.PeerStudy;
+import campus.study.StudyBank;
+import campus.study.StudyInput.Changed;
 import campus.study.StudyPair;
 import campus.study.StudyReview;
-
-
+import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.sql.Connection;
 import java.util.*;
-import jakarta.servlet.http.*;
 import org.springframework.web.bind.annotation.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import static campus.StudyHelp.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+import static campus.study.StudyInput.TOPICS;
+import static campus.study.StudyInput.fields;
+import static campus.study.StudyInput.schema;
+import static campus.study.StudyInput.student;
+import static campus.study.StudyInput.uuid;
 
 /** Two independent first attempts, separated by a fixed delay. Guided prompts contain no test items. */
 @RestController
@@ -51,7 +64,7 @@ public final class StudyLab {
         r.setCharacterEncoding("UTF-8");
         r.setAttribute("trace",UUID.randomUUID().toString());
         out.setHeader("Cache-Control","private, no-store");
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             require(r.getQueryString()==null,"不支持链接提交");
             c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             String action=field(r,"action",12);
@@ -196,9 +209,7 @@ public final class StudyLab {
         return result;
     }
     public static List<StudyBank.Item> bank(Map<String,Object> row,int round){
-        if(row.containsKey("edition")&&number(row,"edition")==2)
-            return StudyPair.questions(row,round);
-        return StudyBank.questions(row.get("topic").toString(),row.get(round==1?"initial_seed":"follow_seed").toString(),round);
+        return StudyPair.bank(row,round);
     }
     private static Long time(Map<String,Object> row,String key){return row.get(key)==null?null:number(row,key);}
     private static Map<String,Object> score(Map<String,Object> row,List<StudyBank.Item> items,String phase){

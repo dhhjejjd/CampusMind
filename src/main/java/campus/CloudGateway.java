@@ -1,13 +1,14 @@
 package campus;
-import java.util.*;
-import java.nio.file.*;
-import java.security.MessageDigest;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
 import java.net.*;
 import java.net.http.*;
+import java.nio.file.*;
+import java.security.MessageDigest;
 import java.time.Duration;
-import java.io.IOException;
-import com.fasterxml.jackson.databind.JsonNode;
-import static campus.Api.json;
+import java.util.*;
+import static campus.infra.HttpSupport.json;
 
 final class CloudGateway {
  static final String provider=System.getenv().getOrDefault("AI_PROVIDER","deepseek");

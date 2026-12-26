@@ -1,12 +1,9 @@
 package campus.web;
 
-import campus.Api;
-import campus.Identity;
 import campus.Result;
-import campus.Workflow;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
+import campus.infra.HttpSupport;
+import campus.infra.Values;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -18,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import static campus.booking.Workflow.event;
 
 @RestController @RequestMapping("/api/v2/events/{event}")
 public class PhaseController {
@@ -54,7 +52,7 @@ class PhaseService {
     }
     private static final String VALID_TICKET="state IN ('booked','in')";
     private void participant(Identity.User u,Map<String,Object> e){
-        Api.allow(u.role().equals("student")&&"live".equals(e.get("phase")) &&
+        HttpSupport.allow(u.role().equals("student")&&"live".equals(e.get("phase")) &&
             count("SELECT COUNT(*) FROM tickets WHERE event_id=? AND student=? AND "+VALID_TICKET,e.get("id"),u.uid())==1);
     }
     private int count(String sql,Object... args){return db.queryForObject(sql,Integer.class,args);}
@@ -64,7 +62,7 @@ class PhaseService {
     public UUID team(int event,Identity.User u,PhaseController.Team t){
         var current=event(event);
         participant(u,current);
-        check(Workflow.now()<Workflow.number(current,"ends"));
+        check(Values.now()<Values.number(current,"ends"));
         UUID id=UUID.randomUUID();
         db.update("INSERT INTO project_team VALUES(?,?,?,?,?,'forming',1)",id.toString(),event,t.name(),u.uid(),t.capacity());
         db.update("INSERT INTO project_member VALUES(?,?,?)",event,u.uid(),id.toString());changed(event,"team-create");return id;
@@ -72,12 +70,12 @@ class PhaseService {
     public int member(int event,UUID id,Identity.User u,String op){
         var current=event(event);
         participant(u,current);
-        check(Workflow.now()<Workflow.number(current,"ends"));
+        check(Values.now()<Values.number(current,"ends"));
         String team=id.toString();
         var list=db.queryForList("SELECT * FROM project_team WHERE id=? AND event_id=? FOR UPDATE",team,event);
         check(!list.isEmpty());var t=list.get(0);
         if(op.equals("disband")){
-            Api.allow(u.uid().equals(t.get("leader")));
+            HttpSupport.allow(u.uid().equals(t.get("leader")));
             db.update("INSERT INTO notices(event_id,student,body) SELECT event_id,student,'队长已解散队伍，可重新组队。' FROM project_member WHERE team=?",team);
             db.update("DELETE FROM project_team WHERE id=?",team);
             changed(event,"team-disband");
@@ -89,7 +87,7 @@ class PhaseService {
             case "join" -> {if(count("SELECT COUNT(*) FROM project_member WHERE team=? AND student=?",team,u.uid())>0)return members;
                 check(members<((Number)t.get("capacity")).intValue());db.update("INSERT INTO project_member VALUES(?,?,?)",event,u.uid(),team);members++;}
             case "leave" -> {check(!u.uid().equals(t.get("leader")));members-=db.update("DELETE FROM project_member WHERE team=? AND student=?",team,u.uid());}
-            case "finalize" -> {Api.allow(u.uid().equals(t.get("leader")));check(members>=2&&members<=((Number)t.get("capacity")).intValue());
+            case "finalize" -> {HttpSupport.allow(u.uid().equals(t.get("leader")));check(members>=2&&members<=((Number)t.get("capacity")).intValue());
                 check(count("SELECT COUNT(*) FROM project_member m JOIN tickets t ON t.student=m.student AND t.event_id=m.event_id WHERE m.team=? AND t."+VALID_TICKET,team)==members);
                 db.update("UPDATE project_team SET stage='ready' WHERE id=?",team);}
             default -> throw new IllegalArgumentException();
@@ -98,7 +96,7 @@ class PhaseService {
     }
     public void room(int id,Identity.User u,PhaseController.Room input){
         var e=event(id);
-        Api.allow(host(u,e));
+        HttpSupport.allow(host(u,e));
         check(e.get("place").equals(input.venue()) && ((Number)e.get("revision")).intValue()==input.revision());
         check(!Set.of("ended","cancelled").contains(e.get("phase")));
         check(count("SELECT COUNT(*) FROM campus_venues WHERE name=? AND name IN ('图书馆总馆','图书馆东馆','讲堂群','南教楼','文理楼','逸夫实验楼')",input.venue())==1);
@@ -109,8 +107,8 @@ class PhaseService {
     }
     public void schedule(int id,Identity.User u,PhaseController.Schedule s){
         db.queryForObject("SELECT id FROM calendar_lock WHERE id=1 FOR UPDATE",Integer.class);var e=event(id);
-        Api.allow(host(u,e));check(s.starts()<s.ends() && !"ended".equals(e.get("phase")) && !"cancelled".equals(e.get("phase")));
-        if("live".equals(e.get("phase"))){Api.allow(u.role().equals("admin"));check(e.get("place").equals(s.venue()));}
+        HttpSupport.allow(host(u,e));check(s.starts()<s.ends() && !"ended".equals(e.get("phase")) && !"cancelled".equals(e.get("phase")));
+        if("live".equals(e.get("phase"))){HttpSupport.allow(u.role().equals("admin"));check(e.get("place").equals(s.venue()));}
         check(((Number)e.get("deadline")).longValue()<=s.starts());
         check(count("SELECT COUNT(*) FROM campus_venues WHERE name=? AND availability='open' AND seats>=?",s.venue(),e.get("capacity"))==1);
         check(count("SELECT COUNT(*) FROM events WHERE id<>? AND phase='live' AND place=? AND starts<? AND ends>?",id,s.venue(),s.ends(),s.starts())==0);
@@ -124,14 +122,14 @@ class PhaseService {
         for(var resource:resources)db.update("INSERT INTO event_resource VALUES(?,?,?,?,?)",id,resource.kind(),resource.key(),s.starts(),s.ends());
         changed(id,"schedule");
     }
-    private String encode(Object v){try{return Api.json.writeValueAsString(v);}catch(Exception e){throw new IllegalArgumentException();}}
+    private String encode(Object v){try{return HttpSupport.json.writeValueAsString(v);}catch(Exception e){throw new IllegalArgumentException();}}
     private List<String> choices(Map<String,Object> p){
-        try{return Api.json.readerForListOf(String.class).readValue(p.get("choices").toString());}catch(Exception e){throw new IllegalStateException(e);}
+        try{return HttpSupport.json.readerForListOf(String.class).readValue(p.get("choices").toString());}catch(Exception e){throw new IllegalStateException(e);}
     }
     public UUID poll(int event,Identity.User u,PhaseController.Poll p){
         var ev=event(event);
-        Api.allow(host(u,ev));
-        check(!Set.of("ended","cancelled").contains(ev.get("phase")) && Workflow.now()<Workflow.number(ev,"ends"));
+        HttpSupport.allow(host(u,ev));
+        check(!Set.of("ended","cancelled").contains(ev.get("phase")) && Values.now()<Values.number(ev,"ends"));
         check(p.kind().equals("open")?p.choices().isEmpty():p.choices().size()>=2);
         check(new HashSet<>(p.choices()).size()==p.choices().size());UUID id=UUID.randomUUID();
         db.update("INSERT INTO interaction VALUES(?,?,?,?,?,0,NULL)",id.toString(),event,p.prompt(),p.kind()+("survey".equals(p.window())?":pre":""),encode(p.choices()));changed(event,"poll-create");return id;
@@ -145,8 +143,8 @@ class PhaseService {
         return kind.endsWith(":pre")?"survey":kind.endsWith(":off")?"closed":"live";
     }
     private boolean accepting(Map<String,Object> ev,Map<String,Object> poll,boolean checkedIn){
-        long now=Workflow.now(),starts=Workflow.number(ev,"starts");
-        if(!"live".equals(ev.get("phase")) || now>=Workflow.number(ev,"ends"))return false;
+        long now=Values.now(),starts=Values.number(ev,"starts");
+        if(!"live".equals(ev.get("phase")) || now>=Values.number(ev,"ends"))return false;
         return switch(window(poll)){
             case "survey" -> now<starts;
             case "live" -> checkedIn && now>=starts;
@@ -159,7 +157,7 @@ class PhaseService {
     public void answer(int event,Identity.User u,UUID id,PhaseController.Answer a){
         var current=event(event);
         participant(u,current);
-        check(Workflow.now()<Workflow.number(current,"ends"));
+        check(Values.now()<Values.number(current,"ends"));
         var p=poll(event,id);check(p.get("merged_into")==null);
         if(!accepting(current,p,arrived(event,u.uid())))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"答题窗口未开放、已关闭或尚未签到");
@@ -170,7 +168,7 @@ class PhaseService {
         db.update("INSERT INTO interaction_answer VALUES(?,?,?)",id.toString(),u.uid(),encode(values));changed(event,"poll-answer");
     }
     public void moderate(int event,Identity.User u,UUID id,String op,UUID target){
-        Api.allow(host(u,event(event)));var source=poll(event,id);check(source.get("merged_into")==null);
+        HttpSupport.allow(host(u,event(event)));var source=poll(event,id);check(source.get("merged_into")==null);
         if(op.equals("close")){
             String kind=source.get("kind").toString().split(":")[0];
             db.update("UPDATE interaction SET kind=? WHERE id=?",kind+":off",id.toString());

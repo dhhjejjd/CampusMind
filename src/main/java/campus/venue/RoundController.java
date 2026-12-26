@@ -1,17 +1,14 @@
 package campus.venue;
 
-import campus.Api;
-import campus.Identity;
-import static campus.Api.*;
-
-
-
-import jakarta.servlet.http.*;
-import org.springframework.web.bind.annotation.*;
-import com.fasterxml.jackson.databind.*;
+import campus.access.Identity;
+import campus.infra.HttpSupport;
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.*;
+import jakarta.servlet.http.*;
 import java.util.*;
-import static campus.Workflow.require;
+import org.springframework.web.bind.annotation.*;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Values.require;
 
 @RestController
 public class RoundController {
@@ -34,7 +31,7 @@ public class RoundController {
     @PostMapping(value="/api/rounds",consumes="application/json")
     public Map<String,Object> submit(HttpServletRequest req,HttpServletResponse res,
             @org.springframework.security.core.annotation.AuthenticationPrincipal Identity.User actor) throws Exception {
-        Api.allow(actor!=null && actor.scope().isEmpty() && ("club".equals(actor.role()) || "student".equals(actor.role())));
+        HttpSupport.allow(actor!=null && actor.scope().isEmpty() && ("club".equals(actor.role()) || "student".equals(actor.role())));
         headers(res);
         return service.submit(req,RoundCommand.parse(req.getInputStream().readNBytes(8193)));
     }

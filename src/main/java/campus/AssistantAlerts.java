@@ -1,13 +1,19 @@
 package campus;
 
-import campus.event.PublicCatalog;
-
-
+import campus.access.Identity;
+import campus.catalog.PublicCatalog;
+import campus.event.StudentRecommendations;
+import campus.infra.Jdbc;
+import jakarta.servlet.http.*;
 import java.sql.Connection;
 import java.time.*;
 import java.util.*;
-import jakarta.servlet.http.*;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
 
 public final class AssistantAlerts {
     public static final String RULE="CREATE TABLE IF NOT EXISTS assistant_alert(owner_uid VARCHAR(64) PRIMARY KEY,lead_min INT NOT NULL,topic VARCHAR(16) NOT NULL,week_day INT NOT NULL,at_hour INT NOT NULL,quiet INT NOT NULL,paused INT NOT NULL,revision INT NOT NULL)";
@@ -24,7 +30,7 @@ public final class AssistantAlerts {
         out.setHeader("Cache-Control","private,no-store");
         r.setCharacterEncoding("UTF-8");
         r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             var u=Identity.identify(c,r);
             if(!"student".equals(u.role())||!u.scope().isEmpty()||r.getHeader("X-Campus-Grant")!=null)throw new SecurityException();
             String uid=u.uid();
@@ -92,8 +98,8 @@ public final class AssistantAlerts {
         if(weekly!=null&&sent.contains(n(weekly,"id")))change(c,"INSERT INTO assistant_delivery(owner_uid,delivery_key,event_id,sent_at) VALUES(?,?,?,?)",uid,weekKey,n(weekly,"id"),now);
         else if(weekly!=null)send(c,uid,weekKey,weekly,"每周推荐 · "+StudentRecommendations.stamp(((Number)weekly.get("starts")).longValue())+"，与已确认及预留活动无重叠。",now);
     }
-    public static void tick(){
-        try(var c=db("primary")){
+    public static void tick(Jdbc database){
+        try(var c=database.open("primary")){
             var users=rows(c,"SELECT owner_uid FROM assistant_alert WHERE paused=0 AND (lead_min>0 OR week_day>0 OR topic<>'')");
             c.setAutoCommit(false);
             for(var user:users){
@@ -103,4 +109,3 @@ public final class AssistantAlerts {
         }catch(Exception e){log.warn("alert worker unavailable: {}",e.getClass().getSimpleName());}
     }
 }
-

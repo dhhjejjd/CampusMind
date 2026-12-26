@@ -1,23 +1,22 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
+import campus.access.Identity;
 import campus.community.*;
-
-
-import org.junit.jupiter.api.Test;
-
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.study.StudyInput;
+import campus.venue.*;
+import campus.web.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
-import static campus.Api.*;
+import org.junit.jupiter.api.Test;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WishShort256Test {
@@ -73,8 +72,8 @@ class WishShort256Test {
                 assertFalse(PeerStudy.hasSupply(c,"s","boundary",5000,300));
                 assertTrue(PeerStudy.visibleSlots(c,"s",300).isEmpty());
                 assertEquals(true,PeerStudy.visibleSlots(c,"m",300).get(0).get("mine"));
-                assertThrows(StudyHelp.Changed.class,()->PeerStudy.hold(c,"s","h",300,"d","slot","boundary",5000));
-                assertThrows(StudyHelp.Changed.class,()->PeerStudy.hold(c,"s","h",300,null,"slot",null,0));
+                assertThrows(StudyInput.Changed.class,()->PeerStudy.hold(c,"s","h",300,"d","slot","boundary",5000));
+                assertThrows(StudyInput.Changed.class,()->PeerStudy.hold(c,"s","h",300,null,"slot",null,0));
                 assertTrue(rows(c,"SELECT id FROM peer_booking").isEmpty());
             }
             assertTrue(PeerStudy.hasSupply(c,"s","boundary",5000,301));
@@ -128,8 +127,8 @@ class WishShort256Test {
             change(c,"UPDATE study_request SET expires=5001,channel='group'");
             assertThrows(SecurityException.class,()->PeerStudy.hold(c,"s","h",200,"d","slot","boundary",5000));
             change(c,"UPDATE study_request SET channel='peer'");
-            assertThrows(StudyHelp.Changed.class,()->PeerStudy.hold(c,"s","h",200,"d","slot","travel",5000));
-            assertThrows(StudyHelp.Changed.class,()->PeerStudy.hold(c,"s","h",200,"d","slot","boundary",5001));
+            assertThrows(StudyInput.Changed.class,()->PeerStudy.hold(c,"s","h",200,"d","slot","travel",5000));
+            assertThrows(StudyInput.Changed.class,()->PeerStudy.hold(c,"s","h",200,"d","slot","boundary",5001));
             assertTrue(rows(c,"SELECT id FROM peer_booking").isEmpty());
             PeerStudy.hold(c,"s","h",200,"d","slot","boundary",5000);
             assertEquals(1,rows(c,"SELECT id FROM peer_booking WHERE state='held' AND expires=320").size());

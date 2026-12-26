@@ -1,7 +1,5 @@
 package campus.infra;
 
-import static campus.Api.*;
-import static campus.Workflow.*;
 
 import java.net.URI;
 

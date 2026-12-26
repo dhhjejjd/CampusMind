@@ -1,5 +1,5 @@
 from pathlib import Path
-s=Path('src/main/java/campus/Identity.java').read_text('utf8')
+s=Path('src/main/java/campus/AccountActions.java').read_text('utf8')
 assert 'prepareAction' in s and 'discardAction' in s
 assert 'Set.of("join","cancel","confirm")' in s
 assert 'timed(c,action' in s

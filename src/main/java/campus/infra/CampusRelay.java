@@ -1,29 +1,30 @@
 package campus.infra;
 
-import campus.event.HotEvents;
-import campus.venue.VenueDirectory;
-import campus.Api;
-import campus.AssistantAlerts;
-import campus.Workflow;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
-import java.util.*;
-import java.util.concurrent.*;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import net.spy.memcached.MemcachedClient;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.ConnectionFactory;
+import java.net.InetSocketAddress;
+import java.util.*;
+import java.util.concurrent.*;
+import net.spy.memcached.MemcachedClient;
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.GraphDatabase;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.RuntimeSettings.setting;
 
 @org.springframework.stereotype.Service
 public class CampusRelay {
-  public final HotEvents hot;
+  public final EventCache hot;
+  private final Jdbc database;
+  private final RelayTasks tasks;
   private final org.springframework.beans.factory.ObjectProvider<org.redisson.api.RedissonClient> redis;
-  public CampusRelay(Api database, HotEvents hot, org.springframework.beans.factory.ObjectProvider<org.redisson.api.RedissonClient> redis){
+  public CampusRelay(Jdbc database, EventCache hot, RelayTasks tasks, org.springframework.beans.factory.ObjectProvider<org.redisson.api.RedissonClient> redis){
+    this.database=database;
+    this.tasks=tasks;
     this.hot=hot;
     this.redis=redis;
   }
@@ -39,7 +40,7 @@ public class CampusRelay {
     if(cache==null)return;
     // Read version and payload in one statement after commit. A delayed writer
     // can only populate the immutable key belonging to its observed revision.
-    try(var c=db("primary")){
+    try(var c=database.open("primary")){
       var list=rows(c,"SELECT revision,title,place FROM events WHERE id=? AND phase='live'",id);
       if(list.isEmpty())return;
       var detail=list.get(0);Object revision=detail.remove("revision");
@@ -54,8 +55,8 @@ public class CampusRelay {
       if(!LOCAL)cache=new MemcachedClient(new InetSocketAddress(System.getProperty("campus.cache","cache"),Integer.getInteger("campus.cachePort",11211)));
       if(!LOCAL)graph=GraphDatabase.driver(System.getProperty("campus.graph","bolt://graph:7687"),Boolean.getBoolean("campus.graphLab")?AuthTokens.none():AuthTokens.basic("neo4j",setting("CAMPUS_GRAPH_PASSWORD")));
     }catch(Exception e){throw new IllegalStateException(e);}
-    if(LOCAL)try(var c=db("primary")){AssistantAlerts.init(c);}catch(Exception e){log.warn("alert schema unavailable");}
-    worker.scheduleWithFixedDelay(AssistantAlerts::tick,10,60,TimeUnit.SECONDS);
+    if(LOCAL)try(var c=database.open("primary")){tasks.initializeAlerts(c);}catch(Exception e){log.warn("alert schema unavailable");}
+    worker.scheduleWithFixedDelay(tasks::dispatchAlerts,10,60,TimeUnit.SECONDS);
     worker.scheduleWithFixedDelay(this::sweep,1,1,TimeUnit.SECONDS);
     if(LOCAL)worker.scheduleWithFixedDelay(this::localChanges,0,400,TimeUnit.MILLISECONDS);
     else{worker.scheduleWithFixedDelay(this::relay,0,1,TimeUnit.SECONDS);worker.scheduleWithFixedDelay(this::forgetClosed,2,10,TimeUnit.SECONDS);}
@@ -66,7 +67,7 @@ public class CampusRelay {
   private Snapshot observed;
   public void localChanges(){
     if(Live.peers.isEmpty()){observed=null;return;}
-    try(var c=db("primary");var p=query(c,"SELECT COUNT(*),MAX(id),SUM(id) FROM outbox");var r=p.executeQuery()){
+    try(var c=database.open("primary");var p=query(c,"SELECT COUNT(*),MAX(id),SUM(id) FROM outbox");var r=p.executeQuery()){
       if(r.next()){
         var next=new Snapshot(r.getLong(1),r.getLong(2),r.getLong(3));
         if(!next.equals(observed)){
@@ -77,14 +78,14 @@ public class CampusRelay {
     }catch(Exception ex){log.warn("Local outbox observation deferred",ex);}
   }
   public void sweep(){
-    try(var c=db("primary")){
+    try(var c=database.open("primary")){
       c.setAutoCommit(false);
-      for(var row:rows(c,"SELECT DISTINCT event_id FROM tickets WHERE state='offered' AND expires<=?",Workflow.now())){
+      for(var row:rows(c,"SELECT DISTINCT event_id FROM tickets WHERE state='offered' AND expires<=?",Values.now())){
         int id=((Number)row.get("event_id")).intValue();
         var lock=LOCAL?null:redis.getObject().getLock("campus:booking:"+id);
         if(lock!=null&&!lock.tryLock())continue;
         try{
-          Workflow.expire(c,Workflow.event(c,id));
+          tasks.expireOffers(c,id);
           c.commit();
 
         }catch(Exception failure){
@@ -144,7 +145,7 @@ public class CampusRelay {
             }catch(Exception ex){subscribed=false;}
             return;
           }
-          try(var c=db("primary")){
+          try(var c=database.open("primary")){
             c.setAutoCommit(false);
             boolean firstDelivery;
             try(var p=query(c,"INSERT IGNORE INTO campus_consumed(subscriber,message_id) VALUES(?,?)",subscriber,messageId)){
@@ -158,7 +159,7 @@ public class CampusRelay {
         catch(Exception ex){subscribed=false;throw ex;}
         log.info("screen subscription ready {}",queue);
       }
-      try(var c=db("primary")){
+      try(var c=database.open("primary")){
         c.setAutoCommit(false);
         try{publishPending(c,publish);}
         catch(Exception failure){c.rollback();throw failure;}
@@ -169,7 +170,7 @@ public class CampusRelay {
   @jakarta.annotation.PreDestroy public void destroy(){worker.shutdownNow();try{if(broker!=null)broker.close();}catch(Exception ignored){}if(cache!=null)cache.shutdown();if(graph!=null)graph.close();}
   public void forgetClosed(){
     if(graph==null)return;
-    try(var c=db("primary")){c.setAutoCommit(false);
+    try(var c=database.open("primary")){c.setAutoCommit(false);
       var pending=rows(c,"SELECT uid FROM graph_forget LIMIT 20 FOR UPDATE SKIP LOCKED");
       if(!pending.isEmpty())try(var g=graph.session()){
         for(var row:pending){g.run("MATCH (s:Student {id:$uid}) DETACH DELETE s",Map.of("uid",row.get("uid"))).consume();change(c,"DELETE FROM graph_forget WHERE uid=?",row.get("uid"));}
@@ -177,17 +178,16 @@ public class CampusRelay {
     }catch(Exception ex){log.warn("graph privacy cleanup will retry");}
   }
   public void syncGraph()throws Exception{
-    try(var c=db("primary");var session=graph.session()){
-      syncGraph(c,session);
+    try(var c=database.open("primary");var session=graph.session()){
+      syncGraph(c,session,tasks::retiredVenue);
     }
   }
-  public static void syncGraph(java.sql.Connection c,org.neo4j.driver.Session session)throws Exception{
+  public static void syncGraph(java.sql.Connection c,org.neo4j.driver.Session session,java.util.function.Predicate<String> retired)throws Exception{
       c.setAutoCommit(false);
-      Workflow.scheduleLock(c);var activities=rows(c,"SELECT e.id,e.title,v.name place FROM events e JOIN campus_venues v ON v.name=e.place WHERE e.phase='live'");activities.removeIf(a -> VenueDirectory.RETIRED.contains(a.get("place")));var joined=rows(c,"SELECT student,event_id FROM tickets JOIN events ON events.id=tickets.event_id WHERE phase='live' AND state IN ('booked','in') AND EXISTS(SELECT 1 FROM identities i WHERE i.uid=tickets.student AND i.status='active' AND i.personalized=1)");
+      Jdbc.scheduleLock(c);var activities=rows(c,"SELECT e.id,e.title,v.name place FROM events e JOIN campus_venues v ON v.name=e.place WHERE e.phase='live'");activities.removeIf(a -> retired.test((String)a.get("place")));var joined=rows(c,"SELECT student,event_id FROM tickets JOIN events ON events.id=tickets.event_id WHERE phase='live' AND state IN ('booked','in') AND EXISTS(SELECT 1 FROM identities i WHERE i.uid=tickets.student AND i.status='active' AND i.personalized=1)");
       session.executeWrite(tx->{tx.run("MATCH (:Student)-[r:JOINED]->(:Activity) DELETE r").consume();
         tx.run("UNWIND $items AS x MERGE (a:Activity {id:x.id}) SET a.title=x.title,a.place=x.place,a.campusManaged=true",Map.of("items",activities)).consume();
         tx.run("MATCH (a:Activity {campusManaged:true}) WHERE NOT a.id IN $live DETACH DELETE a",Map.of("live",activities.stream().map(a->a.get("id")).toList())).consume();
         tx.run("UNWIND $items AS x MATCH (a:Activity {id:x.event_id,campusManaged:true}) MERGE (s:Student {id:x.student}) MERGE (s)-[:JOINED]->(a)",Map.of("items",joined)).consume();return true;});c.commit();
   }
 }
-

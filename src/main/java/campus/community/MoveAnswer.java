@@ -1,15 +1,19 @@
 package campus.community;
 
-import campus.Accounts;
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Accounts;
+import campus.access.Identity;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.*;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.event;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
 
 /** One answer per approved move and original ticket. Never creates a booking or a check-in. */
 public final class MoveAnswer {

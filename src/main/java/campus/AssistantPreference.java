@@ -1,16 +1,21 @@
 package campus;
 
-
+import campus.access.Identity;
 import jakarta.servlet.http.*;
 import java.util.*;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
 
 public final class AssistantPreference {
  public static void serve(HttpServletRequest r,HttpServletResponse out)throws java.io.IOException{
   out.setHeader("Cache-Control","private,no-store");
   r.setCharacterEncoding("UTF-8");
   r.setAttribute("trace",UUID.randomUUID().toString());
-  try(var c=db("primary")){
+  try(var c=db(r,"primary")){
    var u=Identity.identify(c,r);
    allow(!u.uid().isBlank() && u.scope().isEmpty() && r.getHeader("X-Campus-Grant")==null);
    if(LOCAL)change(c,"CREATE TABLE IF NOT EXISTS assistant_preference(owner_uid VARCHAR(64) PRIMARY KEY,interest VARCHAR(16) NOT NULL,gap_min INT NOT NULL,paused INT NOT NULL,quiet INT NOT NULL,revision INT NOT NULL)");

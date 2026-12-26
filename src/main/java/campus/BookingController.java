@@ -1,11 +1,14 @@
 package campus;
 
-
-
+import campus.access.Identity;
+import campus.booking.Workflow;
+import campus.infra.EnrollmentCheck;
+import campus.infra.HttpSupport;
+import campus.infra.Values;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import jakarta.servlet.http.HttpServletRequest;
-import javax.sql.DataSource;
 import java.util.*;
+import javax.sql.DataSource;
 import org.apache.ibatis.annotations.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -37,7 +40,7 @@ class BookingService {
     private final EligibilityCheck eligibility;
     @Autowired
     BookingService(BookingMapper mapper,DataSource ds,PlatformTransactionManager txManager){
-        this(mapper,ds,readCommittedTemplate(txManager),Api::requireEligible);
+        this(mapper,ds,readCommittedTemplate(txManager),EnrollmentCheck::requireEligible);
     }
     BookingService(BookingMapper mapper,DataSource ds,TransactionTemplate tx,EligibilityCheck eligibility){
         this.mapper=mapper;this.ds=ds;this.tx=tx;this.eligibility=eligibility;
@@ -58,7 +61,7 @@ class BookingService {
     public Map<String,Object> command(int id,String action,HttpServletRequest request)throws Exception{
         // Resolve auth and execute remote RMI eligibility check strictly outside any DB transaction.
         Identity.User u=resolveUser(request);
-        Api.allow("student".equals(u.role()));
+        HttpSupport.allow("student".equals(u.role()));
         if("join".equals(action))eligibility.check(u.uid());
         try{
             return tx.execute(status->{
@@ -68,7 +71,7 @@ class BookingService {
                     Workflow.apply(c,request,"/"+action,u.effective(),id);
                     var reply=new LinkedHashMap<String,Object>();reply.put("ok",true);reply.put("id",id);
                     if(!"cancel".equals(action)){String state=mapper.ticket(id,u.uid());if(state!=null)reply.put("ticketState",state);}
-                    mapper.audit(id,u.uid(),"/"+action,Workflow.now());mapper.publish(id,"/"+action);
+                    mapper.audit(id,u.uid(),"/"+action,Values.now());mapper.publish(id,"/"+action);
                     Identity.audit(c,request,u,"/"+action,Integer.toString(id),"ok","");
                     return reply;
                 }catch(RuntimeException ex){

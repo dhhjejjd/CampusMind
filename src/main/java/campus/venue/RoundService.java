@@ -1,23 +1,28 @@
 package campus.venue;
 
-import campus.Api;
-import campus.Attendance;
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
-import java.util.*;
-import java.sql.Connection;
-import java.nio.charset.StandardCharsets;
-import javax.sql.DataSource;
-import jakarta.servlet.http.HttpServletRequest;
+import campus.access.Identity;
+import campus.booking.Attendance;
 import com.baomidou.dynamic.datasource.annotation.DS;
+import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.util.*;
+import javax.sql.DataSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.event;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
 
 /** One proposal per event at a time. Lock order is shared with scheduling and registration. */
 @org.springframework.stereotype.Service
@@ -26,11 +31,11 @@ public class RoundService {
     private final DataSource database;
     private static final Set<String> OPEN=Set.of("pending","ready");
 
-    public RoundService(DataSource ds,Api api) { database=new TransactionAwareDataSourceProxy(ds); }
+    public RoundService(DataSource ds) { database=new TransactionAwareDataSourceProxy(ds); }
 
     @jakarta.annotation.PostConstruct
     public void initializeLocal() throws Exception {
-        if(LOCAL) try(var c=Api.db("primary")) { schema(c); }
+        if(LOCAL) try(var c=database.getConnection()) { schema(c); }
     }
 
     public static void schema(Connection c) throws Exception {

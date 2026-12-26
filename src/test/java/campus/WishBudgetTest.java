@@ -1,21 +1,21 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
-
-
 import campus.MixPlanner.Plan;
 import campus.WishBudget.Voter;
+import campus.community.*;
+import campus.event.*;
+import campus.infra.*;
+import campus.infra.Values;
+import campus.study.*;
+import campus.venue.*;
+import campus.web.*;
 import java.nio.file.*;
 import java.sql.DriverManager;
 import java.util.*;
 import org.junit.jupiter.api.Test;
-import static campus.Api.*;
 import static campus.WishBudget.compare;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WishBudgetTest {
@@ -208,7 +208,7 @@ class WishBudgetTest {
             WishMix.track(c,id,"s");
             change(c,"UPDATE wish_vote SET answer='no' WHERE slot_no=1");
             WishMix.track(c,id,"s");
-            assertEquals(123,Workflow.number(rows(c,"SELECT since_at FROM wish_wait").get(0),"since_at"));
+            assertEquals(123,Values.number(rows(c,"SELECT since_at FROM wish_wait").get(0),"since_at"));
             change(c,"INSERT INTO events VALUES(1,'west',700,1000,'live')");
             change(c,"INSERT INTO tickets VALUES(1,'s','offered',800)");
             assertEquals(Set.of("s"),WishMix.busy(c,id,1000,3600,799,"east"));

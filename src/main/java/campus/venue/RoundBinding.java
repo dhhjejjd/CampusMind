@@ -1,15 +1,14 @@
 package campus.venue;
 
-import campus.Attendance;
-import campus.Identity;
-import campus.Workflow;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
+import campus.booking.Attendance;
+import campus.booking.Workflow;
+import campus.infra.Values;
 import java.sql.Connection;
 import java.util.*;
-import static campus.Workflow.number;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.number;
 
 /** All versions involved in a vote. Raw roster and resource rows never reach the clients. */
 public final class RoundBinding {
@@ -31,9 +30,9 @@ public final class RoundBinding {
         long starts=number(e,"starts"), ends=number(e,"ends");
         VenueDirectory.validateCapacity(c,place,number(e,"capacity"));
         Workflow.conflict(c,id,place,starts,ends);
-        Workflow.require(devices(c,e).containsAll(keys),"工位未预订");
+        Values.require(devices(c,e).containsAll(keys),"工位未预订");
         var resources=rows(c,"SELECT kind,resource_key,starts,ends FROM event_resource WHERE event_id=? ORDER BY kind,resource_key",id);
-        Workflow.require(resources.stream().anyMatch(r->"venue".equals(r.get("kind")) && place.equals(r.get("resource_key"))
+        Values.require(resources.stream().anyMatch(r->"venue".equals(r.get("kind")) && place.equals(r.get("resource_key"))
                 && number(r,"starts")<=starts && number(r,"ends")>=ends),"场馆预订已变化");
         var venue=rows(c,"SELECT id,version,seats,availability FROM campus_venues WHERE name=?",place);
         var shifts=rows(c,"SELECT id,student,duty,starts,ends,stage,revision FROM event_shift WHERE event_id=? ORDER BY id",id);

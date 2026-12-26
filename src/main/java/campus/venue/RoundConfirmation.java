@@ -1,16 +1,15 @@
 package campus.venue;
 
-import campus.Attendance;
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
-import java.util.*;
+import campus.access.Identity;
+import campus.booking.Attendance;
 import java.sql.Connection;
-
-import static campus.Api.*;
-import static campus.Workflow.number;
-import static campus.Workflow.now;
+import java.util.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
 import static campus.venue.RoundService.check;
 
 /** Final assignments refer to existing tickets. A receipt is never a substitute for a ticket or check-in. */

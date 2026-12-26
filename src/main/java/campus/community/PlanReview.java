@@ -1,14 +1,13 @@
 package campus.community;
 
-import static campus.Api.*;
-import static campus.Workflow.*;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.ServletContext;
 import java.sql.Connection;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.number;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.number;
 
 /** Read-only advisory checks. The plan includes neither reservations nor admission rights. */
 public final class PlanReview {

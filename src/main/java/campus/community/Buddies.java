@@ -1,12 +1,22 @@
 package campus.community;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import java.util.*;
+import campus.access.Identity;
 import jakarta.servlet.http.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import java.util.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+
 public final class Buddies {
     public static boolean ready;
     public static synchronized void schema(java.sql.Connection c,HttpServletRequest r)throws Exception{
@@ -26,7 +36,7 @@ public final class Buddies {
     }
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws java.io.IOException{
         res.setHeader("Cache-Control","private,no-store");r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             var u=Identity.identify(c,r);allow(u.role().equals("student")&&u.scope().isEmpty());String me=u.uid();schema(c,r);c.setAutoCommit(false);
             boolean write="POST".equals(r.getMethod());if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
             if(write)scheduleLock(c);

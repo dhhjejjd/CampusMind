@@ -1,32 +1,34 @@
 package campus;
 
-import campus.web.EventController;
-import campus.web.OpsController;
-
-
-import org.springframework.context.annotation.*;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.filter.OncePerRequestFilter;
+import campus.access.Identity;
+import campus.access.RequestAudit;
+import campus.infra.HttpSupport;
+import campus.infra.RequestMetrics;
+import campus.infra.RuntimeSettings;
+import com.google.common.cache.*;
+import io.github.bucket4j.*;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.*;
 import java.time.Duration;
-import com.google.common.cache.*;
-import io.github.bucket4j.*;
+import java.util.*;
 import org.apache.logging.log4j.*;
 import org.redisson.Redisson;
 import org.redisson.api.*;
 import org.redisson.client.codec.StringCodec;
 import org.redisson.config.Config;
+import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
+import static campus.infra.Jdbc.db;
 
 @Configuration
 public class CampusSecurity {
@@ -149,19 +151,19 @@ class ApiFilter extends OncePerRequestFilter {
         return remote;
     }
     private static Identity.User authenticate(HttpServletRequest r,boolean readOnly)throws Exception{
-        if(readOnly && !Api.LOCAL){
-            try(var c=Api.db("replica")){
+        if(readOnly && !RuntimeSettings.LOCAL){
+            try(var c=db(r,"replica")){
                 return Identity.identify(c,r);
             }catch(SQLException ex){
                 LogManager.getLogger("campus.http").warn("Replica auth unavailable, falling back to primary: {}",ex.getMessage());
             }
         }
-        try(var c=Api.db("primary")){
+        try(var c=db(r,"primary")){
             return Identity.identify(c,r);
         }
     }
     Boolean tryConsumeDistributed(String key,boolean board){
-        if(Api.LOCAL)return true;
+        if(RuntimeSettings.LOCAL)return true;
         try{
             RedissonClient client=redis.getIfAvailable();
             if(client==null)client=redis.getObject();
@@ -179,11 +181,11 @@ class ApiFilter extends OncePerRequestFilter {
         }
     }
     static void error(HttpServletResponse s,int code,String msg)throws IOException{
-        s.setStatus(code);Api.output(s,new Result<>(false,null,msg));
+        s.setStatus(code);HttpSupport.output(s,new Result<>(false,null,msg));
     }
     static void unauthenticated(HttpServletResponse s)throws IOException{
         // Legacy servlet endpoints expose a single redacted error field.
-        s.setStatus(401);Api.output(s,Map.of("error","请先登录"));
+        s.setStatus(401);HttpSupport.output(s,Map.of("error","请先登录"));
     }
     @Override protected void doFilterInternal(HttpServletRequest r,HttpServletResponse s,FilterChain chain)throws ServletException,IOException{
         long start=System.nanoTime();String trace=UUID.randomUUID().toString();
@@ -207,7 +209,7 @@ class ApiFilter extends OncePerRequestFilter {
             Boolean distributed=tryConsumeDistributed(rateKey,board);
             if(distributed==null){s.setHeader("Retry-After","3");error(s,503,"限流服务暂不可用，请稍后重试");return;}
             if(!bucket.tryConsume(1) || !distributed){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
-            if(!Api.LOCAL && !actor.uid().isEmpty() && r.getMethod().equals("POST") &&
+            if(!RuntimeSettings.LOCAL && !actor.uid().isEmpty() && r.getMethod().equals("POST") &&
                 Set.of("/api/join","/api/confirm","/api/cancel","/api/chatJoin").contains(path)){
                 String id=Objects.toString(r.getParameter("id"),"1");
                 if(!id.matches("[1-9][0-9]{0,9}")){error(s,400,"无效场次");return;}
@@ -219,11 +221,11 @@ class ApiFilter extends OncePerRequestFilter {
         catch(InterruptedException e){Thread.currentThread().interrupt();error(s,503,"稍后重试");}
         catch(Exception e){if(s.isCommitted())throw new ServletException(e);error(s,503,"服务暂不可用");}
         finally{
-            if(Boolean.TRUE.equals(r.getAttribute("eventApi")))EventController.finish(r,s,trace);
+            if(Boolean.TRUE.equals(r.getAttribute("eventApi")))RequestAudit.finish(r,s,trace);
             try{if(lock!=null && lock.isHeldByCurrentThread())lock.unlock();}
             finally{try(var ctx=CloseableThreadContext.put("traceId",trace).put("uid",uid)
                 .put("costMs",Long.toString((System.nanoTime()-start)/1_000_000))){
-                OpsController.observe(path,s.getStatus(),(System.nanoTime()-start)/1_000_000,trace,s.getHeader("X-Read-Source"));
+                RequestMetrics.observe(path,s.getStatus(),(System.nanoTime()-start)/1_000_000,trace,s.getHeader("X-Read-Source"));
                 LogManager.getLogger("campus.http").log(s.getStatus()>=500?Level.ERROR:s.getStatus()>=400?Level.WARN:Level.INFO,"HTTP {} {}",r.getMethod(),s.getStatus());
             }}
         }

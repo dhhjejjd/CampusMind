@@ -26,7 +26,8 @@ jobs:
         with: {node-version: '22', cache: npm}
       - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250
       - run: python -B lab/audit344.py
-      - run: python -B lab/architecture_check.py
+      - run: python -B -m unittest lab.test_architecture_check
+      - run: python -B lab/architecture_check.py --report
       - run: npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node ui/tests/inferenceBadge.mjs && node ui/tests/actionCards325.cjs && node ui/tests/httpDedup344.cjs && node lab/map327.mjs && node lab/map-glb327.mjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         shell: bash
@@ -37,6 +38,7 @@ jobs:
             grep -Eq 'HTTP Status: (429|5[0-9][0-9])|status code: (429|5[0-9][0-9])' "$RUNNER_TEMP/campus-build.log" || exit 1
           done
           mvn -U -B -C -s lab/central205.xml package
+      - run: python -B lab/architecture_check.py --classes target/classes --report
       - name: CampusMind synthetic planning and isolated demo checks
         run: |
           export CAMPUS_BROWSER="$(command -v google-chrome)"

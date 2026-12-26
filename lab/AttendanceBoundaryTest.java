@@ -1,4 +1,5 @@
 package campus;
+import campus.booking.Attendance;
 
 import java.time.*;
 public final class AttendanceBoundaryTest {

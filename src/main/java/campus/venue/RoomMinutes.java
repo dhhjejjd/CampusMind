@@ -1,22 +1,32 @@
 package campus.venue;
 
-import campus.Identity;
+import campus.access.Identity;
 import campus.infra.ModelService;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import java.util.*;
+import jakarta.servlet.http.*;
 import java.net.*;
 import java.net.http.*;
 import java.time.Duration;
-import jakarta.servlet.http.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import java.util.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+
 public final class RoomMinutes {
     public static final String DDL="CREATE TABLE IF NOT EXISTS room_minutes(event_id INT PRIMARY KEY,revision INT NOT NULL,editor VARCHAR(64) NOT NULL,body VARCHAR(2400) NOT NULL,published_at BIGINT NOT NULL,FOREIGN KEY(event_id) REFERENCES events(id))";
     public static final java.util.concurrent.Semaphore MODEL=new java.util.concurrent.Semaphore(1);
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws java.io.IOException{
         res.setHeader("Cache-Control","no-store");r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());int event;
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             event=Integer.parseInt(field(r,"event",12));var u=Identity.identify(c,r);
             boolean write="POST".equals(r.getMethod());if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
             if(LOCAL)change(c,DDL);c.setAutoCommit(false);

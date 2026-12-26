@@ -1,13 +1,12 @@
 package campus;
 
-import campus.event.PublicCatalog;
+import campus.access.Identity;
+import campus.catalog.PublicCatalog;
 import campus.event.StudentBooking;
-
-
+import campus.event.StudentRecommendations;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.*;
 import java.io.*;
-import java.net.URI;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.sql.*;
@@ -15,7 +14,12 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
 
 /** Shared streaming dialogue. Work plans only propose navigation, never issue approval credentials. */
 public final class StudentChat {
@@ -314,7 +318,7 @@ public final class StudentChat {
     public static void serve(HttpServletRequest req,HttpServletResponse res,boolean unified)throws IOException{
         res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Accel-Buffering","no");
         boolean slot=false;
-        try(var c=db("primary")){
+        try(var c=db(req,"primary")){
             Identity.User principal=Identity.identify(c,req);
             boolean staff=unified&&!"student".equals(principal.role());
             if(staff&&!RoleAgent.ROLES.containsKey(principal.role()))throw new Problem(403,"请先登录工作账号");

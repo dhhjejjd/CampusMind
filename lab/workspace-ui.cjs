@@ -219,14 +219,36 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
         assert(r.ok())
       }
       const failed=page.locator('.screenstatus').getByText('数据同步失败')
-      await page.route('**/api/board',route=>route.fulfill({status:503,body:'{}'}))
-      await publish('快照故障测试')
-      await failed.waitFor({timeout:15000})
-      assert((await page.locator('.screenstatus').innerText()).includes('实时连接'))
-      await page.unroute('**/api/board')
-      // Recovery must retry the real snapshot without another publish event.
-      await failed.waitFor({state:'hidden',timeout:15000})
-      assert((await page.locator('.screenstatus').innerText()).includes('实时连接'))
+      const board='**/api/board'
+      const outage=route=>route.fulfill({status:503,body:'{}'})
+      const responses=[]
+      const track=response=>{
+        if(new URL(response.url()).pathname==='/api/board')responses.push(response)
+      }
+      page.on('response',track)
+      try{
+        await page.route(board,outage)
+        await publish('快照故障测试')
+        await failed.waitFor({timeout:15000})
+        assert(responses.some(r=>r.status()===503),'missing injected board failure')
+        assert((await page.locator('.screenstatus').innerText()).includes('实时连接'))
+        const beforeRecovery=responses.length
+        await page.unroute(board,outage)
+        // Require a real retry in the same deadline, without a second publish or reload.
+        await failed.waitFor({state:'hidden',timeout:15000})
+        const recovered=responses.slice(beforeRecovery).find(r=>r.status()===200)
+        assert(recovered,'alert cleared without a successful snapshot')
+        const snapshot=await recovered.json()
+        assert(Number.isFinite(snapshot.updated)&&Array.isArray(snapshot.events))
+        assert.match(await page.locator('.screenstatus').innerText(),/实时连接 · 最近同步/)
+        assert(await page.locator('.geoview canvas').isVisible(),'recovery lost the 3D view')
+      }catch(error){
+        console.error('Board HTTP statuses during 3D recovery',responses.map(r=>r.status()))
+        throw error
+      }finally{
+        page.off('response',track)
+        await page.unroute(board,outage)
+      }
     })
     await check('mobile navigation without body overflow', async () => {
       await page.setViewportSize({ width: 390, height: 844 })

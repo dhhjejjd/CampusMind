@@ -1,38 +1,42 @@
 package campus;
 
+import campus.access.Identity;
 import campus.infra.CampusTokens;
+import campus.infra.HttpSupport;
+import campus.infra.Jdbc;
+import campus.infra.RuntimeSettings;
 import campus.infra.SessionRegistry;
-
-
+import campus.infra.Values;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
+import java.net.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.*;
+import org.redisson.api.RedissonClient;
+import org.redisson.client.codec.StringCodec;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
-import org.redisson.api.RedissonClient;
-import org.redisson.client.codec.StringCodec;
-import org.springframework.beans.factory.ObjectProvider;
-import java.net.*;
-import java.net.http.HttpRequest;
-import java.net.http.HttpClient;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import static campus.infra.Jdbc.db;
 
 @Service
 class AiGateway {
     private final HttpClient http=HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(4)).build();
-    private final boolean configured=!Api.LOCAL||System.getenv("CAMPUS_AI_URL")!=null||
+    private final boolean configured=!RuntimeSettings.LOCAL||System.getenv("CAMPUS_AI_URL")!=null||
         java.nio.file.Files.isRegularFile(java.nio.file.Path.of(System.getProperty("catalina.base","."),"conf","library.port"));
     private final URI base=endpoint();
     boolean configured(){return configured;}
     static String internalToken(){return Objects.toString(System.getenv("INTERNAL_API_TOKEN"),"").strip();}
     private static URI endpoint(){
-        if(Api.LOCAL){
+        if(RuntimeSettings.LOCAL){
             var file=java.nio.file.Path.of(System.getProperty("catalina.base","."),"conf","library.port");
             if(java.nio.file.Files.isRegularFile(file)){
                 try{
@@ -97,7 +101,7 @@ public class AiController {
     public static boolean serviceReady(AiGateway ai){
         try{
             var r=ai.send("GET","/internal/face-ready",null,null,null);
-            return r.getStatusCode().is2xxSuccessful()&&Api.json.readTree(r.getBody()).path("ready").asBoolean(false);
+            return r.getStatusCode().is2xxSuccessful()&&HttpSupport.json.readTree(r.getBody()).path("ready").asBoolean(false);
         }catch(InterruptedException interrupted){
             Thread.currentThread().interrupt();
             return false;
@@ -106,17 +110,17 @@ public class AiController {
         }
     }
     private boolean available(){
-        if(!Api.LOCAL&&redis.getIfAvailable()==null)return false;
+        if(!RuntimeSettings.LOCAL&&redis.getIfAvailable()==null)return false;
         if(!ai.configured())return false;
         return serviceReady(ai);
     }
     private void requireFace()throws Exception{
         if(!available())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"刷脸登录暂时不可用");
     }
-    private static void personal(Identity.User u){Api.allow(u!=null&&u.scope().isEmpty()&&u.uid().equals(u.effective()));}
+    private static void personal(Identity.User u){HttpSupport.allow(u!=null&&u.scope().isEmpty()&&u.uid().equals(u.effective()));}
     private static String activeHash(java.sql.Connection c,String uid)throws Exception{
-        var a=Api.rows(c,"SELECT pw FROM identities WHERE uid=? AND status='active' FOR UPDATE",uid);
-        Api.allow(a.size()==1);
+        var a=Jdbc.rows(c,"SELECT pw FROM identities WHERE uid=? AND status='active' FOR UPDATE",uid);
+        HttpSupport.allow(a.size()==1);
         return (String)a.get(0).get("pw");
     }
     @PostMapping("/api/face/register")
@@ -124,23 +128,23 @@ public class AiController {
         personal(user);
         String device=r.getHeader("X-Face-Device");
         FaceDevice.parse(device);
-        Api.allow("face-enrollment-v1".equals(r.getHeader("X-Consent")));
+        HttpSupport.allow("face-enrollment-v1".equals(r.getHeader("X-Consent")));
         requireFace();
         String hash;
-        try(var c=Api.db("primary")){
+        try(var c=db(r,"primary")){
             c.setAutoCommit(false);
             Identity.limit(c,"face-setup:"+user.uid());c.commit();
             hash=activeHash(c,user.uid());c.commit();
         }
         String verify=r.getHeader("X-Setup-Proof");
-        Api.allow(verify!=null&&verify.length()<=1024&&Identity.matches(
+        HttpSupport.allow(verify!=null&&verify.length()<=1024&&Identity.matches(
             new String(Base64.getDecoder().decode(verify),java.nio.charset.StandardCharsets.UTF_8),hash));
         var response=ai.send("POST",AiGateway.prefix(user)+"/face/enroll",AiGateway.bytes(r,3*1024*1024),r.getHeader("Authorization"),r.getHeader("X-Consent"));
-        if(response.getStatusCode().is2xxSuccessful()&&Api.json.readTree(response.getBody()).path("enrolled").asBoolean(false)){
-            try(var c=Api.db("primary")){
+        if(response.getStatusCode().is2xxSuccessful()&&HttpSupport.json.readTree(response.getBody()).path("enrolled").asBoolean(false)){
+            try(var c=db(r,"primary")){
                 c.setAutoCommit(false);
-                Api.allow(hash.equals(activeHash(c,user.uid())));
-                FaceDevice.bind(c,user.uid(),device,hash,Workflow.now());
+                HttpSupport.allow(hash.equals(activeHash(c,user.uid())));
+                FaceDevice.bind(c,user.uid(),device,hash,Values.now());
                 Identity.audit(c,r,user,"face-enroll",user.uid(),"ok","本人登记刷脸登录");c.commit();
             }
         }
@@ -150,7 +154,7 @@ public class AiController {
     public ResponseEntity<byte[]> manage(@AuthenticationPrincipal Identity.User user,HttpServletRequest r)throws Exception{
         personal(user);
         if(r.getMethod().equals("DELETE")){
-            try(var c=Api.db("primary")){
+            try(var c=db(r,"primary")){
                 c.setAutoCommit(false);
                 activeHash(c,user.uid());FaceDevice.clear(c,user.uid());
                 Identity.audit(c,r,user,"face-revoke",user.uid(),"ok","停止刷脸登录");c.commit();
@@ -163,9 +167,9 @@ public class AiController {
         if(!available())return Map.of("state","unavailable");
         String device=r.getHeader("X-Face-Device");
         if(device==null)return Map.of("state","setup");
-        try(var c=Api.db("primary")){
+        try(var c=db(r,"primary")){
             c.setAutoCommit(false);Identity.limit(c,"face-start:"+r.getRemoteAddr());c.commit();
-            String challenge=FaceDevice.start(c,device,Workflow.now());
+            String challenge=FaceDevice.start(c,device,Values.now());
             c.commit();return Map.of("state","ready","challenge",challenge);
         }catch(SecurityException bad){return Map.of("state","setup");}
     }
@@ -175,7 +179,7 @@ public class AiController {
         String device=r.getHeader("X-Face-Device"),challenge=r.getHeader("X-Face-Challenge");
         byte[] photo=AiGateway.bytes(r,3*1024*1024);
         String uid,hash;
-        try(var c=Api.db("primary")){
+        try(var c=db(r,"primary")){
             c.setAutoCommit(false);
             Identity.limit(c,"facelogin:"+r.getRemoteAddr());c.commit();
             uid=FaceDevice.consume(c,device,challenge,photo,r.getHeader("X-Face-Proof"));
@@ -184,9 +188,9 @@ public class AiController {
         }
         FaceDevice.LoginTicket localTicket=null;
         String nonce=null;
-        if(Api.LOCAL){
-            try(var c=Api.db("primary")){
-                c.setAutoCommit(false);localTicket=FaceDevice.loginTicket(c,uid,Workflow.now());c.commit();
+        if(RuntimeSettings.LOCAL){
+            try(var c=db(r,"primary")){
+                c.setAutoCommit(false);localTicket=FaceDevice.loginTicket(c,uid,Values.now());c.commit();
             }
         }else{
             nonce=Identity.secret();
@@ -196,19 +200,19 @@ public class AiController {
             ? ai.send("POST","/internal/face-check",photo,"Bearer "+nonce,null)
             : ai.send("POST","/internal/face-check",photo,null,null,Map.of(
                 "X-Campus-Face-User",uid,"X-Campus-Face-Ticket",localTicket.token()));
-        if(!checked.getStatusCode().is2xxSuccessful() || !Api.json.readTree(checked.getBody()).path("matched").asBoolean(false)){
-            if(localTicket!=null)try(var c=Api.db("primary")){FaceDevice.cancelTicket(c,uid,localTicket);}
+        if(!checked.getStatusCode().is2xxSuccessful() || !HttpSupport.json.readTree(checked.getBody()).path("matched").asBoolean(false)){
+            if(localTicket!=null)try(var c=db(r,"primary")){FaceDevice.cancelTicket(c,uid,localTicket);}
             throw new ResponseStatusException(checked.getStatusCode().is5xxServerError()?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.UNAUTHORIZED,"人脸核验未通过");
         }
-        try(var c=Api.db("primary")){
+        try(var c=db(r,"primary")){
             c.setAutoCommit(false);
-            var rows=Api.rows(c,"SELECT pw,base_role,status FROM identities WHERE uid=? FOR UPDATE",uid);
+            var rows=Jdbc.rows(c,"SELECT pw,base_role,status FROM identities WHERE uid=? FOR UPDATE",uid);
             if(rows.isEmpty()||!hash.equals(rows.get(0).get("pw"))||!"active".equals(rows.get(0).get("status")))throw new SecurityException();
-            Api.allow(uid.equals(FaceDevice.owner(c,device,Workflow.now())));
+            HttpSupport.allow(uid.equals(FaceDevice.owner(c,device,Values.now())));
             if(localTicket!=null)FaceDevice.consumeTicket(c,uid,localTicket);
-            String token=CampusTokens.issue(uid),role=rows.get(0).get("base_role").toString();
-            SessionRegistry.issue(Identity.sha(token),uid);
-            Api.change(c,"INSERT INTO login_sessions VALUES(?,?,?)",Identity.sha(token),uid,Workflow.now()+28800);
+            String token=CampusTokens.from(r).issue(uid),role=rows.get(0).get("base_role").toString();
+            SessionRegistry.from(r).issue(Identity.sha(token),uid);
+            Jdbc.change(c,"INSERT INTO login_sessions VALUES(?,?,?)",Identity.sha(token),uid,Values.now()+28800);
             Identity.audit(c,r,new Identity.User(uid,role,uid,"",""),"face-login",uid,"ok","本人核验登录");
             c.commit();return Result.success(Map.of("token",token,"user",uid,"role",role,"expiresIn",28800));
         }
@@ -251,17 +255,17 @@ public class AiController {
     @PostMapping("/api/ai/chat/stream")
     public void stream(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Ask q,HttpServletRequest r,jakarta.servlet.http.HttpServletResponse res)throws Exception{
         var data=Map.of("question",q.question(),"mode",q.mode().equals("graphrag")?"local":q.mode(),"workflow",q.workflow());
-        ai.stream(AiGateway.prefix(u)+"/scopes/"+q.scope()+"/ask/stream",Api.json.writeValueAsBytes(data),r.getHeader("Authorization"),res);
+        ai.stream(AiGateway.prefix(u)+"/scopes/"+q.scope()+"/ask/stream",HttpSupport.json.writeValueAsBytes(data),r.getHeader("Authorization"),res);
     }
     @PostMapping("/api/ai/chat")
     public ResponseEntity<byte[]> ask(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Ask q,HttpServletRequest r)throws Exception{
         var body=Map.of("question",q.question(),"mode",q.mode().equals("graphrag")?"local":q.mode(),"workflow",q.workflow());
-        return ai.send("POST",AiGateway.prefix(u)+"/scopes/"+q.scope()+"/ask",Api.json.writeValueAsBytes(body),r.getHeader("Authorization"),null);
+        return ai.send("POST",AiGateway.prefix(u)+"/scopes/"+q.scope()+"/ask",HttpSupport.json.writeValueAsBytes(body),r.getHeader("Authorization"),null);
     }
     public record Tts(@NotBlank @Size(max=420) String text){ }
     @PostMapping("/api/ai/tts")
     public ResponseEntity<byte[]> tts(@AuthenticationPrincipal Identity.User u,@RequestBody @Valid Tts q,HttpServletRequest r)throws Exception{
-        return ai.send("POST",AiGateway.prefix(u)+"/tts",Api.json.writeValueAsBytes(q),r.getHeader("Authorization"),null);
+        return ai.send("POST",AiGateway.prefix(u)+"/tts",HttpSupport.json.writeValueAsBytes(q),r.getHeader("Authorization"),null);
     }
     @GetMapping("/api/ai/graph")
     public ResponseEntity<byte[]> graph(@AuthenticationPrincipal Identity.User u,@RequestParam("scope") @Pattern(regexp=SCOPE) String scope,

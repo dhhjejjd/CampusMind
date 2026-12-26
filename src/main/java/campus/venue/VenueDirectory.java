@@ -1,20 +1,27 @@
 package campus.venue;
 
-import campus.Accounts;
-import campus.EventQueries;
+import campus.access.Accounts;
 import campus.community.MoveAnswer;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.schedule.VenueCapacity;
+import jakarta.servlet.http.HttpServletRequest;
 import java.sql.*;
 import java.util.*;
-import jakarta.servlet.http.HttpServletRequest;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.conflict;
+import static campus.booking.Workflow.event;
+import static campus.booking.Workflow.occupied;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
 
 public final class VenueDirectory {
-    // Historical aliases are migration inputs and cannot be re-registered.
-    public static final Set<String> RETIRED = Set.of("天文台","礼堂","校园礼堂","东岸步道","东岸入口","艺术楼");
+    public static final Set<String> RETIRED = VenueCapacity.RETIRED;
     public static String text(HttpServletRequest req,String key){
         String value=Objects.toString(req.getParameter(key),"").strip();
         require(value.length()<=250,"字段过长");return value;
@@ -64,10 +71,7 @@ public final class VenueDirectory {
         return result;
     }
     public static void validateCapacity(Connection c,String place,long capacity)throws SQLException{
-        var found=rows(c,"SELECT seats,availability FROM campus_venues WHERE name=?",place);
-        require(!RETIRED.contains(place) && !found.isEmpty(),"请选择场馆目录中的场馆");
-        require(found.get(0).get("availability").equals("open"),"场馆维护中");
-        require(number(found.get(0),"seats")>=capacity,"核定容量低于活动开放容量");
+        VenueCapacity.validateCapacity(c,place,capacity);
     }
     public static Object compare(Connection c,HttpServletRequest req,int id,String who)throws SQLException{
         var e=authorized(snapshot(c,id),who);var list=rows(c,"SELECT * FROM campus_venues ORDER BY name");

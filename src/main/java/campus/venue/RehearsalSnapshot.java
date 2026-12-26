@@ -1,14 +1,12 @@
 package campus.venue;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import java.sql.Connection;
 import java.util.*;
-
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.conflict;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.number;
 
 /** One event, one station per intact team or solo ticket. The roster never leaves this service. */
 public final class RehearsalSnapshot {

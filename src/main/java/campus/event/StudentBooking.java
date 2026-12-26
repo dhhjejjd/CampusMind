@@ -1,19 +1,25 @@
 package campus.event;
 
-import campus.Api;
-import campus.Attendance;
-import campus.Identity;
-import campus.StudentRecommendations;
-import campus.Workflow;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import campus.access.Identity;
+import campus.booking.Attendance;
+import campus.booking.Workflow;
+import campus.catalog.PublicCatalog;
+import campus.infra.EnrollmentCheck;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.util.*;
 import java.util.regex.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.event;
+import static campus.booking.Workflow.expire;
+import static campus.booking.Workflow.occupied;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
 
 public final class StudentBooking {
     private static final Pattern JOIN=Pattern.compile("^(?:(?:请|麻烦)?(?:帮我|替我|给我|我要|我想|请)?)报名(?:参加)?\\s*(?:第([一二两三四五六1-6])(?:场|个|项)?|[#＃]([1-9][0-9]{0,8})|这场|这一场|刚才那场)?(?:[，, ]*(?:只要正式席位|不要候补|不候补))?[。！! ]*$");
@@ -65,7 +71,7 @@ public final class StudentBooking {
         if(number(e,"revision")!=number(b,"event_revision")||!"live".equals(e.get("phase"))||now()>=number(e,"deadline")||now()<Attendance.rule(c,e).register())return set(c,thread,seq,b,"changed",0);
         if(!rows(c,"SELECT id FROM tickets WHERE event_id=? AND student=?",id,u.uid()).isEmpty())return set(c,thread,seq,b,"already",0);
         if(overlaps(c,u.uid(),e))return set(c,thread,seq,b,"conflict",0);
-        Api.requireEligible(u.uid());
+        EnrollmentCheck.requireEligible(u.uid());
         expire(c,e);
         if(occupied(c,id)>=number(e,"capacity"))return set(c,thread,seq,b,"full",0);
         if(now()>=number(b,"expires"))return set(c,thread,seq,b,"expired",0);

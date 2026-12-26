@@ -1,13 +1,25 @@
 package campus.community;
 
-import campus.Identity;
-import campus.venue.VenueDirectory;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import java.util.*;
+import campus.access.Identity;
+import campus.schedule.VenueCapacity;
 import jakarta.servlet.http.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import java.util.*;
+import static campus.booking.Workflow.conflict;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+
 public final class CampusForum{
     public static boolean ready;
     public static synchronized void schema(java.sql.Connection c,HttpServletRequest r)throws Exception{
@@ -15,7 +27,7 @@ public final class CampusForum{
     }
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws java.io.IOException{
         res.setHeader("Cache-Control","private,no-store");r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             int event=Integer.parseInt(field(r,"event",12));var u=Identity.identify(c,r);allow(!u.uid().isEmpty()&&(u.scope().isEmpty()||u.role().equals("club")));boolean write="POST".equals(r.getMethod());if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
             schema(c,r);c.setAutoCommit(false);if(write)scheduleLock(c);
             var es=rows(c,"SELECT owner,phase,starts,ends FROM events WHERE id=?",event);require(!es.isEmpty(),"场次不存在");var ev=es.get(0);
@@ -68,7 +80,7 @@ public final class CampusForum{
                             case "recuse"->{require(p.get("stage").equals("reviewing"),"当前不可回避");change(c,"UPDATE forum_paper SET reviewer=NULL,stage='submitted',revision=revision+1 WHERE id=?",id);}
                             case "review"->{require(p.get("stage").equals("reviewing"),"当前不在评审中");change(c,"UPDATE forum_paper SET internal_note=?,feedback=?,stage='reviewed',revision=revision+1 WHERE id=?",field(r,"internal",500),field(r,"feedback",500),id);}
                             case "accept","return"->{require(p.get("stage").equals("reviewed"),"需先完成人工评审");change(c,"UPDATE forum_paper SET stage=?,revision=revision+1 WHERE id=?",op.equals("accept")?"accepted":"returned",id);}
-                            case "schedule"->{require(p.get("stage").equals("accepted"),"仅录取议题可排期");long from=param(r,"starts",0),to=param(r,"ends",0),pad=param(r,"buffer",0);require(from<to&&pad>=0&&pad<=120&&from>=number(ev,"starts")&&to<=number(ev,"ends"),"时段须在活动内，缓冲须为0至120分钟");VenueDirectory.validateCapacity(c,field(r,"place",120),1);change(c,"UPDATE forum_paper SET place=?,starts=?,ends=?,buffer_min=?,revision=revision+1 WHERE id=?",field(r,"place",120),from,to,pad,id);}
+                            case "schedule"->{require(p.get("stage").equals("accepted"),"仅录取议题可排期");long from=param(r,"starts",0),to=param(r,"ends",0),pad=param(r,"buffer",0);require(from<to&&pad>=0&&pad<=120&&from>=number(ev,"starts")&&to<=number(ev,"ends"),"时段须在活动内，缓冲须为0至120分钟");VenueCapacity.validateCapacity(c,field(r,"place",120),1);change(c,"UPDATE forum_paper SET place=?,starts=?,ends=?,buffer_min=?,revision=revision+1 WHERE id=?",field(r,"place",120),from,to,pad,id);}
                             default->throw new IllegalArgumentException("未知操作");
                         }
                     }

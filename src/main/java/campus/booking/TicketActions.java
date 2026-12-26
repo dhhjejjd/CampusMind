@@ -1,15 +1,15 @@
-package campus.event;
+package campus.booking;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
 
 /** Shared policy for the wallet, mobile clients and assistant confirmations. Times are epoch seconds. */
 public record TicketActions(long ticketId, int eventId, String state, long expires, long revision,

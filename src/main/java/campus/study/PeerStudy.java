@@ -1,17 +1,27 @@
 package campus.study;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
+import campus.study.StudyInput.Changed;
+import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.sql.Connection;
 import java.util.*;
-import jakarta.servlet.http.*;
 import org.springframework.web.bind.annotation.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import static campus.StudyHelp.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+import static campus.study.StudyInput.TOPICS;
+import static campus.study.StudyInput.fields;
+import static campus.study.StudyInput.schema;
+import static campus.study.StudyInput.uuid;
 
 /** Fifteen-minute online appointments. The calendar mutex also covers paired drafts. */
 @RestController
@@ -72,7 +82,7 @@ public final class PeerStudy {
         r.setAttribute("trace",UUID.randomUUID().toString());
         r.setCharacterEncoding("UTF-8");
         out.setHeader("Cache-Control","private, no-store");
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             require(r.getQueryString()==null,"请使用表单");
             boolean read="GET".equals(r.getMethod());
             if(!read&&!"POST".equals(r.getMethod())){out.setStatus(405);return;}

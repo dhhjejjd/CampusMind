@@ -1,20 +1,24 @@
-package campus;
+package campus.booking;
 
-import campus.event.TicketActions;
-import campus.venue.VenueDirectory;
-
-
+import campus.access.Accounts;
+import campus.access.Identity;
+import campus.schedule.VenueCapacity;
+import jakarta.servlet.http.HttpServletRequest;
 import java.sql.*;
 import java.util.*;
-import jakarta.servlet.http.HttpServletRequest;
-import static campus.Api.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
 
 public final class Workflow {
-  public static long now(){return System.currentTimeMillis()/1000;}
   public static boolean club(String who){return Accounts.role(who).equals("club");}
-  public static void require(boolean valid,String message){if(!valid)throw new IllegalArgumentException(message);}
-  public static long number(Map<String,Object> row,String key){return ((Number)row.get(key)).longValue();}
-  public static long param(HttpServletRequest r,String key,long fallback){String value=r.getParameter(key);return value==null||value.isBlank()?fallback:Long.parseLong(value);}
   public static Map<String,Object> event(Connection c,int id) throws SQLException {
     var result=rows(c,"SELECT * FROM events WHERE id=? FOR UPDATE",id);
     require(!result.isEmpty(),"场次不存在");return result.get(0);
@@ -22,7 +26,6 @@ public final class Workflow {
   public static long occupied(Connection c,int id) throws SQLException {
     return number(rows(c,"SELECT COUNT(*) n FROM tickets WHERE event_id=? AND state IN ('offered','booked','in')",id).get(0),"n");
   }
-  public static void scheduleLock(Connection c)throws SQLException {rows(c,"SELECT id FROM calendar_lock WHERE id=1 FOR UPDATE");}
   public static void conflict(Connection c,int id,String place,long begin,long end)throws SQLException{
     require(begin<end,"开始时间必须早于结束时间");
     var busy=rows(c,"SELECT title,starts,ends FROM events WHERE id<>? AND place=? AND phase='live' AND starts<? AND ends>? ORDER BY starts LIMIT 1",id,place,end,begin);
@@ -76,7 +79,7 @@ public final class Workflow {
   // Caller holds the calendar lock. Both a regular activity and a split use the same validation and gate.
   public static int createDraft(Connection c,String who,String title,String place,long cap,long start,long end,long deadline,long seconds)throws Exception{
       allow(club(who));
-      validate(cap,deadline,start,end,seconds);VenueDirectory.validateCapacity(c,place,cap);conflict(c,0,place,start,end);
+      validate(cap,deadline,start,end,seconds);VenueCapacity.validateCapacity(c,place,cap);conflict(c,0,place,start,end);
       try(var p=c.prepareStatement("INSERT INTO events(title,place,capacity,owner,gate_user,starts,ends,deadline,offer_seconds) VALUES(?,?,?,?,?,?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
         Object[] vals={title,place,cap,who,rows(c,"SELECT gate_id FROM club_gates WHERE club_id=?",who).stream().findFirst().orElseThrow(()->new IllegalArgumentException("社团尚未配置签到工作台")).get("gate_id"),start,end,deadline,seconds};for(int i=0;i<vals.length;i++)p.setObject(i+1,vals[i]);p.executeUpdate();
         try(var keys=p.getGeneratedKeys()){keys.next();return keys.getInt(1);}
@@ -121,7 +124,7 @@ public final class Workflow {
           case "/withdraw" -> {allow(owner||admin);require(!Set.of("cancelled","ended").contains(phase),"活动已关闭");next="cancelled";}
           default -> {allow(owner||admin);require(phase.equals("live"),"仅已发布场次可结束");next="ended";}
         }
-        if(next.equals("pending")||next.equals("live"))VenueDirectory.validateCapacity(c,e.get("place").toString(),number(e,"capacity"));
+        if(next.equals("pending")||next.equals("live"))VenueCapacity.validateCapacity(c,e.get("place").toString(),number(e,"capacity"));
         if(next.equals("pending")||next.equals("live"))conflict(c,id,e.get("place").toString(),number(e,"starts"),number(e,"ends"));
         change(c,"UPDATE events SET phase=?,revision=revision+1 WHERE id=?",next,id);
         if(next.equals("cancelled"))change(c,"UPDATE project_team SET stage='cancelled',revision=revision+1 WHERE event_id=?",id);
@@ -133,7 +136,7 @@ public final class Workflow {
         if(phase.equals("live"))allow(admin);
         if(r.getParameter("revision")!=null)require(param(r,"revision",-1)==number(e,"revision"),"场次已更新，请载入最新场次后再保存");
         long cap=param(r,"capacity",number(e,"capacity")),start=param(r,"starts",number(e,"starts")),end=param(r,"ends",number(e,"ends")),deadline=param(r,"deadline",number(e,"deadline"));
-        String place=field(r,"place",120);validate(cap,deadline,start,end,number(e,"offer_seconds"));VenueDirectory.validateCapacity(c,place,cap);
+        String place=field(r,"place",120);validate(cap,deadline,start,end,number(e,"offer_seconds"));VenueCapacity.validateCapacity(c,place,cap);
         if(phase.equals("live")&&!place.equals(e.get("place")))require(rows(c,"SELECT id FROM campus_venues WHERE name=?",place).isEmpty(),"已建档场馆请通过换场预览与复核");require(cap>=occupied(c,id),"容量低于已占用席位");conflict(c,id,place,start,end);
         if(!place.equals(e.get("place")))change(c,"DELETE FROM event_room WHERE event_id=?",id);
         change(c,"UPDATE events SET capacity=?,place=?,starts=?,ends=?,deadline=?,revision=revision+1 WHERE id=?",cap,place,start,end,deadline,id);

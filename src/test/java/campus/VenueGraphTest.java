@@ -1,13 +1,11 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
 import campus.community.*;
-
-
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.venue.*;
+import campus.web.*;
 import java.sql.DriverManager;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -37,8 +35,8 @@ class VenueGraphTest {
             sql.execute("INSERT INTO identities VALUES('student','active',1)");
             sql.execute("INSERT INTO tickets VALUES('student',1,'booked'),('student',2,'booked')");
             session.run("CREATE (:Activity {id:2,campusManaged:true})").consume();
-            CampusRelay.syncGraph(c,session);
-            CampusRelay.syncGraph(c,session);
+            CampusRelay.syncGraph(c,session,VenueDirectory.RETIRED::contains);
+            CampusRelay.syncGraph(c,session,VenueDirectory.RETIRED::contains);
             assertEquals(List.of("讲堂群","新增登记场馆"),session.run(
                     "MATCH (a:Activity) RETURN a.place ORDER BY a.id").list(r->r.get(0).asString()));
             assertEquals(List.of(1),session.run("MATCH (:Student)-[:JOINED]->(a:Activity) RETURN a.id")
@@ -46,4 +44,3 @@ class VenueGraphTest {
         }
     }
 }
-

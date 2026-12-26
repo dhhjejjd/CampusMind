@@ -1,16 +1,15 @@
 package campus;
 
-import campus.event.PublicCatalog;
-
-
+import campus.catalog.PublicCatalog;
+import campus.infra.RuntimeSettings;
+import com.baomidou.dynamic.datasource.annotation.DS;
 import java.time.*;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
-import com.baomidou.dynamic.datasource.annotation.DS;
 import org.apache.ibatis.annotations.*;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @Mapper
@@ -45,6 +44,6 @@ public class BoardMetrics {
     @GetMapping("/compat/board-metrics")
     public ResponseEntity<?> report(@RequestParam(defaultValue="week") String period,@RequestParam(defaultValue="waiting") String metric,
                              @RequestParam(defaultValue="") String place){
-        return ResponseEntity.ok().header("X-Read-Source",Api.LOCAL?"local-h2":"replica").body(service.report(period,metric,place));
+        return ResponseEntity.ok().header("X-Read-Source",RuntimeSettings.LOCAL?"local-h2":"replica").body(service.report(period,metric,place));
     }
 }

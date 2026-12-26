@@ -1,14 +1,11 @@
 package campus.infra;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import java.rmi.*;
-import java.net.*;
 import java.io.*;
-
+import java.net.*;
+import java.rmi.*;
 import java.rmi.registry.*;
 import java.rmi.server.*;
+
 public class Eligibility {
   public interface Rules extends Remote { boolean eligible(String student) throws RemoteException; }
   public static final class TimedSockets implements RMIClientSocketFactory, Serializable {

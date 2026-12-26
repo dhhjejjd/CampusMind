@@ -1,16 +1,25 @@
 package campus.community;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.sql.Connection;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
 
 public final class PersonalPlan {
     public static final String DDL="CREATE TABLE IF NOT EXISTS personal_plan(student VARCHAR(64) PRIMARY KEY,revision INT NOT NULL,payload TEXT NOT NULL)";
@@ -165,7 +174,7 @@ public final class PersonalPlan {
         res.setHeader("Pragma","no-cache");
         res.setHeader("Vary","Authorization");
         r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             var u=Identity.identify(c,r);
             allow(u.role().equals("student")&&u.scope().isEmpty());
             boolean write="POST".equals(r.getMethod());

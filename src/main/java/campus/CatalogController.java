@@ -1,21 +1,19 @@
 package campus;
 
-import campus.event.PublicCatalog;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.catalog.PublicCatalog;
+import campus.infra.RuntimeSettings;
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.dynamic.datasource.annotation.DS;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.http.ResponseEntity;
 
 @TableName("events")
 class EventRecord {
@@ -56,7 +54,7 @@ public class CatalogController {
     @GetMapping("/api/history")
     public ResponseEntity<List<Map<String,Object>>> history(){
         try {
-            return ResponseEntity.ok().header("X-Read-Source",Api.LOCAL?"local-h2":"replica").body(service.history());
+            return ResponseEntity.ok().header("X-Read-Source",RuntimeSettings.LOCAL?"local-h2":"replica").body(service.history());
         } catch(RuntimeException problem) {
             if(!unavailable(problem)||!emergencyReads.tryAcquire())throw problem;
             try{

@@ -1,7 +1,5 @@
 package campus.infra;
 
-import static campus.Api.*;
-import static campus.Workflow.*;
 
 import jakarta.websocket.*;
 import jakarta.websocket.server.ServerEndpoint;

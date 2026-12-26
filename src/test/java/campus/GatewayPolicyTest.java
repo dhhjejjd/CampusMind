@@ -1,17 +1,16 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
+import campus.access.Identity;
 import campus.community.*;
-
-
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.venue.*;
+import campus.web.*;
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.impl.LongStringHelper;
-import org.junit.jupiter.api.Test;
 import java.util.*;
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GatewayPolicyTest {

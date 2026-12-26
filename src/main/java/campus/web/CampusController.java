@@ -2,7 +2,15 @@ package campus.web;
 
 import campus.StudentChat;
 import campus.StudentIntent;
+import campus.Wishes;
 import campus.WorkAssistant;
+import campus.community.Buddies;
+import campus.community.CampusForum;
+import campus.community.PersonalPlan;
+import campus.community.PlanAssistant;
+import campus.community.StudentResume;
+import campus.community.WishFollow;
+import campus.community.WishLinks;
 import campus.event.EventDesk;
 import campus.event.EventHelp;
 import campus.event.EventPreparation;
@@ -12,23 +20,10 @@ import campus.venue.PrepCanvas;
 import campus.venue.RoomMinutes;
 import campus.venue.SessionRoom;
 import campus.venue.StaffShift;
-import campus.community.Buddies;
-import campus.community.CampusForum;
-import campus.community.PersonalPlan;
-import campus.community.PlanAssistant;
-import campus.community.StudentResume;
-import campus.community.WishFollow;
-import campus.community.WishLinks;
-import campus.community.Wishes;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
 import jakarta.servlet.http.*;
 import java.io.*;
 import java.util.*;
 import org.springframework.web.bind.annotation.*;
-import org.apache.commons.lang3.StringUtils;
-import static campus.Api.*;
 
 @RestController
 public class CampusController {

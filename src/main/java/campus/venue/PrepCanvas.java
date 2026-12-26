@@ -1,12 +1,22 @@
 package campus.venue;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import campus.access.Identity;
 import jakarta.servlet.http.*;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+
 public final class PrepCanvas{
     public static boolean ready;
     public static synchronized void schema(java.sql.Connection c,HttpServletRequest r)throws Exception{
@@ -15,7 +25,7 @@ public final class PrepCanvas{
     public static final Set<String> TYPES=Set.of("目标","议程","场次","任务","场馆","设备","人员","问题","材料","决定");
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws java.io.IOException{
         res.setHeader("Cache-Control","private,no-store");r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             int event=Integer.parseInt(field(r,"event",12));var u=Identity.identify(c,r);boolean write="POST".equals(r.getMethod());if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
             schema(c,r);c.setAutoCommit(false);var e=rows(c,"SELECT owner FROM events WHERE id=?"+(write?" FOR UPDATE":""),event);require(!e.isEmpty(),"场次不存在");
             boolean owner=u.role().equals("club")&&u.effective().equals(e.get(0).get("owner"));allow(owner||(!write&&u.role().equals("admin")&&(u.scope().isEmpty()||u.scope().equals(""+event))));

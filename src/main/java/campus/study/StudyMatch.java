@@ -1,7 +1,5 @@
 package campus.study;
 
-import static campus.Api.*;
-import static campus.Workflow.*;
 
 import java.text.Normalizer;
 import java.util.List;

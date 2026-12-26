@@ -31,11 +31,15 @@ android/src CampusProfile.java PosterMatch.java ScheduleCheck.java ResumeTasks.j
 android/tests Move260Test.java Resume245Test.java SitePairTest.java HelpApiTest.java Lesson255Test.java Home257Test.java HelpProbe.java PeerOfferProbe.java PeerOfferTest.java StudyRoomProbe.java StudyRoomStateTest.java
 android/tools SitePoster.java HelpCropProbe.java Sign.java bootstrap.py
 lab study-help.sql
-src/main/java/campus Accounts.java AgentActionCards.java AiController.java Api.java AssistantAlerts.java AssistantPreference.java AssistantTodo.java Attendance.java BoardMetrics.java BookingController.java BuildInfo.java CampusApplication.java CampusSecurity.java CatalogController.java CloudGateway.java EventQueries.java FaceDevice.java HelpDiagnosis.java Identity.java JourneyIntent.java MixPlanner.java NoticeDraftController.java Preparation.java Result.java RoleAgent.java StudentChat.java StudentIntent.java StudentRecommendations.java StudyBank.java StudyHelp.java StudyLab.java WishBudget.java WishChange.java WishMix.java WishPlanning.java WishSplit.java WorkAssistant.java Workflow.java
-src/main/java/campus/community Buddies.java CampusForum.java Demand.java MoveAnswer.java NoticePlan.java PersonalCard.java PersonalPlan.java PlanAssistant.java PlanReview.java StudentResume.java WishFollow.java WishLinks.java Wishes.java
-src/main/java/campus/event BoardReads.java EventCommands.java EventDesk.java EventDocuments.java EventHelp.java EventPreparation.java EventReview.java HotEvents.java PublicCatalog.java RosterExport.java StudentBooking.java TicketActions.java
-src/main/java/campus/infra CampusPools.java CampusRelay.java CampusTokens.java Eligibility.java Live.java ModelService.java SessionRegistry.java
-src/main/java/campus/study CardLesson.java PeerStudy.java StudyCards.java StudyMatch.java StudyMemory.java StudyPair.java StudyReview.java
+src/main/java/campus AccountActions.java AgentActionCards.java AiController.java Api.java AssistantAlerts.java AssistantPreference.java AssistantTodo.java BoardMetrics.java BookingController.java BuildInfo.java CampusApplication.java CampusJobs.java CampusSecurity.java CatalogController.java CloudGateway.java EventQueries.java FaceDevice.java HelpDiagnosis.java JourneyIntent.java MixPlanner.java NoticeDraftController.java Preparation.java Result.java RoleAgent.java StudentChat.java StudentIntent.java StudyHelp.java StudyLab.java WishBudget.java WishChange.java WishMix.java WishPlanning.java WishSplit.java Wishes.java WorkAssistant.java
+src/main/java/campus/access Accounts.java Identity.java RequestAudit.java
+src/main/java/campus/booking Attendance.java TicketActions.java Workflow.java
+src/main/java/campus/catalog PublicCatalog.java
+src/main/java/campus/community Buddies.java CampusForum.java Demand.java MoveAnswer.java NoticePlan.java PersonalCard.java PersonalPlan.java PlanAssistant.java PlanReview.java StudentResume.java WishFollow.java WishLinks.java
+src/main/java/campus/event BoardReads.java EventCommands.java EventDesk.java EventDocuments.java EventHelp.java EventPreparation.java EventReview.java HotEvents.java RosterExport.java StudentBooking.java StudentRecommendations.java
+src/main/java/campus/infra CampusPools.java CampusRelay.java CampusTokens.java Eligibility.java EnrollmentCheck.java EventCache.java HttpSupport.java Jdbc.java Live.java ModelService.java RelayTasks.java RequestMetrics.java RuntimeSettings.java SessionRegistry.java Values.java
+src/main/java/campus/schedule VenueCapacity.java
+src/main/java/campus/study CardLesson.java PeerStudy.java StudyBank.java StudyCards.java StudyInput.java StudyMatch.java StudyMemory.java StudyPair.java StudyReview.java
 src/main/java/campus/venue GuideSearch.java PrepCanvas.java RehearsalSnapshot.java RehearsalSolver.java RoomMinutes.java RoundBinding.java RoundConfirmation.java RoundController.java RoundService.java SessionRoom.java StaffShift.java VenueAgent.java VenueDirectory.java VenueImpact.java
 src/main/java/campus/web CampusController.java EventController.java OpsController.java PasskeyController.java PhaseController.java
 src/main/resources application.properties log4j2.xml rounds.sql

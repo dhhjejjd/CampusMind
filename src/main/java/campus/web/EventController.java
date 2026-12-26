@@ -1,27 +1,28 @@
 package campus.web;
 
-import campus.Attendance;
+import campus.AccountActions;
 import campus.EventQueries;
-import campus.Identity;
-import campus.Workflow;
-import campus.infra.CampusRelay;
+import campus.access.Identity;
+import campus.booking.Attendance;
+import campus.community.NoticePlan;
+import campus.community.PersonalCard;
 import campus.event.BoardReads;
 import campus.event.EventCommands;
+import campus.infra.CampusRelay;
+import campus.infra.Values;
 import campus.venue.PrepCanvas;
 import campus.venue.RehearsalSnapshot;
 import campus.venue.VenueImpact;
-import campus.community.NoticePlan;
-import campus.community.PersonalCard;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
 import jakarta.servlet.http.*;
 import java.io.*;
 import java.util.*;
-import org.springframework.web.bind.annotation.*;
 import org.apache.commons.lang3.StringUtils;
-import static campus.Api.*;
-
+import org.springframework.web.bind.annotation.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.db;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
 
 @RestController
 public class EventController {
@@ -49,10 +50,10 @@ public class EventController {
     }
     @RequestMapping(value="/api/auth/{action}",method={RequestMethod.GET,RequestMethod.POST})
     public void auth(@PathVariable("action") String action,HttpServletRequest req,HttpServletResponse res)throws Exception{
-        try(var c=db("primary")){
+        try(var c=db(req,"primary")){
             if(Set.of("card","profile","close").contains(action))PersonalCard.localUpgrade(c);
             c.setAutoCommit(false);
-            var result=Identity.handle(c,req,action,Identity.active.get());
+            var result=AccountActions.handle(c,req,action,Identity.active.get());
             c.commit();
             output(res,result);
         }
@@ -72,7 +73,7 @@ public class EventController {
     @GetMapping("/api/venueImpact")
     public void venueImpact(HttpServletRequest req,HttpServletResponse res)throws Exception{
         res.setHeader("Cache-Control","private, no-store");
-        Workflow.require(req.getParameter("id")!=null&&!req.getParameter("id").isBlank(),"请选择活动");
+        Values.require(req.getParameter("id")!=null&&!req.getParameter("id").isBlank(),"请选择活动");
         queries.venueImpact(id(req),Identity.active.get(),req,res);
     }
 
@@ -125,7 +126,7 @@ public class EventController {
     public void write(@PathVariable("action") String action,HttpServletRequest req,HttpServletResponse res)throws Exception{
         // H2 bootstrap may commit DDL. Complete it before entering the draft transaction.
         if (LOCAL && action.equals("create") && NoticePlan.parse(req, Identity.active.get()) != null) {
-            try (var c = db("primary")) { PrepCanvas.schema(c, req); }
+            try (var c = db(req,"primary")) { PrepCanvas.schema(c, req); }
         }
         var result=commands.execute("/"+action,id(req),Identity.active.get(),req);
         // The Spring transaction has committed before any success response or notification.
@@ -166,8 +167,5 @@ public class EventController {
             res.setStatus(503);
             output(res,Map.of("error","服务暂不可用","trace",trace));
         }
-    }
-    public static void finish(HttpServletRequest req,HttpServletResponse res,String trace){
-        try{var u=Identity.active.get();String route=req.getRequestURI().substring(req.getContextPath().length()+4);if(req.getAttribute("audited")==null && ((req.getMethod().equals("POST") && (!route.startsWith("/auth/")||res.getStatus()>=400))||Set.of("/export","/venueRoster","/venueImpact").contains(route))){try(var c=db("primary")){String resource=Objects.toString(req.getParameter("id"),"");if(!resource.matches("[0-9]{1,12}"))resource="";if(req.getAttribute("claimedUser")!=null)resource=req.getAttribute("claimedUser").toString();Identity.audit(c,req,u==null?Identity.PUBLIC:u,route,resource,res.getStatus()<400?"ok":"denied","HTTP "+res.getStatus()+(req.getAttribute("exportPurpose")==null?"":" purpose="+req.getAttribute("exportPurpose")));}}}catch(Exception ex){log.warn("audit unavailable trace={}",trace);}Identity.active.remove();
     }
 }

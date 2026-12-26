@@ -1,17 +1,13 @@
 package campus.infra;
 
-import campus.Api;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
 import com.baomidou.dynamic.datasource.provider.DynamicDataSourceProvider;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import java.util.Map;
+import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import javax.sql.DataSource;
-import java.util.Map;
 
 @Configuration
 public class CampusPools {
@@ -26,12 +22,12 @@ public class CampusPools {
     private HikariDataSource pool(String host) {
         HikariConfig config = new HikariConfig();
         String address = System.getProperty("campus."+host,host+":3306");
-        config.setDriverClassName(Api.LOCAL?"org.h2.Driver":"com.mysql.cj.jdbc.Driver");
-        config.setJdbcUrl(Api.LOCAL ? System.getProperty("campus.jdbc") :
+        config.setDriverClassName(RuntimeSettings.LOCAL?"org.h2.Driver":"com.mysql.cj.jdbc.Driver");
+        config.setJdbcUrl(RuntimeSettings.LOCAL ? System.getProperty("campus.jdbc") :
             System.getenv().getOrDefault("CAMPUS_"+host.toUpperCase()+"_JDBC",
                 "jdbc:mysql://"+address+"/campus?allowPublicKeyRetrieval=true&connectTimeout=3000"));
-        config.setUsername(Api.LOCAL ? "sa" : "app");
-        config.setPassword(Api.LOCAL ? "" : Api.setting("CAMPUS_DB_PASSWORD"));
+        config.setUsername(RuntimeSettings.LOCAL ? "sa" : "app");
+        config.setPassword(RuntimeSettings.LOCAL ? "" : RuntimeSettings.setting("CAMPUS_DB_PASSWORD"));
         config.setPoolName("campus-"+host);
         config.setMaximumPoolSize(Integer.getInteger("campus.poolSize",12));
         config.setMinimumIdle(1);

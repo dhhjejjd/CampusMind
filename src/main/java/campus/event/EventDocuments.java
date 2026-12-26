@@ -1,30 +1,29 @@
 package campus.event;
 
-import campus.Api;
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
+import campus.infra.HttpSupport;
+import campus.infra.Jdbc;
 import jakarta.servlet.http.*;
 import java.io.*;
 import java.util.*;
-import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import static campus.infra.Jdbc.db;
 
 @RestController
 public class EventDocuments {
     @GetMapping("/api/v2/events/{id}/exports/{format:plan.docx|review.xlsx}")
     public void download(@PathVariable int id,@PathVariable String format,@AuthenticationPrincipal Identity.User u,
                          HttpServletRequest request,HttpServletResponse response)throws Exception{
-        try(var c=Api.db("primary")){
+        try(var c=db(request,"primary")){
             c.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);c.setAutoCommit(false);
-            var list=Api.rows(c,"SELECT title,owner,place FROM events WHERE id=?",id);
+            var list=Jdbc.rows(c,"SELECT title,owner,place FROM events WHERE id=?",id);
             if(list.isEmpty())throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
             var event=list.get(0);
-            Api.allow(u.role().equals("club")&&u.effective().equals(event.get("owner"))||
+            HttpSupport.allow(u.role().equals("club")&&u.effective().equals(event.get("owner"))||
                 u.role().equals("admin")&&(u.scope().isBlank()||u.scope().equals(""+id)));
             byte[] bytes;String type;
             try(var out=new ByteArrayOutputStream()){
@@ -32,23 +31,23 @@ public class EventDocuments {
                     try(var doc=new XWPFDocument()){
                         section(doc,event.get("title").toString(),true);section(doc,"活动场地　"+event.get("place"),false);
                         section(doc,"活动策划",true);
-                        var plans=Api.rows(c,"SELECT payload FROM event_preparation WHERE event_id=? ORDER BY revision DESC LIMIT 1",id);
+                        var plans=Jdbc.rows(c,"SELECT payload FROM event_preparation WHERE event_id=? ORDER BY revision DESC LIMIT 1",id);
                         if(plans.isEmpty())section(doc,"尚未保存策划方案",false);
                         else{
-                            var plan=Api.json.readTree(plans.get(0).get("payload").toString());
+                            var plan=HttpSupport.json.readTree(plans.get(0).get("payload").toString());
                             for(String[] field:List.of(new String[]{"目标","goal"},new String[]{"流程","agenda"},new String[]{"物资","materials"},new String[]{"预计人数","people"}))
                                 section(doc,field[0]+"　"+plan.path(field[1]).asText(),false);
                             for(var task:plan.path("tasks"))section(doc,task.path("name").asText()+"　"+task.path("owner").asText()+"　"+task.path("due").asText(),false);
                         }
                         section(doc,"现场纪要",true);
-                        var minutes=Api.rows(c,"SELECT body FROM room_minutes WHERE event_id=?",id);
+                        var minutes=Jdbc.rows(c,"SELECT body FROM room_minutes WHERE event_id=?",id);
                         section(doc,minutes.isEmpty()?"尚未发布纪要":minutes.get(0).get("body").toString(),false);
                         doc.write(out);
                     }
                     type="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
                 }else{
                     try(var book=new XSSFWorkbook()){
-                        var rows=Api.rows(c,"SELECT t.student,t.state,r.entrance,r.occurred,r.method_name FROM tickets t LEFT JOIN attendance_receipt r ON r.event_id=t.event_id AND r.student=t.student WHERE t.event_id=? ORDER BY t.id",id);
+                        var rows=Jdbc.rows(c,"SELECT t.student,t.state,r.entrance,r.occurred,r.method_name FROM tickets t LEFT JOIN attendance_receipt r ON r.event_id=t.event_id AND r.student=t.student WHERE t.event_id=? ORDER BY t.id",id);
                         var sheet=book.createSheet("报名签到");var head=sheet.createRow(0);
                         String[] labels={"账号","报名状态","入口","签到时间（Unix 秒）","核验方式"};
                         for(int i=0;i<labels.length;i++){head.createCell(i).setCellValue(labels[i]);sheet.setColumnWidth(i,5500);}

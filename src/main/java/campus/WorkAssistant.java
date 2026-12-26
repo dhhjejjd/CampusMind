@@ -1,16 +1,20 @@
 package campus;
 
-import campus.event.PublicCatalog;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
+import campus.booking.Attendance;
+import campus.catalog.PublicCatalog;
+import campus.event.StudentRecommendations;
+import campus.infra.Values;
 import jakarta.servlet.http.*;
-import java.util.*;
-import java.util.concurrent.Semaphore;
 import java.io.IOException;
 import java.net.http.*;
 import java.time.*;
-import static campus.Api.*;
+import java.util.*;
+import java.util.concurrent.Semaphore;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
 
 /** Read-only work queues. Roles and delegated scopes are resolved from the authenticated session. */
 public final class WorkAssistant {
@@ -54,7 +58,7 @@ public final class WorkAssistant {
     public static void serve(HttpServletRequest req,HttpServletResponse res)throws IOException{
         res.setHeader("Cache-Control","private,no-store");
         if(!"POST".equals(req.getMethod())){res.setStatus(405);return;}
-        try(var c=db("primary")){
+        try(var c=db(req,"primary")){
             var user=Identity.identify(c,req);var allowed=TOOLS.get(user.role());
             if(allowed==null)throw new SecurityException();
             String q=Objects.toString(req.getParameter("q"),"").strip();
@@ -125,7 +129,7 @@ public final class WorkAssistant {
             var list=rows(c,"SELECT e.id,e.title,e.place,e.starts,e.ends,e.phase,COUNT(CASE WHEN t.state='in' THEN 1 END) arrived,COUNT(CASE WHEN t.state='waiting' THEN 1 END) waiting FROM events e LEFT JOIN tickets t ON e.id=t.event_id WHERE "+where+
                 " GROUP BY e.id,e.title,e.place,e.starts,e.ends,e.phase"+(tool.equals("waiting")?" HAVING COUNT(CASE WHEN t.state='waiting' THEN 1 END)>0":tool.equals("arrived")&&q.matches(".*(有人到场|已有签到|已经有人签到).*")?" HAVING COUNT(CASE WHEN t.state='in' THEN 1 END)>0":"")+
                 " ORDER BY "+(tool.equals("waiting")?"waiting DESC,":tool.equals("arrived")?"arrived DESC,":"")+"e.starts,e.id LIMIT 6",args.toArray());
-            long now=Workflow.now();
+            long now=Values.now();
             for(var row:list){
                 int eventId=((Number)row.get("id")).intValue();
                 var match=rows(c,"SELECT * FROM events WHERE id=?",eventId);
@@ -143,7 +147,7 @@ public final class WorkAssistant {
                         var notes=rows(c,"SELECT body FROM notices WHERE event_id=? AND student=? AND body LIKE '审批退回：%' ORDER BY id DESC LIMIT 1",eventId,e.get("owner"));
                         if(!notes.isEmpty())row.put("note",notes.get(0).get("body"));
                         var overlap=rows(c,"SELECT id FROM events WHERE id<>? AND place=? AND phase IN ('pending','live') AND starts<? AND ends>? LIMIT 1",eventId,e.get("place"),e.get("ends"),e.get("starts"));
-                        row.put("review",Workflow.number(e,"deadline")<=now?"报名截止时间已过":!overlap.isEmpty()?"存在同场馆时段重叠":"未发现同场馆时段重叠");
+                        row.put("review",Values.number(e,"deadline")<=now?"报名截止时间已过":!overlap.isEmpty()?"存在同场馆时段重叠":"未发现同场馆时段重叠");
                     }
                 }
             }

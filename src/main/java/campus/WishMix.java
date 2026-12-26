@@ -1,16 +1,24 @@
 package campus;
 
-import campus.venue.VenueDirectory;
+import campus.access.Identity;
 import campus.study.PeerStudy;
+import campus.study.StudyInput;
 import campus.study.StudyMatch;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.venue.VenueDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.conflict;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
 
 /** Compare alternatives on one locked proposal. No booking, invitation, or ticket may be created here. */
 public final class WishMix {
@@ -76,10 +84,10 @@ public final class WishMix {
         Object id=w.get("id");
         if(check){
             if(request){
-                StudyHelp.fields(r,"id","action","revision","topic","starts","operation","consent");
+                StudyInput.fields(r,"id","action","revision","topic","starts","operation","consent");
                 require("1".equals(r.getParameter("consent")),"请确认求助用途");
-            }else if(hold)StudyHelp.fields(r,"id","action","revision","topic","starts","operation","rid","slot");
-            else StudyHelp.fields(r,"id","action","revision","topic","starts");
+            }else if(hold)StudyInput.fields(r,"id","action","revision","topic","starts","operation","rid","slot");
+            else StudyInput.fields(r,"id","action","revision","topic","starts");
             long starts=number(w,"slot_b");
             var prior=decision(c,id,u.uid());
             if(!topic.equals(r.getParameter("topic"))||!Long.toString(starts).equals(r.getParameter("starts"))
@@ -91,11 +99,11 @@ public final class WishMix {
             if(!request&&!hold){out.put("status",status);return;}
             // Serialize a guided write with revocation and changes to the schedule. The ordinary
             // services still work independently, including confirmation of a hold after withdrawal.
-            String operation=StudyHelp.uuid(r,"operation");
+            String operation=StudyInput.uuid(r,"operation");
             if(!"open".equals(status)){
                 // The student's own successful hold makes a later preview "committed".
-                if(!hold||!PeerStudy.sameBooking(c,u.uid(),operation,at,StudyHelp.uuid(r,"rid"),
-                        StudyHelp.uuid(r,"slot"),topic,starts))throw new WishPlanning.Changed("该时段的预约条件已变化");
+                if(!hold||!PeerStudy.sameBooking(c,u.uid(),operation,at,StudyInput.uuid(r,"rid"),
+                        StudyInput.uuid(r,"slot"),topic,starts))throw new WishPlanning.Changed("该时段的预约条件已变化");
                 out.put("operation",operation);
                 return;
             }
@@ -104,15 +112,15 @@ public final class WishMix {
                 if(number(registration.row(),"expires")<=starts)throw new WishPlanning.Changed("原求助无法覆盖开讲时刻");
                 if(registration.created())Identity.audit(c,r,u,"study.request",operation,"ok","已登记");
             }else{
-                PeerStudy.hold(c,u.uid(),operation,at,StudyHelp.uuid(r,"rid"),StudyHelp.uuid(r,"slot"),topic,starts);
+                PeerStudy.hold(c,u.uid(),operation,at,StudyInput.uuid(r,"rid"),StudyInput.uuid(r,"slot"),topic,starts);
                 Identity.audit(c,r,u,"peer.hold",operation,"ok","互助办理");
             }
             out.put("operation",operation);
             return;
         }
         if(student){
-            if(separate)StudyHelp.fields(r,"id","action","answer","revision","topic","starts","consent");
-            else StudyHelp.fields(r,"id","action","answer","revision");
+            if(separate)StudyInput.fields(r,"id","action","answer","revision","topic","starts","consent");
+            else StudyInput.fields(r,"id","action","answer","revision");
             String answer=field(r,"answer",3);
             require(Set.of("yes","no").contains(answer),"请选择是否接受短讲");
             boolean yes=answer.equals("yes");
@@ -147,7 +155,7 @@ public final class WishMix {
             List<String> names=new ArrayList<>(List.of("id","action","place"));
             if(prior!=null)names.add("snapshot");
             if(confirmed)names.addAll(List.of("sameGoal","topic","slotA","starts"));
-            StudyHelp.fields(r,names.toArray(String[]::new));
+            StudyInput.fields(r,names.toArray(String[]::new));
             if(confirmed){
                 require("1".equals(r.getParameter("sameGoal")),"请先核对同一答疑目标");
                 if(!topic.equals(r.getParameter("topic"))

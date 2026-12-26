@@ -1,34 +1,38 @@
 package campus;
 
+import campus.access.Identity;
 import campus.study.PeerStudy;
+import campus.study.StudyBank;
+import campus.study.StudyInput.Changed;
+import campus.study.StudyInput;
 import campus.study.StudyMemory;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.util.*;
-import jakarta.servlet.http.*;
 import org.springframework.web.bind.annotation.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
+import static campus.study.StudyInput.fields;
+import static campus.study.StudyInput.schema;
+import static campus.study.StudyInput.student;
+import static campus.study.StudyInput.uuid;
 
 /** Student-owned requests. Never store input text, diagnoses, or personal calendars. */
 @RestController
 public final class StudyHelp {
-    public static final Set<String> TOPICS = Set.of("boundary","containment","travel","literature","other");
+    public static final Set<String> TOPICS = StudyInput.TOPICS;
     private static final String FIELDS = "id,topic,channel,created,expires";
-    private static boolean ready;
-
-    public static synchronized void schema(Connection c,HttpServletRequest r) throws Exception {
-        if (!LOCAL || ready) return;
-        try(var in=r.getServletContext().getResourceAsStream("/WEB-INF/study-help.sql")){
-            String ddl=new String(in.readAllBytes(),StandardCharsets.UTF_8);
-            for(String statement:ddl.split(";"))if(!statement.isBlank())change(c,statement);
-        }
-        ready=true;
-    }
     // The local profile creates optional tables lazily. Never run DDL during account closure.
     public static void erase(Connection c,String uid) throws Exception {
         StudyMemory.erase(c,uid);
@@ -43,25 +47,6 @@ public final class StudyHelp {
         change(c,"DELETE FROM study_replay WHERE request_id IN (SELECT id FROM study_request WHERE student=?)",uid);
         change(c,"DELETE FROM study_request WHERE student=?",uid);
     }
-    public static final class Changed extends RuntimeException {
-        public Changed(String message){super(message);}
-    }
-    public static void fields(HttpServletRequest r,String... names){
-        require(r.getParameterMap().keySet().equals(Set.of(names))
-                && r.getParameterMap().values().stream().allMatch(v->v.length==1),"请检查提交内容");
-    }
-    public static Identity.User student(Connection c,HttpServletRequest r) throws Exception {
-        var u=Identity.identify(c,r);
-        allow(u.role().equals("student") && u.scope().isEmpty() && u.uid().equals(u.effective())
-                && r.getHeader("X-Campus-Grant")==null);
-        return u;
-    }
-    public static String uuid(HttpServletRequest r,String key){
-        String id=field(r,key,36);
-        require(id.equalsIgnoreCase(UUID.fromString(id).toString()),"请重新打开页面");
-        return id.toLowerCase(Locale.ROOT);
-    }
-
     /**
      * POST contrast takes text and consent (0 for local rules, 1 for optional cloud).
      * yes/no are candidate keys, independent of ranking. Neither answer creates a request.
@@ -82,7 +67,7 @@ public final class StudyHelp {
             String prompt=null;
             boolean cloud=false;
             Identity.User caller;
-            try(var c=db("primary")){
+            try(var c=db(r,"primary")){
                 c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
                 var user=student(c,r);
                 caller=user;
@@ -139,7 +124,7 @@ public final class StudyHelp {
             // Never hold a connection or transaction open during the provider call.
             if(prompt!=null){
                 result="contrast".equals(action)?HelpDiagnosis.contrast(prompt,cloud):HelpDiagnosis.analyze(prompt,cloud);
-                try(var fresh=db("primary")){allow(caller.equals(student(fresh,r)));}
+                try(var fresh=db(r,"primary")){allow(caller.equals(student(fresh,r)));}
             }
             output(out,result);
         }catch(Changed ex){out.setStatus(409);output(out,Map.of("error",ex.getMessage()));}

@@ -1,10 +1,6 @@
 package campus.study;
 
-import campus.Identity;
-import campus.StudyBank;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import java.util.*;
 
 /** Project-authored teaching notes. Deliberately separate from scored tests and private documents. */

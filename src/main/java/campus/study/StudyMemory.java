@@ -1,18 +1,14 @@
 package campus.study;
 
-import campus.StudyBank;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import static campus.Api.allow;
-import static campus.Api.change;
-import static campus.Api.rows;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
 
 /**
  * Per-student notebook. All times are epoch seconds. The caller supplies the

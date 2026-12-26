@@ -1,16 +1,17 @@
 package campus.community;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.util.Map;
 import java.util.UUID;
-
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.event;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
 
 /** Optional preparation checklist for a confirmed notice. Never a reservation. */
 public record NoticePlan(int team, int devices, int assistants, boolean perGroup) {

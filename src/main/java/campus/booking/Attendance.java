@@ -1,12 +1,21 @@
-package campus;
+package campus.booking;
 
-
-
+import campus.access.Identity;
+import jakarta.servlet.http.*;
 import java.sql.*;
 import java.util.*;
-import jakarta.servlet.http.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.booking.Workflow.event;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
 
 public final class Attendance {
     public record Rule(String mode,String entrance,long register,long show,long start,long stop,long revision){}
@@ -29,7 +38,7 @@ public final class Attendance {
     public static void serve(HttpServletRequest req,HttpServletResponse res,String op,int id)throws Exception{
         require(req.getQueryString()==null,"签到参数须通过表单正文提交");
         res.setHeader("Referrer-Policy","no-referrer");
-        try(var c=db("primary")){
+        try(var c=db(req,"primary")){
             c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);c.setAutoCommit(false);
             try{
                 var e=event(c,id);var u=Identity.identify(c,req);allow(!u.uid().isEmpty());

@@ -1,19 +1,10 @@
 package campus;
 
-import static campus.Api.*;
-import static campus.Workflow.*;
-
+import campus.access.Identity;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.CacheControl;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import java.io.IOException;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +13,14 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.db;
 
 /** One consented notice in, literal excerpts out. No chat history, tools, draft or event writes. */
 @RestController
@@ -178,7 +177,7 @@ public class NoticeDraftController {
         if (!SLOTS.tryAcquire()) throw new Rejected(429, "正在整理其他通知，请稍后再试");
         try {
             // The shared throttle is the only persistent change. Do not hold its lock during network I/O.
-            try (var c = Api.db("primary")) {
+            try (var c = db(request,"primary")) {
                 c.setAutoCommit(false);
                 try {
                     Identity.limit(c, "notice-draft:" + actor.uid());
@@ -196,7 +195,7 @@ public class NoticeDraftController {
             var response = HTTP.send(outbound, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() == 429) throw new Rejected(429, "云端整理繁忙，请稍后再试");
             if (response.statusCode() != 200) throw new Rejected(502, "云端未能整理通知，请稍后再试");
-            try (var c = Api.db("primary")) {
+            try (var c = db(request,"primary")) {
                 if (!actor.equals(Identity.identify(c, request))) throw new Rejected(403, "登录身份已变化，请重新登录");
             }
             try {

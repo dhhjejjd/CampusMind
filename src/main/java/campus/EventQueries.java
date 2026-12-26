@@ -1,29 +1,39 @@
 package campus;
 
-import campus.infra.CampusRelay;
-import campus.event.PublicCatalog;
+import campus.access.Accounts;
+import campus.access.Identity;
+import campus.booking.Attendance;
+import campus.booking.TicketActions;
+import campus.booking.Workflow;
+import campus.catalog.PublicCatalog;
+import campus.community.MoveAnswer;
+import campus.community.PlanReview;
 import campus.event.RosterExport;
-import campus.event.TicketActions;
+import campus.infra.CampusRelay;
+import campus.infra.RuntimeSettings;
+import campus.infra.Values;
+import campus.study.StudyMatch;
 import campus.venue.RehearsalSnapshot;
 import campus.venue.VenueAgent;
 import campus.venue.VenueDirectory;
 import campus.venue.VenueImpact;
-import campus.study.StudyMatch;
-import campus.community.MoveAnswer;
-import campus.community.PlanReview;
-
-
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.google.common.base.Preconditions;
 import jakarta.servlet.http.*;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
-import com.google.common.base.Preconditions;
-import org.apache.commons.lang3.StringUtils;
-import static campus.Api.*;
-
 import javax.sql.DataSource;
-import com.baomidou.dynamic.datasource.annotation.DS;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.annotation.*;
+import static campus.Api.registrationStates;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
 
 @org.springframework.stereotype.Service
 @DS("primary")
@@ -42,9 +52,9 @@ public class EventQueries {
         int revision=whole(req,"revision",1,Integer.MAX_VALUE);
         int desks=whole(req,"desks",0,10000),extra=whole(req,"extra",0,10000);
         String previous=req.getParameter("snapshot");
-        Workflow.require(previous==null || req.getParameterValues("snapshot").length==1 && previous.matches("[a-f0-9]{64}"),"预演信息无效");
+        Values.require(previous==null || req.getParameterValues("snapshot").length==1 && previous.matches("[a-f0-9]{64}"),"预演信息无效");
         try(var c=db.getConnection()){
-            var roster=RehearsalSnapshot.read(c,id,revision,principal,Workflow.now());
+            var roster=RehearsalSnapshot.read(c,id,revision,principal,Values.now());
             if(previous!=null && !previous.equals(roster.snapshot()))
                 throw RehearsalSnapshot.conflict("报名、组队或签到已变化，请重新预演。");
             res.setHeader("X-Read-Source","primary");
@@ -54,18 +64,18 @@ public class EventQueries {
 
     private static int whole(HttpServletRequest r,String key,int min,int max){
         String[] values=r.getParameterValues(key);
-        Workflow.require(values!=null && values.length==1 && values[0].matches("[0-9]{1,10}"),"请填写工位数量");
+        Values.require(values!=null && values.length==1 && values[0].matches("[0-9]{1,10}"),"请填写工位数量");
         long n=Long.parseLong(values[0]);
-        Workflow.require(n>=min && n<=max,"请检查数量范围");
+        Values.require(n>=min && n<=max,"请检查数量范围");
         return (int)n;
     }
 
     public void venueImpact(int id,Identity.User principal,HttpServletRequest req,HttpServletResponse res)throws Exception{
         try(var c=db.getConnection()){
-            var revision=Workflow.param(req,"revision",-1);
-            Workflow.require(revision>0,"请带上当前活动版本");
+            var revision=Values.param(req,"revision",-1);
+            Values.require(revision>0,"请带上当前活动版本");
             output(res,VenueImpact.compare(c,id,principal,revision,VenueDirectory.text(req,"needs"),
-                Workflow.now(),PlanReview.network(req.getServletContext())));
+                Values.now(),PlanReview.network(req.getServletContext())));
         }
     }
 
@@ -112,7 +122,7 @@ public class EventQueries {
                     if (!topic.isEmpty()) event.put("peer_topic", topic);
                 }
             }
-            if(Api.LOCAL&&!rows(c,"SELECT 1 FROM information_schema.tables WHERE table_name='sample183'").isEmpty()){
+            if(RuntimeSettings.LOCAL&&!rows(c,"SELECT 1 FROM information_schema.tables WHERE table_name='sample183'").isEmpty()){
                 var guide=new HashMap<Integer,Map<String,Object>>();
                 for(var row:rows(c,"SELECT event_id,title,intro FROM sample183"))
                     guide.put(((Number)row.get("event_id")).intValue(),row);
@@ -142,7 +152,7 @@ public class EventQueries {
             data.put("notices",rows(c,"SELECT * FROM notices WHERE student=? ORDER BY id DESC LIMIT 100",who));
             data.put("audit",rows(c,"SELECT l.* FROM audit_log l JOIN events e ON e.id=l.event_id WHERE ?='admin' OR e.owner=? OR (e.gate_user=? AND l.action='/checkin') ORDER BY l.id DESC LIMIT 15",Accounts.role(who),who,who));
             data.put("summary",rows(c,"SELECT n.event_id,COUNT(*) notifications,SUM(n.seen) shown,SUM(n.is_read) viewed,SUM(n.ack) confirmed FROM notices n JOIN events e ON e.id=n.event_id WHERE ?='admin' OR e.owner=? GROUP BY n.event_id",Accounts.role(who),who));
-            data.put("trend",rows(c,"SELECT FLOOR(at_time/300)*300 bucket,COUNT(*) n FROM entry_history WHERE at_time>=? GROUP BY bucket ORDER BY bucket",Workflow.now()-3600));
+            data.put("trend",rows(c,"SELECT FLOOR(at_time/300)*300 bucket,COUNT(*) n FROM entry_history WHERE at_time>=? GROUP BY bucket ORDER BY bucket",Values.now()-3600));
 
             long updated=System.currentTimeMillis();
             data.put("mine",TicketActions.mine(c,who,updated/1000,principal.role().equals("student")));
@@ -184,7 +194,7 @@ public class EventQueries {
                     +"WHERE peer<>s AND NOT (s)-[:JOINED]->(a) RETURN a.id AS id,count(DISTINCT peer) AS peers ORDER BY peers DESC,id",
                     Map.of("id",who)).list(r->r.asMap());
                 var visible=new ArrayList<Map<String,Object>>();
-                long now=Workflow.now();
+                long now=Values.now();
                 for(var a:candidates){
                     var current=rows(c,PublicCatalog.RECOMMENDABLE,a.get("id"),now,now,who);
                     if(current.isEmpty())continue;

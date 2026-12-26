@@ -1,25 +1,22 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
+import campus.access.Identity;
 import campus.community.*;
-
-
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.venue.*;
+import campus.web.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.ResponseEntity;
-
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.net.http.HttpTimeoutException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
-
+import org.junit.jupiter.api.Test;
+import org.springframework.http.ResponseEntity;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NoticeDraftTest {

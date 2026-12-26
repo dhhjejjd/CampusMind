@@ -1,22 +1,32 @@
 package campus.community;
 
-import campus.Identity;
+import campus.access.Identity;
 import campus.infra.ModelService;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import java.util.*;
 import jakarta.servlet.http.*;
 import java.net.*;
 import java.net.http.*;
 import java.time.Duration;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import java.util.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Jdbc.scheduleLock;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.require;
+
 public final class WishLinks{
     public static final String DDL="CREATE TABLE IF NOT EXISTS wish_links(source_id CHAR(36) PRIMARY KEY,target_id CHAR(36) NOT NULL,reason VARCHAR(350) NOT NULL,reviewer VARCHAR(64) NOT NULL,created_at BIGINT NOT NULL,FOREIGN KEY(source_id) REFERENCES campus_wish(id),FOREIGN KEY(target_id) REFERENCES campus_wish(id))";
     public static final java.util.concurrent.Semaphore SLOT=new java.util.concurrent.Semaphore(1);
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws java.io.IOException{
         res.setHeader("Cache-Control","private,no-store");r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             var u=Identity.identify(c,r);allow(Set.of("admin","club","student").contains(u.role())&&u.scope().isEmpty());if(LOCAL)change(c,DDL);
             if("GET".equals(r.getMethod())){output(res,rows(c,"SELECT source_id,target_id,reason FROM wish_links"));return;}
             allow(u.role().equals("admin"));if(!"POST".equals(r.getMethod())){res.setStatus(405);return;}

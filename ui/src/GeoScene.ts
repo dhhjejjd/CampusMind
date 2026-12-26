@@ -43,9 +43,14 @@ const BUSINESS_VENUES = new Set(['体育馆', '田径场', '图书馆总馆', '�
 const VENUE_ASSETS: Record<string, string> = { '体育馆': 'sports-hall', '田径场': 'athletics-field', '图书馆总馆': 'library-main', '图书馆东馆': 'library-east', '讲堂群': 'lecture-halls', '南教楼': 'south-teaching' }
 
 export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select: (name: string) => void, options: SceneOptions = {}): SceneController {
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || (navigator.hardwareConcurrency || 8) <= 2
-  const renderer = new T.WebGLRenderer({ antialias: !reduced, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  const lowPower = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || (navigator.hardwareConcurrency || 8) <= 2
+  const renderer = new T.WebGLRenderer({ antialias: !lowPower, powerPreference: 'high-performance' })
+  // A software WebGL context can stall the live board for seconds per shadow pass.
+  // Keep renderer information local and retain the same interactive scene.
+  const gl = renderer.getContext()
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const reduced = lowPower || !!(info && /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, reduced ? 1 : 2))
   renderer.shadowMap.enabled = !reduced
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.outputColorSpace = T.SRGBColorSpace
@@ -57,9 +62,11 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   scene.background = new T.Color(0xc9d4d6)
   scene.fog = new T.FogExp2(0xc9d4d6, LEGACY_FOG_DENSITY)
 
-  const pmrem = new T.PMREMGenerator(renderer)
-  const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04)
-  scene.environment = envTarget.texture
+  const pmrem = reduced ? null : new T.PMREMGenerator(renderer)
+  const room = pmrem ? new RoomEnvironment() : null
+  const envTarget = room && pmrem ? pmrem.fromScene(room, 0.04) : null
+  room?.dispose()
+  scene.environment = envTarget?.texture ?? null
   scene.environmentIntensity = 0.34
 
   const camera = new T.PerspectiveCamera(42, 1, 2, 18000)
@@ -78,7 +85,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const overlays = new Map<string, VenueOverlay>()
   const overlayAnchor = new T.Vector3()
   const updateOverlaysScale = (now: number) => {
-    const pulse = 1 + Math.sin(now / 520) * 0.08
+    const pulse = reduced ? 1 : 1 + Math.sin(now / 520) * 0.08
     overlays.forEach(({ sprite, beam, x, z, baseHeight }) => {
       const spriteDist = camera.position.distanceTo(sprite.position)
       const spriteH = T.MathUtils.clamp(spriteDist * 0.042, 3.0, 30)
@@ -93,7 +100,11 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       ;(beam.material as T.MeshBasicMaterial).opacity = T.MathUtils.clamp(0.10 + (beamDist / 900) * 0.14, 0.10, 0.24)
     })
   }
-  const render = (now = performance.now()) => { controls.update(); updateOverlaysScale(now); renderer.render(scene, camera) }
+  // Model callbacks, resizing and a board refresh can all run in one turn.
+  // Coalesce them into the next visible frame instead of blocking Vue's updates.
+  let dirty = true
+  const invalidate = () => { dirty = true }
+  controls.addEventListener('change', invalidate)
 
   const daySkyTex = skyTexture('#5c95c9', '#c9dfe6', '#dde6dc')
   const nightSkyTex = skyTexture('#061022', '#102542', '#0b182a')
@@ -236,7 +247,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
           clickables.push(child)
         }
       })
-      applyNight(asset); register(asset, name); loadedAssets.push(asset); unregister(group); render()
+      applyNight(asset); register(asset, name); loadedAssets.push(asset); unregister(group); invalidate()
     }, undefined, () => {})
     if (name) {
       const tag = label(name, stats.get(name))
@@ -262,19 +273,23 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     scene.fog = new T.FogExp2(night ? 0x081425 : 0xbdd2e0, BLENDER_FOG_DENSITY)
     applyNight(world)
     overlays.forEach(({ sprite }) => { sprite.position.y = Math.min(sprite.position.y, 56) })
-    render()
+    invalidate()
   }, undefined, () => {})
 
   const updateStats = (next: VenueStat[]) => {
     const map = new Map(next.map(s => [s.venue, s]))
     overlays.forEach((entry, name) => {
       const { sprite, beam } = entry, stat = map.get(name), oldMap = sprite.material.map
+      const previous = stats.get(name)
+      if (previous?.booked === stat?.booked && previous?.capacity === stat?.capacity && previous?.events === stat?.events) return
+      if (stat) stats.set(name, stat)
+      else stats.delete(name)
       sprite.material.map = labelTexture(name, stat); sprite.material.needsUpdate = true; oldMap?.dispose()
       const ratio = stat?.capacity ? Math.min(1, (stat.booked || 0) / stat.capacity) : 0
       entry.baseHeight = 32 + ratio * 50
       ;(beam.material as T.MeshBasicMaterial).color.setHex(ratio > .85 ? 0xe05252 : ratio > .55 ? 0xe6b343 : 0x38b985)
+      invalidate()
     })
-    render()
   }
 
   const routeLayer = new T.Group(); root.add(routeLayer)
@@ -285,7 +300,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     stopTour()
     routeObjects.forEach(o => { disposeObject(o); routeLayer.remove(o) })
     routeObjects = []; activeCurve = null; walkerMesh = null
-    if (path.length < 2) { render(); return }
+    invalidate()
+    if (path.length < 2) return
     const pts3 = path.map(([x, z]) => new T.Vector3(x, 7.5, z))
     const curve = new T.CatmullRomCurve3(pts3); activeCurve = curve
     const tube = new T.Mesh(new T.TubeGeometry(curve, Math.max(24, path.length * 4), 3.2, 8, false), material(0x38bdf8, { emissive: 0x2563eb, emissiveIntensity: .85, roughness: .25, metalness: .1 }))
@@ -295,7 +311,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     endPin.position.copy(pts3[pts3.length - 1]).setY(12)
     const walker = new T.Mesh(new T.SphereGeometry(6.5, 16, 12), material(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.2 }))
     walker.position.copy(pts3[0]).setY(13); walkerMesh = walker
-    routeLayer.add(tube, startPin, endPin, walker); routeObjects.push(tube, startPin, endPin, walker); render()
+    routeLayer.add(tube, startPin, endPin, walker); routeObjects.push(tube, startPin, endPin, walker)
   }
   setRoute(route)
 
@@ -349,7 +365,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     skyMat.map = night ? nightSkyTex : daySkyTex; skyMat.needsUpdate = true
     scene.environmentIntensity = night ? 0.14 : 0.34
     sun.intensity = night ? 0.28 : 2.05; hemi.intensity = night ? 0.42 : 0.92
-    applyNight(root); render()
+    applyNight(root); invalidate()
   }
   addEventListener('zx-map-night', onNight)
 
@@ -387,31 +403,37 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     }
   }
 
-  let raf = 0, running = true, visible = true
+  let raf = 0, running = false, visible = false, contextLost = false
   const animate = () => {
-    if (!running) return
+    if (!running || disposed || contextLost) return
     if (document.hidden || !visible) { running = false; return }; raf = requestAnimationFrame(animate)
     const now = performance.now()
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000))
     lastFrameMs = now
     walkController.step(dt)
-    if (activeCurve && walkerMesh) {
+    controls.update()
+    if (reduced && !dirty) return
+    dirty = false
+    if (activeCurve && walkerMesh && !reduced) {
       const pt = activeCurve.getPointAt(((now / 4500) % 1))
       walkerMesh.position.set(pt.x, 13 + Math.sin(now / 260) * 1.6, pt.z)
     }
-    render(now)
+    updateOverlaysScale(now)
+    renderer.render(scene, camera)
   }
-  const onVisibility = () => { if (document.hidden) { running = false; cancelAnimationFrame(raf) } else if (visible && !running) { running = true; animate() } }
-  const onContextLost = (event: Event) => { event.preventDefault(); running = false; cancelAnimationFrame(raf); el.dispatchEvent(new CustomEvent('zx-map-context-lost')) }
-  const onContextRestored = () => { el.dispatchEvent(new CustomEvent('zx-map-context-restored')); if (visible && !document.hidden) { running = true; animate() } }
+  const onVisibility = () => {
+    if (disposed || document.hidden || !visible || contextLost) { running = false; cancelAnimationFrame(raf) }
+    else if (!running) { running = true; invalidate(); raf = requestAnimationFrame(animate) }
+  }
+  const onContextLost = (event: Event) => { event.preventDefault(); contextLost = true; onVisibility(); el.dispatchEvent(new CustomEvent('zx-map-context-lost')) }
+  const onContextRestored = () => { contextLost = false; onVisibility(); el.dispatchEvent(new CustomEvent('zx-map-context-restored')) }
   renderer.domElement.addEventListener('webglcontextlost', onContextLost, false)
   renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false)
   document.addEventListener('visibilitychange', onVisibility)
-  const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible && !document.hidden && !running) { running = true; animate() } else if (!visible) { running = false; cancelAnimationFrame(raf) } })
+  const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; onVisibility() })
   observer.observe(el)
-  const ro = new ResizeObserver(() => { if (!el.clientWidth || !el.clientHeight) return; syncCamBarLayout(); camera.aspect = el.clientWidth / el.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth, el.clientHeight); render() })
+  const ro = new ResizeObserver(() => { if (!el.clientWidth || !el.clientHeight) return; syncCamBarLayout(); camera.aspect = el.clientWidth / el.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth, el.clientHeight); invalidate() })
   ro.observe(el)
-  animate()
 
   return {
     focus: focusVenue,
@@ -426,12 +448,12 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored)
       renderer.domElement.removeEventListener('wheel', onWheelCancel)
-      observer.disconnect(); ro.disconnect(); controls.dispose()
+      observer.disconnect(); ro.disconnect(); controls.removeEventListener('change', invalidate); controls.dispose()
       renderer.domElement.onpointerdown = null; renderer.domElement.onclick = null; renderer.domElement.ondblclick = null
       gsap.killTweensOf(controls.target); gsap.killTweensOf(camera.position)
       disposeObject(scene)
       ;[groundTex, roadTex, roofTex, daySkyTex, nightSkyTex].forEach(t => t.dispose())
-      dracoLoader.dispose(); envTarget.dispose(); pmrem.dispose()
+      dracoLoader.dispose(); envTarget?.dispose(); pmrem?.dispose()
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove()
     },
   }

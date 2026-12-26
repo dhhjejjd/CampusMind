@@ -1,23 +1,26 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
+import campus.access.Identity;
+import campus.booking.Workflow;
 import campus.community.*;
-
-
+import campus.event.*;
+import campus.infra.*;
+import campus.infra.Values;
+import campus.study.*;
+import campus.venue.*;
+import campus.web.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
-import org.junit.jupiter.api.*;
 import java.lang.reflect.Proxy;
 import java.nio.file.*;
 import java.sql.*;
 import java.util.*;
+import org.junit.jupiter.api.*;
+import static campus.infra.HttpSupport.json;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.now;
 import static org.junit.jupiter.api.Assertions.*;
-import static campus.Api.*;
-import static campus.Workflow.now;
 
 class VenueImpactTest {
     private final Identity.User club=new Identity.User("organizer","club","organizer","","");
@@ -53,7 +56,7 @@ class VenueImpactTest {
         return (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),new Class<?>[]{HttpServletRequest.class},
                 (p,m,a)->m.getName().equals("getParameter")?form.get(a[0]):null);
     }
-    private long count(String table)throws SQLException{return Workflow.number(rows(c,"SELECT COUNT(*) n FROM "+table).get(0),"n");}
+    private long count(String table)throws SQLException{return Values.number(rows(c,"SELECT COUNT(*) n FROM "+table).get(0),"n");}
     @AfterEach void close()throws Exception{Identity.active.remove();c.close();}
 
     @Test void exactThresholdAndRealNetwork()throws Exception{
@@ -148,7 +151,7 @@ class VenueImpactTest {
         VenueAgent.apply(c,approve,"/venueApprove","director",1);
         assertEquals(10,count("notices"));assertEquals(10,count("change_receipts"));
         assertEquals("图书馆总馆",Workflow.event(c,1).get("place"));
-        assertEquals(2,Workflow.number(Workflow.event(c,1),"revision"));
+        assertEquals(2,Values.number(Workflow.event(c,1),"revision"));
     }
     @Test void absentRoutesAndTiedStopsCannotBeCountedAsSafe()throws Exception{
         tickets(1,10,"booked");tickets(2,10,"in");

@@ -1,7 +1,7 @@
 package campus;
 
-
-
+import campus.access.Identity;
+import campus.infra.Values;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.interfaces.ECPublicKey;
@@ -10,9 +10,10 @@ import java.sql.Connection;
 import java.util.*;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-
-import static campus.Api.*;
-import static campus.Workflow.number;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.Values.number;
 
 /** Browser-local possession proof, separate from WebAuthn. No photo is a bearer credential. */
 public final class FaceDevice {
@@ -64,7 +65,7 @@ public final class FaceDevice {
     }
     public static String consume(Connection c,String pub,String nonce,byte[] photo,String proof)throws Exception{
         verify(pub,nonce,photo,proof);
-        String uid=owner(c,pub,Workflow.now());
+        String uid=owner(c,pub,Values.now());
         Identity.consume(c,nonce,CHALLENGE,uid,0,0,0);
         return uid;
     }

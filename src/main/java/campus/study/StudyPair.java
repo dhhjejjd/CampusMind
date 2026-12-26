@@ -1,15 +1,16 @@
 package campus.study;
 
-import campus.StudyBank;
-import campus.StudyLab;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
 import java.util.*;
-import static campus.Workflow.number;
+import static campus.infra.Values.number;
 
 /** Edition 2. Generate both forms from a single situation. The follow-up seed only changes the second start or operator. */
 public final class StudyPair {
+    public static List<StudyBank.Item> bank(Map<String,Object> row,int round){
+        if(row.containsKey("edition")&&number(row,"edition")==2)
+            return StudyPair.questions(row,round);
+        return StudyBank.questions(row.get("topic").toString(),row.get(round==1?"initial_seed":"follow_seed").toString(),round);
+    }
+
     private StudyPair(){}
     private record Pair(StudyBank.Item first,StudyBank.Item next,String change){}
     private static Random seed(Object value){
@@ -34,8 +35,8 @@ public final class StudyPair {
         if(row.get("next_at")==null)return List.of();
         if(number(row,"edition")==2)return pairs(row).stream().map(Pair::change).toList();
         // Historical edition 1 used independently seeded situations. Do not imply that just one condition changed.
-        var before=StudyLab.bank(row,1);
-        var after=StudyLab.bank(row,2);
+        var before=StudyPair.bank(row,1);
+        var after=StudyPair.bank(row,2);
         return List.of(legacy(before.get(0),after.get(0)),legacy(before.get(1),after.get(1)));
     }
     private static String legacy(StudyBank.Item before,StudyBank.Item after){

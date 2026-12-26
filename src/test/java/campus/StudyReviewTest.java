@@ -1,20 +1,22 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
 import campus.community.*;
-
-
+import campus.event.*;
+import campus.infra.*;
+import campus.study.*;
+import campus.study.StudyBank;
+import campus.study.StudyPair;
+import campus.venue.*;
+import campus.web.*;
 import java.nio.file.*;
 import java.sql.DriverManager;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.query;
+import static campus.infra.Jdbc.rows;
 import static org.junit.jupiter.api.Assertions.*;
-import static campus.Api.*;
 
 class StudyReviewTest {
     static Map<String,Object> row(String topic,int seed){

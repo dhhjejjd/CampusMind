@@ -1,26 +1,28 @@
 package campus.infra;
 
-import campus.Api;
-import static campus.Api.*;
-import static campus.Workflow.*;
-
-import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.ObjectProvider;
+import java.time.Duration;
 import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
-import java.time.Duration;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 
 @Component
 public class SessionRegistry {
-    private static ObjectProvider<RedissonClient> clients;
+    private final ObjectProvider<RedissonClient> clients;
+
+    public static SessionRegistry from(jakarta.servlet.http.HttpServletRequest request) {
+        return org.springframework.web.context.support.WebApplicationContextUtils
+            .getRequiredWebApplicationContext(request.getServletContext()).getBean(SessionRegistry.class);
+    }
+
     public SessionRegistry(ObjectProvider<RedissonClient> redis){clients=redis;}
-    public static void issue(String digest,String uid){
-        if(!Api.LOCAL)clients.getObject().getBucket("campus:session:"+digest,StringCodec.INSTANCE).set(uid,Duration.ofHours(8));
+    public void issue(String digest,String uid){
+        if(!RuntimeSettings.LOCAL)clients.getObject().getBucket("campus:session:"+digest,StringCodec.INSTANCE).set(uid,Duration.ofHours(8));
     }
-    public static boolean matches(String digest,String uid){
-        return Api.LOCAL || uid.equals(clients.getObject().getBucket("campus:session:"+digest,StringCodec.INSTANCE).get());
+    public boolean matches(String digest,String uid){
+        return RuntimeSettings.LOCAL || uid.equals(clients.getObject().getBucket("campus:session:"+digest,StringCodec.INSTANCE).get());
     }
-    public static void revoke(String digest){
-        if(!Api.LOCAL)clients.getObject().getBucket("campus:session:"+digest,StringCodec.INSTANCE).delete();
+    public void revoke(String digest){
+        if(!RuntimeSettings.LOCAL)clients.getObject().getBucket("campus:session:"+digest,StringCodec.INSTANCE).delete();
     }
 }

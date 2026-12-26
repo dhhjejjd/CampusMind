@@ -1,17 +1,26 @@
 package campus.event;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
-import java.util.*;
+import campus.access.Identity;
 import jakarta.servlet.http.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import java.util.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+
 public final class EventReview{
     public static final String DDL="CREATE TABLE IF NOT EXISTS event_improvement(event_id INT NOT NULL,revision INT NOT NULL,owner VARCHAR(64) NOT NULL,proposal VARCHAR(450) NOT NULL,outcome VARCHAR(450) NOT NULL,created_at BIGINT NOT NULL,PRIMARY KEY(event_id,revision),FOREIGN KEY(event_id) REFERENCES events(id))";
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws java.io.IOException{
         res.setHeader("Cache-Control","private,no-store");r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             int event=Integer.parseInt(field(r,"event",12));var u=Identity.identify(c,r);boolean write="POST".equals(r.getMethod());if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
             if(LOCAL)change(c,DDL);c.setAutoCommit(false);
             var es=rows(c,"SELECT owner,title FROM events WHERE id=?"+(write?" FOR UPDATE":""),event);require(!es.isEmpty(),"无此场次");var e=es.get(0);

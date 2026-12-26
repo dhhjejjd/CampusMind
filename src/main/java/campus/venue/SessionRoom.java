@@ -1,12 +1,21 @@
 package campus.venue;
 
-import campus.Identity;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import campus.access.Identity;
 import jakarta.servlet.http.*;
 import java.util.*;
-import static campus.Api.*;
-import static campus.Workflow.*;
+import static campus.infra.HttpSupport.allow;
+import static campus.infra.HttpSupport.field;
+import static campus.infra.HttpSupport.output;
+import static campus.infra.Jdbc.change;
+import static campus.infra.Jdbc.db;
+import static campus.infra.Jdbc.rows;
+import static campus.infra.RuntimeSettings.LOCAL;
+import static campus.infra.RuntimeSettings.log;
+import static campus.infra.Values.now;
+import static campus.infra.Values.number;
+import static campus.infra.Values.param;
+import static campus.infra.Values.require;
+
 public final class SessionRoom {
     private static boolean ready;
     public static synchronized void schema(java.sql.Connection c,HttpServletRequest r)throws Exception{
@@ -17,7 +26,7 @@ public final class SessionRoom {
     }
     public static void serve(HttpServletRequest r,HttpServletResponse res)throws java.io.IOException{
         res.setHeader("Cache-Control","no-store");r.setCharacterEncoding("UTF-8");r.setAttribute("trace",UUID.randomUUID().toString());
-        try(var c=db("primary")){
+        try(var c=db(r,"primary")){
             int id=Integer.parseInt(field(r,"event",12));boolean write="POST".equals(r.getMethod());if(!write&&!"GET".equals(r.getMethod())){res.setStatus(405);return;}
             var u=Identity.identify(c,r);schema(c,r);c.setAutoCommit(false);
             var found=rows(c,"SELECT owner,phase,ends FROM events WHERE id=?"+(write?" FOR UPDATE":""),id);require(!found.isEmpty(),"无此场次");var ev=found.get(0);
