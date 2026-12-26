@@ -1,7 +1,7 @@
 """Run with python -B -m unittest competition.test_export_submission."""
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import sys
 import tempfile
@@ -115,7 +115,7 @@ class SubmissionTest(unittest.TestCase):
 
     def test_reviewed_bindings_do_not_allow_secrets(self):
         for secret in ("password='syntheticPassword'", "sk-"+"Z"*28, "test@example.com",
-                       r"C:\Users\sample\project", "a\u200bw", "zx-session",
+                       str(PureWindowsPath("C:/", "Users", "sample", "project")), "a\u200bw", "zx-session",
                        "bbox=123.12345,35.12345"):
             with self.subTest(secret=secret[:2]), self.assertRaises(ValueError):
                 review.scan("ui/src/Login.vue", "password: pass.value }\n" + secret)

@@ -30,7 +30,7 @@ export function useWebSocket(
     dirty = false,
     abort: AbortController | undefined
   function scheduleSnapshotRetry() {
-    if (!active || failed.value === false || snapshotRetry) return
+    if (!active || !navigator.onLine || failed.value === false || snapshotRetry) return
     const delay = Math.min(30000, 1000 * 2 ** Math.min(snapshotFailures++, 5))
     snapshotRetry = window.setTimeout(() => {
       snapshotRetry = 0
@@ -38,27 +38,29 @@ export function useWebSocket(
     }, delay)
   }
   async function refresh() {
-    if (!enabled()) return
-    if (snapshotRetry) {
-      clearTimeout(snapshotRetry)
-      snapshotRetry = 0
-    }
+    if (!enabled() || !navigator.onLine) return
+    if (snapshotRetry) return
     dirty = true
     if (running || !active) return
     running = true
     try {
-      while (dirty && active) {
+      while (dirty && active && navigator.onLine) {
         dirty = false
         abort = new AbortController()
         try {
           await snapshot(abort.signal)
-          if (active) {
+          if (active && !abort.signal.aborted) {
             last.value = Date.now()
             failed.value = false
             snapshotFailures = 0
           }
         } catch {
-          if (active) failed.value = true
+          if (active && !abort.signal.aborted) failed.value = true
+          // A burst of hints must not defeat the HTTP retry deadline.
+          if (!abort.signal.aborted) {
+            dirty = false
+            break
+          }
         }
       }
     } finally {
@@ -67,55 +69,93 @@ export function useWebSocket(
     }
   }
   function connect() {
-    if (!active) return
-    ws = new WebSocket(
+    if (!active || ws || retry || !navigator.onLine) return
+    const socket = new WebSocket(
       (location.protocol === 'https:' ? 'wss://' : 'ws://') +
         location.host +
-        '/live',
+        '/live?initial=refresh',
     )
-    ws.onopen = () => {
-      attempt = 0
-      status.value = '实时连接'
+    ws = socket
+    socket.onopen = () => {
+      if (!active || ws !== socket) return
+      // An upgraded socket can still be closed with 1013. Only a valid
+      // application frame proves admission and resets the retry counter.
+      status.value = '连接中'
       pong = Date.now()
-      refresh()
       ping = window.setInterval(() => {
-        if (Date.now() - pong > 36000) ws?.close()
-        else ws?.send('ping')
+        if (ws !== socket || socket.readyState !== WebSocket.OPEN) return
+        if (Date.now() - pong > 36000) socket.close()
+        else socket.send('ping')
       }, 15000)
     }
-    ws.onmessage = (e) => {
+    socket.onmessage = (e) => {
+      if (!active || ws !== socket || (e.data !== 'pong' && e.data !== 'refresh')) return
+      attempt = 0
+      status.value = '实时连接'
       if (e.data === 'pong') {
         pong = Date.now()
-        status.value = '实时连接'
-      } else if (e.data === 'refresh') refresh()
+      } else refresh()
     }
-    ws.onclose = () => {
+    socket.onclose = (event) => {
+      if (ws !== socket) return
+      ws = undefined
       clearInterval(ping)
-      if (!active) return
-      status.value = '重连中'
-      retry = window.setTimeout(
-        connect,
-        Math.min(30000, 800 * 2 ** attempt++) + Math.random() * 500,
-      )
+      if (!active || !navigator.onLine) return
+      const full = event.code === 1013
+      status.value = full ? '连接已满，定时同步' : '重连中'
+      const delay = Math.min(30000, (full ? 5000 : 800) * 2 ** Math.min(attempt++, 6))
+      retry = window.setTimeout(() => {
+        retry = 0
+        connect()
+      }, delay + Math.random() * 500)
     }
-    ws.onerror = () => ws?.close()
+    socket.onerror = () => socket.close()
+  }
+  function disconnect(cancelRetry = false) {
+    clearInterval(ping)
+    if (cancelRetry) {
+      clearTimeout(retry)
+      retry = 0
+    }
+    const socket = ws
+    ws = undefined
+    socket?.close()
+  }
+  function offline() {
+    abort?.abort()
+    clearTimeout(snapshotRetry)
+    snapshotRetry = 0
+    dirty = false
+    disconnect()
+    status.value = '离线，等待联网'
+  }
+  function online() {
+    if (!active) return
+    // Preserve a scheduled retry after a transient offline event. The retry
+    // callback clears its handle before attempting the connection.
+    if (retry) return
+    refresh()
+    connect()
   }
   onMounted(() => {
     clockTimer = window.setInterval(() => (clock.value = Date.now()), 1000)
     active = true
-    refresh()
-    connect()
+    window.addEventListener('offline', offline)
+    window.addEventListener('online', online)
+    if (navigator.onLine) online()
+    else offline()
     poll = window.setInterval(refresh, 30000)
   })
   onUnmounted(() => {
     active = false
+    window.removeEventListener('offline', offline)
+    window.removeEventListener('online', online)
     clearInterval(clockTimer)
     abort?.abort()
-    clearInterval(ping)
     clearInterval(poll)
     clearTimeout(retry)
     clearTimeout(snapshotRetry)
-    ws?.close()
+    disconnect(true)
   })
   return { status, last, refresh, freshness }
 }

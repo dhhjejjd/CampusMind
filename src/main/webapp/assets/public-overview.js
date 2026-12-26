@@ -61,16 +61,37 @@ window.PublicOverview={
   showDetail(id){if(!this.canOpen || this.canOpen(id))this.$emit('detail',id);else this.expanded=this.expanded===id?0:id},
   day(t){return new Date((Number(t)+28800)*1000).toISOString().slice(0,10)},
   time(t){return new Date(t*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})},
-  stopStream(){clearTimeout(this.reconnectTask);const socket=this.socket;this.socket=null;this.streamConnected=false;if(socket)socket.close()},
+  stopStream(){
+   clearTimeout(this.admissionTimer);
+   if(this.control.signal.aborted){clearTimeout(this.reconnectTask);this.reconnectTask=null}
+   const socket=this.socket;this.socket=null;this.streamConnected=false;if(socket)socket.close();
+  },
   offline(){this.stopStream();this.error=this.data?'连接中断，显示最后一次成功同步的数据。':'连接中断，等待首次同步。';this.inflight?.abort()},
   resume(){if(this.control.signal.aborted)return;this.queueRead();this.connectStream()},
   onVisibility(){if(!document.hidden)this.resume()},
   connectStream(){
-   if(this.socket || !navigator.onLine || this.control.signal.aborted)return;
-   clearTimeout(this.reconnectTask);const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live');this.socket=ws;
-   ws.onopen=()=>{if(this.socket===ws){this.streamConnected=true;this.queueRead()}};
-   ws.onmessage=e=>{if(this.socket===ws&&e.data==='refresh')this.queueRead()};
-   ws.onclose=()=>{if(this.socket!==ws)return;this.socket=null;this.streamConnected=false;if(navigator.onLine&&!this.control.signal.aborted)this.reconnectTask=setTimeout(()=>this.connectStream(),2500)};
+   if(this.socket || this.reconnectTask || !navigator.onLine || this.control.signal.aborted)return;
+   const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live?initial=refresh');
+   this.socket=ws;
+   this.admissionTimer=setTimeout(()=>{if(this.socket===ws&&!this.streamConnected)ws.close()},10000);
+   ws.onmessage=e=>{
+    if(this.socket!==ws||e.data!=='refresh')return;
+    clearTimeout(this.admissionTimer);
+    this.retryCount=0;
+    this.streamConnected=true;
+    this.queueRead();
+   };
+   ws.onclose=({code})=>{
+    if(this.socket!==ws)return;
+    clearTimeout(this.admissionTimer);
+    this.socket=null;
+    this.streamConnected=false;
+    if(!navigator.onLine||this.control.signal.aborted)return;
+    const attempt=this.retryCount||0;
+    this.retryCount=Math.min(attempt+1,6);
+    const delay=Math.min(30000,(code===1013?5000:2500)*2**attempt);
+    this.reconnectTask=setTimeout(()=>{this.reconnectTask=null;this.connectStream()},delay+Math.random()*500);
+   };
   },
   queueRead(){if(this.refreshTask||this.control.signal.aborted)return;this.refreshTask=setTimeout(()=>{this.refreshTask=null;this.read()},100)},
   async read(){
