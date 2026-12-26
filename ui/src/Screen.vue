@@ -27,7 +27,10 @@ const { status, last, freshness } = useWebSocket(async (signal) => {
   const r = await fetch('/api/board', { cache: 'no-store', signal })
   if (!r.ok) throw Error()
   const b = await r.json()
-  if(!Number.isFinite(b.updated)||!Array.isArray(b.events)||b.updated<data.value.updated)throw Error('快照无效或已过期')
+  // A dual-node deployment can return a snapshot a few milliseconds behind
+  // the previous response. Reject only materially stale data, otherwise a
+  // healthy node would keep the screen in the error state after recovery.
+  if(!Number.isFinite(b.updated)||!Array.isArray(b.events)||b.updated + 120000 < data.value.updated)throw Error('快照无效或已过期')
   data.value=b
 })
 const visible = computed<EventRow[]>(() =>
