@@ -36,6 +36,24 @@ class Hardening344Tests(unittest.TestCase):
     def test_neutral_service_title(self):
         self.assertEqual(app.app.title, "CampusMind AI Service")
 
+    def test_real_redis_pool_is_shared_only_inside_one_lifespan(self):
+        import asyncio
+        from types import SimpleNamespace
+
+        async def exercise():
+            instance = SimpleNamespace(state=SimpleNamespace())
+            request = SimpleNamespace(app=instance)
+            async with app.lifespan(instance):
+                clients = await asyncio.gather(*(app.get_redis(request) for _ in range(32)))
+                self.assertTrue(all(c.connection_pool is clients[0].connection_pool for c in clients))
+            self.assertIsNone(instance.state.redis_client)
+            async with app.lifespan(instance):
+                fresh = await app.get_redis(request)
+                self.assertIsNot(fresh.connection_pool, clients[0].connection_pool)
+
+        with patch.object(app, "PORTABLE", False), patch.dict(os.environ, {"CAMPUS_REDIS": "redis://localhost:6379"}):
+            asyncio.run(exercise())
+
     def test_shared_redis_pool_reused_and_closed(self):
         created = []
 

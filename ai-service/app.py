@@ -1,4 +1,3 @@
-import asyncio
 import hmac
 import ipaddress
 import logging
@@ -26,11 +25,6 @@ async def lifespan(app):
     client=httpx.AsyncClient(timeout=4.0,trust_env=False)
     app.state.identity_client=client
     app.state.redis_client=None
-    app.state.redis_url=None
-    app.state.redis_factory=None
-    app.state.redis_loop=None
-    app.state.redis_lock=None
-    app.state.redis_lock_loop=None
     try:
         if PORTABLE:
             import portable
@@ -45,11 +39,6 @@ async def lifespan(app):
     finally:
         redis_client=getattr(app.state,"redis_client",None)
         app.state.redis_client=None
-        app.state.redis_url=None
-        app.state.redis_factory=None
-        app.state.redis_loop=None
-        app.state.redis_lock=None
-        app.state.redis_lock_loop=None
         if redis_client is not None:
             aclose=getattr(redis_client,"aclose",None)
             if callable(aclose):
@@ -157,34 +146,15 @@ async def fetch_identity(client,token):
     raise last_error
 
 async def get_redis(request:Request):
-    from redis.asyncio import Redis
-    url=os.getenv("CAMPUS_REDIS","redis://redis:6379")
-    factory=Redis.from_url
-    loop=asyncio.get_running_loop()
+    # One ASGI lifespan owns one client. Construction has no await point,
+    # so tasks on the serving loop cannot race during first use.
     state=request.app.state
-    lock=getattr(state,"redis_lock",None)
-    if lock is None or getattr(state,"redis_lock_loop",None) is not loop:
-        lock=asyncio.Lock()
-        state.redis_lock=lock
-        state.redis_lock_loop=loop
-    async with lock:
-        cached=getattr(state,"redis_client",None)
-        if (cached is not None and getattr(state,"redis_url",None)==url
-                and getattr(state,"redis_factory",None) is factory
-                and getattr(state,"redis_loop",None) is loop):
-            return cached
-        old=cached if getattr(state,"redis_loop",None) is loop else None
-        client=factory(url,socket_timeout=3)
-        state.redis_client=client
-        state.redis_url=url
-        state.redis_factory=factory
-        state.redis_loop=loop
-    if old is not None:
-        aclose=getattr(old,"aclose",None)
-        if callable(aclose):
-            try:await aclose()
-            except Exception:pass
-    return client
+    if state.redis_client is None:
+        from redis.asyncio import Redis
+        state.redis_client=Redis.from_url(
+            os.getenv("CAMPUS_REDIS","redis://redis:6379"), socket_timeout=3
+        )
+    return state.redis_client
 
 def require_internal(request:Request):
     token=(os.getenv("INTERNAL_API_TOKEN") or os.getenv("METRICS_TOKEN") or "").strip()
