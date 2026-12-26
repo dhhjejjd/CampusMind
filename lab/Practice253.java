@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import campus.study.StudyBank;
 
 /** Produce offline browser fixtures using the actual classifier and exercise bank. */
 public final class Practice253 {
