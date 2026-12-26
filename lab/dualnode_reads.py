@@ -166,8 +166,12 @@ def exercise(ports, root, historical):
 
 def run(root, historical):
     first, second, rmi, service = fixture.ports(4)
-    common = ["--tomcat", ROOT / ".runtime/apache-tomcat-10.1.34",
-              "--h2", ROOT / ".runtime/h2.jar", "--bind-host", "127.0.0.1",
+    tomcat = Path(os.environ.get("CM_TOMCAT", ROOT / ".runtime/apache-tomcat-10.1.34"))
+    h2 = Path(os.environ.get("CM_H2", ROOT / ".runtime/h2.jar"))
+    require(tomcat.joinpath("conf/server.xml").is_file(), "Tomcat runtime is unavailable")
+    require(h2.is_file(), "H2 runtime is unavailable")
+    common = ["--tomcat", tomcat,
+              "--h2", h2, "--bind-host", "127.0.0.1",
               "--rmi-port", rmi, "--rmi-service-port", service]
     with fixture.node(root, "a", [*common, "--port", first, "--data", root / "first"]) as log:
         fixture.ready(f"http://127.0.0.1:{first}", log)
@@ -191,10 +195,11 @@ def main():
                         help="replay original index pairing with new response validation")
     opts = parser.parse_args()
     war = ROOT / "target/ROOT.war"
+    h2_path = Path(os.environ.get("CM_H2", ROOT / ".runtime/h2.jar"))
     report = dict(kind="synthetic-loopback-http-reads-v2", topology="2 Tomcat + shared H2 + RMI",
                   system=platform.system(), python=platform.python_version(), cpu_count=os.cpu_count(),
                   war_sha256=digest(war), runner_sha256=digest(Path(__file__)),
-                  h2_sha256=digest(ROOT / ".runtime/h2.jar"), accounts=10, students=3,
+                  h2_sha256=digest(h2_path), accounts=10, students=3,
                   schedule="historical" if opts.historical else "balanced")
     env = {k: v for k, v in os.environ.items() if k.upper() in {
         "PATH", "JAVA_HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL"

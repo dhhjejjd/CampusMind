@@ -117,7 +117,6 @@ jobs:
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil
-          python -B lab/test_dualnode_reads.py
           python -B lab/structured274/verify.py
           python -B lab/structured274/context_fix/verify.py
           cd "$RUNNER_TEMP"
@@ -130,6 +129,7 @@ jobs:
           test -x "$CAMPUS_BROWSER"
           export CM_TOMCAT="$RUNNER_TEMP/apache-tomcat-10.1.34"
           export CM_H2="$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
+          python -B lab/test_dualnode_reads.py
           java -Dfile.encoding=UTF-8 -cp "$CM_H2" lab/Demo183.java 0 --self-test
           fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk
           python lab/run_spring_checks.py --tomcat "$RUNNER_TEMP/apache-tomcat-10.1.34" --h2 "$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar"
