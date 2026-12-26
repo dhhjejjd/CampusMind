@@ -11,3 +11,4 @@ defusedxml==0.7.1
 
 neo4j==5.28.1
 redis==5.2.1
+networkx==3.4.2
