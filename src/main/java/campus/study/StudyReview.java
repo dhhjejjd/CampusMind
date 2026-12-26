@@ -2,8 +2,6 @@ package campus.study;
 
 import campus.Identity;
 import campus.StudyLab;
-import campus.User;
-import campus.never;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

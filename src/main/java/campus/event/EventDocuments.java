@@ -2,8 +2,6 @@ package campus.event;
 
 import campus.Api;
 import campus.Identity;
-import campus.Row;
-import campus.User;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

@@ -2,7 +2,6 @@ package campus.web;
 
 import campus.Api;
 import campus.Identity;
-import campus.User;
 import campus.infra.CampusRelay;
 import static campus.Api.*;
 import static campus.Workflow.*;

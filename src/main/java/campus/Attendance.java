@@ -1,6 +1,5 @@
 package campus;
 
-import campus.study.Rule;
 
 
 import java.sql.*;

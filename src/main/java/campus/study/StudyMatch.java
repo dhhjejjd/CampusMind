@@ -1,7 +1,5 @@
 package campus.study;
 
-import campus.Rule;
-import campus.never;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

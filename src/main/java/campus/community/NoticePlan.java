@@ -1,8 +1,6 @@
 package campus.community;
 
 import campus.Identity;
-import campus.User;
-import campus.never;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

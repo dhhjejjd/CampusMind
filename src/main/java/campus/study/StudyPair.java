@@ -1,10 +1,7 @@
 package campus.study;
 
-import campus.Item;
 import campus.StudyBank;
 import campus.StudyLab;
-import campus.web.Schedule;
-import campus.venue.Pair;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

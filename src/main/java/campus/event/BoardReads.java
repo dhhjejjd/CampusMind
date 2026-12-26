@@ -1,7 +1,5 @@
 package campus.event;
 
-import campus.infra.Snapshot;
-import campus.community.Snapshot;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

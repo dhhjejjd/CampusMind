@@ -3,8 +3,6 @@ package campus.venue;
 import campus.Attendance;
 import campus.Identity;
 import campus.Workflow;
-import campus.never;
-import campus.seats;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

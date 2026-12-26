@@ -2,7 +2,6 @@ package campus.community;
 
 import campus.Accounts;
 import campus.Identity;
-import campus.User;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

@@ -2,7 +2,6 @@ package campus.web;
 
 import campus.Api;
 import campus.Identity;
-import campus.User;
 import campus.Workflow;
 import campus.infra.CampusTokens;
 import campus.infra.SessionRegistry;

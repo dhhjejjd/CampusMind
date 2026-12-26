@@ -1,7 +1,5 @@
 package campus;
 
-import campus.venue.Option;
-import campus.venue.Plan;
 
 
 import campus.MixPlanner.Plan;

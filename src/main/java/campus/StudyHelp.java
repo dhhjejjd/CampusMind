@@ -1,7 +1,6 @@
 package campus;
 
 import campus.study.PeerStudy;
-import campus.study.StaleRevision;
 import campus.study.StudyMemory;
 import static campus.Api.*;
 import static campus.Workflow.*;

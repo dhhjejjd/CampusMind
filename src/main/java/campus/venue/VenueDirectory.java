@@ -2,7 +2,6 @@ package campus.venue;
 
 import campus.Accounts;
 import campus.EventQueries;
-import campus.seats;
 import campus.community.MoveAnswer;
 import static campus.Api.*;
 import static campus.Workflow.*;

@@ -1,9 +1,6 @@
 package campus.community;
 
 import campus.Identity;
-import campus.never;
-import campus.infra.Snapshot;
-import campus.event.Snapshot;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

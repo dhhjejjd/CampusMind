@@ -2,7 +2,6 @@ package campus.event;
 
 import campus.Accounts;
 import campus.Identity;
-import campus.User;
 import campus.Workflow;
 import campus.venue.VenueAgent;
 import campus.venue.VenueDirectory;

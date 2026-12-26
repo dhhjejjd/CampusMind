@@ -1,8 +1,6 @@
 package campus;
 
 import campus.infra.Eligibility;
-import campus.infra.Rules;
-import campus.infra.TimedSockets;
 
 
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;

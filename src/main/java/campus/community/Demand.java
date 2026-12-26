@@ -1,7 +1,6 @@
 package campus.community;
 
 import campus.Identity;
-import campus.User;
 import campus.event.PublicCatalog;
 import campus.study.PeerStudy;
 import campus.study.StudyMatch;

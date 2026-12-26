@@ -2,9 +2,8 @@ package campus.web;
 
 import campus.Api;
 import campus.Identity;
-import campus.User;
+import campus.Result;
 import campus.Workflow;
-import campus.seats;
 import static campus.Api.*;
 import static campus.Workflow.*;
 
