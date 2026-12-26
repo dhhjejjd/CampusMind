@@ -1,12 +1,9 @@
 package campus.community;
 
-import campus.*;
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
+import campus.Identity;
+import campus.StudyHelp;
+import campus.WishMix;
+import campus.WishPlanning;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

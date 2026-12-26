@@ -1,12 +1,5 @@
 package campus.event;
 
-import campus.*;
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

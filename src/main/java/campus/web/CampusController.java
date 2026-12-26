@@ -1,12 +1,25 @@
 package campus.web;
 
-import campus.*;
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
+import campus.StudentChat;
+import campus.StudentIntent;
+import campus.WorkAssistant;
+import campus.event.EventDesk;
+import campus.event.EventHelp;
+import campus.event.EventPreparation;
+import campus.event.EventReview;
+import campus.venue.GuideSearch;
+import campus.venue.PrepCanvas;
+import campus.venue.RoomMinutes;
+import campus.venue.SessionRoom;
+import campus.venue.StaffShift;
+import campus.community.Buddies;
+import campus.community.CampusForum;
+import campus.community.PersonalPlan;
+import campus.community.PlanAssistant;
+import campus.community.StudentResume;
+import campus.community.WishFollow;
+import campus.community.WishLinks;
+import campus.community.Wishes;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

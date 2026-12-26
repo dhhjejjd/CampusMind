@@ -1,6 +1,6 @@
 package campus.infra;
 
-import campus.*;
+import campus.Identity;
 import static campus.Api.*;
 import static campus.Workflow.*;
 import java.rmi.*;

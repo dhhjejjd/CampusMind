@@ -1,6 +1,10 @@
 package campus.infra;
 
-import campus.*;
+import campus.Api;
+import campus.AssistantAlerts;
+import campus.IDs;
+import campus.Workflow;
+import campus.never;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

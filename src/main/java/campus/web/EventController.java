@@ -1,12 +1,20 @@
 package campus.web;
 
-import campus.*;
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
+import campus.Attendance;
+import campus.EventQueries;
+import campus.Identity;
+import campus.User;
+import campus.Workflow;
+import campus.infra.CampusRelay;
+import campus.event.BoardReads;
+import campus.event.EventCommands;
+import campus.event.Kind;
+import campus.venue.PrepCanvas;
+import campus.venue.RehearsalSnapshot;
+import campus.venue.VenueImpact;
+import campus.community.NoticePlan;
+import campus.community.PersonalCard;
+import campus.community.Stale;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

@@ -1,11 +1,8 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
+import campus.infra.Eligibility;
+import campus.infra.Rules;
+import campus.infra.TimedSockets;
 
 
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;

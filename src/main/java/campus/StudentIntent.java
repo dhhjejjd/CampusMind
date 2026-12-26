@@ -1,11 +1,6 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
+import campus.infra.ModelService;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.*;

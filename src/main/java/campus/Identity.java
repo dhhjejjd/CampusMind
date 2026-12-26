@@ -1,11 +1,11 @@
 package campus;
 
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
+import campus.infra.CampusTokens;
+import campus.infra.SessionRegistry;
+import campus.event.TicketActions;
+import campus.venue.VenueDirectory;
+import campus.study.PeerStudy;
+import campus.community.PersonalCard;
 
 import java.sql.*;
 import java.util.*;

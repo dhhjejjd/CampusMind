@@ -1,12 +1,9 @@
 package campus.web;
 
-import campus.*;
-import campus.web.*;
-import campus.infra.*;
-import campus.event.*;
-import campus.venue.*;
-import campus.study.*;
-import campus.community.*;
+import campus.Api;
+import campus.Identity;
+import campus.User;
+import campus.infra.CampusRelay;
 import static campus.Api.*;
 import static campus.Workflow.*;
 

@@ -1,6 +1,7 @@
 package campus.infra;
 
-import campus.*;
+import campus.Api;
+import campus.Identity;
 import static campus.Api.*;
 import static campus.Workflow.*;
 
