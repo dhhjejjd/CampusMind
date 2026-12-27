@@ -10,4 +10,5 @@ python -B competition/daily-ai/multihop/verify_run.py
 
 每条回答要求按事实顺序逐行引用，引用编号必须对应同一组上下文，禁止倒序、替换引用、尾部补充断言或把拒答加上引用。复算器校验题目、检索选择、提示哈希、模型、状态、响应哈希、令牌用量、时间和固定回执 SHA。--live NEW_FILE 仅在显式设置 DEEPSEEK_API_KEY 时运行，绝不覆盖冻结回执，且不应在 CI 中调用。
 
-采集时的 measure.py 哈希保留在回执元数据中。当前复算会报告 currentScorerMatchesCollectorBytes=false，这是换行/校验器升级后的诚实提示。若需要新的可比实验，应重新采集全套 60 次配对请求并记录新的回执 SHA，不能把旧回执改写成新实验。
+采集时的 measure.py 哈希保留在回执元数据中。当前复算允许使用 multihop/archive/ 中的采集版服务快照，并同时检查当前源码。若两者都不匹配则拒绝复核。快照只用于验证本次回执的采集环境，不能把旧回执改写成新实验。
+

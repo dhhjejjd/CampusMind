@@ -48,12 +48,13 @@
 
 | 验收 | 实测结果 | 证据 |
 | --- | --- | --- |
-| 120 题求助转派 | 云端 DeepSeek 回执 120/120。融合 79 正确、0 误派、41 人工兜底，服务端请求 101，P95 958.36 ms，成本 0.106066 元 | work/loop253/368/ai-audit/recount.json, competition/daily-ai/routing_development.json |
+| 120 题求助转派 | 云端 DeepSeek 回执 120/120。融合 79 正确、0 误派、41 人工兜底，服务端请求 101，P95 958.36 ms，成本 0.106066 元 | competition/daily-ai/routing_development.json |
 | 误派目标 ≤2/120 | **通过**，按当前拒答契约统计为 0/120。模型原始首选仍有 6/120 错误，不能把融合成绩包装成模型独立准确率 | 同上 |
 | 多跳关系对照 | 30 个关系链问题按 RAG/Graph 两臂各跑一次，共 60 次云调用。Graph 正确回答 24、正确拒答 6，RAG 正确回答 6、正确拒答 6。Graph 相对 RAG 多答对 18 个三跳/二跳问题 | competition/daily-ai/multihop/run.jsonl, work/loop253/368/ai-audit/recount.json |
 | 延迟 | Graph P50/P95 417.5/579 ms，RAG P50/P95 432.5/609 ms | work/loop253/368/ai-audit/recount.json |
-| 3D 盲审资源 | 6 个稳定 VenuePick 根节点，五张本地轻量平铺贴图，neutral GLB 833,556 bytes。六处射线拾取均命中，中心空白区域无误命中 | work/loop253/368/glb-probe-current.json, blender-project/generate_neutral_world.mjs, competition/test_export_submission.py |
+| 3D 盲审资源 | 6 个稳定 VenuePick 根节点，五张本地轻量平铺贴图，neutral GLB 833,556 bytes。六处射线拾取均命中，中心空白区域无误命中 | blender-project/generate_neutral_world.mjs, competition/test_export_submission.py |
 
 ### 证据边界
 
 120 题使用公开合成题和受控云模型回执，题集曾参与开发，属于公开合成回归，不是独立盲测。30 题同样是合成关系链，不能外推真实课程效果。GraphRAG 离线兜底仍是同义归一与特征哈希，不能称为预训练语义向量。没有新增真人、真机或生产集群证据。
+
