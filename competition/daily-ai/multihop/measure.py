@@ -25,7 +25,10 @@ import knowledge
 ARCHIVE = ROOT / "run.jsonl"
 RECEIPT_SHA = "892a46ff2a71266233f90f5cbf5b13ba2d07c49f6727c33fa97ff4588eb4f181"
 PROTOCOL_SHA = "5127410738aa087b33987651489c2c6ac6dca46a46ca25e786d30dc97cbb9bbd"
-SNAPSHOTS = {"knowledge.py": ROOT / "archive" / "knowledge.py"}
+SNAPSHOTS = {
+    name: ROOT / "archive" / name
+    for name in ("knowledge.py", "graph_rag.py", "content.py")
+}
 
 
 def require(ok, message):
@@ -179,9 +182,12 @@ def verify_inputs(meta, rows, facts, cases, jobs, cap):
     require(meta["reserved_micro_cny"] == cap, "invalid reservation")
     for name in ("knowledge.py", "graph_rag.py", "content.py"):
         # The collection machine used a mix of LF and CRLF line endings.
-        candidates = [(AI / name).read_bytes()]
+        candidates = []
+        current = AI / name
+        if current.is_file():
+            candidates.append(current.read_bytes())
         snapshot = SNAPSHOTS.get(name)
-        if snapshot and snapshot.exists():
+        if snapshot and snapshot.is_file():
             candidates.append(snapshot.read_bytes())
         hashes = {digest for data in candidates for digest in (sha(data), sha(data.replace(b"\r\n", b"\n")))}
         require(meta["hashes"][name] in hashes, "service source drift: " + name)

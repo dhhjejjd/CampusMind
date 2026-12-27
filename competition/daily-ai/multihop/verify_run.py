@@ -2,7 +2,9 @@
 from copy import deepcopy
 import json
 import unittest
+from unittest.mock import patch
 
+import measure
 from measure import ROOT, prepare, judge, encode, sha, replay, verify_inputs
 
 
@@ -61,6 +63,12 @@ class CheckRun(unittest.TestCase):
                 mutated = deepcopy(rows)
                 mutated[0].update(change)
                 verify_inputs(meta, mutated, *inputs)
+
+    def test_archived_collector_sources_survive_service_drift(self):
+        inputs = prepare()
+        meta, *rows = map(json.loads, (ROOT / "run.jsonl").read_text(encoding="utf8").splitlines())
+        with patch.object(measure, "AI", ROOT / "missing-current-service"):
+            verify_inputs(meta, rows, *inputs)
 
     def test_order_citations_abstention_and_unrelated_claims(self):
         facts, cases, jobs, _ = prepare()
