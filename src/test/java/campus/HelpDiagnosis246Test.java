@@ -13,6 +13,23 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class HelpDiagnosis246Test {
+    @Test void unparsedRangesNeedConfirmationBeforeModelRouting() {
+        for (String text : new String[]{"八点到十一点的会和九点到十点的课冲突吗",
+                                      "六点到七点，前后各留两分钟是否还重叠"}) {
+            var result = HelpDiagnosis.hybrid(text, true, ignored -> {
+                throw new AssertionError("uncertain interval sent to provider");
+            });
+            assertEquals("manual", result.get("mode"));
+            assertEquals("unresolved_endpoints", result.get("reason"));
+        }
+        var calls = new AtomicInteger();
+        HelpDiagnosis.hybrid("九点交接，九点能接班吗", true, ignored -> {
+            calls.incrementAndGet();
+            return null;
+        });
+        assertEquals(1, calls.get());
+    }
+
     @Test void useExistingEvidenceWithoutEgress() {
         var calls = new AtomicInteger();
         HelpDiagnosis.Model stub = t -> { calls.incrementAndGet(); return null; };
