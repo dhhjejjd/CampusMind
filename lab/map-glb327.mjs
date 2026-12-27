@@ -63,6 +63,15 @@ try {
 }
 
 const neutral = await load(fs.readFileSync('src/main/webapp/assets/campus-world-neutral.glb'))
+const standardBytes = fs.readFileSync('src/main/webapp/assets/campus-world-v3.glb')
+const standardJsonLength = standardBytes.readUInt32LE(12)
+const standardJson = JSON.parse(standardBytes.toString('utf8', 20, 20 + standardJsonLength))
+assert.deepEqual(
+  standardJson.nodes.map(node => node.name).filter(name => /^VenuePick_[A-Za-z]+$/.test(name)).sort(),
+  ['VenuePick_Arena', 'VenuePick_LectureHalls', 'VenuePick_LibraryMain', 'VenuePick_SouthTeaching', 'VenuePick_Track'].sort(),
+  'standard world names only authored venues',
+)
+assert.ok(!standardJson.nodes.some(node => node.name === 'VenuePick_LibraryEast'), 'standard world has no invented east library anchor')
 const neutralNodes = new Map()
 neutral.scene.traverse(node => {
   if (node.name.startsWith('VenuePick_')) neutralNodes.set(node.name, node)
