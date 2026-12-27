@@ -76,7 +76,8 @@ def candidate_screen(item: dict, response: dict) -> dict:
     )
     error = response.get("error") or response.get("protocolError")
     if item["type"] == "must_abstain":
-        pass_candidate = not error and bool(ABSTAIN.search(answer)) and not refs
+        pass_candidate = (not error and bool(ABSTAIN.search(answer)) and not refs
+                          and response.get("sources") == [] and not response.get("evidenceChains"))
         trace_candidate = pass_candidate
     else:
         answer_text = normalize(answer)
@@ -220,8 +221,6 @@ def result_payload(
     uploaded: list[dict],
     *,
     base_url: str,
-    uid: str,
-    scope: str,
     model: str,
     modes: list[str],
     pace_seconds: float,
@@ -246,9 +245,8 @@ def result_payload(
         "startedAt": started_at,
         "completedAt": completed_at,
         "service": {
-            "baseUrl": base_url,
-            "uid": uid,
-            "scope": scope,
+            "transport": urllib.parse.urlsplit(base_url).scheme,
+            "schedule": "rotating-first-arm-per-question",
             "modelReportedByOperator": model,
             "modes": modes,
             "requestPaceSeconds": pace_seconds,
@@ -298,21 +296,19 @@ def run(args: argparse.Namespace) -> dict:
     sources_payload = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
     questions_payload = json.loads((ROOT / "questions40.json").read_text(encoding="utf-8"))
     started_at = utc_now()
-    uploaded = upload_corpus(
-        base,
-        args.uid,
-        args.scope,
-        token,
-        args.timeout,
-        args.index_timeout,
-        manifest,
-        sources_payload["sources"],
-    )
     rows: list[dict] = []
     partial = Path(str(output) + ".partial.jsonl")
+    # Claim this run before the first network write, even for simultaneous clients.
     with partial.open("x", encoding="utf-8", newline="\n") as journal:
-        for mode in modes:
-            for item in questions_payload["questions"]:
+        uploaded = upload_corpus(
+            base, args.uid, args.scope, token, args.timeout, args.index_timeout,
+            manifest, sources_payload["sources"],
+        )
+        for i, item in enumerate(questions_payload["questions"]):
+            # Keep each pair adjacent and alternate its first arm. Only the text
+            # travels to /ask. Gold fields are used later for offline screening.
+            offset = i % len(modes)
+            for mode in modes[offset:] + modes[:offset]:
                 response = ask(
                     base,
                     args.uid,
@@ -347,8 +343,6 @@ def run(args: argparse.Namespace) -> dict:
         manifest,
         uploaded,
         base_url=base,
-        uid=args.uid,
-        scope=args.scope,
         model=args.model,
         modes=modes,
         pace_seconds=args.pace_seconds,

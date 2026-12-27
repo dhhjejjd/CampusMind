@@ -4,8 +4,7 @@
 The archived receipt was collected by an earlier lexical implementation.  Its
 GraphRAG arm did not go through the full production ingestion and graph search
 pipeline.  Replaying that code would invite accidental duplicate model calls
-and misleading comparisons, so new runs must use the audited natural-policy
-runner in the natural-v1 archive or the service-backed run_holdout.py.
+and misleading comparisons. The natural-v1 module runner is also archived.
 """
 from __future__ import annotations
 
@@ -15,8 +14,8 @@ import sys
 def main() -> int:
     print(
         "Historical receipt only. Do not rerun this legacy evaluator. "
-        "Use competition/daily-ai/archive/natural-v1/run_holdout.py for the natural-policy "
-        "protocol, or holdout368/run_holdout.py for the service-backed protocol.",
+        "competition/daily-ai/archive/natural-v1/run_holdout.py is also audit-only. "
+        "Use verify_holdout.py offline. A new comparison needs an unseen frozen dataset.",
         file=sys.stderr,
     )
     return 2

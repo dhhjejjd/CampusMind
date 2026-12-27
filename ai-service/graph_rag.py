@@ -656,22 +656,41 @@ def rank_communities(groups,query,limit=6):
 # Entities are versioned per document. Rejoin their canonical names rather than
 # traversing physical Neo4j nodes across documents or tenants. Every frontier
 # checks both endpoints, the relationship, and the current version independently.
+# Filter before ORDER BY / LIMIT. Otherwise a page of malformed facts can crowd
+# all usable seeds out of both the primary and the fallback query.
+_FACT_FILTER = """
+    WHERE CASE WHEN {left}.doc IS :: STRING NOT NULL
+               THEN {left}.version=$versions[{left}.doc] ELSE false END
+      AND {left}.version IS :: INTEGER NOT NULL AND {right}.version IS :: INTEGER NOT NULL
+      AND {right}.version={left}.version AND {right}.doc={left}.doc
+      AND all(v IN [{left}.name, {right}.name, {rel}.relation, {rel}.chunk]
+              WHERE v IS :: STRING NOT NULL AND trim(toStringOrNull(v)) <> '')
+      AND ({rel}.effectiveYear IS NULL OR
+           ({rel}.effectiveYear IS :: INTEGER NOT NULL AND {rel}.effectiveYear >= 0))
+      AND all(items IN [coalesce({rel}.conditions, []), coalesce({rel}.exceptions, [])]
+              WHERE CASE WHEN items IS :: LIST<STRING NOT NULL> NOT NULL
+                         THEN all(v IN items WHERE trim(v) <> '') ELSE false END)
+"""
 _SCOPED_FACTS = """
     MATCH (a:CampusEntity {owner_uid:$o,scope:$s})-
           [r:CAMPUS_FACT {owner_uid:$o,scope:$s}]->
           (b:CampusEntity {owner_uid:$o,scope:$s})
-    WHERE a.version=$versions[a.doc] AND b.version=a.version AND b.doc=a.doc
-"""
+""" + _FACT_FILTER.format(left="a", right="b", rel="r")
 _LEXICAL = """
-    AND ($q='' OR $q CONTAINS toLower(a.name) OR $q CONTAINS toLower(b.name)
+    AND CASE WHEN a.name IS :: STRING NOT NULL AND b.name IS :: STRING NOT NULL
+                  AND r.relation IS :: STRING NOT NULL
+        THEN ($q='' OR $q CONTAINS toLower(a.name) OR $q CONTAINS toLower(b.name)
          OR $qc CONTAINS toLower(a.name) OR $qc CONTAINS toLower(b.name)
          OR toLower(a.name) CONTAINS $q OR toLower(a.name) CONTAINS $qc
-         OR ANY(al IN coalesce(a.aliases,[]) WHERE $q CONTAINS toLower(al)
+         OR ANY(al IN CASE WHEN a.aliases IS :: LIST<STRING NOT NULL> NOT NULL THEN a.aliases ELSE [] END
+            WHERE $q CONTAINS toLower(al)
             OR $qc CONTAINS toLower(al) OR toLower(al) CONTAINS $qc)
-         OR ANY(al IN coalesce(b.aliases,[]) WHERE $q CONTAINS toLower(al)
+         OR ANY(al IN CASE WHEN b.aliases IS :: LIST<STRING NOT NULL> NOT NULL THEN b.aliases ELSE [] END
+            WHERE $q CONTAINS toLower(al)
             OR $qc CONTAINS toLower(al) OR toLower(al) CONTAINS $qc)
          OR ANY(t IN $terms WHERE toLower(a.name) CONTAINS t
             OR toLower(b.name) CONTAINS t OR toLower(r.relation) CONTAINS t))
+        ELSE false END
 """
 _NEIGHBOURS = """
     CALL {
@@ -682,7 +701,7 @@ _NEIGHBOURS = """
         MATCH (x:CampusEntity {owner_uid:$o,scope:$s,name:anchor})-
               [edge:CAMPUS_FACT {owner_uid:$o,scope:$s}]-
               (y:CampusEntity {owner_uid:$o,scope:$s})
-        WHERE x.version=$versions[x.doc] AND y.version=x.version AND y.doc=x.doc
+""" + _FACT_FILTER.format(left="x", right="y", rel="edge") + """
         WITH DISTINCT edge
         ORDER BY edge.chunk, edge.relation, startNode(edge).name, endNode(edge).name
         LIMIT 320
@@ -704,6 +723,32 @@ _FIELDS = """
 """
 
 
+def valid_graph_text(value):
+    """Reject blank strings and lone UTF-16 surrogates before SQLite or UTF-8 encoding."""
+    return isinstance(value, str) and bool(value.strip()) and not re.search(r"[\ud800-\udfff]", value)
+
+
+def valid_fact(row):
+    required = ("source", "relation", "target", "chunk", "doc")
+    if not isinstance(row, dict) or not all(valid_graph_text(row.get(k)) for k in required):
+        return False
+    if type(row.get("version")) is not int or row["version"] < 0:
+        return False
+    for field in ("conditions", "exceptions"):
+        items = row.get(field, [])
+        if not isinstance(items, list) or not all(map(valid_graph_text, items)):
+            return False
+    year = row.get("effectiveYear")
+    return year is None or (type(year) is int and year >= 0)
+
+
+def valid_community(row):
+    return (isinstance(row, dict) and valid_graph_text(row.get("summary"))
+            and valid_graph_text(row.get("doc")) and type(row.get("version")) is int
+            and row["version"] >= 0 and isinstance(row.get("chunks"), list)
+            and len(row["chunks"]) > 0 and all(map(valid_graph_text, row["chunks"])))
+
+
 def _candidate_edges(params):
     # For questions, use the entire tenant FTS corpus to choose initial keys.
     # For graph browsing, start at the matching entity names or aliases.
@@ -713,16 +758,24 @@ def _candidate_edges(params):
     """
     if params["q"]:
         query += _EXPAND
-    edges = run(query + _FIELDS, **params)
+
+    def fetch(statement):
+        return [edge for edge in run(statement + _FIELDS, **params)
+                if valid_fact(edge) and _visible(edge, params)]
+
+    edges = fetch(query)
     if params["q"] and not edges:
         # Keep synonym / paraphrase retrieval available for legacy graphs.
-        edges = run(_SCOPED_FACTS + " WITH r ORDER BY r.chunk LIMIT 256 " + _FIELDS, **params)
-    return [edge for edge in edges if _visible(edge, params)]
+        edges = fetch(_SCOPED_FACTS + " WITH r ORDER BY r.chunk LIMIT 256 ")
+    return edges
 
 
 def _visible(record, params):
+    if not isinstance(record, dict) or not valid_graph_text(record.get("doc")):
+        return False
     version = params["versions"].get(record.get("doc"))
-    return (version is not None and record.get("version", version) == version
+    return (version is not None and type(record.get("version")) is int
+            and record["version"] == version
             and record.get("owner_uid", params["o"]) == params["o"]
             and record.get("scope", params["s"]) == params["s"])
 
@@ -814,9 +867,14 @@ def search(owner, scope, manifest, query, mode, sparse_ids=None):
     if mode in ("global", "hybrid"):
         rows = run("""
             MATCH (c:CampusCommunity {owner_uid:$o,scope:$s})
-            WHERE c.version=$versions[c.doc]
+            WHERE CASE WHEN c.doc IS :: STRING NOT NULL THEN c.version=$versions[c.doc] ELSE false END
+              AND c.version IS :: INTEGER NOT NULL
+              AND c.summary IS :: STRING NOT NULL AND trim(toStringOrNull(c.summary)) <> ''
+              AND CASE WHEN c.chunks IS :: LIST<STRING NOT NULL> NOT NULL
+                       THEN size(c.chunks) > 0 AND all(k IN c.chunks WHERE trim(k) <> '') ELSE false END
             RETURN c.summary AS summary,c.chunks AS chunks,c.doc AS doc,c.version AS version
             ORDER BY c.doc,c.ordinal LIMIT 128
         """, **params)
-        groups = rank_communities([g for g in rows if _visible(g, params)], query, limit=6)
+        groups = rank_communities([g for g in rows if valid_community(g) and _visible(g, params)],
+                                  query, limit=6)
     return {"edges": edges, "communities": groups, "evidenceChains": chains}

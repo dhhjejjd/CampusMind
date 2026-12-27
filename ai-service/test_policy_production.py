@@ -104,13 +104,57 @@ class PolicyProductionTests(unittest.TestCase):
             self.assertNotIn("b1", json.dumps(answer))
             self.assertEqual(len(answer["sources"]), 1)
 
+    def test_invalid_neo4j_rows_cannot_reach_clause_lookup(self):
+        edge = dict(source="甲", relation="使用", target="乙", version=1, doc="d", chunk="ok")
+        rows = [None, {}, {k: v for k, v in edge.items() if k != "version"},
+                dict(edge, doc=[]), dict(edge, chunk={}), dict(edge, source=None),
+                dict(edge, relation=3), dict(edge, target=[]), dict(edge, version=True)]
+        with patch.object(graph, "run", return_value=rows), \
+                patch.object(graph, "_source_clauses") as lookup:
+            result = graph.search("reader", "test", {"d": 1}, "甲", "local", ["ok"])
+        lookup.assert_not_called()
+        self.assertEqual(result["edges"], [])
+
+    def test_only_usable_facts_can_suppress_fallback(self):
+        good = dict(source="甲", relation="使用", target="乙", doc="d", version=1, chunk="ok")
+        params = dict(o="alice", s="course", versions={"d": 1}, q="甲", seeds=["ok"])
+        bad = [None, dict(good, version=0), dict(good, source="  "), dict(good, conditions=[3]),
+               dict(good, exceptions="invalid"), dict(good, effectiveYear=True)]
+        with patch.object(graph, "run", side_effect=[bad, [*bad, good]]) as run:
+            self.assertEqual(graph._candidate_edges(params), [good])
+            self.assertEqual(run.call_count, 2)
+        with patch.object(graph, "run", return_value=[good, *bad]) as run:
+            self.assertEqual(graph._candidate_edges(params), [good])
+            run.assert_called_once()
+        with patch.object(graph, "run", return_value=bad) as run:
+            self.assertEqual(graph._candidate_edges(dict(params, q="")), [])
+            run.assert_called_once()
+
+    def test_optional_chain_metadata_must_match_terminal_source(self):
+        edges = [dict(chunk=k, doc=d, version=v, source=x, relation="uses", target=y)
+                 for k, d, v, x, y in [("a", "first", 2, "x", "y"), ("b", "last", 1, "y", "z")]]
+        sources = [dict(chunk=e["chunk"], document=e["doc"], version=e["version"], ref=i)
+                   for i, e in enumerate(edges, 1)]
+        refs = {s["chunk"]: s for s in sources}
+        chain = dict(path=["a", "b"], clauseId="b")
+        for meta, valid in [({}, True), (dict(doc="last", version=1), True), (dict(doc="first"), False),
+                            (dict(version=2), False), (dict(version=True), False), (dict(version=None), False)]:
+            with self.subTest(meta=meta):
+                data = {"edges": edges, "evidenceChains": [{**chain, **meta}]}
+                ranking = knowledge._bound_graph(data, refs, "alice", "course")
+                final = knowledge._ground_graph(data, sources, "alice", "course")
+                self.assertEqual(ranking.get("evidenceChains", []), [chain] if valid else [])
+                expected = [{"path": ["a", "b"], "refs": [1, 2]}] if valid else []
+                self.assertEqual(final.get("evidenceChains", []), expected)
+
     def test_partial_summary_and_incomplete_chain_are_not_sent_to_model(self):
-        data = {"edges": [{"chunk": "ok"}, {"chunk": "ok", "doc": "other"}, {"chunk": "no"}],
-                "communities": [{"chunks": ["ok", "no"], "summary": "private"}],
+        edge = dict(chunk="ok", doc="d", version=1, source="a", relation="links", target="b")
+        data = {"edges": [edge, {"chunk": "ok"}, dict(edge, doc="other"), dict(edge, chunk="no")],
+                "communities": [{"chunks": ["ok", "no"], "summary": "private", "doc": "d", "version": 1}],
                 "evidenceChains": [{"clauseId": "ok", "path": ["no", "ok"]}]}
         sources = [dict(chunk="ok", ref=1, document="d", version=1)]
         self.assertEqual(knowledge._ground_graph(data, sources, "alice", "test"),
-                         {"edges": [{"chunk": "ok"}], "communities": []})
+                         {"edges": [edge], "communities": []})
 
     def test_ground_graph_drops_prompt_adapter_fields_and_bad_nested_values(self):
         data = {
@@ -162,8 +206,8 @@ class PolicyProductionTests(unittest.TestCase):
 
     def test_ground_graph_keeps_only_well_formed_chain_and_rebuilds_refs(self):
         graph_context = {
-            "edges": [{"chunk": "a", "doc": "d", "version": 1},
-                      {"chunk": "b", "doc": "d", "version": 1}],
+            "edges": [dict(chunk="a", doc="d", version=1, source="x", relation="links", target="y"),
+                      dict(chunk="b", doc="d", version=1, source="y", relation="links", target="z")],
             "communities": [],
             "evidenceChains": [
                 {"clauseId": "b", "path": ["a", "b"], "secret": "drop"},
@@ -408,7 +452,37 @@ def probe(lib):
             if mode != "global":
                 check.assertEqual([e["effectiveYear"] for e in result["edges"]], [2024, None])
                 check.assertIn([a, b], [chain["path"] for chain in result["evidenceChains"]])
-        print(json.dumps({"database": server, "probes": len(modes), "model": "stub", "passed": True}))
+        # A malformed legacy import must not consume the bounded seed, expansion,
+        # or fallback budget. Only the temporary database receives these edges.
+        inserted = graph.run("""
+            MATCH (x:CampusEntity {owner_uid:'owner',scope:'scope',doc:'a',version:1,name:'延考申请'})
+            MATCH (y:CampusEntity {owner_uid:'owner',scope:'scope',doc:'a',version:1,name:'诊断证明'})
+            SET x.aliases=[1], y.aliases=7
+            WITH x, y
+            UNWIND range(1, 321) AS i
+            CREATE (x)-[:CAMPUS_FACT {owner_uid:'owner',scope:'scope',chunk:'!bad',
+                     relation: CASE i % 3 WHEN 0 THEN 7 WHEN 1 THEN '  ' ELSE 'uses' END,
+                     conditions: CASE WHEN i % 3 = 2 THEN [1] ELSE [] END}]->(y)
+            RETURN count(*) AS created
+        """)
+        check.assertEqual(inserted, [{"created": 321}])
+        params = dict(o="owner", s="scope", versions={"a": 1, "b": 1}, q="延考申请",
+                      qc="延考申请", terms=["延考申请"])
+        for seeds in (["!bad", a], ["!bad"], []):
+            edges = graph._candidate_edges(dict(params, seeds=seeds))
+            check.assertCountEqual([e["chunk"] for e in edges], [a, b])
+        inserted = graph.run("""
+            UNWIND range(1, 129) AS i
+            CREATE (:CampusCommunity {owner_uid:'owner',scope:'scope',doc:'a',version:1,
+                    ordinal:-i, summary:'invalid', chunks:[1]})
+            RETURN count(*) AS created
+        """)
+        check.assertEqual(inserted, [{"created": 129}])
+        result = graph.search("owner", "scope", params["versions"], "延考申请", "hybrid", [a])
+        check.assertCountEqual([g["doc"] for g in result["communities"]], ["a", "b"])
+        check.assertIn([a, b], [chain["path"] for chain in result["evidenceChains"]])
+        print(json.dumps({"database": server, "probes": len(modes), "malformedEdges": 321,
+                          "malformedGroups": 129, "candidateChecks": 3, "model": "stub", "passed": True}))
 
 
 if __name__ == "__main__":

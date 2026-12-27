@@ -117,13 +117,13 @@ jobs:
           docker compose --env-file .private/compose.env --profile ai --profile ops config --format json | python -B lab/readiness218.py
       - name: Verify archived multihop receipt
         run: python -B competition/daily-ai/multihop/verify_run.py
-      - name: Verify frozen public-document holdout
+      - name: Audit archived public-document control and test service protocol offline
         run: |
           python -B competition/daily-ai/holdout368/test_freeze.py
           python -B competition/daily-ai/holdout368/freeze.py --verify
           python -B competition/daily-ai/holdout368/verify_holdout.py
           python -B -m unittest discover -s competition/daily-ai/holdout368 -p "test_zero_tuning.py"
-      - name: Verify natural-policy zero-tuning holdout offline
+      - name: Audit archived natural-policy control offline
         run: |
           python -B -m py_compile competition/daily-ai/archive/natural-v1/run_holdout.py competition/daily-ai/archive/natural-v1/run_service_holdout.py competition/daily-ai/archive/natural-v1/verify_holdout.py
           python -B competition/daily-ai/archive/natural-v1/verify_holdout.py
@@ -247,6 +247,25 @@ jobs:
           exit "$status"
       - name: Compare three gateway policies
         run: sh ops/bench.sh
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - name: Check graph retrieval and concurrent HTTP isolation on the stack's Neo4j version
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Copy only the runtime jars. Both probes own a new, empty loopback
+          # database and never use the running stack's data or credentials.
+          dc=(docker compose --env-file .private/compose.env)
+          graph_id=$("${dc[@]}" ps -q graph)
+          test -n "$graph_id"
+          lib=$("${dc[@]}" exec -T graph sh -ec 'cd "${NEO4J_HOME:-/var/lib/neo4j}/lib"; pwd -P')
+          probe_lib=$(mktemp -d "$RUNNER_TEMP/graph-lib.XXXXXX")
+          docker cp -L "$graph_id:$lib/." "$probe_lib/"
+          test -n "$(find "$probe_lib" -name 'neo4j-kernel-*.jar' -print -quit)"
+          python -m pip install --retries 2 --timeout 30 -r ai-service/test-requirements.txt uvicorn==0.34.2
+          python -B ai-service/test_policy_production.py --neo4j-lib "$probe_lib"
+          python -B competition/daily-ai/holdout368/probe_service.py --neo4j-lib "$probe_lib"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4

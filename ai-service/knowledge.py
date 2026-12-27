@@ -129,73 +129,84 @@ _GRAPH_GROUP_FIELDS = ("summary", "chunks", "doc", "version")
 
 def _safe_graph_row(row, fields):
     """Copy only scalar/list graph fields that the answer prompt understands."""
-    if not isinstance(row, dict):
+    validate = graph_rag.valid_fact if "chunk" in fields else graph_rag.valid_community
+    if not validate(row):
         return None
-    safe = {}
-    for key in fields:
-        if key not in row:
-            continue
-        value = row[key]
-        if key in ("conditions", "exceptions", "chunks"):
-            if isinstance(value, list) and all(isinstance(item, str) and item for item in value):
-                safe[key] = list(value)
-            continue
-        if key == "effectiveYear":
-            if value is None or (type(value) is int and value >= 0):
-                safe[key] = value
-            continue
-        if key == "version":
-            if type(value) is int and value >= 0:
-                safe[key] = value
-            continue
-        if isinstance(value, str) and value:
-            safe[key] = value
-    return safe
+    return {k: list(row[k]) if isinstance(row[k], list) else row[k] for k in fields if k in row}
 
 
-def _ground_graph(graph, sources, owner, scope):
-    """Every fact, every step and every input of a summary must survive reranking."""
-    if not isinstance(graph, dict):
-        return {"edges": [], "communities": []}
-    refs = {row["chunk"]: row for row in sources}
+def _graph_rows(graph, key):
+    rows = graph.get(key) if isinstance(graph, dict) else None
+    if isinstance(rows, list):
+        yield from (row for row in rows if isinstance(row, dict))
+
+
+def _graph_ids(graph):
+    """Reject malformed keys before hashing, graph fusion or SQLite binding."""
+    for edge in _graph_rows(graph, "edges"):
+        if graph_rag.valid_graph_text(edge.get("chunk")):
+            yield edge["chunk"]
+    for group in _graph_rows(graph, "communities"):
+        if isinstance(group.get("chunks"), list):
+            yield from filter(graph_rag.valid_graph_text, group["chunks"])
+
+
+def _bound_graph(graph, refs, owner, scope):
+    """Only complete facts, summaries and chains may influence either ranking or generation."""
+    def scoped(row):
+        return row.get("owner_uid", owner) == owner and row.get("scope", scope) == scope
 
     def fits(row, chunk):
-        ref = refs.get(chunk)
-        if "version" in row and (type(row["version"]) is not int or row["version"] < 0):
-            return False
-        return (ref is not None and row.get("doc", ref["document"]) == ref["document"]
-                and row.get("version", ref["version"]) == ref["version"]
-                and row.get("owner_uid", owner) == owner and row.get("scope", scope) == scope)
+        ref = refs.get(chunk) if isinstance(chunk, str) else None
+        return (ref is not None and row.get("doc") == ref["document"]
+                and row.get("version") == ref["version"] and scoped(row))
 
-    raw_edges = [e for e in (graph.get("edges") if isinstance(graph.get("edges"), list) else [])
-                 if isinstance(e, dict) and e.get("chunk")
-                 and fits(e, e["chunk"])]
-    raw_groups = [g for g in (graph.get("communities")
-                              if isinstance(graph.get("communities"), list) else [])
-                  if isinstance(g, dict) and isinstance(g.get("chunks"), list) and g["chunks"]
-                  and all(fits(g, c) for c in g["chunks"])]
-    edges = [safe for e in raw_edges
-             if (safe := _safe_graph_row(e, _GRAPH_EDGE_FIELDS)) is not None]
-    groups = [safe for g in raw_groups
+    edges = [safe for e in _graph_rows(graph, "edges") if fits(e, e.get("chunk"))
+             and (safe := _safe_graph_row(e, _GRAPH_EDGE_FIELDS)) is not None]
+    groups = [safe for g in _graph_rows(graph, "communities")
               if (safe := _safe_graph_row(g, _GRAPH_GROUP_FIELDS)) is not None
-              and safe.get("chunks")]
-    allowed = {e["chunk"] for e in edges if isinstance(e.get("chunk"), str)}
+              and all(fits(g, c) for c in safe["chunks"])]
+    allowed = {e["chunk"] for e in edges}
     chains = []
-    raw_chains = graph.get("evidenceChains", [])
-    if not isinstance(raw_chains, list):
-        raw_chains = []
-    for chain in raw_chains:
-        if not isinstance(chain, dict):
-            continue
+    for chain in _graph_rows(graph, "evidenceChains"):
         path = chain.get("path", [])
-        if not isinstance(path, list) or not all(isinstance(item, str) and item for item in path):
-            continue
-        if (1 <= len(path) <= 2 and set(path) <= allowed and len(set(path)) == len(path)
-                and path[-1] == chain.get("clauseId")):
-            chains.append({"path": path, "refs": [refs[c]["ref"] for c in path]})
+        # Paths may cross documents. Any declared provenance describes the terminal clause.
+        if (isinstance(path, list) and 1 <= len(path) <= 2
+                and all(isinstance(c, str) and c in allowed for c in path)
+                and len(set(path)) == len(path) and path[-1] == chain.get("clauseId")
+                and ("doc" not in chain or chain["doc"] == refs[path[-1]]["document"])
+                and ("version" not in chain or (type(chain["version"]) is int
+                     and chain["version"] == refs[path[-1]]["version"]))
+                and scoped(chain)):
+            chains.append({"path": list(path), "clauseId": path[-1]})
     bounded = {"edges": edges, "communities": groups}
     if chains:
         bounded["evidenceChains"] = chains
+    return bounded
+
+
+def _ranking_graph(conn, graph, owner, scope, manifest):
+    # Resolve IDs against the tenant's published clauses before using any graph
+    # vote. A foreign or deleted item must not evict a valid item from the top 32.
+    keys = list(dict.fromkeys(_graph_ids(graph)))
+    refs = {}
+    for offset in range(0, len(keys), 500):
+        batch = keys[offset:offset + 500]
+        rows = conn.execute(
+            "SELECT id, doc AS document, version FROM chunk WHERE owner=? AND scope=? AND id IN ("
+            + ",".join("?" for _ in batch) + ")", (owner, scope, *batch),
+        )
+        refs.update((r["id"], r) for r in rows if manifest.get(r["document"]) == r["version"])
+    return _bound_graph(graph, refs, owner, scope)
+
+
+def _ground_graph(graph, sources, owner, scope):
+    """Recheck all dependencies after reranking. Derive refs only from final sources."""
+    refs = {row["chunk"]: row for row in sources}
+    bounded = _bound_graph(graph, refs, owner, scope)
+    for chain in bounded.get("evidenceChains", []):
+        del chain["clauseId"]
+        chain["refs"] = [refs[c]["ref"] for c in chain["path"]]
     return bounded
 
 
@@ -208,10 +219,11 @@ def retrieve(owner,scope,question,mode):
     where["must"].append({"should":[{"must":[{"key":"doc","match":{"value":d}},
         {"key":"version","match":{"value":v}}]} for d,v in manifest.items()]})
     dense=[r["id"] for r in be.nearest(be.DOCS,be.encode([question])[0],where,40)]
-    graph=graph_rag.search(owner,scope,manifest,question,mode,sparse) if mode!="rag" else {"edges":[],"communities":[]}
-    graph_ids=list(dict.fromkeys([e["chunk"] for e in graph["edges"]]+[i for g in graph["communities"] for i in g["chunks"]]))
-    ids=_keep_bridges(rrf(dense,sparse,graph_ids), graph, 32)
+    graph = graph_rag.search(owner, scope, manifest, question, mode, sparse) if mode != "rag" else {}
     with store.db() as c:
+        graph = _ranking_graph(c, graph, owner, scope, manifest)
+        graph_ids = list(dict.fromkeys(_graph_ids(graph)))
+        ids = _keep_bridges(rrf(dense, sparse, graph_ids), graph, 32)
         matches=c.execute("SELECT * FROM chunk WHERE owner=? AND scope=? AND id IN ("+
                           ",".join("?" for _ in ids)+")",(owner,scope,*ids))
         docs={r["id"]:dict(r) for r in matches if manifest.get(r["doc"])==r["version"]}

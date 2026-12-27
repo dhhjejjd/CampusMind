@@ -162,9 +162,9 @@ class GraphRagSemanticDisambiguationTests(unittest.TestCase):
 
     def test_search_expands_canonical_terms_and_triggers_vector_fallback(self):
         fallback_pool = [
-            {"source": "图书馆", "relation": "开放时间", "target": "07:30-22:30", "chunk": "c1", "doc": "d1"},
-            {"source": "体育馆", "relation": "举办", "target": "春季篮球赛", "chunk": "c2", "doc": "d1"},
-            {"source": "南侧教学楼", "relation": "失物招领办理处", "target": "一层服务台", "chunk": "c3", "doc": "d2"},
+            {"source": "图书馆", "relation": "开放时间", "target": "07:30-22:30", "chunk": "c1", "doc": "d1", "version": 1},
+            {"source": "体育馆", "relation": "举办", "target": "春季篮球赛", "chunk": "c2", "doc": "d1", "version": 1},
+            {"source": "南侧教学楼", "relation": "失物招领办理处", "target": "一层服务台", "chunk": "c3", "doc": "d2", "version": 1},
         ]
         run_calls = []
 
