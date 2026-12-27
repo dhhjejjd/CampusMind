@@ -24,9 +24,7 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
-      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366
-      - name: Verify archived multihop receipt
-        run: python -B competition/daily-ai/multihop/verify_run.py
+      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_multihop_ci367
       - run: python -B lab/audit344.py
       - run: python -B lab/test_gateway207.py
       - run: python -B -m unittest lab.test_architecture_check
@@ -117,6 +115,8 @@ jobs:
           mkdir -m 700 .private
           python lab/create_env.py .private/compose.env
           docker compose --env-file .private/compose.env --profile ai --profile ops config --format json | python -B lab/readiness218.py
+      - name: Verify archived multihop receipt
+        run: python -B competition/daily-ai/multihop/verify_run.py
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil
