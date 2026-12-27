@@ -189,7 +189,10 @@ def verify_inputs(meta, rows, facts, cases, jobs, cap):
         snapshot = SNAPSHOTS.get(name)
         if snapshot and snapshot.is_file():
             candidates.append(snapshot.read_bytes())
-        hashes = {digest for data in candidates for digest in (sha(data), sha(data.replace(b"\r\n", b"\n")))}
+        hashes = set()
+        for data in candidates:
+            lf = data.replace(b"\r\n", b"\n")
+            hashes.update((sha(data), sha(lf), sha(lf.replace(b"\n", b"\r\n"))))
         require(meta["hashes"][name] in hashes, "service source drift: " + name)
     for row, (job, payload) in zip(rows, jobs, strict=True):
         require(all(row.get(k) == v for k, v in job.items()) and job["prompt_sha"] == sha(encode(payload)),

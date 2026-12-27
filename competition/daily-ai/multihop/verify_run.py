@@ -1,6 +1,8 @@
 """Offline independent check of the recorded synthetic answers and citations."""
 from copy import deepcopy
 import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -69,6 +71,25 @@ class CheckRun(unittest.TestCase):
         meta, *rows = map(json.loads, (ROOT / "run.jsonl").read_text(encoding="utf8").splitlines())
         with patch.object(measure, "AI", ROOT / "missing-current-service"):
             verify_inputs(meta, rows, *inputs)
+
+    def test_collector_hashes_accept_lf_and_crlf_checkouts(self):
+        inputs = prepare()
+        meta, *rows = map(json.loads, (ROOT / "run.jsonl").read_text(encoding="utf8").splitlines())
+        names = ("knowledge.py", "graph_rag.py", "content.py")
+        for newline in (b"\n", b"\r\n"):
+            with self.subTest(newline=newline), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                current, archive = root / "current", root / "archive"
+                current.mkdir()
+                archive.mkdir()
+                for name in names:
+                    source = (ROOT / "archive" / name).read_bytes().replace(b"\r\n", b"\n")
+                    converted = source.replace(b"\n", newline)
+                    (current / name).write_bytes(converted)
+                    (archive / name).write_bytes(converted)
+                snapshots = {name: archive / name for name in names}
+                with patch.object(measure, "AI", current), patch.object(measure, "SNAPSHOTS", snapshots):
+                    verify_inputs(meta, rows, *inputs)
 
     def test_order_citations_abstention_and_unrelated_claims(self):
         facts, cases, jobs, _ = prepare()
