@@ -122,22 +122,74 @@ def _keep_bridges(ranked_ids, graph, limit):
     return chosen
 
 
+_GRAPH_EDGE_FIELDS = ("source", "relation", "target", "chunk", "doc", "version",
+                      "conditions", "exceptions", "effectiveYear")
+_GRAPH_GROUP_FIELDS = ("summary", "chunks", "doc", "version")
+
+
+def _safe_graph_row(row, fields):
+    """Copy only scalar/list graph fields that the answer prompt understands."""
+    if not isinstance(row, dict):
+        return None
+    safe = {}
+    for key in fields:
+        if key not in row:
+            continue
+        value = row[key]
+        if key in ("conditions", "exceptions", "chunks"):
+            if isinstance(value, list) and all(isinstance(item, str) and item for item in value):
+                safe[key] = list(value)
+            continue
+        if key == "effectiveYear":
+            if value is None or (type(value) is int and value >= 0):
+                safe[key] = value
+            continue
+        if key == "version":
+            if type(value) is int and value >= 0:
+                safe[key] = value
+            continue
+        if isinstance(value, str) and value:
+            safe[key] = value
+    return safe
+
+
 def _ground_graph(graph, sources, owner, scope):
     """Every fact, every step and every input of a summary must survive reranking."""
+    if not isinstance(graph, dict):
+        return {"edges": [], "communities": []}
     refs = {row["chunk"]: row for row in sources}
 
     def fits(row, chunk):
         ref = refs.get(chunk)
+        if "version" in row and (type(row["version"]) is not int or row["version"] < 0):
+            return False
         return (ref is not None and row.get("doc", ref["document"]) == ref["document"]
                 and row.get("version", ref["version"]) == ref["version"]
                 and row.get("owner_uid", owner) == owner and row.get("scope", scope) == scope)
 
-    edges = [e for e in graph["edges"] if fits(e, e["chunk"])]
-    groups = [g for g in graph["communities"] if g["chunks"] and all(fits(g, c) for c in g["chunks"])]
-    allowed = {e["chunk"] for e in edges}
+    raw_edges = [e for e in (graph.get("edges") if isinstance(graph.get("edges"), list) else [])
+                 if isinstance(e, dict) and e.get("chunk")
+                 and fits(e, e["chunk"])]
+    raw_groups = [g for g in (graph.get("communities")
+                              if isinstance(graph.get("communities"), list) else [])
+                  if isinstance(g, dict) and isinstance(g.get("chunks"), list) and g["chunks"]
+                  and all(fits(g, c) for c in g["chunks"])]
+    edges = [safe for e in raw_edges
+             if (safe := _safe_graph_row(e, _GRAPH_EDGE_FIELDS)) is not None]
+    groups = [safe for g in raw_groups
+              if (safe := _safe_graph_row(g, _GRAPH_GROUP_FIELDS)) is not None
+              and safe.get("chunks")]
+    allowed = {e["chunk"] for e in edges if isinstance(e.get("chunk"), str)}
     chains = []
-    for chain in graph.get("evidenceChains", []):
+    raw_chains = graph.get("evidenceChains", [])
+    if not isinstance(raw_chains, list):
+        raw_chains = []
+    for chain in raw_chains:
+        if not isinstance(chain, dict):
+            continue
         path = chain.get("path", [])
+        if not isinstance(path, list) or not all(isinstance(item, str) and item for item in path):
+            continue
         if (1 <= len(path) <= 2 and set(path) <= allowed and len(set(path)) == len(path)
                 and path[-1] == chain.get("clauseId")):
             chains.append({"path": path, "refs": [refs[c]["ref"] for c in path]})
