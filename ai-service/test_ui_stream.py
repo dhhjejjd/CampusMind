@@ -42,14 +42,14 @@ class UiKnowledgeTests(unittest.TestCase):
             self.assertEqual(json.loads(result.text.splitlines()[-1]),{"type":"done","data":reply})
 
     def frames(self, deltas, changed=False):
-        context = {"manifest":{"doc":1}, "prompt":"question","sources":[{"ref":1,"chunk":"c1"}]}
+        context = {"manifest":{"doc":1}, "prompt":"question","sources":[{"ref":1,"chunk":"c1","text":"学习资料"}]}
         with patch.object(knowledge,"retrieve",return_value=context), patch.object(knowledge.be,"generate_stream",return_value=iter(deltas)), patch.object(store,"ready",return_value={} if changed else context["manifest"]):
             with self.client.stream("POST","/users/student/scopes/course/ask/stream",json={"question":"问题","mode":"hybrid"}) as r:
                 self.assertEqual(r.headers["x-accel-buffering"],"no")
                 return [json.loads(line) for line in r.iter_lines()]
 
     def test_sources_correspond_to_real_deltas(self):
-        events=self.frames(["资料", "[1]"])
+        events=self.frames(["学习资料", "[1]"])
         self.assertEqual([x["type"] for x in events],["status","delta","delta","done"])
         self.assertEqual(events[-1]["data"]["sources"][0]["chunk"],"c1")
 
