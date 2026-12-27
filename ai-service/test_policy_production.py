@@ -4,6 +4,7 @@ Run "python -B ai-service/test_policy_production.py --neo4j-lib <lib directory>"
 with a local Neo4j distribution, a compatible JDK and the normal test requirements.
 No running server, credentials or real user data are used.
 """
+import copy
 from contextlib import ExitStack, contextmanager
 import json
 import os
@@ -12,12 +13,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
 
 import backends
 import graph_rag as graph
 import knowledge
 import store
+import app
+from fastapi.testclient import TestClient
 
 
 class PolicyProductionTests(unittest.TestCase):
@@ -112,6 +116,126 @@ class PolicyProductionTests(unittest.TestCase):
         data = {"evidenceChains": [{"clauseId": "a", "path": ["z", "a"]}]}
         self.assertEqual(knowledge._keep_bridges(list("abcdefz"), data, 6), list("abcdez"))
         self.assertEqual(knowledge._keep_bridges(list("abcdef"), data, 6), list("abcdef"))
+
+    def test_answer_ignores_malformed_graph_context_without_503(self):
+        base = {
+            "manifest": {"doc": 1},
+            "sources": [{"ref": 1, "chunk": "c1", "text": "policy clause"}],
+            "prompt": "synthetic",
+        }
+        cases = [
+            None,
+            [],
+            7,
+            {"sources": base["sources"]},
+            {"sources": base["sources"], "graph": None},
+            {"sources": base["sources"], "graph": []},
+            {"sources": base["sources"], "graph": "bad"},
+            {"sources": base["sources"], "graph": {"evidenceChains": None}},
+            {"sources": base["sources"], "graph": {"evidenceChains": "bad"}},
+            {"sources": base["sources"], "graph": {"evidenceChains": {}}},
+            {"sources": base["sources"], "graph": {"evidenceChains": [
+                None, {}, {"path": "c1"}, {"path": ["c1", 7]},
+                {"path": ["c1", "unknown"], "secret": "must-not-echo"},
+                {"path": ["c1"], "refs": [1, True], "secret": "drop"},
+                {"path": ["c1"], "refs": [0]},
+                {"path": ["c1"], "refs": [-1]},
+                {"path": ["c1"], "refs": [99]},
+                {"path": ["c1"], "refs": [1.0]},
+                {"path": ["c1"], "refs": ["1"]},
+                {"path": ["c1"], "refs": [1, 1]},
+                {"path": ["c1"], "refs": [[]]},
+                {"path": ["c1"], "refs": []},
+                {"path": ["c1", "c2", "c3"], "refs": [1, 2, 3]},
+                {"path": ["c1", "c2"], "refs": [1]},
+            ]}},
+        ]
+        for graph_context in cases:
+            with self.subTest(graph_context=graph_context), \
+                    patch.object(knowledge, "retrieve", return_value={
+                        **base, "context": graph_context,
+                    }), \
+                    patch.object(store, "ready", return_value=base["manifest"]), \
+                    patch.object(backends, "generate", return_value="policy clause[1]."):
+                result = knowledge.answer("alice", "course", "问题", "rag", False)
+            self.assertEqual(result["answer"], "policy clause[1].")
+            self.assertNotIn("secret", json.dumps(result, ensure_ascii=False))
+            self.assertNotIn("unknown", json.dumps(result, ensure_ascii=False))
+            self.assertNotIn("evidenceChains", result)
+
+    def test_safe_evidence_chains_keeps_only_cited_chunks_and_safe_fields(self):
+        context = {"graph": {"evidenceChains": [
+            {"path": ["c1", "c2"], "refs": [1, 2], "extra": "drop"},
+            {"path": ["c1", "missing"], "refs": [1]},
+            {"path": ["c1"], "refs": [1, True]},
+        ]}}
+        self.assertEqual(
+            knowledge._safe_evidence_chains(context, {"c1", "c2"}, {1, 2}),
+            [{"path": ["c1", "c2"], "refs": [1, 2]}],
+        )
+
+    def test_safe_evidence_chains_isolated_under_concurrent_calls(self):
+        cases = [
+            ({"graph": {"evidenceChains": [{"path": ["left"], "refs": [1]}]}}, {"left"}),
+            ({"graph": {"evidenceChains": [{"path": ["right"], "refs": [2]}]}}, {"right"}),
+        ] * 50
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(
+                lambda item: knowledge._safe_evidence_chains(*item, {1, 2}), cases))
+        for index, result in enumerate(results):
+            expected = [{"path": ["left"], "refs": [1]}] if index % 2 == 0 else [
+                {"path": ["right"], "refs": [2]}
+            ]
+            self.assertEqual(result, expected)
+
+    def test_safe_evidence_chains_does_not_mutate_or_follow_cycles(self):
+        context = {"graph": {"evidenceChains": [
+            {"path": ["c1"], "refs": [1], "extra": {"nested": True}},
+        ]}}
+        before = copy.deepcopy(context)
+        result = knowledge._safe_evidence_chains(context, {"c1"}, {1})
+        self.assertEqual(context, before)
+        self.assertEqual(result, [{"path": ["c1"], "refs": [1]}])
+        loop = []
+        loop.append(loop)
+        self.assertEqual(knowledge._safe_evidence_chains(
+            {"graph": {"evidenceChains": loop}}, {"c1"}, {1}), [])
+
+    def test_http_answer_route_serializes_safe_degradation(self):
+        manifest = {"doc": 1}
+        source = {"ref": 1, "chunk": "c1", "text": "policy clause"}
+        contexts = [
+            {"sources": [source], "graph": None},
+            {"sources": [source], "graph": {"evidenceChains": [
+                {"path": ["c1", "unknown"], "refs": [1], "secret": "drop"},
+                {"path": ["c1"], "refs": [1]},
+            ]}},
+        ]
+        with patch.object(app, "PORTABLE", False), \
+                patch.dict(app.app.dependency_overrides, {app.owner: lambda uid: uid}), \
+                patch.object(store, "ready", return_value=manifest), \
+                patch.object(backends, "generate", return_value="policy clause[1]."), \
+                patch.object(store, "audit"):
+            client = TestClient(app.app)
+            try:
+                for context in contexts:
+                    with self.subTest(context=context), patch.object(
+                            knowledge, "retrieve", return_value={
+                                "manifest": manifest, "sources": [source],
+                                "context": context, "prompt": "synthetic",
+                            }):
+                        response = client.post(
+                            "/users/reader/scopes/course/ask",
+                            json={"question": "policy", "mode": "rag"},
+                        )
+                    self.assertEqual(response.status_code, 200)
+                    payload = response.json()
+                    self.assertEqual(payload["answer"], "policy clause[1].")
+                    self.assertNotIn("secret", response.text)
+                    if "evidenceChains" in payload:
+                        self.assertEqual(payload["evidenceChains"], [{"path": ["c1"], "refs": [1]}])
+            finally:
+                client.close()
 
 
 

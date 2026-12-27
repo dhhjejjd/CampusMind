@@ -320,13 +320,52 @@ def answer(owner,scope,question,mode,workflow):
     verified=verify_answer(result,sources)
     if store.ready(owner,scope)!=manifest:raise RuntimeError("documents changed during query")
     cited = {source["chunk"] for source in verified["sources"]}
+    valid_refs = {
+        source["ref"] for source in verified["sources"]
+        if isinstance(source.get("ref"), int) and not isinstance(source.get("ref"), bool)
+    }
     # Older callers and contract fixtures may provide only source excerpts.
     # Missing graph context means there are no graph evidence chains to attach,
     # while the citation verifier and answer contract remain unchanged.
-    graph_context = context.get("graph") or {}
-    chains = [chain for chain in graph_context.get("evidenceChains", []) if set(chain["path"]) <= cited]
+    chains = _safe_evidence_chains(context, cited, valid_refs)
     if chains:
         verified["evidenceChains"] = chains
     return verified
+
+
+def _safe_evidence_chains(context, cited, valid_refs=None):
+    """Return only well-typed chains whose chunks are already cited.
+
+    ``context`` may come from an older workflow adapter, so it is treated as
+    untrusted input at this boundary.  A malformed graph must not turn a valid
+    cited answer into a 500, and arbitrary fields from a bad chain must not be
+    echoed back to the client.
+    """
+    if (not isinstance(context, dict) or not isinstance(cited, set)
+            or (valid_refs is not None and not isinstance(valid_refs, set))):
+        return []
+    graph = context.get("graph")
+    if not isinstance(graph, dict) or not isinstance(graph.get("evidenceChains"), list):
+        return []
+    safe = []
+    for chain in graph["evidenceChains"]:
+        if not isinstance(chain, dict):
+            continue
+        path = chain.get("path")
+        if (not isinstance(path, list) or not 1 <= len(path) <= 2
+                or not all(isinstance(chunk, str) and chunk for chunk in path)
+                or not set(path) <= cited):
+            continue
+        item = {"path": list(path)}
+        refs = chain.get("refs")
+        if (not isinstance(refs, list) or not refs or len(refs) != len(path)
+                or not all(isinstance(ref, int) and not isinstance(ref, bool)
+                           and ref > 0 for ref in refs)
+                or len(set(refs)) != len(refs)
+                or (valid_refs is not None and not set(refs) <= valid_refs)):
+            continue
+        item["refs"] = list(refs)
+        safe.append(item)
+    return safe
 
 
