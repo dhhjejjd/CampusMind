@@ -11,6 +11,7 @@ class CampusSecurityPolicyTest {
         String source = Files.readString(Path.of("src/main/java/campus/CampusSecurity.java"), StandardCharsets.UTF_8);
         assertTrue(source.contains("/ui-dist/**"));
         assertTrue(source.contains("/assets/**"));
+        assertTrue(source.contains(".requestMatchers(HttpMethod.GET,\"/actuator/health\").permitAll()"));
         assertTrue(source.contains(".anyRequest().authenticated()"));
         assertTrue(!source.contains(".anyRequest().permitAll()"));
     }

@@ -14,7 +14,13 @@ from frozen244 import cases, digest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src/main/java/campus/HelpDiagnosis.java"
-SHA = hashlib.sha256(SOURCE.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def source_hash(path):
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+SHA = source_hash(SOURCE)
 
 
 def require(condition, message):
@@ -22,12 +28,12 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def inputs(record):
+def inputs(record, source=SOURCE):
     require(digest() == (ROOT/"lab/frozen244.sha256").read_text().strip(), "changed corpus")
     rows = [{"text": x["text"], "index": i} for i,x in enumerate(cases())]
     if record is None:
         return rows
-    require(record["corpus"] == digest() and record["source"] == SHA, "version mismatch")
+    require(record["corpus"] == digest() and record["source"] == source_hash(source), "version mismatch")
     require(isinstance(record["model"], str) and record["model"].strip(), "missing model name")
     require(len(record["results"]) == len(rows), "include every failure")
     for row, data in zip(rows, record["results"]):
@@ -40,7 +46,7 @@ def inputs(record):
     return rows
 
 
-def replay(rows):
+def replay(rows, source=SOURCE):
     raw = "".join(json.dumps(x, ensure_ascii=False)+"\n" for x in rows)
     war = Path(os.environ.get("CAMPUS_WAR", ROOT / "target/ROOT.war"))
     require(war.is_file() and war.stat().st_size > 0,
@@ -52,16 +58,16 @@ def replay(rows):
                     archive.extract(name, tmp)
         cp = os.pathsep.join([".", "WEB-INF/classes", "WEB-INF/lib/*"])
         subprocess.run(["javac", "-proc:none", "-encoding", "UTF-8", "-d", ".", "-cp", cp,
-                        str(SOURCE), str(ROOT/"lab/Replay246.java")], cwd=tmp, check=True)
+                        str(source), str(ROOT/"lab/Replay246.java")], cwd=tmp, check=True)
         result = subprocess.check_output(["java", "-cp", cp, "campus.Replay246"], cwd=tmp, input=raw.encode())
     outputs = [json.loads(line) for line in result.decode().splitlines()]
     require(len(outputs) == len(rows), "incomplete replay")
     return outputs
 
 
-def summarize(record):
-    rows, gold = replay(inputs(record)), cases()
-    out = {"source": SHA, "corpus": digest(), "cloud": "pending", "endToEnd": "pending"}
+def summarize(record, source=SOURCE):
+    rows, gold = replay(inputs(record, source), source), cases()
+    out = {"source": source_hash(source), "corpus": digest(), "cloud": "pending", "endToEnd": "pending"}
     metrics = {}
     for name in (["legacy","rules"] if record is None else ["legacy","rules", "model", "hybrid"]):
         scores = []

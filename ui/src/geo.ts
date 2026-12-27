@@ -1,5 +1,6 @@
 export type XY=[number,number]
 export interface Geo{
+ scene?:'neutral'
  boundary:XY[];roads:[number,number,string][];points:Record<number,XY>
  buildings:[number,XY[],number][];green:XY[][]
  pois:{name:string,id:number,pos:XY,anchor:number|null,gap:number,note?:string}[]

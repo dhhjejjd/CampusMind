@@ -51,6 +51,11 @@ public class CampusSecurity {
                     "/api/passkeys/start","/api/passkeys/assertion").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/maps/config","/api/board","/api/state","/api/detail",
                     "/api/venueDirectory","/compat/room","/compat/room-minutes").permitAll()
+                // Tomcat probes read only the status, never actuator details.
+                .requestMatchers(HttpMethod.GET,"/actuator/health").permitAll()
+                .requestMatchers(r -> "GET".equals(r.getMethod())
+                    && (r.getContextPath()+"/live").equals(r.getRequestURI())
+                    && "websocket".equalsIgnoreCase(r.getHeader("Upgrade"))).permitAll()
                 .requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()
                 // Only the public shell and its immutable assets are anonymous.
                 // New controllers and non-static routes must opt in to auth.

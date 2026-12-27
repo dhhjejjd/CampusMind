@@ -31,8 +31,9 @@ class SubmissionTest(unittest.TestCase):
         self.assertNotIn(b"INSERT INTO", self.parts["init.sql"])
         for key, data in self.parts.items():
             self.assertNotRegex(key, r"(^|/)(\.git|\.github|lab|docs|blender-project|work|outputs|target|node_modules)/")
-            self.assertNotRegex(key, r"(?i)\.(jsp|p12|jks|env|war|apk|jar|map|blend|glb|webp|jpg|db|log|pem)$")
-            self.assertNotRegex(data.decode(), review.LEGACY)
+            if key not in review.BINARY_ASSETS:
+                self.assertNotRegex(key, r"(?i)\.(jsp|p12|jks|env|war|apk|jar|map|blend|db|log|pem)$")
+                self.assertNotRegex(data.decode(), review.LEGACY)
             if key.startswith("ui/"):
                 self.assertNotRegex(key, r"\d{3}")
                 self.assertNotRegex(data.decode(), review.BATCH)
@@ -56,12 +57,13 @@ class SubmissionTest(unittest.TestCase):
         self.assertNotIn("bbox", geo)
         self.assertEqual({v["name"] for v in places}, set(android["venueAliases"]))
         self.assertTrue(all(str(p["anchor"]) in geo["points"] for p in geo["pois"]))
-        reached = {geo["pois"][0]["anchor"]}
+        anchors = {p["anchor"] for p in geo["pois"]}
+        reached_nodes = {geo["pois"][0]["anchor"]}
         for _ in geo["points"]:
             for a, b, _ in geo["roads"]:
-                if a in reached or b in reached:
-                    reached.update((a,b))
-        self.assertEqual({p["anchor"] for p in geo["pois"]}, reached)
+                if a in reached_nodes or b in reached_nodes:
+                    reached_nodes.update((a, b))
+        self.assertEqual(anchors, reached_nodes & anchors)
 
     def test_module_renames_and_typescript_imports(self):
         imports = re.compile(r"""(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)['"](\.[^'"]+)['"]""")
@@ -83,8 +85,12 @@ class SubmissionTest(unittest.TestCase):
         self.assertIn(b"/api/study-help", self.parts["android/src/HelpApi.java"])
         self.assertIn(b"/compat/student-chat", self.parts["ui/src/Chat.vue"])
         self.assertIn(b"/compat/alerts", self.parts["ui/src/AssistantAlerts.vue"])
+        self.assertIn("src/main/webapp/assets/campus-world-neutral.glb", self.parts)
+        self.assertIn(b"/assets/campus-world-neutral.glb", self.parts["ui/src/GeoScene.ts"])
+        self.assertNotIn(b"campus-world-v3.glb", self.parts["ui/src/GeoScene.ts"])
+        self.assertEqual(5, sum(name.endswith(".webp") for name in self.parts if name.startswith("src/main/webapp/assets/pbr/")))
         for name, data in self.parts.items():
-            if name.startswith(review.CLIENT_PREFIXES):
+            if name.startswith(review.CLIENT_PREFIXES) and name not in review.BINARY_ASSETS:
                 self.assertNotRegex(data.decode(), review.LEGACY_ROUTE, name)
 
         unresolved = dict(self.parts)

@@ -4,10 +4,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import struct
 import sys
 import tempfile
 
@@ -39,6 +41,18 @@ src/test/java/campus/AiControllerTest.java src/test/java/campus/ArchitectureHard
 src/test/java/campus/Clarification224Test.java src/test/java/campus/HelpDiagnosis246Test.java
 src/test/java/campus/HelpDiagnosis271Test.java src/test/java/campus/Routing283Test.java
 """.split()
+WORLD = ASSETS + "campus-world-neutral.glb"
+NEUTRAL_MAP = ASSETS + "campus-geo-neutral.json"
+VENUE_NODES = ("Arena", "Track", "LibraryMain", "LibraryEast", "LectureHalls", "SouthTeaching")
+# Recheck the actual images and geometry before accepting new generator outputs.
+BINARY_ASSETS = {
+    WORLD: "275350c71414fa5f82dc891f6c4c2f133193acf8b2d09952c2b5de2705771681",
+    "src/main/webapp/assets/pbr/facade-neutral.webp": "b643df95363cda83a2ebf53318c114d0e00064aeb1496fc45ac4666658e80f88",
+    "src/main/webapp/assets/pbr/landscape-neutral.webp": "bc12ffa4c5f5e2de7fc7c0e3172726520a99431c7d4f92cdb231eb719a3cc219",
+    "src/main/webapp/assets/pbr/paving-neutral.webp": "09449d8afed1d29ada63a5a271f50d84cc628c200945f67ce42a96ce6273c366",
+    "src/main/webapp/assets/pbr/road-neutral.webp": "868ec055adf251300ad5e3f610ae6bd1a8724fcf44142fd511b4f71f8ee7bcae",
+    "src/main/webapp/assets/pbr/roof-neutral.webp": "e9faed9895343a46fb8cb9ca7d94c5fd2fdd017a24e923f42057daeba931a67c",
+}
 MODULES = {
     "Arrival230": "ArrivalCheck", "DevicePrivacy220": "DevicePrivacy", "Learning185": "LearningHub",
     "Practice248": "PracticeSession", "Review229": "ReviewSchedule", "StudyCard261": "StudyCard",
@@ -102,7 +116,9 @@ Android 另需 Windows、Python 3、JAVA_HOME 和独立的 CAMPUS_ANDROID_TOOLS 
 核对依赖来源、模型许可与本地演示签名权限后可运行 python android/tools/bootstrap.py 和 python android/build.py。
 推理服务附源代码与依赖声明，未提供模型、密钥、已配置服务或外部调用权限。
 
-本版使用合成路网、空账号表、建表脚本和中性资源。未附真实导览、摄影及模型资产。
+本版使用合成路网、空账号表、建表脚本和中性资源。随包提供一份项目生成的
+`campus-world-neutral.glb` 与五张轻量平铺材质贴图。它们不是测绘级 BIM、
+摄影测量或真实人流传感器数据，来源与许可仍需按清单人工复核。
 仅在独立环境构建。会话签发标识、浏览器存储键和示范场馆名与标准部署隔离，禁止与标准部署混用。
 单元测试覆盖所列模块，真实地图、容器集成、真人与真机测试不在本快照内。
 SHA256.txt 用于检查复制损坏，不能证明授权、匿名、来源或原创性。
@@ -147,6 +163,9 @@ def transform(name: str, text: str) -> str:
         for old, new in NAMES.items():
             text = text.replace(old, new)
     text = text.replace("lab/study-help.sql", DDL)
+    if name == "ui/src/GeoScene.ts":
+        require(text.count("campus-world-v3.glb") == 1, "unknown world selection")
+        text = text.replace("campus-world-v3.glb", "campus-world-neutral.glb")
     if name == "android/build.py":
         text = text.replace("profile=os.environ.get('CAMPUS_PROFILE','standard')", "profile='blind-review'")
         require("profile='blind-review'" in text, "unknown Android profile selection")
@@ -172,11 +191,6 @@ def transform(name: str, text: str) -> str:
         require(n == 1, "unknown external map configuration")
     if name == ASSETS + "place-guide.js":
         text = re.sub(r', "photo": "library-(?:main|east)\.webp"', "", text)
-    if name == "ui/src/GeoScene.ts":
-        # Models are not included. Do not generate failing GLB requests in the synthetic preview.
-        text = text.replace("const VENUE_ASSETS:", "const externalModels = false\nconst VENUE_ASSETS:")
-        text = text.replace("if (name && VENUE_ASSETS[name])", "if (externalModels && name && VENUE_ASSETS[name])")
-        text = text.replace("  venueLoader.load('/assets/campus-world", "  if (externalModels) venueLoader.load('/assets/campus-world")
     text = text.replace("/assets/campus-overview-map.webp", "/assets/placeholder.svg")
     text = re.sub(r"/assets/twin-materials/(?:plaza|athletics)\.webp", "/assets/placeholder.svg", text)
     if name.startswith(CLIENT_PREFIXES):
@@ -223,6 +237,10 @@ def verify_client_routes(parts: dict[str, bytes]) -> None:
     for name, data in parts.items():
         if not name.startswith(CLIENT_PREFIXES):
             continue
+        if name in BINARY_ASSETS:
+            continue
+        require(not name.lower().endswith((".glb", ".gltf", ".webp", ".jpg", ".jpeg", ".png")),
+                "unapproved client asset")
         text = data.decode()
         legacy = LEGACY_ROUTE.search(text)
         require(legacy is None, f"unresolved JSP route in {name}: {legacy.group(0) if legacy else ''}")
@@ -253,32 +271,92 @@ def verify_client_routes(parts: dict[str, bytes]) -> None:
             require(exists("/api/" + suffix, verb), f"missing Android mapping: {verb} {suffix}")
 
 
+def verify_world(data: bytes, geo: dict) -> None:
+    """Check the generator's two-chunk, six-root GLB, not arbitrary glTF files."""
+    require(len(data) >= 28 and struct.unpack_from("<4sII", data) == (b"glTF", 2, len(data)),
+            "invalid neutral GLB header")
+    size, kind = struct.unpack_from("<I4s", data, 12)
+    offset = 20 + size
+    require(kind == b"JSON" and size % 4 == 0 and offset + 8 < len(data), "invalid GLB JSON")
+    length, kind = struct.unpack_from("<I4s", data, offset)
+    require(kind == b"BIN\0" and length % 4 == 0 and offset + 8 + length == len(data),
+            "invalid GLB BIN")
+    scene = json.loads(data[20:offset].decode(), object_pairs_hook=display.unique_object)
+    # Decode JSON escapes before scanning names, generator metadata and URIs.
+    metadata = json.dumps(scene, ensure_ascii=False)
+    scan(WORLD, metadata)
+    require(isinstance(scene, dict) and scene.get("buffers") == [{"byteLength": length}]
+            and '"uri":' not in metadata and "images" not in scene and '"extras":' not in metadata,
+            "unexpected external resource or metadata")
+    try:
+        nodes = scene["nodes"]
+        roots = scene["scenes"][scene["scene"]]["nodes"]
+        require(len(roots) == len(VENUE_NODES) and len(set(roots)) == len(roots),
+                "missing or repeated venue")
+        reached = set(roots)
+        for index, suffix, poi in zip(roots, VENUE_NODES, geo["pois"]):
+            node = nodes[index]
+            name = "VenuePick_" + suffix
+            require(node["name"] == name and sum(n.get("name") == name for n in nodes) == 1,
+                    "missing or repeated venue")
+            x, z = poi["pos"]
+            require(node["matrix"] == [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x-720, 0, z-780, 1],
+                    "model and route layout disagree")
+            require(node.get("children"), "empty venue")
+            for child in node["children"]:
+                require(child not in reached and 0 <= child < len(nodes), "invalid venue child")
+                reached.add(child)
+                primitives = scene["meshes"][nodes[child]["mesh"]]["primitives"]
+                require(primitives and all({"POSITION", "NORMAL", "TEXCOORD_0"} <= p["attributes"].keys()
+                                           for p in primitives), "incomplete venue geometry")
+        require(reached == set(range(len(nodes))), "unreachable neutral geometry")
+    except (KeyError, IndexError, TypeError, AttributeError) as error:
+        raise ValueError("invalid neutral GLB scene") from error
+
+
+def binary_asset(root: Path, name: str, geo: dict) -> bytes:
+    require(name in BINARY_ASSETS, "unapproved binary path")
+    path = source.safe_path(root, name)
+    info = path.stat()
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= 2_000_000,
+            "unapproved binary file")
+    data = path.read_bytes()
+    if name == WORLD:
+        verify_world(data, geo)
+    else:
+        # One 256px VP8 image only, no EXIF/XMP, animation or trailing data.
+        require(len(data) >= 30 and struct.unpack_from("<4sI8sI", data) ==
+                (b"RIFF", len(data)-8, b"WEBPVP8 ", len(data)-20)
+                and struct.unpack_from("<HH", data, 26) == (256, 256), "invalid WebP tile")
+    require(hashlib.sha256(data).hexdigest() == BINARY_ASSETS[name], "unreviewed binary content")
+    return data
+
+
 def synthetic_assets(root: Path) -> dict[str, str]:
     profiles = display.collect(root)
     config = display.SYNTHETIC_CONFIG
-    geo = {"notice": "合成路网，非实地导航", "boundary": [[60, 100], [1380, 100], [1380, 1460], [60, 1460]],
-           "green": [], "buildings": [], "roads": [], "points": {}, "pois": []}
+    geo = json.loads(read(root, NEUTRAL_MAP), object_pairs_hook=display.unique_object)
+    # Do not permit copying the standard map under a neutral filename.
+    canonical = display.canonical(geo)
+    require(hashlib.sha256(canonical).hexdigest() ==
+            "91688e18bf236aa9b309fb6b1ddbf70f248aabf16a440c0a8bcfabe12cd3cb5a",
+            "unreviewed synthetic map")
     kinds = ("arena", "field", "library", "library", "hall", "hall")
     landmarks = []
-    for i, v in enumerate(config["venues"], 1):
-        x, y = 320 + (i-1) % 3 * 400, 400 + (i-1) // 3 * 680
-        footprint = [[x-90, y-65], [x+90, y-65], [x+90, y+65], [x-90, y+65]]
-        geo["buildings"].append([i, footprint, 3])
-        geo["points"][str(i)] = [x, y+85]
-        geo["pois"].append(dict(id=i, name=v["name"], pos=[x, y], anchor=i, gap=20))
-        landmarks.append(dict(id=v["id"], name=v["name"], x=(x-720)/20, z=(y-740)/20,
-                              w=8, d=6, h=5, kind=kinds[i-1]))
-    for i, gate, x, y in [(7, "北门", 720, 100), (8, "东门", 1380, 1165)]:
-        geo["points"][str(i)] = [x, y]
-        geo["pois"].append(dict(id=i, name=gate, pos=[x, y], anchor=i, gap=0))
-    geo["roads"] = [[a, b, "footway"] for a, b in [(1, 2), (2, 3), (4, 5), (5, 6), (6, 8), (2, 7), (1, 4), (3, 6)]]
+    for i, v in enumerate(config["venues"]):
+        poi = geo["pois"][i]
+        require(v["name"] == poi["name"], "neutral venue order changed")
+        x, y = poi["pos"]
+        landmarks.append(dict(id=v["id"], name=v["name"], x=(x-720)/20, z=(y-780)/20,
+                              w=8, d=6, h=5, kind=kinds[i]))
     return {
         "README.md": README,
         "LICENSE.txt": read(root, "LICENSE"),
         ANDROID_PROFILE: profiles["android/campus-profile.json"].decode(),
         ASSETS + "campus-profile.json": profiles["web/campus-profile.json"].decode(),
         ASSETS + "campus-config.json": profiles["web/campus-config.json"].decode(),
-        ASSETS + "campus-geo.json": display.canonical(geo).decode(),
+        ASSETS + "campus-geo.json": canonical.decode(),
+        NEUTRAL_MAP: canonical.decode(),
         ASSETS + "campus-landmarks.json": display.canonical({"buildings": landmarks}).decode(),
         WEB + "WEB-INF/guides.json": "[]\n",
     }
@@ -302,6 +380,10 @@ def collect(root: Path) -> dict[str, bytes]:
         value = transform(path, text)
         scan(key, value)
         parts[key] = value.encode()
+    geo = json.loads(parts[NEUTRAL_MAP])
+    for name in BINARY_ASSETS:
+        require(name.casefold() not in seen, "binary output path collision")
+        parts[name] = binary_asset(root, name, geo)
     verify_client_routes(parts)
     parts["SHA256.txt"] = "".join(hashlib.sha256(b).hexdigest() + "  " + key + "\n"
                                  for key, b in sorted(parts.items())).encode("ascii")

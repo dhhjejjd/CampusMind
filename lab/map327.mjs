@@ -47,6 +47,8 @@ function sourceIssues(current) {
   need(map.includes("import {venueStats as calculateVenueStats} from './venueStats'"), 'shared stats import')
   need(map.includes('computed(()=>calculateVenueStats(p.events))'), 'shared stats use')
   need(map.includes("fetch('/assets/campus-geo.json'"), 'neutral map asset')
+  need(scene.includes("import { isBlindReview } from './campusProfile'"), 'profile-aware world asset import')
+  need(scene.includes("const worldUrl = isBlindReview() ? '/assets/campus-world-neutral.glb' : '/assets/campus-world-v3.glb'"), 'profile-aware world asset')
   need(map.includes('报名与预留估算'), 'estimate disclosure')
   need(current.geo.includes('a===undefined||b===undefined||a===null||b===null||a===b'), 'zero anchor handling')
   need(current.land.includes('nx = -(v.z - u.z) / length'), 'road normal')
@@ -63,6 +65,9 @@ const regressions = [
   ['context loss ignored', {...sources, scene: sources.scene.replaceAll('webglcontextlost', 'ignored')}],
   ['generated windows lose night state', {...sources, scene: sources.scene.replace('m.emissive.getHex() !== 0', 'false')}],
   ['loaded asset ignores current night', {...sources, scene: sources.scene.replace('applyNight(asset);', '')}],
+  ['blind profile loads standard world', {...sources, scene: sources.scene.replace(
+    "const worldUrl = isBlindReview() ? '/assets/campus-world-neutral.glb' : '/assets/campus-world-v3.glb'",
+    "const worldUrl = '/assets/campus-world-v3.glb'")}],
 ]
 for (const [name, changed] of regressions) {
   assert.ok(sourceIssues(changed).length, `negative case was not rejected: ${name}`)
@@ -122,6 +127,22 @@ assert.equal(assetMapping.length, 6, 'six generated venue asset mappings')
 const expectedAssets = assetMapping.map(match => `${match[2]}.glb`).sort()
 const assetDir = 'src/main/webapp/assets/twin-models'
 assert.deepEqual(fs.readdirSync(assetDir).filter(name => name.endsWith('.glb')).sort(), expectedAssets)
+const neutralPath = 'src/main/webapp/assets/campus-world-neutral.glb'
+assert.ok(fs.existsSync(neutralPath), 'neutral campus world is shipped')
+const neutral = fs.readFileSync(neutralPath)
+assert.equal(neutral.toString('ascii', 0, 4), 'glTF', 'neutral GLB magic')
+const neutralJsonLength = neutral.readUInt32LE(12)
+const neutralModel = JSON.parse(neutral.toString('utf8', 20, 20 + neutralJsonLength))
+const pickNodes = new Set(neutralModel.nodes.map(node => node.name).filter(name => /^VenuePick_[A-Za-z]+$/.test(name)))
+assert.deepEqual([...pickNodes].sort(), [
+  'VenuePick_Arena', 'VenuePick_LectureHalls', 'VenuePick_LibraryEast',
+  'VenuePick_LibraryMain', 'VenuePick_SouthTeaching', 'VenuePick_Track',
+].sort(), 'neutral GLB has exact venue pick anchors')
+const pbrDir = 'src/main/webapp/assets/pbr'
+assert.deepEqual(fs.readdirSync(pbrDir).filter(name => name.endsWith('.webp')).sort(), [
+  'facade-neutral.webp', 'landscape-neutral.webp', 'paving-neutral.webp',
+  'road-neutral.webp', 'roof-neutral.webp',
+])
 for (const name of expectedAssets) {
   const bytes = fs.readFileSync(path.join(assetDir, name))
   assert.equal(bytes.toString('ascii', 0, 4), 'glTF', `${name} magic`)

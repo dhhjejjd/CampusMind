@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import psutil
 
@@ -47,7 +48,11 @@ def ready(url,log):
         try:
             with urllib.request.urlopen(url+"/actuator/health",timeout=2) as r:
                 if r.status==200:return
-        except OSError:pass
+        except urllib.error.HTTPError as error:
+            if error.code in (401, 403):
+                raise RuntimeError(f"GET /actuator/health denied (HTTP {error.code})") from error
+        except OSError:
+            pass
         time.sleep(.5)
     raise RuntimeError("Node startup timed out: "+str(log))
 

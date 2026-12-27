@@ -12,6 +12,16 @@ export function buildCameraPresets(g: Geo, bcx: number, bcz: number): CameraPres
     const p = g.pois.find((v) => v.name === name)
     return p ? [p.pos[0], p.pos[1]] : [bcx + fbX, bcz + fbZ]
   }
+  if (g.scene === 'neutral') {
+    const presets: CameraPreset[] = [
+      { label: '全景鸟瞰', pos: [bcx + 125, 590, bcz + 700], target: [bcx, 0, bcz] },
+    ]
+    for (const [name, label] of [['体育馆', '体育馆'], ['田径场', '跑道'], ['图书馆总馆', '学习中心'], ['图书馆东馆', '学习分馆'], ['讲堂群', '讲堂'], ['南教楼', '教学楼']]) {
+      const [x, z] = poiPos(name, 0, 0)
+      presets.push({ label, pos: [x + 65, 38, z + 130], target: [x, 12, z] })
+    }
+    return presets
+  }
   const sg = poiPos('南门', 200, 450),
     nt = poiPos('南教楼', 150, 150),
     lib = poiPos('图书馆总馆', -120, 20),

@@ -3,13 +3,31 @@
 Build target/ROOT.war first. Requires the same Tomcat, H2 and psutil as
 run_spring_checks.py, plus Node 22 or later. No external target is accepted.
 """
+import json
 import os
+import urllib.error
+import urllib.request
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import run_spring_checks as fixture
+
+
+def verify_probe(base):
+    with urllib.request.urlopen(base + "/actuator/health", timeout=5) as response:
+        if json.load(response) != {"status": "UP"}:
+            raise AssertionError("Health probe must expose only the UP status")
+    for method, route in (("GET", "/actuator/prometheus"), ("POST", "/actuator/health"),
+                          ("GET", "/live"), ("GET", "/api/todo")):
+        req = urllib.request.Request(base + route, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=5):
+                raise AssertionError(f"Unexpected anonymous access to {method} {route}")
+        except urllib.error.HTTPError as error:
+            if error.code != 401:
+                raise
 
 
 def main():
@@ -34,6 +52,7 @@ def main():
                 "--rmi-port", rmi, "--rmi-service-port", service]
         with patch.dict(os.environ, env, clear=True), fixture.node(base, "live", args) as log:
             fixture.ready(f"http://127.0.0.1:{port}", log)
+            verify_probe(f"http://127.0.0.1:{port}")
             subprocess.run(["node", Path(__file__).with_suffix(".cjs").resolve(), str(port)],
                            cwd=root, timeout=35, check=True)
 

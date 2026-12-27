@@ -70,15 +70,14 @@ export function preparePbrTile(tile: T.Texture, repeat = 6) {
 
 /** Load a tiny local tile without delaying first paint. The procedural canvas
  * remains visible until the file arrives or the asset is unavailable. */
-export function tiledTexture(url: string, fallback: [string, string, number]) {
+export function tiledTexture(url: string, fallback: [string, string, number], invalidate?: () => void) {
   const target = texture(...fallback)
   const loader = new T.TextureLoader()
   loader.load(url, loaded => {
-    loaded.wrapS = loaded.wrapT = T.RepeatWrapping
-    loaded.repeat.set(2, 2)
-    loaded.colorSpace = T.SRGBColorSpace
     target.image = loaded.image
-    target.needsUpdate = true
+    preparePbrTile(target, 2)
+    loaded.dispose()
+    invalidate?.()
   }, undefined, () => { /* keep the deterministic procedural fallback */ })
   return target
 }

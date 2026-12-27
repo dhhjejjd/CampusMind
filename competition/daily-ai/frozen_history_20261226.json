@@ -2,7 +2,7 @@
   "kind": "historical-synthetic-routing",
   "utc": "2026-12-26T09:47:55Z",
   "model": "deepseek-chat (deepseek-flash)",
-  "source": "a6de1c36800445abec5e481b4a21449abfbbd9fcff2c173aae7c77bc26c9bfa4",
+  "source": "04b1e09e496ee4636d3d5cfd7b0b6c6dda4dff8a8ad184566833a4bf73082c1a",
   "corpus": "02a99011b0921c52020e77a4b3df09e338be45c248feab7af4086e4ec04bfc34",
   "archiveSha256": "a6f9137792bc5ad826df01d29b4202c5247f47024d90c77c0b1d3b7187a71b2d",
   "systemPromptSha256": "ccd202c2e52c2a19dced92fb33dcccfa4bfefd589447ee2a13aa3e07b2ea4adb",

@@ -27,9 +27,10 @@ import {
 } from './geoScenePrimitives'
 import type { NeutralPbrMaps } from './geoScenePrimitives'
 import { buildCameraPresets, createWasdWalkController, mountCameraPresetBar } from './geoSceneHud'
+import { isBlindReview } from './campusProfile'
 
 export type { VenueStat } from './venueStats'
-export type SceneOptions = { stats?: VenueStat[] }
+export type SceneOptions = { stats?: VenueStat[]; onModelState?: (state: 'loading' | 'ready' | 'fallback') => void }
 export type SceneController = {
   focus: (name: string) => void
   setRoute: (path: XY[]) => void
@@ -128,11 +129,11 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   sun.shadow.camera.left = -span; sun.shadow.camera.right = span; sun.shadow.camera.top = span; sun.shadow.camera.bottom = -span
   scene.add(sun)
 
-  const groundTex = tiledTexture('/assets/pbr/landscape-neutral.webp', ['#8fae8d', '#eaf2de', .16])
-  const roadTex = tiledTexture('/assets/pbr/road-neutral.webp', ['#b9bec0', '#f7f5ec', .18])
-  const roofTex = tiledTexture('/assets/pbr/roof-neutral.webp', ['#7f98a2', '#dce9ed', .16])
-  const pavingTex = tiledTexture('/assets/pbr/paving-neutral.webp', ['#d8d1bc', '#f4ede0', .12])
-  const facadeTex = tiledTexture('/assets/pbr/facade-neutral.webp', ['#d7e2df', '#ffffff', .1])
+  const groundTex = tiledTexture('/assets/pbr/landscape-neutral.webp', ['#8fae8d', '#eaf2de', .16], invalidate)
+  const roadTex = tiledTexture('/assets/pbr/road-neutral.webp', ['#b9bec0', '#f7f5ec', .18], invalidate)
+  const roofTex = tiledTexture('/assets/pbr/roof-neutral.webp', ['#7f98a2', '#dce9ed', .16], invalidate)
+  const pavingTex = tiledTexture('/assets/pbr/paving-neutral.webp', ['#d8d1bc', '#f4ede0', .12], invalidate)
+  const facadeTex = tiledTexture('/assets/pbr/facade-neutral.webp', ['#d7e2df', '#ffffff', .1], invalidate)
   const pbrMaps: NeutralPbrMaps = { facade: facadeTex, roof: roofTex, paving: pavingTex, landscape: groundTex, road: roadTex }
   const groundMat = material(0x98b79b, { map: groundTex, roughness: 1 })
   const roadMat = material(0xaeb6b8, { map: roadTex, roughness: .93 })
@@ -163,7 +164,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const dracoLoader = new DRACOLoader().setDecoderPath('/assets/twin-codecs/draco/')
   const venueLoader = new GLTFLoader().setDRACOLoader(dracoLoader)
   const venueAssetState = new Map<string, 'loading' | 'loaded' | 'failed'>()
-  const loadedAssets: T.Object3D[] = []
+
   flat(g.boundary, groundMat, -2)
 
   const coneCount = g.green.length * 10
@@ -231,8 +232,12 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const venueFallbackMeta = new Map<string, { x: number; z: number; width: number; depth: number; height: number; group: T.Group }>()
   for (const [venueId, pts, floors] of g.buildings) {
     const poi = g.pois.find(p => p.id === venueId), name = poi && BUSINESS_VENUES.has(poi.name) ? poi.name : undefined, b = bounds(pts), [x, z] = center(pts)
-    const style = styleFor(name || ''), baseHeight = style.kind === 'field' ? 8 : style.kind === 'arena' ? 105 : style.kind === 'library' ? 125 : style.kind === 'hall' ? 92 : 48
-    const height = Math.max(baseHeight, (floors || 3) * 18), group = new T.Group(), local = pts.map(([px, pz]) => [px - x, pz - z] as XY)
+    const style = styleFor(name || '')
+    // The procedural mesh is a deterministic visual fallback. Its height is
+    // derived only from the source floor count. Authored GLB bounds remain the
+    // sole authority for the detailed model, so no venue-specific metre guess
+    // can affect picking or placement.
+    const height = Math.max(12, Number(floors || 3) * 18), group = new T.Group(), local = pts.map(([px, pz]) => [px - x, pz - z] as XY)
     const body = new T.Mesh(new T.ExtrudeGeometry(shape(local), { depth: height, bevelEnabled: true, bevelSegments: 5, bevelSize: 3, bevelThickness: 3 }).rotateX(-Math.PI / 2), material(style.wall, { map: facadeTex, roughness: .48, metalness: .12 })); body.castShadow = true; body.receiveShadow = true; group.add(body)
     const roof = new T.Mesh(new T.ExtrudeGeometry(shape(local), { depth: 4, bevelEnabled: true, bevelSegments: 2, bevelSize: 2, bevelThickness: 1 }).rotateX(-Math.PI / 2), material(style.roof, { map: roofTex, roughness: .42, metalness: .26 })); roof.position.y = height + 2; roof.castShadow = true; group.add(roof)
     const width = Math.max(24, b.maxX - b.minX), depth = Math.max(20, b.maxZ - b.minZ)
@@ -259,24 +264,14 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     }
   }
 
-  // Keep a deterministic, transparent hit surface for each venue.  It is also
-  // the offline fallback when an older GLB has no named pick nodes.  The hit
-  // surface carries the same exact node identifier used by the authored GLB,
-  // so a click can never be reassigned to the nearest unrelated POI.
-  const pickLayer = new T.Group(); pickLayer.name = 'ExactVenuePickLayer'; root.add(pickLayer)
-  const pickMaterial = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })
-  const pickNodeForVenue = Object.fromEntries(Object.entries(WORLD_PICK_NODES).map(([node, venue]) => [venue, node])) as Record<string, string>
-  for (const [venueId, pts] of g.buildings) {
-    const poi = g.pois.find(p => p.id === venueId)
-    if (!poi || !BUSINESS_VENUES.has(poi.name) || !pickNodeForVenue[poi.name]) continue
-    const mesh = new T.Mesh(new T.ShapeGeometry(shape(pts)).rotateX(-Math.PI / 2).translate(0, .18, 0), pickMaterial)
-    mesh.name = pickNodeForVenue[poi.name]; mesh.userData.venue = poi.name; mesh.visible = true
-    pickLayer.add(mesh); clickables.push(mesh)
-  }
-
   const bxs = g.boundary.map(p => p[0]), bzs = g.boundary.map(p => p[1])
   const bcx = (Math.min(...bxs) + Math.max(...bxs)) / 2, bcz = (Math.min(...bzs) + Math.max(...bzs)) / 2
-  const loadWorld = (url: string, retryLegacy = true) => venueLoader.load(url, gltf => {
+  const worldUrl = isBlindReview() ? '/assets/campus-world-neutral.glb' : '/assets/campus-world-v3.glb'
+  const synthetic = worldUrl.endsWith('-neutral.glb')
+  let worldFailed = false
+  let pendingFocus = ''
+  options.onModelState?.('loading')
+  venueLoader.load(worldUrl, gltf => {
     const world = gltf.scene
     if (disposed) { disposeObject(world); return }
     world.position.set(bcx, 0, bcz)
@@ -284,21 +279,27 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       const venue = WORLD_PICK_NODES[child.name]
       if (!venue) return
       child.userData.venue = venue
-      if (child instanceof T.Mesh && !clickables.includes(child)) clickables.push(child)
+      child.traverse(descendant => {
+        descendant.userData.venue = venue
+        if (descendant instanceof T.Mesh && !clickables.includes(descendant)) clickables.push(descendant)
+      })
     })
     applyBlenderWorldPalette(world, reduced, pbrMaps)
     applyBlenderPbrMaps(world, pbrMaps)
-    blenderWorld = world; root.add(world); legacyWorld.visible = false
+    blenderWorld = world; root.add(world)
+    if (synthetic) {
+      // The neutral asset contains architecture only. Keep roads and terrain.
+      venueFallbackMeta.forEach(({ group }) => { group.visible = false })
+    } else legacyWorld.visible = false
     scene.fog = new T.FogExp2(night ? 0x081425 : 0xbdd2e0, BLENDER_FOG_DENSITY)
     applyNight(world)
     overlays.forEach(({ sprite }) => { sprite.position.y = Math.min(sprite.position.y, 56) })
     invalidate()
   }, undefined, () => {
-    if (retryLegacy && !disposed) loadWorld('/assets/campus-world-v3.glb', false)
+    if (disposed) return
+    worldFailed = true
+    if (pendingFocus) ensureVenueAsset(pendingFocus)
   })
-  // The neutral asset is the blind-review contract.  V3 remains a compatibility
-  // fallback for existing local caches that predate the neutral export.
-  loadWorld('/assets/campus-world-neutral.glb')
 
   const updateStats = (next: VenueStat[]) => {
     const map = new Map(next.map(s => [s.venue, s]))
@@ -320,7 +321,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   // first frame light and avoids six parallel GLB downloads when the authored
   // campus world is available.
   const ensureVenueAsset = (name: string) => {
-    if (blenderWorld || !VENUE_ASSETS[name] || venueAssetState.has(name)) return
+    pendingFocus = name
+    if (synthetic || !worldFailed || blenderWorld || !VENUE_ASSETS[name] || venueAssetState.has(name)) return
     const meta = venueFallbackMeta.get(name)
     if (!meta) return
     venueAssetState.set(name, 'loading')

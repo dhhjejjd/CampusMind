@@ -25,10 +25,12 @@
 | Android v0.13 契约与读写锁门禁 | **实测（本地门禁）** | `python -B lab/mobile_gate292.py` | 通过（校验 Manifest v0.13、网络安全配置仅放行回环明文、`ReentrantReadWriteLock` 与计划保留版本契约；**不替代 Android 真机实测**） |
 | 30 题 RAG / GraphRAG 评分器 | **合成自检** | `python -B competition/daily-ai/eval_rag_graphrag.py --self-test` | `kind: self-test-only`，30 题（24 可答 + 6 拒答）评分逻辑通过；**真实云模型盲测需配置目标模型与 Qdrant/Neo4j 后运行** |
 | 8 类 Agent 越权与注入拦截 | **合成回归** | 见 [overreach-report.md](daily-ai/overreach-report.md) | 本地契约测试与源码路径验证通过（`AgentContract319Test`、`AgentActionCards319Test`） |
+| 求助转派，120 题开发集复测 | **云端合成题回执，Java 离线复算** | [脱敏逐题回执](daily-ai/routing_development.json) · [四组复算](daily-ai/route_fresh.py) · [方法与反例](daily-ai/multihop/README.md) | 正确转派 / 误派 / 兜底分别为规则 12 / 0 / 108、模型首标签 87 / 6 / 27、契约校验后 79 / 6 / 35、融合 **79 / 0 / 41**。本组误派低于 2/120 上限，仍有 34.2% 交给人工。120 次模型请求 P95 为 958.36 ms，估算 0.126484 元。已用于调试，独立留出和端到端耗时待测。 |
+| 30 题多跳检索与拒答 | **云端合成题回执，60 次配对请求** | [原始合成回答](daily-ai/multihop/run.jsonl) · [复算](daily-ai/multihop/measure.py) · [独立核对](daily-ai/multihop/verify_run.py) | 普通 RAG 正确 12/30，规则图扩展 **30/30**，完整引证 6/24、24/24，正确拒答均为 6/6。增益均来自 18 道多跳题。请求 P95 为 609、579 ms，两组合计估算 0.032196 元。限定于模板语料和固定检索器，采集脚本与当前复算版本有差异，见[证据边界](daily-ai/multihop/README.md)。 |
 | 求助转派，60 组共 120 题 | **历史合成题回放** | [脱敏逐题回执](daily-ai/frozen_history_20261226.json) · [Java 离线复算](daily-ai/replay_frozen_history.py) | 正确转派 / 误派 / 兜底分别为增强规则 12 / 0 / 108、模型首标签 87 / 14 / 19、契约校验后 70 / 12 / 38、融合 70 / 10 / 40。融合比规则多正确转派 58 题，也多误派 10 题，**未通过误派不得增加的目标**。 |
 | 30 题检索与拒答 | **历史合成题，两组配对** | [逐题判定](daily-ai/rag_deepseek_20261226.json) · [离线复算](daily-ai/replay_rag.py) | RAG 与图混合分别 28/30、29/30，引用命中均为 23/24，拒答 5/6、6/6，请求 P95 分别 2718.66、3044.78 ms。差异仅来自 RAG 在 Q29 的 HTTP 错误。共同返回的 29 对判定相同，均错 Q20，未证明图检索增益。 |
 | 10 个合成账号的双 Tomcat 混合读 | **本机回环实测** | [历史汇总](dualnode/bench347-dualnode-authenticated.json) · [调度复核及复跑](dualnode/README.md) · [均衡回执](dualnode/balanced.json) | 旧结果 705.7 RPS 只统计 HTTP 200，每个接口仅走一个节点。新增均衡分配到两节点、校验响应内容的 12 并发重测，1200/1200 有效，577.98 RPS，P95 53.90 ms。两次口径不同，不能直接比较快慢。使用共享 H2，无法外推到跨机生产环境。 |
-| 独立云模型盲测与生产拓扑 | **待验证** | [复核说明](daily-ai/history.md) | 未保留逐次供应商证明。独立留出、完整 Qdrant / Neo4j 链路和 Docker 双节点压测仍待验证。 |
+| 独立云模型盲测与生产拓扑 | **待验证** | [复核说明](daily-ai/history.md) | 新旧实验均无逐次供应商签章。新实验使用合成开发题，独立留出、完整 Qdrant / Neo4j 链路和 Docker 双节点压测仍待验证。 |
 | 真实学生效率对照 / 机构成本 / 真机 | **阻断（无真人数据）** | 见 [BUSINESS_VALUE.md](BUSINESS_VALUE.md) | 尚无获准真人配对实验、Android 实体手机全链路录屏与机构账本，严格保持待验证/阻断状态，绝不伪造问卷数据 |
 
 > 匿名盲审打包边界：盲审演示与提交仅使用 `?profile=blind-review` 及 `competition/blind-review/export.py --verify` 校验通过的中性展示资产包，不包含 `blender-project/`、`.agents/` 等内部开发目录。
@@ -39,3 +41,19 @@
 2. **看启动入口与审计硬化**：[项目主 README](../README.md) · [匿名评审展示版](../README.blind-review.md) · [CampusMind 阅读导航](../docs/INDEX.md) · [跨栈审计硬化记录](../docs/fixes/FIX344-audit-hardening.md) · [便携单机实测基准](../docs/BENCH343-portable.md)
 3. **看商业与社会价值边界**：[商业价值证据包](BUSINESS_VALUE.md)
 4. **看 2–3 分钟演示剧本与越权负例**：[演示剧本](daily-ai/demo-2min.md) · [越权拦截报告](daily-ai/overreach-report.md)
+
+## 368 实测增量（2026-12-27）
+
+本轮只记录已存在的脱敏回执和可复算输出，不将其写成独立盲测或真人效果。
+
+| 验收 | 实测结果 | 证据 |
+| --- | --- | --- |
+| 120 题求助转派 | 云端 DeepSeek 回执 120/120。融合 79 正确、0 误派、41 人工兜底，服务端请求 101，P95 958.36 ms，成本 0.106066 元 | work/loop253/368/ai-audit/recount.json, competition/daily-ai/routing_development.json |
+| 误派目标 ≤2/120 | **通过**，按当前拒答契约统计为 0/120。模型原始首选仍有 6/120 错误，不能把融合成绩包装成模型独立准确率 | 同上 |
+| 多跳关系对照 | 30 个关系链问题按 RAG/Graph 两臂各跑一次，共 60 次云调用。Graph 正确回答 24、正确拒答 6，RAG 正确回答 6、正确拒答 6。Graph 相对 RAG 多答对 18 个三跳/二跳问题 | competition/daily-ai/multihop/run.jsonl, work/loop253/368/ai-audit/recount.json |
+| 延迟 | Graph P50/P95 417.5/579 ms，RAG P50/P95 432.5/609 ms | work/loop253/368/ai-audit/recount.json |
+| 3D 盲审资源 | 6 个稳定 VenuePick 根节点，五张本地轻量平铺贴图，neutral GLB 833,556 bytes。六处射线拾取均命中，中心空白区域无误命中 | work/loop253/368/glb-probe-current.json, blender-project/generate_neutral_world.mjs, competition/test_export_submission.py |
+
+### 证据边界
+
+120 题使用公开合成题和受控云模型回执，题集曾参与开发，属于公开合成回归，不是独立盲测。30 题同样是合成关系链，不能外推真实课程效果。GraphRAG 离线兜底仍是同义归一与特征哈希，不能称为预训练语义向量。没有新增真人、真机或生产集群证据。

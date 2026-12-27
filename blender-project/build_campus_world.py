@@ -13,6 +13,7 @@ Iteration 2 (Photorealistic Architectural Polish):
 
 Usage:
   blender --background --python blender-project/build_campus_world.py -- --render-views --engine EEVEE --samples 32
+  blender --background --python-exit-code 1 --python blender-project/build_campus_world.py -- --glb-only
 """
 
 from __future__ import annotations
@@ -22,7 +23,8 @@ import heapq
 import json
 import math
 import random
-import shutil
+import struct
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -37,6 +39,25 @@ except ImportError:
     HAS_BPY = False
 
 XY = Tuple[float, float]
+
+# Only real geometry is pickable. Missing POIs must never create empty targets.
+VENUE_NODES = {
+    "体育馆": "VenuePick_Arena",
+    "田径场": "VenuePick_Track",
+    "图书馆总馆": "VenuePick_LibraryMain",
+    "图书馆东馆": "VenuePick_LibraryEast",
+    "讲堂群": "VenuePick_LectureHalls",
+    "南教楼": "VenuePick_SouthTeaching",
+}
+
+# Physical width and height of one repeat in the authored model, in metres.
+TILE_METRES = {
+    "facade-neutral.webp": (4.8, 2.4),
+    "roof-neutral.webp": (6.0, 6.0),
+    "paving-neutral.webp": (4.8, 4.8),
+    "landscape-neutral.webp": (16.0, 16.0),
+    "road-neutral.webp": (7.6, 7.6),
+}
 
 
 def log(msg: str):
@@ -361,6 +382,27 @@ class FastMeshBuilder:
         if self.smooth and n_poly == len(self.smooth):
             mesh.polygons.foreach_set("use_smooth", self.smooth)
         mesh.update()
+        # glTF cannot reproduce Blender's Generated coordinates. Use a per-corner
+        # metric UV set, preserving horizontal courses even on oblique facades.
+        scales = [TILE_METRES.get(m.get("tile_file")) for m in materials]
+        if any(scales):
+            from array import array
+            uv = array("f", [0.0]) * (2 * len(mesh.loops))
+            for face in mesh.polygons:
+                scale = scales[face.material_index]
+                if not scale:
+                    continue
+                nx, ny, nz = face.normal
+                horizontal = abs(nz) >= max(abs(nx), abs(ny))
+                if not horizontal:
+                    length = math.hypot(nx, ny)
+                    tx, ty = -ny / length, nx / length
+                for i in face.loop_indices:
+                    x, y, z = self.verts[mesh.loops[i].vertex_index]
+                    u, v = (x, y) if horizontal else (x * tx + y * ty, z)
+                    uv[2 * i] = u / scale[0]
+                    uv[2 * i + 1] = v / scale[1]
+            mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", uv)
         obj = bpy.data.objects.new(name, mesh)
         col.objects.link(obj)
         return obj
@@ -430,6 +472,7 @@ def make_pbr_material(
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = base_color
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
     if emission is not None and emission_strength > 0:
@@ -495,15 +538,26 @@ def make_pbr_material(
             nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     if tile_file:
         tile_path = Path(__file__).resolve().parent.parent / "src" / "main" / "webapp" / "assets" / "pbr" / tile_file
-        if tile_path.is_file():
-            image = bpy.data.images.get(tile_path.name) or bpy.data.images.load(str(tile_path), check_existing=True)
-            image_node = nt.nodes.new("ShaderNodeTexImage")
-            image_node.name = f"NeutralTile_{tile_path.stem}"
-            image_node.image = image
-            image_node.extension = "REPEAT"
-            image_node.interpolation = "Linear"
-            nt.links.new(tex_coord.outputs["Generated"], image_node.inputs["Vector"])
-            nt.links.new(image_node.outputs["Color"], bsdf.inputs["Base Color"])
+        mat["tile_file"] = tile_file
+        if not tile_path.is_file():
+            raise FileNotFoundError(f"Missing local material tile: {tile_file}")
+        image = bpy.data.images.load(str(tile_path), check_existing=True)
+        if min(image.size) <= 0:
+            raise ValueError(f"Unable to decode local material tile: {tile_file}")
+        image_node = nt.nodes.new("ShaderNodeTexImage")
+        image_node.name = f"NeutralTile_{tile_path.stem}"
+        image_node.image = image
+        image_node.extension = "REPEAT"
+        image_node.interpolation = "Linear"
+        nt.links.new(tex_coord.outputs["UV"], image_node.inputs["Vector"])
+        # Keep the stone, clay and metal hues and their original bump nodes.
+        detail = nt.nodes.new("ShaderNodeMixRGB")
+        detail.blend_type = "MULTIPLY"
+        detail.inputs[0].default_value = 0.32
+        base = bsdf.inputs["Base Color"]
+        nt.links.new(base.links[0].from_socket, detail.inputs[1])
+        nt.links.new(image_node.outputs["Color"], detail.inputs[2])
+        nt.links.new(detail.outputs["Color"], base)
     return mat
 
 
@@ -600,7 +654,9 @@ def add_facade_windows_and_bands(
 
 def build_all_buildings(geo: dict, to_xy, mats: Dict[str, object], col):
     pois = {p["id"]: p["name"] for p in geo["pois"]}
-    fb = FastMeshBuilder()
+    # Preserve the material batches for context buildings. Every business
+    # building owns its full facade, fenestration, trim, roof and any dome.
+    batches = {}
     mat_list = [
         mats["sandstone"],    # 0
         mats["terracotta"],   # 1
@@ -620,6 +676,10 @@ def build_all_buildings(geo: dict, to_xy, mats: Dict[str, object], col):
         if len(pts) < 3:
             continue
         name = pois.get(bid, "")
+        batch = VENUE_NODES.get(name, "Campus_Buildings")
+        if batch not in batches:
+            batches[batch] = FastMeshBuilder()
+        fb = batches[batch]
         area = poly_area(pts)
         x0, x1, y0, y1 = poly_bbox(pts)
         bw, bd = x1 - x0, y1 - y0
@@ -700,82 +760,8 @@ def build_all_buildings(geo: dict, to_xy, mats: Dict[str, object], col):
             fb.add_box(cx, cy, main_h + 2.2, min(bw * 0.16, 11.0), min(bd * 0.14, 9.0), 2.4, ang, 3)
             fb.add_box(cx, cy, main_h + 3.55, min(bw * 0.17, 11.4), min(bd * 0.15, 9.4), 0.35, ang, 4)
 
-    return fb.to_object("Campus_Buildings", mat_list, col)
-
-
-def build_venue_pick_anchors(geo: dict, to_xy, col):
-    """Add stable, neutral GLB nodes used for exact venue picking.
-
-    The authored building mesh is intentionally batched for draw-call efficiency.
-    These paper-thin footprint meshes preserve semantic hit targets without a
-    screen-space distance heuristic.  The browser keeps them transparent.
-    """
-    names = {
-        "体育馆": "VenuePick_Arena",
-        "田径场": "VenuePick_Track",
-        "图书馆总馆": "VenuePick_LibraryMain",
-        "图书馆东馆": "VenuePick_LibraryEast",
-        "讲堂群": "VenuePick_LectureHalls",
-        "南教楼": "VenuePick_SouthTeaching",
-    }
-    pois = {p["id"]: p["name"] for p in geo["pois"]}
-    mat = bpy.data.materials.new("Mat_Venue_Pick_Transparent")
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    if bsdf is not None:
-        bsdf.inputs["Base Color"].default_value = (0.02, 0.12, 0.16, 0.001)
-        bsdf.inputs["Roughness"].default_value = 1.0
-        if "Alpha" in bsdf.inputs:
-            bsdf.inputs["Alpha"].default_value = 0.001
-    if hasattr(mat, "surface_render_method"):
-        mat.surface_render_method = "DITHERED"
-    elif hasattr(mat, "blend_method"):
-        mat.blend_method = "BLEND"
-    for bid, raw_pts, _floors in geo["buildings"]:
-        venue = names.get(pois.get(bid, ""))
-        if venue is None:
-            continue
-        pts = ensure_ccw([to_xy(p) for p in raw_pts])
-        if len(pts) < 3:
-            continue
-        fb = FastMeshBuilder()
-        fb.add_flat_poly(pts, 0.22, 0)
-        obj = fb.to_object(venue, [mat], col)
-        obj["venueNode"] = venue
-        obj["pickOnly"] = True
-
-
-def add_venue_pick_nodes(geo: dict, to_xy, col):
-    """Add stable exact-name venue anchors for the interactive picker."""
-    allowed = {
-        "体育馆": "VenuePick_Arena", "田径场": "VenuePick_Track",
-        "图书馆总馆": "VenuePick_LibraryMain", "图书馆东馆": "VenuePick_LibraryEast",
-        "讲堂群": "VenuePick_LectureHalls", "南教楼": "VenuePick_SouthTeaching",
-    }
-    for poi in geo.get("pois", []):
-        name = poi.get("name")
-        if name not in allowed:
-            continue
-        x, y = to_xy(poi["pos"])
-        node_name = allowed[name]
-        mesh = bpy.data.meshes.new(f"{node_name}_PickMesh")
-        verts = [(-18,-18,0),(18,-18,0),(18,18,0),(-18,18,0),(-18,-18,32),(18,-18,32),(18,18,32),(-18,18,32)]
-        faces = [(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(4,0,3,7)]
-        mesh.from_pydata(verts, [], faces)
-        mat = bpy.data.materials.new(f"{node_name}_PickMaterial")
-        mat.diffuse_color = (0.05, 0.4, 0.8, 0.0)
-        mat.use_nodes = True
-        bsdf = mat.node_tree.nodes.get("Principled BSDF")
-        if bsdf:
-            bsdf.inputs["Base Color"].default_value = (0.05, 0.4, 0.8, 0.0)
-            bsdf.inputs["Alpha"].default_value = 0.0
-        mesh.materials.append(mat)
-        obj = bpy.data.objects.new(node_name, mesh)
-        obj.location = (x, y, 0.0)
-        obj.hide_render = True
-        obj["venue"] = name
-        obj["pick_role"] = "venue"
-        col.objects.link(obj)
+    for node_name, builder in batches.items():
+        builder.to_object(node_name, mat_list, col)
 
 
 def build_terrain_and_horizon(geo: dict, to_xy, mats: Dict[str, object], col):
@@ -882,6 +868,11 @@ def build_athletics_and_courts(geo: dict, to_xy, mats: Dict[str, object], col):
             fb.add_box(fx, fy, 13.5, 0.9, 0.9, 27.0, 0.0, 6)
             fb.add_box(fx, fy, 27.2, 5.5, 1.6, 2.2, 0.0, 7)
 
+        # The track, turf, goalposts and grandstand form one venue. The
+        # adjoining courts are context geometry and must not select the track.
+        fb.to_object(VENUE_NODES["田径场"], mat_list, col)
+        fb = FastMeshBuilder()
+
     for pitch in geo.get("pitches", []):
         for ring in pitch.get("rings", []):
             rp = ensure_ccw([to_xy(p) for p in ring])
@@ -892,7 +883,8 @@ def build_athletics_and_courts(geo: dict, to_xy, mats: Dict[str, object], col):
                 ang = math.atan2(p2[1] - p1[1], p2[0] - p1[0])
                 fb.add_box((p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5, 0.16, L, 0.18, 0.02, ang, 2)
 
-    fb.to_object("Athletics_And_Courts", mat_list, col)
+    if fb.faces:
+        fb.to_object("Athletics_And_Courts", mat_list, col)
 
 
 def build_landmarks_and_street_furniture(geo: dict, to_xy, main_segments, mats: Dict[str, object], col):
@@ -1086,6 +1078,7 @@ def setup_world_and_render(engine: str, samples: int):
     scene = bpy.context.scene
     world = bpy.data.worlds.new("Campus_Coastal_Sky")
     scene.world = world
+    world.use_nodes = True
     nt = world.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputWorld")
@@ -1199,6 +1192,39 @@ def setup_cameras_and_walkthrough(geo: dict, to_xy, col):
     return cams
 
 
+def export_web_world(repo_root: Path):
+    """Export only the standard layout. The review scene has its own synthetic generator."""
+    target = repo_root / "src" / "main" / "webapp" / "assets" / "campus-world-v3.glb"
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix="world-export-") as tmp:
+        staged = Path(tmp) / target.name
+        result = bpy.ops.export_scene.gltf(
+            filepath=str(staged),
+            export_format="GLB",
+            export_yup=True,
+            export_apply=True,
+            export_cameras=False,
+            export_lights=False,
+            export_texcoords=True,
+            export_image_format="NONE",  # GeoScene shares the five local tiles.
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
+            export_draco_position_quantization=14,
+            export_draco_normal_quantization=10,
+            export_draco_texcoord_quantization=14,
+        )
+        if "FINISHED" not in result:
+            raise RuntimeError("Blender did not finish exporting the web scene")
+        with staged.open("rb") as stream:
+            magic, version, size, n, kind = struct.unpack("<4sIII4s", stream.read(20))
+            if (magic, version, size, kind) != (b"glTF", 2, staged.stat().st_size, b"JSON"):
+                raise ValueError("Invalid GLB header")
+            doc = json.loads(stream.read(n))
+        if doc.get("images") or "KHR_draco_mesh_compression" not in doc.get("extensionsRequired", []):
+            raise ValueError("Expected Draco geometry and external runtime material tiles")
+        staged.replace(target)
+    log(f"EXPORTED_GLB: {target} ({target.stat().st_size} bytes)")
+
+
 def main():
     t0 = time.time()
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
@@ -1206,6 +1232,8 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--render-views", action="store_true")
     parser.add_argument("--export-glb", action="store_true")
+    parser.add_argument("--glb-only", action="store_true",
+                        help="Export the standard web model without writing a .blend or rendering stills")
     parser.add_argument("--engine", default="EEVEE", choices=["EEVEE", "CYCLES"])
     parser.add_argument("--samples", type=int, default=32)
     args = parser.parse_args(argv)
@@ -1217,8 +1245,12 @@ def main():
 
     stats = analyze_scene_data(geo_path)
     log(f"DRY_RUN_STATS: {json.dumps(stats, ensure_ascii=False)}")
-    if args.dry_run or not HAS_BPY:
+    if args.dry_run:
         return
+    if not HAS_BPY:
+        parser.error("Run inside Blender or pass --dry-run for geometry statistics")
+    if args.glb_only and args.render_views:
+        parser.error("--glb-only cannot be combined with --render-views")
 
     geo = load_campus_geo(geo_path)
     to_xy, _, _ = build_coordinate_mapper(geo)
@@ -1238,13 +1270,15 @@ def main():
 
     log(f"[5/7] Building 76 metric buildings + ribbed stadium dome + multi-pane mullions... ({time.time()-t0:.1f}s)")
     build_all_buildings(geo, to_xy, mats, get_or_create_collection("04_Campus_Buildings"))
-    build_venue_pick_anchors(geo, to_xy, get_or_create_collection("04b_Venue_Pick_Anchors"))
-    add_venue_pick_nodes(geo, to_xy, get_or_create_collection("04_Campus_Buildings"))
 
     log(f"[6/7] Building South Gate, sculpture, street lamps, benches & smooth trees... ({time.time()-t0:.1f}s)")
     build_landmarks_and_street_furniture(geo, to_xy, main_segments, mats, get_or_create_collection("05_Landmarks_And_Streetscape"))
     ntrees = build_trees(geo, to_xy, main_segments, mats, get_or_create_collection("06_Campus_Trees"))
     log(f"      Spawned {ntrees} smooth multi-species trees. ({time.time()-t0:.1f}s)")
+
+    if args.glb_only:
+        export_web_world(repo_root)
+        return
 
     log(f"[7/7] Setting up calibrated golden-hour lighting, 6 cameras & saving .blend... ({time.time()-t0:.1f}s)")
     setup_world_and_render(args.engine, args.samples)
@@ -1262,25 +1296,7 @@ def main():
 
     bpy.ops.wm.save_as_mainfile(filepath=str(out_blend))
     if args.export_glb:
-        glb_out = repo_root / "src" / "main" / "webapp" / "assets" / "campus-world-v3.glb"
-        log(f"Exporting 360-degree interactive Web GLB -> {glb_out} ...")
-        bpy.ops.export_scene.gltf(
-            filepath=str(glb_out),
-            export_format="GLB",
-            export_yup=True,
-            export_apply=True,
-            export_cameras=False,
-            export_lights=False,
-            export_draco_mesh_compression_enable=True,
-            export_draco_mesh_compression_level=6,
-            export_draco_position_quantization=14,
-            export_draco_normal_quantization=10,
-            export_draco_texcoord_quantization=12,
-        )
-        neutral_out = repo_root / "src" / "main" / "webapp" / "assets" / "campus-world-neutral.glb"
-        shutil.copyfile(glb_out, neutral_out)
-        log(f"EXPORTED_GLB: {glb_out} ({glb_out.stat().st_size} bytes)")
-        log(f"EXPORTED_NEUTRAL_GLB: {neutral_out} ({neutral_out.stat().st_size} bytes)")
+        export_web_world(repo_root)
     log(f"SAVED_BLEND: {out_blend} ({time.time()-t0:.1f}s)")
 
     if args.render_views:

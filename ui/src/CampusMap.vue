@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { displayCopy } from "./campusProfile"
+import { displayCopy, isBlindReview } from "./campusProfile"
 import {computed,ref,shallowRef,onMounted,onBeforeUnmount,watch} from 'vue'
 import {walk,type Geo,type XY} from './geo'
 import type {EventRow} from './store'
@@ -29,11 +29,12 @@ function beginRoute(){
  if(navigation.value)navigation.value.open=true
 }
 function compareVenue(){ if(navigation.value) navigation.value.open=true }
-const canRoute=computed(()=>!!pin.value?.anchor)
+const canRoute=computed(()=>pin.value?.anchor!=null)
 const endpoint=computed(()=>geo.value?.pois.find(x=>x.name===dest.value))
 defineExpose({beginRoute,canRoute})
 const pin=computed(()=>geo.value?.pois.find(x=>x.name===p.focus))
 const illustrated=ref(false)
+const modelHint=ref('')
 const performanceMode=ref(false)
 const floor=ref(0)
 const venueRows=computed(()=>p.events.filter(e=>p.focus&&e.place===p.focus))
@@ -54,7 +55,7 @@ watch(svg,(el,_,clean)=>{
 })
 const frame=computed(()=>{
  const path=route.value?.path
- const points:XY[]=path?.length?path:pin.value?[pin.value.pos]:[[0,0],[1440,1560]]
+ const points:XY[]=path?.length?path:pin.value?[pin.value.pos]:geo.value?.scene==='neutral'?geo.value.boundary:[[0,0],[1440,1560]]
  const box=([0,1] as const).map(i=>{
   const n=points.map(v=>v[i])
   return {mid:(Math.min(...n)+Math.max(...n))/2,span:Math.max(...n)-Math.min(...n)}
@@ -125,20 +126,27 @@ let sceneController:{focus:(name:string)=>void,setRoute:(path:XY[])=>void,update
 onMounted(async()=>{
  if ((navigator.hardwareConcurrency || 8) <= 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { performanceMode.value=true; three.value=false; fail.value='已启用性能保护，当前设备使用清晰平面导览。可在设备性能充足时切换 3D 校园。' }
  try{
-  const r=await fetch('/assets/campus-geo.json',{signal:abortController.signal})
+  const init={signal:abortController.signal}
+  const neutral=isBlindReview()
+  const r=neutral?await fetch('/assets/campus-geo-neutral.json',init):await fetch('/assets/campus-geo.json',init)
   if(!r.ok)throw Error()
-  geo.value=await r.json()
+  const data:Geo=await r.json()
+  if(neutral&&data.scene!=='neutral')throw Error('unexpected map profile')
+  geo.value=data
  }catch{fail.value='校区地理数据暂未载入'}
 })
 watch(()=>p.focus,v=>{if(v!==dest.value)dest.value='';floor.value=0})
 watch([three,geo,host],async(_,__,cleanup)=>{
  if(!three.value||!host.value||!geo.value)return
  let active=true
- cleanup(()=>{active=false;sceneController?.dispose();sceneController=undefined})
+ cleanup(()=>{active=false;sceneController?.dispose();sceneController=undefined;modelHint.value=''})
  try{
   const {draw}=await import('./GeoScene')
   if(active){
-   sceneController=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name),{stats:venueStats.value})
+   sceneController=draw(host.value,geo.value,route.value?.path||[],p.focus,name=>emit("select",name),{
+    stats:venueStats.value,
+    onModelState:state=>{if(active)modelHint.value=state==='fallback'?'精细模型暂不可用，已保留基础建筑和步行路线。':state==='loading'?'正在加载建筑细节…':''},
+   })
    if(p.initialTour&&route.value?.path?.length&&!performanceMode.value)window.setTimeout(()=>{if(active)sceneController?.tourRoute()},350)
   }
  }catch(error){if(active){console.error('campus 3D scene failed',error);three.value=false;fail.value='无法使用三维视图，已恢复平面地图'}}
@@ -159,6 +167,7 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
   <button v-if="p.focus||dest" @click="emit('select','');dest=''">全校</button>
  </div>
  <p role="alert" v-if="fail">{{fail}}</p>
+ <small v-if="three&&modelHint" role="status">{{modelHint}}</small>
  <template v-if="geo">
   <div v-if="three" class="space-stage">
    <div class="space" ref="host"></div>
@@ -202,7 +211,7 @@ onBeforeUnmount(()=>{ sceneController?.dispose(); abortController.abort() })
   </div>
   <small v-if="!three">可拖动或按方向键平移 · 圆点为地点，连线指向名称 · 红环为跑道<span v-if="route"> · 蓝线为步行参考路线</span></small><br/>
   <div v-if="illustrated&&!three" class="guide-note"><span class="campus-guide thinking"></span>点选地点查看活动。波纹为装饰，校外区域未绘制。</div>
-  <small><template v-if="campusProfile().showSourceLinks"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · </template>{{three?'楼高为估算，可拖动旋转 · 彩色光柱表示拥挤度，标签显示余票':'上北下南'}}</small>
+  <small><template v-if="campusProfile().showSourceLinks"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a> · </template><template v-if="geo.scene==='neutral'">示范路网与合成建筑 · </template>{{three?'拖动旋转 · 席位占用与余票基于实时报名与预留数据估算':'上北下南'}}</small>
   <p v-if="pin?.note" class="place-note">{{pin.note}}</p>
   <p v-if="focus&&!pin">「{{displayCopy(focus)}}」尚未确认对应建筑，暂不提供定位。</p>
   <label v-if="focus&&focus!=='田径场'&&focus!=='游泳馆'&&geo.buildings.some(([id])=>id===pin?.id)">按楼层查看 <select v-model.number="floor" aria-label="活动楼层"><option :value="0">全部楼层</option><option v-for="i in floorOptions" :key="i" :value="i">{{i}} 楼</option></select></label>

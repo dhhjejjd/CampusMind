@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {Box3, Vector3} from 'three'
+import {Box3, Raycaster, Vector3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const scene = fs.readFileSync('ui/src/GeoScene.ts', 'utf8')
@@ -62,4 +62,71 @@ try {
   fs.rmSync(generated, {recursive: true, force: true})
 }
 
-console.log('PASS map-glb327 loaded six generated assets and reproduced their geometry and materials')
+const neutral = await load(fs.readFileSync('src/main/webapp/assets/campus-world-neutral.glb'))
+const neutralNodes = new Map()
+neutral.scene.traverse(node => {
+  if (node.name.startsWith('VenuePick_')) neutralNodes.set(node.name, node)
+})
+const pickMapping = Object.fromEntries(
+  [...scene.match(/const WORLD_PICK_NODES:[\s\S]*?= \{([\s\S]*?)\n\}/)?.[1].matchAll(/\b(VenuePick_[A-Za-z]+)\s*:\s*'([^']+)'/g) || []]
+    .map(match => [match[1], match[2]]),
+)
+assert.deepEqual([...neutralNodes.keys()].sort(), Object.keys(pickMapping).sort(),
+  'neutral GLB anchors and UI pick mapping use the same names')
+
+const neutralGeo = JSON.parse(fs.readFileSync('src/main/webapp/assets/campus-geo-neutral.json', 'utf8'))
+const neutralPois = new Map(neutralGeo.pois.map(poi => [poi.anchor, poi.name]))
+const roadAnchors = new Set(neutralGeo.roads.flatMap(road => road.slice(0, 2)))
+const neutralCenter = [0, 1].map(axis => {
+  const values = neutralGeo.boundary.map(point => point[axis])
+  return (Math.min(...values) + Math.max(...values)) / 2
+})
+const expectedAnchors = {
+  VenuePick_Arena: 1,
+  VenuePick_Track: 2,
+  VenuePick_LibraryMain: 3,
+  VenuePick_LibraryEast: 4,
+  VenuePick_LectureHalls: 5,
+  VenuePick_SouthTeaching: 6,
+}
+for (const [name, node] of neutralNodes) {
+  const anchor = expectedAnchors[name]
+  const venue = pickMapping[name]
+  assert.equal(neutralPois.get(anchor), venue, `${name} resolves to the same road-network venue name`)
+  assert.ok(neutralGeo.points[String(anchor)] && roadAnchors.has(anchor), `${name} participates in the neutral road network`)
+  const poi = neutralGeo.pois.find(value => value.name === venue)
+  assert.ok(poi, `${name} route POI`)
+  assert.deepEqual(node.position.toArray(), [poi.pos[0] - neutralCenter[0], 0, poi.pos[1] - neutralCenter[1]], `${name} route/model position`)
+  const ray = new Raycaster(new Vector3(node.position.x, 100, node.position.z), new Vector3(0, -1, 0))
+  const hit = ray.intersectObject(neutral.scene, true)[0]
+  assert.ok(hit, `${name} ray hit`)
+  let owner = hit.object
+  while (owner && owner.name !== name) owner = owner.parent
+  assert.equal(owner?.name, name, `${name} exact ray owner`)
+  let emissive = false
+  node.traverse(object => {
+    if (!object.isMesh) return
+    assert.ok(object.geometry.getAttribute('normal'), `${name} normals`)
+    const uv = object.geometry.getAttribute('uv')
+    assert.ok(uv && Array.from(uv.array).every(Number.isFinite), `${name} finite UVs`)
+    const materials = Array.isArray(object.material) ? object.material : [object.material]
+    emissive ||= materials.some(material => material.emissive?.getHex?.() !== 0 && material.emissiveIntensity > 0)
+  })
+  assert.ok(emissive, `${name} window/emissive detail`)
+}
+assert.equal(new Raycaster(new Vector3(0, 100, 0), new Vector3(0, -1, 0)).intersectObject(neutral.scene, true).length, 0,
+  'neutral center has no unrelated venue hit')
+const neutralBytes = fs.readFileSync('src/main/webapp/assets/campus-world-neutral.glb')
+assert.equal(neutralBytes.toString('ascii', 0, 4), 'glTF', 'neutral GLB magic')
+assert.equal(neutralBytes.readUInt32LE(4), 2, 'neutral GLB version')
+assert.equal(neutralBytes.readUInt32LE(8), neutralBytes.length, 'neutral GLB declared length')
+const neutralJsonLength = neutralBytes.readUInt32LE(12)
+assert.equal(neutralBytes.toString('ascii', 16, 20), 'JSON', 'neutral GLB JSON chunk')
+const neutralText = neutralBytes.toString('utf8', 20, 20 + neutralJsonLength)
+const neutralJson = JSON.parse(neutralText)
+assert.ok(!neutralJson.images && !(neutralJson.buffers || []).every(buffer => !buffer.uri), 'neutral GLB external resources')
+for (const forbidden of ['tdw-', 'upc', '唐岛湾', '中国石油大学']) {
+  assert.ok(!neutralText.toLowerCase().includes(forbidden.toLowerCase()), `neutral GLB contains ${forbidden}`)
+}
+
+console.log('PASS map-glb327 loaded generated assets, reproduced geometry, and verified strict neutral anchors, bounds and road-name picking')

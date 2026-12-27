@@ -15,8 +15,9 @@ ROOT = next(p for p in HERE.parents if (p / "lab/frozen244.py").is_file())
 sys.path.insert(0, str(ROOT / "lab"))
 import replay246 as replay
 
+ARCHIVE_SOURCE = HERE / "archive" / "HelpDiagnosis.java"
 RECEIPT = HERE / "frozen_history_20261226.json"
-RECEIPT_SHA = "3b77b27318ef55e0679364440011f76a562d18ca65b9d3c06294afef5ecd62a3"
+RECEIPT_SHA = "daeabb2fc707c563bb9e25b791d08d90478ab824d1aab1f3779cac70d5cb8f8a"
 ORIGINAL_SHA = "a6f9137792bc5ad826df01d29b4202c5247f47024d90c77c0b1d3b7187a71b2d"
 SCHEMA_SHA = "e23fbc7edd2de1c621b7913af03408386b30cd2a1b4ea35b07459a914d9356f6"
 LABELS = {"boundary", "containment", "travel", "and", "or", "other"}
@@ -42,7 +43,7 @@ def project(raw):
     """Only project a pinned synthetic archive. Free-text responses stay private."""
     require(sha(raw) == ORIGINAL_SHA, "original bytes do not match archive")
     log = json.loads(raw)
-    replay.inputs(log)
+    replay.inputs(log, ARCHIVE_SOURCE)
     rows = []
     for case, call in zip(replay.cases(), log["results"], strict=True):
         row = {"id": case["id"], "textHash": call["textHash"], "ms": call["ms"],
@@ -106,7 +107,7 @@ def reconstruct(data):
                 require(sha(body.encode()) == row["replyHash"], "exact prediction mismatch")
         calls.append(dict(textHash=row["textHash"], ms=row["ms"], cny=row["cny"], reply=body))
     record["results"] = calls
-    replay.inputs(record)  # Checks protocol, source, question hashes, order and metric bounds.
+    replay.inputs(record, ARCHIVE_SOURCE)  # Checks protocol, source, question hashes, order and metric bounds.
     return record
 
 
@@ -119,9 +120,9 @@ def report(data, original=None):
     record = reconstruct(data)
     if original is not None:
         require(project(original) == data, "archive projection changed")
-        expected = replay.replay(replay.inputs(json.loads(original)))
-        require(expected == replay.replay(replay.inputs(record)), "redaction changed Java decisions")
-    scores = replay.summarize(record)
+        expected = replay.replay(replay.inputs(json.loads(original), ARCHIVE_SOURCE), ARCHIVE_SOURCE)
+        require(expected == replay.replay(replay.inputs(record, ARCHIVE_SOURCE), ARCHIVE_SOURCE), "redaction changed Java decisions")
+    scores = replay.summarize(record, ARCHIVE_SOURCE)
     raw = {"correct": 0, "wrong": 0, "manual": 0}
     for case, row in zip(replay.cases(), data["results"], strict=True):
         first = row.get("first", "other")
