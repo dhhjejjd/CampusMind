@@ -75,7 +75,7 @@ class AndroidRoutesTest {
         routes.resolve("GET", DOCUMENT + "/preview");
         routes.resolve("PUT", DOCUMENT);
         routes.resolve("DELETE", DOCUMENT);
-        assertTrue(routes.matches("GET", "/api/demand").isEmpty());
+        assertEquals("methodNotAllowed", routes.resolve("GET", "/api/demand").getName());
         assertTrue(routes.matches("POST", "/api/missing").isEmpty());
 
         var actual = new TreeSet<String>();
