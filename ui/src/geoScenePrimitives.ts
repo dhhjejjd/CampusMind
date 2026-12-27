@@ -238,6 +238,7 @@ const BLENDER_PALETTE: Record<
   Mat_Granite_Curb: { color: 0x969490, roughness: 0.76 },
   Mat_Paint_White: { color: 0xe2e4e0, roughness: 0.58 },
   Mat_Track_Red: { color: 0xb04839, roughness: 0.82 },
+  Mat_Turf_Stripe: { color: 0x427f45, roughness: 0.9 },
   Mat_Turf_Green: { color: 0x337039, roughness: 0.9 },
   Mat_Court_Blue: { color: 0x285e8c, roughness: 0.74 },
   Mat_Campus_Lawn: { color: 0x45733b, roughness: 0.94 },

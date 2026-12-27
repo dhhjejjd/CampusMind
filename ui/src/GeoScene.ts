@@ -270,8 +270,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const synthetic = worldUrl.endsWith('-neutral.glb')
   let worldFailed = false
   let pendingFocus = ''
-  options.onModelState?.('loading')
-  venueLoader.load(worldUrl, gltf => {
+  let worldRequested = false
+  const loadWorld = () => venueLoader.load(worldUrl, gltf => {
     const world = gltf.scene
     if (disposed) { disposeObject(world); return }
     world.position.set(bcx, 0, bcz)
@@ -295,9 +295,11 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     applyNight(world)
     overlays.forEach(({ sprite }) => { sprite.position.y = Math.min(sprite.position.y, 56) })
     invalidate()
+    options.onModelState?.('ready')
   }, undefined, () => {
     if (disposed) return
     worldFailed = true
+    options.onModelState?.('fallback')
     if (pendingFocus) ensureVenueAsset(pendingFocus)
   })
 
@@ -486,6 +488,12 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     }
     updateOverlaysScale(now)
     renderer.render(scene, camera)
+    // Start one world request only after the visible fallback has drawn.
+    if (!worldRequested) {
+      worldRequested = true
+      options.onModelState?.('loading')
+      if (!disposed) loadWorld()
+    }
   }
   const onVisibility = () => {
     if (disposed || document.hidden || !visible || contextLost) { running = false; cancelAnimationFrame(raf) }
