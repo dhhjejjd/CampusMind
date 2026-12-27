@@ -19,7 +19,11 @@ CORPUS = "02a99011b0921c52020e77a4b3df09e338be45c248feab7af4086e4ec04bfc34"
 LABELS = {"boundary", "containment", "travel", "and", "or", "other"}
 PROMPT = textwrap.dedent(replay.SOURCE.read_text("utf8").split('String CONTRAST = """\n')[1].split('"""')[0]).rstrip() + "\n"
 CACHE = ROOT / "work" / "route-fresh" / hashlib.sha256(PROMPT.encode()).hexdigest()[:16]
+# The request asks for the stable chat route. The provider receipt records
+# the resolved deployment name separately, so requested and returned names are
+# intentionally not conflated.
 MODEL = "deepseek-chat"
+RETURNED_MODEL = "deepseek-flash"
 RECEIPT = Path(__file__).with_name("routing_development.json")
 ROWS_SHA = "7902cd546cefc9981248248509ba46e2f47fcb646bf76dafd7f41fa1cdfafbd7"
 
@@ -102,7 +106,7 @@ def live():
 def reconstruct(case, row):
     replay.require(row["id"] == case["id"] and row["textHash"] == sha(case["text"])
                    and row["promptHash"] == sha(PROMPT), "input mismatch")
-    replay.require(row["status"] == 200 and "error" not in row and row["model"] == "deepseek-flash",
+    replay.require(row["status"] == 200 and "error" not in row and row["model"] == RETURNED_MODEL,
                    "unexpected transport, provider or model")
     replay.require(all(type(row[k]) is int and row[k] > 0 for k in ("inputTokens", "outputTokens")),
                    "invalid token usage")
