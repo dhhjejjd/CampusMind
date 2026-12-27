@@ -52,6 +52,11 @@ public final class Demand {
                 && Set.of("student","admin","club").contains(u.role()));
         return u;
     }
+    @GetMapping({"/compat/demand", "/api/demand"})
+    public void methodNotAllowed(HttpServletResponse out) {
+        out.setStatus(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+    }
+
     @PostMapping({"/compat/demand", "/api/demand"})
     public void handle(HttpServletRequest r,HttpServletResponse out)throws IOException{
         out.setHeader("Cache-Control","private, no-store");
