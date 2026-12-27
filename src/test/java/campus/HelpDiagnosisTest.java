@@ -83,4 +83,12 @@ class HelpDiagnosisTest {
             Thread.interrupted();
         }
     }
+
+    @Test void exceptionMessagesRemainOutsideTheFallbackContract() {
+        String secret = TEXT + " model-response secret-token";
+        var result = HelpDiagnosis.analyze(TEXT, true, t -> { throw new IOException(secret); });
+        manual(result);
+        assertFalse(result.toString().contains(secret));
+        assertFalse(result.toString().contains("secret-token"));
+    }
 }

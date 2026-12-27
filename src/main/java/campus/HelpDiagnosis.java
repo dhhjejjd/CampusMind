@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 final class HelpDiagnosis {
     private HelpDiagnosis() {}
 
+    private static final System.Logger LOG = System.getLogger(HelpDiagnosis.class.getName());
     private static final Map<String, String> QUESTIONS = Map.of(
         "boundary", "你想弄清前一段结束、后一段刚好开始时，两个时段算不算重叠吗？",
         "containment", "你想弄清一个时段完全落在另一个时段里时，怎样判断冲突吗？",
@@ -74,8 +75,11 @@ final class HelpDiagnosis {
             return Map.of("mode", "cloud", "topic", topic, "question", QUESTIONS.get(topic), "evidence", evidence);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            LOG.log(System.Logger.Level.DEBUG, "help diagnosis fallback cause={0}", e.getClass().getName());
         } catch (Exception ignored) {
             // Transport and parser errors can include the student's text or the upstream response.
+            // Keep the type only. Never log the exception object or its message.
+            LOG.log(System.Logger.Level.DEBUG, "help diagnosis fallback cause={0}", ignored.getClass().getName());
         }
         return fallback;
     }
