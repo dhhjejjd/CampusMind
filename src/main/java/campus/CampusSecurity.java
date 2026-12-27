@@ -59,7 +59,7 @@ public class CampusSecurity {
                 .requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()
                 // Only the public shell and its immutable assets are anonymous.
                 // New controllers and non-static routes must opt in to auth.
-                .requestMatchers("/","/index.html","/classic.html","/display.html","/room-screen.html",
+                .requestMatchers("/","/index.html","/classic.html","/display.html","/room-screen.html","/screen",
                     "/ui-dist/**","/assets/**","/vue.js","/echarts.js","/scan.js","/favicon.ico").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(c->c.authenticationEntryPoint((r,s,e)->ApiFilter.unauthenticated(r,s)))
@@ -98,7 +98,16 @@ class ApiFilter extends OncePerRequestFilter {
     ApiFilter(org.springframework.beans.factory.ObjectProvider<RedissonClient> redis){this.redis=redis;}
     @Override protected boolean shouldNotFilter(HttpServletRequest req){
         String path=req.getRequestURI().substring(req.getContextPath().length());
-        return !path.startsWith("/api/") && !path.startsWith("/compat/") && !path.endsWith(".jsp");
+        return !path.equals("/live") && !path.startsWith("/api/") && !path.startsWith("/compat/") && !path.endsWith(".jsp");
+    }
+    static boolean isLiveUpgrade(HttpServletRequest req){
+        if(req==null||!"GET".equalsIgnoreCase(req.getMethod())||!"/live".equals(req.getRequestURI().substring(req.getContextPath().length())))
+            return false;
+        String upgrade=req.getHeader("Upgrade"),connection=req.getHeader("Connection"),key=req.getHeader("Sec-WebSocket-Key");
+        if(upgrade==null||!"websocket".equalsIgnoreCase(upgrade.trim())||key==null||key.isBlank()||key.length()>128)return false;
+        if(connection==null)return false;
+        for(String token:connection.split(","))if("upgrade".equalsIgnoreCase(token.trim()))return true;
+        return false;
     }
     private static boolean isTrustedProxyIp(String ip){
         String allow=System.getenv().getOrDefault("CAMPUS_TRUSTED_PROXY_IPS","127.0.0.1,::1");
@@ -229,6 +238,9 @@ class ApiFilter extends OncePerRequestFilter {
                 if(!id.matches("[1-9][0-9]{0,9}")){error(s,400,"无效场次");return;}
                 lock=redis.getObject().getLock("campus:booking:"+id);
                 if(!lock.tryLock(2,java.util.concurrent.TimeUnit.SECONDS)){error(s,409,"场次繁忙，请重试");return;}
+            }
+            if(isLiveUpgrade(r)&&!campus.infra.Live.reserveHandshake(clientIp(r),r.getHeader("Sec-WebSocket-Key"),System.currentTimeMillis())){
+                s.setHeader("Retry-After","3");error(s,429,"实时连接过多，请稍后重试");return;
             }
             chain.doFilter(r,s);
         }catch(SecurityException e){error(s,403,"凭据无效或权限不足");}
