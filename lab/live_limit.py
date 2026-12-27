@@ -46,7 +46,8 @@ def main():
         env.update(HOME=tmp, USERPROFILE=tmp, TEMP=tmp, TMP=tmp, TMPDIR=tmp,
                    NO_PROXY="*", PYTHONDONTWRITEBYTECODE="1",
                    CAMPUS_SECRET_DIR=str(base / "empty"),
-                   CAMPUS_ATTENDANCE_ENV="synthetic", CAMPUS_LIVE_MAX_CONNECTIONS="16")
+                   CAMPUS_ATTENDANCE_ENV="synthetic", CAMPUS_LIVE_MAX_CONNECTIONS="16",
+                   CAMPUS_LIVE_MAX_CONNECTIONS_PER_IP="8")
         args = ["--tomcat", tomcat, "--h2", h2, "--data", base / "fixture",
                 "--bind-host", "127.0.0.1", "--port", port,
                 "--rmi-port", rmi, "--rmi-service-port", service]

@@ -1,5 +1,7 @@
 // Run via live_limit.py, which owns the disposable Tomcat and the outer deadline.
 const assert = require('node:assert/strict')
+const http = require('node:http')
+const { randomBytes } = require('node:crypto')
 const { setTimeout: delay } = require('node:timers/promises')
 
 const port = Number(process.argv[2])
@@ -36,19 +38,28 @@ async function heartbeat(peer) {
 }
 
 async function expectFull() {
-  // Tomcat completes the upgrade before @OnOpen evaluates the cap.
-  const extra = connect(true)
-  await until(() => extra.closeCode !== null, 'over-capacity close')
-  assert.equal(extra.closeCode, 1013)
-  assert.deepEqual(extra.messages, [])
+  // The HTTP filter rejects the ninth handshake from this address before
+  // Tomcat upgrades it. The global cap remains independently unit-tested.
+  const status = await new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1', port, path: '/live?initial=refresh', method: 'GET',
+      headers: {
+        Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13',
+        'Sec-WebSocket-Key': randomBytes(16).toString('base64')
+      }
+    }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)) })
+    req.on('error', reject)
+    req.end()
+  })
+  assert.equal(status, 429)
 }
 
 async function replaceClosedPeer() {
   // The client can observe close before the server runs @OnClose.
   for (let attempt = 0; attempt < 5; attempt++) {
     const peer = connect(true)
-    await until(() => peer.messages.length || peer.closeCode !== null, 'admission acknowledgement')
-    if (peer.closeCode === 1013) {
+    await until(() => peer.messages.length || peer.closeCode !== null || peer.error, 'admission acknowledgement')
+    if (peer.closeCode !== null || peer.error) {
       assert.deepEqual(peer.messages, [])
       await delay(100)
       continue
@@ -60,7 +71,7 @@ async function replaceClosedPeer() {
 }
 
 async function check() {
-  const active = Array.from({ length: 16 }, () => connect())
+  const active = Array.from({ length: 8 }, () => connect())
   await Promise.all(active.map(heartbeat))
   await expectFull()
 
@@ -82,7 +93,7 @@ async function check() {
   await Promise.all(active.map(heartbeat))
   await expectFull()
   await Promise.all(active.map(heartbeat))
-  console.log('PASS /live 16 peers, 1013 twice, ignored input, slot reuse and ping/pong')
+  console.log('PASS /live per-IP cap, ignored input, slot reuse and ping/pong')
 }
 
 check().finally(async () => {
