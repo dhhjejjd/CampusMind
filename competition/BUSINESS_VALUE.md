@@ -55,7 +55,7 @@ CampusMind 面向高校活动、学习求助、场馆变更和跨设备接续。
 
 模型调用成本来自 [holdout368 脱敏回执](daily-ai/holdout368/receipt.json)，主机价格是公开列表价的保守预算占位，不能替代正式采购报价。若每名学生实际使用 30 次，按相同模型单价，单校学期合计约 ¥2,938.32，单生约 ¥0.1469。缓存命中、规则拒答和批处理会降低模型请求量，但没有在这里额外计入收益。
 
-本轮新增的 [natural-policy-holdout-v1 回执](daily-ai/holdout/receipt.json) 走的是本机 WorkBuddy OpenAI-compatible gateway，不能当作 DeepSeek 官方计费凭证。它共记录 100 次调用、输入 280,987 tokens、输出 38,410 tokens，按同一公开价格占位估算 ¥0.869254。该数字只用于评测成本敏感性，不替换上表的 DeepSeek API 单价，也不代表采购账单。
+本轮归档的 [natural-policy-holdout-v1 回执](daily-ai/archive/natural-v1/receipt.json) 走的是本机 WorkBuddy OpenAI-compatible gateway，不能当作 DeepSeek 官方计费凭证。它共记录 100 次调用、输入 280,987 tokens、输出 38,410 tokens，按同一公开价格占位估算 ¥0.869254。该数字只用于评测成本敏感性，不替换上表的 DeepSeek API 单价，也不代表采购账单。因40/40对提示摘要与候选块完全相同，该回执不支持RAG与GraphRAG成本或效果差异结论。
 
 ### 三阶段低阻力接入路径
 

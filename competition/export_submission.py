@@ -29,7 +29,7 @@ ANDROID_PROFILE = "android/assets/profiles/blind-review.json"
 # Production inference modules only. No experiments, accounts, caches, models, or generated builds.
 EXTRAS = """LICENSE
 ai-service/app.py ai-service/backends.py ai-service/content.py ai-service/face.py
-ai-service/face_ticket.py ai-service/graph_rag.py ai-service/knowledge.py ai-service/portable.py
+ai-service/face_ticket.py ai-service/graph_rag.py ai-service/graph_index.py ai-service/knowledge.py ai-service/portable.py
 ai-service/portable-requirements.txt ai-service/preflight.py ai-service/requirements.txt
 ai-service/store.py ai-service/tts.py ai-service/worker.py
 campus-inference/package.json campus-inference/server.mjs campus-inference/download.py

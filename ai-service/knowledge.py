@@ -6,6 +6,52 @@ import graph_rag
 import store
 from content import chunks, keywords, rrf
 
+# Rejoin the parent's overlapping windows before splitting numbered articles.
+# A reference to another article in the middle of a sentence is not a boundary.
+_ARTICLE = re.compile(r"(?m)^[ \t　]*第[ \t　]*[零〇一二三四五六七八九十百千两\d]{1,8}[ \t　]*条")
+_WIDTH, _OVERLAP = 880, 120
+
+
+def _article_windows(rows):
+    if not rows:
+        return
+    text = rows[0]["text"] + "".join(row["text"][_OVERLAP:] for row in rows[1:])
+    marks = list(_ARTICLE.finditer(text))
+    if not marks:
+        yield from rows
+        return
+    starts = [m.start() for m in marks]
+    if starts[0] != 0:
+        starts.insert(0, 0)
+    stride = _WIDTH - _OVERLAP
+    for left, right in zip(starts, [*starts[1:], len(text)]):
+        marker = _ARTICLE.match(text, left)
+        article = marker.group().strip() if marker else ""
+        for offset in range(left, right, stride):
+            end = min(offset + _WIDTH, right)
+            location = rows[min(offset // stride, len(rows) - 1)]["location"]
+            last = rows[min((end - 1) // stride, len(rows) - 1)]["location"]
+            if last != location:
+                location += " 至 " + last
+            piece = text[offset:end].strip()
+            if piece:
+                yield {"heading": rows[0]["heading"], "text": piece,
+                       "location": f"{location} {article}".strip()}
+            if end == right:
+                break
+
+
+def _indexed_chunks(ext, body):
+    rows = []
+    for row in chunks(ext, body, width=_WIDTH, overlap=_OVERLAP):
+        if rows and (rows[-1]["heading"] != row["heading"] or len(rows[-1]["text"]) != _WIDTH
+                     or not row["text"].startswith(rows[-1]["text"][-_OVERLAP:])):
+            yield from _article_windows(rows)
+            rows.clear()
+        rows.append(row)
+    yield from _article_windows(rows)
+
+
 def process(job):
     with store.db() as c:
         row=c.execute("""SELECT d.*,j.version AS wanted FROM job j JOIN doc d ON
@@ -16,7 +62,7 @@ def process(job):
     trashed=row["state"]=="trash"
     rows=[]
     if not deleted and not trashed:
-        for i,chunk in enumerate(chunks(row["ext"],row["body"])):
+        for i,chunk in enumerate(_indexed_chunks(row["ext"],row["body"])):
             if i>=2048:raise ValueError("too many chunks")
             rows.append(dict(chunk,id=store.point_id(o,s,d,v,i),doc=d))
         if not rows:raise ValueError("no extractable text")
@@ -63,6 +109,44 @@ def publish_chunks(o,s,d,v,rows,deleted,job):
 ABSTENTION_MESSAGE = "依据不足或请求超出范围，无法回答。"
 
 
+def _keep_bridges(ranked_ids, graph, limit):
+    """Retain a directly relevant clause and its bridge within the same evidence budget."""
+    chosen = list(ranked_ids[:limit])
+    paths = [chain.get("path", []) for chain in graph.get("evidenceChains", [])]
+    for path in paths:
+        if len(path) != 2 or path[-1] not in chosen[:3] or path[0] in chosen:
+            continue
+        if path[0] in ranked_ids:
+            chosen = [*chosen[:limit - 1], path[0]]
+            break
+    return chosen
+
+
+def _ground_graph(graph, sources, owner, scope):
+    """Every fact, every step and every input of a summary must survive reranking."""
+    refs = {row["chunk"]: row for row in sources}
+
+    def fits(row, chunk):
+        ref = refs.get(chunk)
+        return (ref is not None and row.get("doc", ref["document"]) == ref["document"]
+                and row.get("version", ref["version"]) == ref["version"]
+                and row.get("owner_uid", owner) == owner and row.get("scope", scope) == scope)
+
+    edges = [e for e in graph["edges"] if fits(e, e["chunk"])]
+    groups = [g for g in graph["communities"] if g["chunks"] and all(fits(g, c) for c in g["chunks"])]
+    allowed = {e["chunk"] for e in edges}
+    chains = []
+    for chain in graph.get("evidenceChains", []):
+        path = chain.get("path", [])
+        if (1 <= len(path) <= 2 and set(path) <= allowed and len(set(path)) == len(path)
+                and path[-1] == chain.get("clauseId")):
+            chains.append({"path": path, "refs": [refs[c]["ref"] for c in path]})
+    bounded = {"edges": edges, "communities": groups}
+    if chains:
+        bounded["evidenceChains"] = chains
+    return bounded
+
+
 def retrieve(owner,scope,question,mode):
     manifest=store.ready(owner,scope)
     if not manifest:return {"answer":ABSTENTION_MESSAGE,"sources":[],"abstained":True}
@@ -72,9 +156,9 @@ def retrieve(owner,scope,question,mode):
     where["must"].append({"should":[{"must":[{"key":"doc","match":{"value":d}},
         {"key":"version","match":{"value":v}}]} for d,v in manifest.items()]})
     dense=[r["id"] for r in be.nearest(be.DOCS,be.encode([question])[0],where,40)]
-    graph=graph_rag.search(owner,scope,manifest,question,mode) if mode!="rag" else {"edges":[],"communities":[]}
+    graph=graph_rag.search(owner,scope,manifest,question,mode,sparse) if mode!="rag" else {"edges":[],"communities":[]}
     graph_ids=list(dict.fromkeys([e["chunk"] for e in graph["edges"]]+[i for g in graph["communities"] for i in g["chunks"]]))
-    ids=rrf(dense,sparse,graph_ids)[:32]
+    ids=_keep_bridges(rrf(dense,sparse,graph_ids), graph, 32)
     with store.db() as c:
         matches=c.execute("SELECT * FROM chunk WHERE owner=? AND scope=? AND id IN ("+
                           ",".join("?" for _ in ids)+")",(owner,scope,*ids))
@@ -82,13 +166,16 @@ def retrieve(owner,scope,question,mode):
     pool=[docs[i] for i in ids if i in docs]
     if not pool:return {"answer":ABSTENTION_MESSAGE,"sources":[],"abstained":True}
     scores=be.reranker().predict([(question,rerank_passage(r)) for r in pool],batch_size=4)
-    sources=[dict(ref=i+1,chunk=r["id"],document=r["doc"],version=r["version"],location=r["location"],heading=r["heading"],text=r["text"]) for i,(_,r) in enumerate(sorted(zip(scores,pool),key=lambda t:t[0],reverse=True)[:6])]
-    # Bound every relationship and summary sent to the model to the same ready snapshot.
+    ranked = [row["id"] for _, row in sorted(zip(scores, pool), key=lambda pair: pair[0], reverse=True)]
+    keys = _keep_bridges(ranked, graph, 6)
+    sources = [
+        dict(ref=i, chunk=key, document=docs[key]["doc"], version=docs[key]["version"],
+             location=docs[key]["location"], heading=docs[key]["heading"], text=docs[key]["text"])
+        for i, key in enumerate(keys, 1)
+    ]
     if store.ready(owner,scope)!=manifest:
         raise RuntimeError("documents changed before generation")
-    cited={source["chunk"] for source in sources}
-    graph={"edges":[e for e in graph["edges"] if e["chunk"] in cited],
-           "communities":[g for g in graph["communities"] if cited.intersection(g["chunks"])]}
+    graph = _ground_graph(graph, sources, owner, scope)
     context={"sources":sources,"graph":graph}
     prompt=json.dumps({"question":question,**context},ensure_ascii=False)
     return {"manifest":manifest,"sources":sources,"context":context,"prompt":prompt}
@@ -232,6 +319,14 @@ def answer(owner,scope,question,mode,workflow):
     result=be.dify(question,context,owner) if workflow else be.generate(SYSTEM,prompt)
     verified=verify_answer(result,sources)
     if store.ready(owner,scope)!=manifest:raise RuntimeError("documents changed during query")
+    cited = {source["chunk"] for source in verified["sources"]}
+    # Older callers and contract fixtures may provide only source excerpts.
+    # Missing graph context means there are no graph evidence chains to attach,
+    # while the citation verifier and answer contract remain unchanged.
+    graph_context = context.get("graph") or {}
+    chains = [chain for chain in graph_context.get("evidenceChains", []) if set(chain["path"]) <= cited]
+    if chains:
+        verified["evidenceChains"] = chains
     return verified
 
 

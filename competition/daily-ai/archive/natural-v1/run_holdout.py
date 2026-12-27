@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT.parents[2]/'ai-service'))
+sys.path.insert(0,str(ROOT.parents[3]/'ai-service'))
 os.environ.setdefault('GRAPH_DENSE_ENCODER','0')
 import content, graph_rag, knowledge
 DEFAULT_MODEL=os.environ.get('CAMPUS_HOLDOUT_MODEL','deepseek-chat')

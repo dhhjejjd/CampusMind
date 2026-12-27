@@ -1,0 +1,226 @@
+"""Production graph regressions. The optional live probe owns an empty temporary DB.
+
+Run "python -B ai-service/test_policy_production.py --neo4j-lib <lib directory>"
+with a local Neo4j distribution, a compatible JDK and the normal test requirements.
+No running server, credentials or real user data are used.
+"""
+from contextlib import ExitStack, contextmanager
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import MagicMock, patch
+
+import backends
+import graph_rag as graph
+import knowledge
+import store
+
+
+class PolicyProductionTests(unittest.TestCase):
+    def test_empty_extraction_and_nested_empty_conditions_are_distinct(self):
+        row = {"id": "c1", "text": "病假须提交病历，急诊除外。2025年生效。"}
+        fact = dict(subject="病假", relation="须提交", target="病历", conditions=[],
+                    exceptions=["急诊", "虚构"], effectiveYear=2025, docId="other", clauseId="other")
+        self.assertEqual(graph.parse_triples(json.dumps([fact])), [fact])
+        with patch.object(graph, "generate", return_value="[]"):
+            self.assertEqual(list(graph._facts(row, "d1")), [])
+        with patch.object(graph, "generate", return_value=json.dumps([fact])):
+            self.assertEqual(list(graph._facts(row, "d1")), [
+                ("病假", "须提交", "病历", dict(conditions=[], exceptions=["急诊"], effective_year=2025))
+            ])
+        with patch.object(graph, "generate", return_value=json.dumps([dict(fact, target="虚构")])):
+            self.assertEqual(list(graph._facts(row, "d1")), [])
+
+    def test_year_can_be_absent_and_model_cannot_forge_provenance(self):
+        tx, driver = MagicMock(), MagicMock()
+        driver.session.return_value.__enter__.return_value.execute_write.side_effect = lambda fn: fn(tx)
+        fact = dict(subject="缓考", relation="要求", target="证明", effectiveYear=2035,
+                    clauseId="forged", docId="forged", conditions=["虚构"])
+        rows = [{"id": "real", "text": "缓考要求证明。"}]
+        with patch.object(graph, "schema"), patch.object(graph, "driver", return_value=driver), \
+                patch.object(graph, "generate", side_effect=[json.dumps([fact]), "摘要"]):
+            graph.index("alice", "policy", "doc", 3, rows)
+        write = tx.run.call_args_list[1]
+        edge, = write.kwargs["edges"]
+        self.assertEqual((write.kwargs["d"], edge["chunk"]), ("doc", "real"))
+        self.assertIsNone(edge["effective_year"])
+        self.assertEqual(edge["conditions"], [])
+        self.assertNotIn("effectiveYear:", write.args[0])
+        self.assertIn("r.effectiveYear=e.effective_year", write.args[0])
+
+    def test_article_numbers_survive_window_overlap_and_inline_references(self):
+        intro = "第一条 " + "甲" * 850
+        middle = "第二条 依照第三条，凭相关材料办理。"
+        ending = "第三条 在学期间须提供证明。"
+        data = ("\n".join([intro, middle, ending])).encode()
+        self.assertGreater(len(data.decode()), knowledge._WIDTH)
+        rows = list(knowledge._indexed_chunks("txt", data))
+        self.assertEqual([r["text"] for r in rows], [intro, middle, ending])
+        self.assertIn("第二条", rows[1]["location"])
+
+    def test_identical_entity_names_across_tenants_and_versions(self):
+        with ExitStack() as stack:
+            folder = stack.enter_context(tempfile.TemporaryDirectory())
+            stack.enter_context(patch.object(store, "ROOT", Path(folder)))
+            stack.enter_context(patch.dict(os.environ, {"CAMPUS_GRAPH_INDEX_JSON": "untrusted"}))
+            stack.enter_context(patch.object(graph.PolicyGraphIndex, "from_json",
+                                             side_effect=AssertionError("global graph must not be read")))
+            store.init()
+            a = dict(source="延考申请", relation="需办理", target="诊断证明", doc="a", chunk="a1", version=1)
+            b = dict(source="诊断证明", relation="需办理", target="签发鉴定手续", doc="b", chunk="b1", version=1)
+            facts = [
+                a, b, dict(b, version=2, target="其他版本"), dict(b, doc="foreign", target="其他资料"),
+                dict(b, owner_uid="bob", target="其他人"), dict(b, scope="private", target="其他域"),
+                dict(b, chunk="missing", target="已删除"),
+            ]
+            for edge in (a, b):
+                doc = edge["doc"]
+                text = edge["source"] + edge["relation"] + edge["target"]
+                job = store.enqueue("alice", "course", doc, "txt", text.encode())
+                row = dict(id=edge["chunk"], text=text, location="第二条", heading="")
+                knowledge.publish_chunks("alice", "course", doc, 1, [row], False, job["job"])
+            neo = stack.enter_context(patch.object(graph, "run", return_value=facts))
+            stack.enter_context(patch.object(backends, "nearest", return_value=[]))
+            stack.enter_context(patch.object(backends, "encode", return_value=[[0]]))
+            stack.enter_context(patch.object(backends, "reranker", return_value=MagicMock(
+                predict=lambda rows, batch_size: [1] * len(rows))))
+            ctx = knowledge.retrieve("alice", "course", "延考申请", "local")
+            self.assertEqual(neo.call_args.kwargs["seeds"], ["a1"])
+            self.assertEqual(neo.call_args.kwargs["versions"], {"a": 1, "b": 1})
+            self.assertEqual(neo.call_args.args[0].count("x.version=$versions[x.doc]"), 2)
+            self.assertEqual(ctx["context"]["graph"]["edges"], [a, b])
+            self.assertIn({"path": ["a1", "b1"], "refs": [1, 2]},
+                          ctx["context"]["graph"]["evidenceChains"])
+            with patch.object(backends, "generate", return_value="延考申请需办理诊断证明[1]。"):
+                answer = knowledge.answer("alice", "course", "延考申请", "local", False)
+            self.assertNotIn("b1", json.dumps(answer))
+            self.assertEqual(len(answer["sources"]), 1)
+
+    def test_partial_summary_and_incomplete_chain_are_not_sent_to_model(self):
+        data = {"edges": [{"chunk": "ok"}, {"chunk": "ok", "doc": "other"}, {"chunk": "no"}],
+                "communities": [{"chunks": ["ok", "no"], "summary": "private"}],
+                "evidenceChains": [{"clauseId": "ok", "path": ["no", "ok"]}]}
+        sources = [dict(chunk="ok", ref=1, document="d", version=1)]
+        self.assertEqual(knowledge._ground_graph(data, sources, "alice", "test"),
+                         {"edges": [{"chunk": "ok"}], "communities": []})
+
+    def test_bridge_survives_late_reranking_in_fixed_budget(self):
+        data = {"evidenceChains": [{"clauseId": "a", "path": ["z", "a"]}]}
+        self.assertEqual(knowledge._keep_bridges(list("abcdefz"), data, 6), list("abcdez"))
+        self.assertEqual(knowledge._keep_bridges(list("abcdef"), data, 6), list("abcdef"))
+
+
+
+# A fresh server, random loopback port and temporary DB. The project driver is
+# patched only for its lifetime, so this cannot write to a configured cluster.
+_BOOT = """
+import java.nio.file.Path;
+import org.neo4j.configuration.GraphDatabaseSettings;
+import org.neo4j.configuration.connectors.*;
+import org.neo4j.configuration.helpers.SocketAddress;
+import org.neo4j.dbms.api.DatabaseManagementServiceBuilder;
+import org.neo4j.kernel.internal.GraphDatabaseAPI;
+public class ScopedDb {
+    public static void main(String[] args) throws Exception {
+        var mgmt = new DatabaseManagementServiceBuilder(Path.of(args[0]))
+            .setConfig(GraphDatabaseSettings.pagecache_memory, 64L << 20)
+            .setConfig(BoltConnector.enabled, true)
+            .setConfig(BoltConnector.listen_address, new SocketAddress("127.0.0.1", 0))
+            .setConfig(GraphDatabaseSettings.auth_enabled, false)
+            .build();
+        try {
+            var db = (GraphDatabaseAPI) mgmt.database("neo4j");
+            var ports = db.getDependencyResolver().resolveDependency(ConnectorPortRegister.class);
+            System.out.println("PORT=" + ports.getLocalAddress(ConnectorType.BOLT).getPort());
+            System.in.read();
+        } finally {
+            mgmt.shutdown();
+        }
+    }
+}
+"""
+
+
+@contextmanager
+def isolated_graph(lib):
+    import time
+    from neo4j import GraphDatabase
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        source = root / "ScopedDb.java"
+        source.write_text(_BOOT, encoding="utf8")
+        command = ["java", "-Xmx512m", "-XX:ActiveProcessorCount=3", "-classpath",
+                   str(Path(lib).resolve() / "*"), str(source), str(root / "db")]
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        with (root / "out").open("wb") as log, subprocess.Popen(
+            command, cwd=root, stdin=subprocess.PIPE, stdout=log, creationflags=flags
+        ) as process:
+            try:
+                deadline = time.monotonic() + 90
+                while process.poll() is None and time.monotonic() < deadline:
+                    lines = (root / "out").read_bytes().splitlines()
+                    ports = [int(line[5:]) for line in lines if line.startswith(b"PORT=")]
+                    if ports:
+                        break
+                    time.sleep(0.25)
+                else:
+                    raise RuntimeError("temporary graph failed to start")
+                with GraphDatabase.driver(f"bolt://127.0.0.1:{ports[0]}", connection_timeout=6) as driver:
+                    with patch.object(store, "ROOT", root / "manifest"), patch.object(graph, "driver", return_value=driver):
+                        store.init()
+                        graph.schema.cache_clear()
+                        try:
+                            yield driver.get_server_info().agent
+                        finally:
+                            graph.schema.cache_clear()
+            finally:
+                try:
+                    process.communicate(input=b"\n", timeout=45)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                    raise
+
+
+def _publish_probe(owner, scope, doc, version, name, target, year=None):
+    chunk = store.point_id(owner, scope, doc, version, 1)
+    text = f"第二条 {name}需办理{target}。" + (f"自{year}年起施行。" if year else "")
+    fact = dict(subject=name, relation="需办理", target=target, conditions=[], exceptions=[], effectiveYear=year)
+    with patch.object(graph, "generate", side_effect=[json.dumps([fact]), "摘要"]):
+        graph.index(owner, scope, doc, version, [{"id": chunk, "text": text}])
+    if (owner, scope, version) == ("owner", "scope", 1):
+        with store.db() as conn:
+            conn.execute("INSERT INTO chunk VALUES(?,?,?,?,?,?,?,?)",
+                         (owner, scope, doc, version, chunk, text, "第二条", ""))
+    return chunk
+
+
+def probe(lib):
+    check = unittest.TestCase()
+    with isolated_graph(lib) as server:
+        a = _publish_probe("owner", "scope", "a", 1, "延考申请", "诊断证明", 2024)
+        b = _publish_probe("owner", "scope", "b", 1, "诊断证明", "签发鉴定手续")
+        _publish_probe("owner", "scope", "b", 2, "诊断证明", "未发布版本")
+        _publish_probe("owner", "foreign", "b", 1, "诊断证明", "另一个域")
+        _publish_probe("neighbor", "scope", "b", 1, "诊断证明", "另一个人")
+        modes = [("local", [a]), ("hybrid", [a]), ("global", []), ("local", None)]
+        for mode, seeds in modes:
+            result = graph.search("owner", "scope", {"a": 1, "b": 1}, "延考申请", mode, seeds)
+            expected = ["诊断证明", "签发鉴定手续"] if mode != "global" else []
+            check.assertEqual([e["target"] for e in result["edges"]], expected)
+            check.assertEqual(len(result["communities"]), 0 if mode == "local" else 2)
+            if mode != "global":
+                check.assertEqual([e["effectiveYear"] for e in result["edges"]], [2024, None])
+                check.assertIn([a, b], [chain["path"] for chain in result["evidenceChains"]])
+        print(json.dumps({"database": server, "probes": len(modes), "model": "stub", "passed": True}))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--neo4j-lib":
+        probe(sys.argv[2])
+    else:
+        unittest.main()

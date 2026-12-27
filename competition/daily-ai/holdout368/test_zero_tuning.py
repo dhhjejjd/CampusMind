@@ -8,10 +8,10 @@ class ZeroTuningTest(unittest.TestCase):
         source=(ROOT/"run_deepseek_zero_tuning.py").read_text(encoding="utf8")
         self.assertNotIn('item["sourceIds"]', source)
         self.assertIn("Historical receipt only", source)
-        self.assertIn("competition/daily-ai/holdout/run_holdout.py", source)
+        self.assertIn("competition/daily-ai/archive/natural-v1/run_holdout.py", source)
 
     def test_current_runner_uses_production_graph_path(self):
-        current=(ROOT.parent/"holdout"/"run_holdout.py").read_text(encoding="utf8")
+        current=(ROOT.parent/"archive"/"natural-v1"/"run_holdout.py").read_text(encoding="utf8")
         tree=ast.parse(current)
         source=ast.unparse(tree)
         self.assertNotIn('item["sourceIds"]', source)
