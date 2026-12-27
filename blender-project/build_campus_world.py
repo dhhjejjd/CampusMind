@@ -22,6 +22,7 @@ import heapq
 import json
 import math
 import random
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -418,10 +419,12 @@ def make_pbr_material(
     brick_scale: float = 1.6,
     emission: Optional[Tuple[float, float, float, float]] = None,
     emission_strength: float = 0.0,
+    tile_file: Optional[str] = None,
 ):
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
 
@@ -490,32 +493,43 @@ def make_pbr_material(
             bump.inputs["Distance"].default_value = 0.04
             nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
             nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if tile_file:
+        tile_path = Path(__file__).resolve().parent.parent / "src" / "main" / "webapp" / "assets" / "pbr" / tile_file
+        if tile_path.is_file():
+            image = bpy.data.images.get(tile_path.name) or bpy.data.images.load(str(tile_path), check_existing=True)
+            image_node = nt.nodes.new("ShaderNodeTexImage")
+            image_node.name = f"NeutralTile_{tile_path.stem}"
+            image_node.image = image
+            image_node.extension = "REPEAT"
+            image_node.interpolation = "Linear"
+            nt.links.new(tex_coord.outputs["Generated"], image_node.inputs["Vector"])
+            nt.links.new(image_node.outputs["Color"], bsdf.inputs["Base Color"])
     return mat
 
 
 def create_material_library() -> Dict[str, object]:
     return {
         # Physically plausible linear albedo values (never > 0.72 so AgX renders rich, saturated colors!)
-        "sandstone": make_pbr_material("Mat_Sandstone_Warm", (0.58, 0.51, 0.42, 1.0), color2=(0.50, 0.44, 0.36, 1.0), roughness=0.74, wall_brick=True, brick_scale=0.65, bump_strength=0.07),
-        "terracotta": make_pbr_material("Mat_Terracotta_Brick", (0.42, 0.14, 0.09, 1.0), color2=(0.33, 0.11, 0.07, 1.0), roughness=0.80, wall_brick=True, brick_scale=1.35, bump_strength=0.12),
-        "cream": make_pbr_material("Mat_Cream_Plaster", (0.64, 0.60, 0.53, 1.0), color2=(0.56, 0.52, 0.46, 1.0), roughness=0.70, wall_brick=True, brick_scale=0.45, bump_strength=0.04),
+        "sandstone": make_pbr_material("Mat_Sandstone_Warm", (0.58, 0.51, 0.42, 1.0), color2=(0.50, 0.44, 0.36, 1.0), roughness=0.74, wall_brick=True, brick_scale=0.65, bump_strength=0.07, tile_file="facade-neutral.webp"),
+        "terracotta": make_pbr_material("Mat_Terracotta_Brick", (0.42, 0.14, 0.09, 1.0), color2=(0.33, 0.11, 0.07, 1.0), roughness=0.80, wall_brick=True, brick_scale=1.35, bump_strength=0.12, tile_file="facade-neutral.webp"),
+        "cream": make_pbr_material("Mat_Cream_Plaster", (0.64, 0.60, 0.53, 1.0), color2=(0.56, 0.52, 0.46, 1.0), roughness=0.70, wall_brick=True, brick_scale=0.45, bump_strength=0.04, tile_file="facade-neutral.webp"),
         "plinth": make_pbr_material("Mat_Granite_Plinth", (0.22, 0.24, 0.26, 1.0), color2=(0.18, 0.20, 0.22, 1.0), roughness=0.62, wall_brick=True, brick_scale=0.75, bump_strength=0.08),
-        "slate_roof": make_pbr_material("Mat_Slate_Roof", (0.12, 0.15, 0.19, 1.0), roughness=0.58, noise_scale=0.25, noise_strength=0.22, bump_strength=0.08),
-        "roof_deck": make_pbr_material("Mat_Roof_Deck", (0.20, 0.21, 0.22, 1.0), roughness=0.85, noise_scale=0.35, noise_strength=0.25, bump_strength=0.10),
-        "shell_metal": make_pbr_material("Mat_Shell_Metal", (0.22, 0.34, 0.44, 1.0), roughness=0.24, metallic=0.82, noise_scale=0.4, noise_strength=0.10, bump_strength=0.03),
+        "slate_roof": make_pbr_material("Mat_Slate_Roof", (0.12, 0.15, 0.19, 1.0), roughness=0.58, noise_scale=0.25, noise_strength=0.22, bump_strength=0.08, tile_file="roof-neutral.webp"),
+        "roof_deck": make_pbr_material("Mat_Roof_Deck", (0.20, 0.21, 0.22, 1.0), roughness=0.85, noise_scale=0.35, noise_strength=0.25, bump_strength=0.10, tile_file="roof-neutral.webp"),
+        "shell_metal": make_pbr_material("Mat_Shell_Metal", (0.22, 0.34, 0.44, 1.0), roughness=0.24, metallic=0.82, noise_scale=0.4, noise_strength=0.10, bump_strength=0.03, tile_file="roof-neutral.webp"),
         "canopy_white": make_pbr_material("Mat_Canopy_White", (0.72, 0.73, 0.74, 1.0), roughness=0.32, metallic=0.28, noise_scale=0.2, noise_strength=0.06, bump_strength=0.02),
         "glass": make_pbr_material("Mat_Curtain_Glass", (0.04, 0.11, 0.18, 1.0), roughness=0.05, metallic=0.45, noise_scale=0.5, noise_strength=0.05, bump_strength=0.0),
         "mullion": make_pbr_material("Mat_Mullion_Dark", (0.09, 0.10, 0.12, 1.0), roughness=0.38, metallic=0.72, bump_strength=0.0),
         "louver": make_pbr_material("Mat_Louver_Bronze", (0.45, 0.34, 0.21, 1.0), roughness=0.32, metallic=0.76, bump_strength=0.0),
-        "asphalt": make_pbr_material("Mat_Asphalt_Road", (0.07, 0.08, 0.09, 1.0), roughness=0.82, noise_scale=1.6, noise_strength=0.32, bump_strength=0.16),
-        "paver": make_pbr_material("Mat_Granite_Plaza", (0.46, 0.43, 0.39, 1.0), color2=(0.39, 0.37, 0.33, 1.0), roughness=0.76, ground_tile=True, brick_scale=1.85, bump_strength=0.06),
+        "asphalt": make_pbr_material("Mat_Asphalt_Road", (0.07, 0.08, 0.09, 1.0), roughness=0.82, noise_scale=1.6, noise_strength=0.32, bump_strength=0.16, tile_file="road-neutral.webp"),
+        "paver": make_pbr_material("Mat_Granite_Plaza", (0.46, 0.43, 0.39, 1.0), color2=(0.39, 0.37, 0.33, 1.0), roughness=0.76, ground_tile=True, brick_scale=1.85, bump_strength=0.06, tile_file="paving-neutral.webp"),
         "curb": make_pbr_material("Mat_Granite_Curb", (0.40, 0.40, 0.39, 1.0), roughness=0.72, noise_scale=0.8, noise_strength=0.16, bump_strength=0.07),
         "line_white": make_pbr_material("Mat_Paint_White", (0.82, 0.82, 0.80, 1.0), roughness=0.55, bump_strength=0.0),
         "track_red": make_pbr_material("Mat_Track_Red", (0.42, 0.09, 0.06, 1.0), roughness=0.80, noise_scale=2.2, noise_strength=0.20, bump_strength=0.10),
         "turf": make_pbr_material("Mat_Turf_Green", (0.07, 0.26, 0.08, 1.0), color2=(0.05, 0.21, 0.06, 1.0), roughness=0.88, noise_scale=0.25, noise_strength=0.25, bump_strength=0.08),
         "court_blue": make_pbr_material("Mat_Court_Blue", (0.08, 0.22, 0.38, 1.0), roughness=0.72, noise_scale=1.2, noise_strength=0.12, bump_strength=0.04),
-        "lawn": make_pbr_material("Mat_Campus_Lawn", (0.09, 0.23, 0.07, 1.0), color2=(0.06, 0.16, 0.05, 1.0), roughness=0.94, noise_scale=0.18, noise_strength=0.38, bump_strength=0.14),
-        "coastal_ground": make_pbr_material("Mat_Coastal_Ground", (0.14, 0.21, 0.12, 1.0), roughness=0.94, noise_scale=0.015, noise_strength=0.28, bump_strength=0.12),
+        "lawn": make_pbr_material("Mat_Campus_Lawn", (0.09, 0.23, 0.07, 1.0), color2=(0.06, 0.16, 0.05, 1.0), roughness=0.94, noise_scale=0.18, noise_strength=0.38, bump_strength=0.14, tile_file="landscape-neutral.webp"),
+        "coastal_ground": make_pbr_material("Mat_Coastal_Ground", (0.14, 0.21, 0.12, 1.0), roughness=0.94, noise_scale=0.015, noise_strength=0.28, bump_strength=0.12, tile_file="landscape-neutral.webp"),
         "sea": make_pbr_material("Mat_Sea_Water", (0.02, 0.10, 0.19, 1.0), color2=(0.015, 0.08, 0.16, 1.0), roughness=0.08, metallic=0.15, noise_scale=0.04, noise_strength=0.22, bump_strength=0.22),
         "mountain": make_pbr_material("Mat_Mountain_Mist", (0.08, 0.15, 0.11, 1.0), color2=(0.11, 0.13, 0.10, 1.0), roughness=0.96, noise_scale=0.012, noise_strength=0.45, bump_strength=0.32),
         "trunk": make_pbr_material("Mat_Tree_Trunk", (0.14, 0.09, 0.06, 1.0), roughness=0.92, noise_scale=2.2, noise_strength=0.25, bump_strength=0.20),
@@ -687,6 +701,81 @@ def build_all_buildings(geo: dict, to_xy, mats: Dict[str, object], col):
             fb.add_box(cx, cy, main_h + 3.55, min(bw * 0.17, 11.4), min(bd * 0.15, 9.4), 0.35, ang, 4)
 
     return fb.to_object("Campus_Buildings", mat_list, col)
+
+
+def build_venue_pick_anchors(geo: dict, to_xy, col):
+    """Add stable, neutral GLB nodes used for exact venue picking.
+
+    The authored building mesh is intentionally batched for draw-call efficiency.
+    These paper-thin footprint meshes preserve semantic hit targets without a
+    screen-space distance heuristic.  The browser keeps them transparent.
+    """
+    names = {
+        "体育馆": "VenuePick_Arena",
+        "田径场": "VenuePick_Track",
+        "图书馆总馆": "VenuePick_LibraryMain",
+        "图书馆东馆": "VenuePick_LibraryEast",
+        "讲堂群": "VenuePick_LectureHalls",
+        "南教楼": "VenuePick_SouthTeaching",
+    }
+    pois = {p["id"]: p["name"] for p in geo["pois"]}
+    mat = bpy.data.materials.new("Mat_Venue_Pick_Transparent")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (0.02, 0.12, 0.16, 0.001)
+        bsdf.inputs["Roughness"].default_value = 1.0
+        if "Alpha" in bsdf.inputs:
+            bsdf.inputs["Alpha"].default_value = 0.001
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "DITHERED"
+    elif hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    for bid, raw_pts, _floors in geo["buildings"]:
+        venue = names.get(pois.get(bid, ""))
+        if venue is None:
+            continue
+        pts = ensure_ccw([to_xy(p) for p in raw_pts])
+        if len(pts) < 3:
+            continue
+        fb = FastMeshBuilder()
+        fb.add_flat_poly(pts, 0.22, 0)
+        obj = fb.to_object(venue, [mat], col)
+        obj["venueNode"] = venue
+        obj["pickOnly"] = True
+
+
+def add_venue_pick_nodes(geo: dict, to_xy, col):
+    """Add stable exact-name venue anchors for the interactive picker."""
+    allowed = {
+        "体育馆": "VenuePick_Arena", "田径场": "VenuePick_Track",
+        "图书馆总馆": "VenuePick_LibraryMain", "图书馆东馆": "VenuePick_LibraryEast",
+        "讲堂群": "VenuePick_LectureHalls", "南教楼": "VenuePick_SouthTeaching",
+    }
+    for poi in geo.get("pois", []):
+        name = poi.get("name")
+        if name not in allowed:
+            continue
+        x, y = to_xy(poi["pos"])
+        node_name = allowed[name]
+        mesh = bpy.data.meshes.new(f"{node_name}_PickMesh")
+        verts = [(-18,-18,0),(18,-18,0),(18,18,0),(-18,18,0),(-18,-18,32),(18,-18,32),(18,18,32),(-18,18,32)]
+        faces = [(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(4,0,3,7)]
+        mesh.from_pydata(verts, [], faces)
+        mat = bpy.data.materials.new(f"{node_name}_PickMaterial")
+        mat.diffuse_color = (0.05, 0.4, 0.8, 0.0)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        if bsdf:
+            bsdf.inputs["Base Color"].default_value = (0.05, 0.4, 0.8, 0.0)
+            bsdf.inputs["Alpha"].default_value = 0.0
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(node_name, mesh)
+        obj.location = (x, y, 0.0)
+        obj.hide_render = True
+        obj["venue"] = name
+        obj["pick_role"] = "venue"
+        col.objects.link(obj)
 
 
 def build_terrain_and_horizon(geo: dict, to_xy, mats: Dict[str, object], col):
@@ -1149,6 +1238,8 @@ def main():
 
     log(f"[5/7] Building 76 metric buildings + ribbed stadium dome + multi-pane mullions... ({time.time()-t0:.1f}s)")
     build_all_buildings(geo, to_xy, mats, get_or_create_collection("04_Campus_Buildings"))
+    build_venue_pick_anchors(geo, to_xy, get_or_create_collection("04b_Venue_Pick_Anchors"))
+    add_venue_pick_nodes(geo, to_xy, get_or_create_collection("04_Campus_Buildings"))
 
     log(f"[6/7] Building South Gate, sculpture, street lamps, benches & smooth trees... ({time.time()-t0:.1f}s)")
     build_landmarks_and_street_furniture(geo, to_xy, main_segments, mats, get_or_create_collection("05_Landmarks_And_Streetscape"))
@@ -1186,7 +1277,10 @@ def main():
             export_draco_normal_quantization=10,
             export_draco_texcoord_quantization=12,
         )
+        neutral_out = repo_root / "src" / "main" / "webapp" / "assets" / "campus-world-neutral.glb"
+        shutil.copyfile(glb_out, neutral_out)
         log(f"EXPORTED_GLB: {glb_out} ({glb_out.stat().st_size} bytes)")
+        log(f"EXPORTED_NEUTRAL_GLB: {neutral_out} ({neutral_out.stat().st_size} bytes)")
     log(f"SAVED_BLEND: {out_blend} ({time.time()-t0:.1f}s)")
 
     if args.render_views:

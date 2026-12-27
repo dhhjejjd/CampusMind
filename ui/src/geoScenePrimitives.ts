@@ -5,6 +5,8 @@ import type { VenueStat } from './venueStats'
 
 export const LABEL_ASPECT = 560 / 124
 
+export type NeutralPbrMaps = Partial<Record<'facade' | 'roof' | 'paving' | 'landscape' | 'road', T.Texture>>
+
 export const styleFor = (name: string) =>
   name.includes('体育')
     ? { wall: 0x7893a2, roof: 0x365f74, accent: 0xf0b64a, kind: 'arena' }
@@ -54,6 +56,31 @@ export function texture(color: string, line = '#ffffff', alpha = 0.12) {
   t.repeat.set(2, 2)
   t.colorSpace = T.SRGBColorSpace
   return t
+}
+
+/** Configure a downloaded tile for a large architectural surface. */
+export function preparePbrTile(tile: T.Texture, repeat = 6) {
+  tile.wrapS = tile.wrapT = T.RepeatWrapping
+  tile.repeat.set(repeat, repeat)
+  tile.colorSpace = T.SRGBColorSpace
+  tile.anisotropy = 4
+  tile.needsUpdate = true
+  return tile
+}
+
+/** Load a tiny local tile without delaying first paint. The procedural canvas
+ * remains visible until the file arrives or the asset is unavailable. */
+export function tiledTexture(url: string, fallback: [string, string, number]) {
+  const target = texture(...fallback)
+  const loader = new T.TextureLoader()
+  loader.load(url, loaded => {
+    loaded.wrapS = loaded.wrapT = T.RepeatWrapping
+    loaded.repeat.set(2, 2)
+    loaded.colorSpace = T.SRGBColorSpace
+    target.image = loaded.image
+    target.needsUpdate = true
+  }, undefined, () => { /* keep the deterministic procedural fallback */ })
+  return target
 }
 
 export function skyTexture(top: string, horizon: string, bottom: string) {
@@ -229,7 +256,7 @@ const BLENDER_PALETTE: Record<
   Mat_Bench_Wood: { color: 0x7a4b2a, roughness: 0.78 },
 }
 
-export function applyBlenderWorldPalette(world: T.Object3D, reduced: boolean) {
+export function applyBlenderWorldPalette(world: T.Object3D, reduced: boolean, maps: NeutralPbrMaps = {}) {
   const matCache = new Map<string, T.MeshStandardMaterial>()
   const replacedOld = new Set<T.Material>()
   world.traverse((child) => {
@@ -253,6 +280,18 @@ export function applyBlenderWorldPalette(world: T.Object3D, reduced: boolean) {
             emissive: spec.emissive ?? 0x000000,
             emissiveIntensity: spec.dayEmissive ?? 0,
           })
+          const tile = baseName.includes('Sandstone') || baseName.includes('Terracotta') || baseName.includes('Cream')
+            ? maps.facade
+            : baseName.includes('Slate') || baseName.includes('Roof') || baseName.includes('Shell')
+              ? maps.roof
+              : baseName.includes('Asphalt')
+                ? maps.road
+                : baseName.includes('Granite') || baseName.includes('Paver')
+                  ? maps.paving
+                  : baseName.includes('Lawn') || baseName.includes('Ground') || baseName.includes('Foliage')
+                    ? maps.landscape
+                    : undefined
+          if (tile) nextMat.map = tile
           if (typeof spec.dayEmissive === 'number') {
             nextMat.userData.dayEmissiveIntensity = spec.dayEmissive
             nextMat.userData.nightEmissiveIntensity = spec.nightEmissive ?? spec.dayEmissive
@@ -265,4 +304,31 @@ export function applyBlenderWorldPalette(world: T.Object3D, reduced: boolean) {
     }
   })
   replacedOld.forEach((m) => m.dispose())
+}
+
+/** Apply a tile that arrived after the GLB was parsed, without rebuilding the scene. */
+export function applyBlenderPbrMaps(world: T.Object3D, maps: NeutralPbrMaps) {
+  world.traverse((child) => {
+    if (!(child instanceof T.Mesh)) return
+    const materials = Array.isArray(child.material) ? child.material : [child.material]
+    materials.forEach((m) => {
+      if (!(m instanceof T.MeshStandardMaterial)) return
+      const n = (m.name || '').toLowerCase()
+      const tile = n.includes('sandstone') || n.includes('terracotta') || n.includes('cream')
+        ? maps.facade
+        : n.includes('slate') || n.includes('roof') || n.includes('shell')
+          ? maps.roof
+          : n.includes('asphalt')
+            ? maps.road
+            : n.includes('granite') || n.includes('paver')
+              ? maps.paving
+              : n.includes('lawn') || n.includes('ground') || n.includes('foliage')
+                ? maps.landscape
+                : undefined
+      if (tile && m.map !== tile) {
+        m.map = tile
+        m.needsUpdate = true
+      }
+    })
+  })
 }

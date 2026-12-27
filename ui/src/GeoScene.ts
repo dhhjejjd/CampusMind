@@ -10,6 +10,7 @@ import type { VenueStat } from './venueStats'
 import {
   LABEL_ASPECT,
   applyBlenderWorldPalette,
+  applyBlenderPbrMaps,
   bounds,
   box,
   center,
@@ -22,7 +23,9 @@ import {
   skyTexture,
   styleFor,
   texture,
+  tiledTexture,
 } from './geoScenePrimitives'
+import type { NeutralPbrMaps } from './geoScenePrimitives'
 import { buildCameraPresets, createWasdWalkController, mountCameraPresetBar } from './geoSceneHud'
 
 export type { VenueStat } from './venueStats'
@@ -41,6 +44,12 @@ const LEGACY_FOG_DENSITY = 0.00028
 const BLENDER_FOG_DENSITY = 0.00034
 const BUSINESS_VENUES = new Set(['体育馆', '田径场', '图书馆总馆', '图书馆东馆', '讲堂群', '南教楼'])
 const VENUE_ASSETS: Record<string, string> = { '体育馆': 'sports-hall', '田径场': 'athletics-field', '图书馆总馆': 'library-main', '图书馆东馆': 'library-east', '讲堂群': 'lecture-halls', '南教楼': 'south-teaching' }
+// GLB objects intentionally use stable neutral identifiers.  Picking is based on
+// the exact node name, never a distance guess against an unrelated POI.
+const WORLD_PICK_NODES: Record<string, string> = {
+  VenuePick_Arena: '体育馆', VenuePick_Track: '田径场', VenuePick_LibraryMain: '图书馆总馆',
+  VenuePick_LibraryEast: '图书馆东馆', VenuePick_LectureHalls: '讲堂群', VenuePick_SouthTeaching: '南教楼',
+}
 
 export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select: (name: string) => void, options: SceneOptions = {}): SceneController {
   const lowPower = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || (navigator.hardwareConcurrency || 8) <= 2
@@ -119,13 +128,16 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   sun.shadow.camera.left = -span; sun.shadow.camera.right = span; sun.shadow.camera.top = span; sun.shadow.camera.bottom = -span
   scene.add(sun)
 
-  const groundTex = texture('#8fae8d', '#eaf2de', .16)
-  const roadTex = texture('#b9bec0', '#f7f5ec', .18)
-  const roofTex = texture('#7f98a2', '#dce9ed', .16)
+  const groundTex = tiledTexture('/assets/pbr/landscape-neutral.webp', ['#8fae8d', '#eaf2de', .16])
+  const roadTex = tiledTexture('/assets/pbr/road-neutral.webp', ['#b9bec0', '#f7f5ec', .18])
+  const roofTex = tiledTexture('/assets/pbr/roof-neutral.webp', ['#7f98a2', '#dce9ed', .16])
+  const pavingTex = tiledTexture('/assets/pbr/paving-neutral.webp', ['#d8d1bc', '#f4ede0', .12])
+  const facadeTex = tiledTexture('/assets/pbr/facade-neutral.webp', ['#d7e2df', '#ffffff', .1])
+  const pbrMaps: NeutralPbrMaps = { facade: facadeTex, roof: roofTex, paving: pavingTex, landscape: groundTex, road: roadTex }
   const groundMat = material(0x98b79b, { map: groundTex, roughness: 1 })
   const roadMat = material(0xaeb6b8, { map: roadTex, roughness: .93 })
-  const pathMat = material(0xd8d1bc, { roughness: .98 })
-  const greenMat = material(0x73a678, { roughness: 1 })
+  const pathMat = material(0xd8d1bc, { map: pavingTex, roughness: .98 })
+  const greenMat = material(0x73a678, { map: groundTex, roughness: 1 })
   const coneMat = material(0x2d765b, { roughness: 1 })
 
   const root = new T.Group(); scene.add(root)
@@ -149,7 +161,9 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
 
   let disposed = false
   const dracoLoader = new DRACOLoader().setDecoderPath('/assets/twin-codecs/draco/')
-  const venueLoader = new GLTFLoader().setDRACOLoader(dracoLoader), loadedAssets: T.Object3D[] = []
+  const venueLoader = new GLTFLoader().setDRACOLoader(dracoLoader)
+  const venueAssetState = new Map<string, 'loading' | 'loaded' | 'failed'>()
+  const loadedAssets: T.Object3D[] = []
   flat(g.boundary, groundMat, -2)
 
   const coneCount = g.green.length * 10
@@ -214,13 +228,15 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
 
   let blenderWorld: T.Object3D | null = null
   let venueLabelIndex = 0
+  const venueFallbackMeta = new Map<string, { x: number; z: number; width: number; depth: number; height: number; group: T.Group }>()
   for (const [venueId, pts, floors] of g.buildings) {
     const poi = g.pois.find(p => p.id === venueId), name = poi && BUSINESS_VENUES.has(poi.name) ? poi.name : undefined, b = bounds(pts), [x, z] = center(pts)
     const style = styleFor(name || ''), baseHeight = style.kind === 'field' ? 8 : style.kind === 'arena' ? 105 : style.kind === 'library' ? 125 : style.kind === 'hall' ? 92 : 48
     const height = Math.max(baseHeight, (floors || 3) * 18), group = new T.Group(), local = pts.map(([px, pz]) => [px - x, pz - z] as XY)
-    const body = new T.Mesh(new T.ExtrudeGeometry(shape(local), { depth: height, bevelEnabled: true, bevelSegments: 5, bevelSize: 3, bevelThickness: 3 }).rotateX(-Math.PI / 2), material(style.wall, { roughness: .48, metalness: .12 })); body.castShadow = true; body.receiveShadow = true; group.add(body)
+    const body = new T.Mesh(new T.ExtrudeGeometry(shape(local), { depth: height, bevelEnabled: true, bevelSegments: 5, bevelSize: 3, bevelThickness: 3 }).rotateX(-Math.PI / 2), material(style.wall, { map: facadeTex, roughness: .48, metalness: .12 })); body.castShadow = true; body.receiveShadow = true; group.add(body)
     const roof = new T.Mesh(new T.ExtrudeGeometry(shape(local), { depth: 4, bevelEnabled: true, bevelSegments: 2, bevelSize: 2, bevelThickness: 1 }).rotateX(-Math.PI / 2), material(style.roof, { map: roofTex, roughness: .42, metalness: .26 })); roof.position.y = height + 2; roof.castShadow = true; group.add(roof)
     const width = Math.max(24, b.maxX - b.minX), depth = Math.max(20, b.maxZ - b.minZ)
+    if (name) venueFallbackMeta.set(name, { x, z, width, depth, height, group })
     if (name) {
       const glass = material(0x86c2ce, { emissive: style.accent, emissiveIntensity: DAY_WINDOW_EMISSIVE, metalness: .42, roughness: .2, transparent: true, opacity: .92 }); glass.userData.dayEmissiveIntensity = DAY_WINDOW_EMISSIVE; glass.userData.nightEmissiveIntensity = NIGHT_WINDOW_EMISSIVE
       const bays = Math.max(2, Math.min(8, Math.round(width / 20)))
@@ -230,25 +246,6 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       if (style.kind === 'hall') for (let i = 0; i < 3; i++) box(group, [width * .86, 2, 2], [0, height * (.35 + i * .2), -depth / 2 - 1], material(style.accent, { roughness: .38, metalness: .2 }))
     }
     group.position.set(x, 0, z); register(group, name)
-    if (name && VENUE_ASSETS[name]) venueLoader.load(`/assets/twin-models/${VENUE_ASSETS[name]}.glb`, gltf => {
-      const asset = gltf.scene
-      if (disposed || blenderWorld) { disposeObject(asset); return }
-      const assetBox = new T.Box3().setFromObject(asset), assetSize = assetBox.getSize(new T.Vector3()), assetCenter = assetBox.getCenter(new T.Vector3())
-      const horizScale = Math.min(width / Math.max(assetSize.x, 1), depth / Math.max(assetSize.z, 1))
-      const vertScale = Math.min(height / Math.max(assetSize.y, 1), horizScale * 1.45)
-      asset.scale.set(horizScale, vertScale, horizScale)
-      asset.position.set(x - assetCenter.x * horizScale, -assetBox.min.y * vertScale, z - assetCenter.z * horizScale)
-      asset.traverse(child => {
-        child.userData.venue = name
-        if (child instanceof T.Mesh) {
-          child.castShadow = true; child.receiveShadow = true
-          const material = child.material, materials = Array.isArray(material) ? material : [material]
-          materials.forEach(m => { if (m instanceof T.MeshStandardMaterial && m.emissive.getHex() !== 0 && typeof m.userData.dayEmissiveIntensity !== 'number') { m.userData.dayEmissiveIntensity = m.emissiveIntensity; m.userData.nightEmissiveIntensity = Math.max(m.emissiveIntensity, NIGHT_WINDOW_EMISSIVE) } })
-          clickables.push(child)
-        }
-      })
-      applyNight(asset); register(asset, name); loadedAssets.push(asset); unregister(group); invalidate()
-    }, undefined, () => {})
     if (name) {
       const tag = label(name, stats.get(name))
       const offsets: XY[] = [[0, -24], [42, -18], [-42, -18], [48, 24], [-48, 24], [0, 36]]
@@ -262,19 +259,46 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     }
   }
 
+  // Keep a deterministic, transparent hit surface for each venue.  It is also
+  // the offline fallback when an older GLB has no named pick nodes.  The hit
+  // surface carries the same exact node identifier used by the authored GLB,
+  // so a click can never be reassigned to the nearest unrelated POI.
+  const pickLayer = new T.Group(); pickLayer.name = 'ExactVenuePickLayer'; root.add(pickLayer)
+  const pickMaterial = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })
+  const pickNodeForVenue = Object.fromEntries(Object.entries(WORLD_PICK_NODES).map(([node, venue]) => [venue, node])) as Record<string, string>
+  for (const [venueId, pts] of g.buildings) {
+    const poi = g.pois.find(p => p.id === venueId)
+    if (!poi || !BUSINESS_VENUES.has(poi.name) || !pickNodeForVenue[poi.name]) continue
+    const mesh = new T.Mesh(new T.ShapeGeometry(shape(pts)).rotateX(-Math.PI / 2).translate(0, .18, 0), pickMaterial)
+    mesh.name = pickNodeForVenue[poi.name]; mesh.userData.venue = poi.name; mesh.visible = true
+    pickLayer.add(mesh); clickables.push(mesh)
+  }
+
   const bxs = g.boundary.map(p => p[0]), bzs = g.boundary.map(p => p[1])
   const bcx = (Math.min(...bxs) + Math.max(...bxs)) / 2, bcz = (Math.min(...bzs) + Math.max(...bzs)) / 2
-  venueLoader.load('/assets/campus-world-v3.glb', gltf => {
+  const loadWorld = (url: string, retryLegacy = true) => venueLoader.load(url, gltf => {
     const world = gltf.scene
     if (disposed) { disposeObject(world); return }
     world.position.set(bcx, 0, bcz)
-    applyBlenderWorldPalette(world, reduced)
+    world.traverse(child => {
+      const venue = WORLD_PICK_NODES[child.name]
+      if (!venue) return
+      child.userData.venue = venue
+      if (child instanceof T.Mesh && !clickables.includes(child)) clickables.push(child)
+    })
+    applyBlenderWorldPalette(world, reduced, pbrMaps)
+    applyBlenderPbrMaps(world, pbrMaps)
     blenderWorld = world; root.add(world); legacyWorld.visible = false
     scene.fog = new T.FogExp2(night ? 0x081425 : 0xbdd2e0, BLENDER_FOG_DENSITY)
     applyNight(world)
     overlays.forEach(({ sprite }) => { sprite.position.y = Math.min(sprite.position.y, 56) })
     invalidate()
-  }, undefined, () => {})
+  }, undefined, () => {
+    if (retryLegacy && !disposed) loadWorld('/assets/campus-world-v3.glb', false)
+  })
+  // The neutral asset is the blind-review contract.  V3 remains a compatibility
+  // fallback for existing local caches that predate the neutral export.
+  loadWorld('/assets/campus-world-neutral.glb')
 
   const updateStats = (next: VenueStat[]) => {
     const map = new Map(next.map(s => [s.venue, s]))
@@ -290,6 +314,41 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       ;(beam.material as T.MeshBasicMaterial).color.setHex(ratio > .85 ? 0xe05252 : ratio > .55 ? 0xe6b343 : 0x38b985)
       invalidate()
     })
+  }
+
+  // Venue detail meshes are a fallback only.  Loading them on demand keeps the
+  // first frame light and avoids six parallel GLB downloads when the authored
+  // campus world is available.
+  const ensureVenueAsset = (name: string) => {
+    if (blenderWorld || !VENUE_ASSETS[name] || venueAssetState.has(name)) return
+    const meta = venueFallbackMeta.get(name)
+    if (!meta) return
+    venueAssetState.set(name, 'loading')
+    venueLoader.load(`/assets/twin-models/${VENUE_ASSETS[name]}.glb`, gltf => {
+      const asset = gltf.scene
+      if (disposed || blenderWorld) { disposeObject(asset); venueAssetState.set(name, 'failed'); return }
+      const assetBox = new T.Box3().setFromObject(asset)
+      const assetSize = assetBox.getSize(new T.Vector3()), assetCenter = assetBox.getCenter(new T.Vector3())
+      const horizontal = Math.min(meta.width / Math.max(assetSize.x, 1), meta.depth / Math.max(assetSize.z, 1))
+      const vertical = Math.min(meta.height / Math.max(assetSize.y, 1), horizontal * 1.45)
+      asset.scale.set(horizontal, vertical, horizontal)
+      asset.position.set(meta.x - assetCenter.x * horizontal, -assetBox.min.y * vertical, meta.z - assetCenter.z * horizontal)
+      asset.traverse(child => {
+        child.userData.venue = name
+        if (child instanceof T.Mesh) {
+          child.castShadow = !reduced; child.receiveShadow = true
+          const materials = Array.isArray(child.material) ? child.material : [child.material]
+          materials.forEach(m => {
+            if (m instanceof T.MeshStandardMaterial && m.emissive.getHex() !== 0 && typeof m.userData.dayEmissiveIntensity !== 'number') {
+              m.userData.dayEmissiveIntensity = m.emissiveIntensity
+              m.userData.nightEmissiveIntensity = Math.max(m.emissiveIntensity, NIGHT_WINDOW_EMISSIVE)
+            }
+          })
+        }
+      })
+      applyNight(asset); register(asset, name); meta.group.visible = false
+      venueAssetState.set(name, 'loaded'); invalidate()
+    }, undefined, () => venueAssetState.set(name, 'failed'))
   }
 
   const routeLayer = new T.Group(); root.add(routeLayer)
@@ -335,6 +394,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const focusVenue = (name: string) => {
     stopTour()
     const p = g.pois.find(v => v.name === name); if (!p) return
+    ensureVenueAsset(name)
     gsap.killTweensOf(camera.position); gsap.killTweensOf(controls.target)
     gsap.to(controls.target, { duration: .7, x: p.pos[0], y: 20, z: p.pos[1] })
     gsap.to(camera.position, { duration: .7, x: p.pos[0] + 180, y: 170, z: p.pos[1] + 220, onUpdate: () => { controls.update() } })
@@ -356,6 +416,17 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     let cur: T.Object3D | null = obj
     while (cur) { if (!cur.visible) return false; cur = cur.parent }
     return true
+  }
+  const venueFromNode = (object: T.Object3D | undefined) => {
+    let current: T.Object3D | null | undefined = object
+    while (current) {
+      const byName = WORLD_PICK_NODES[current.name]
+      if (byName) return byName
+      const byData = current.userData.venue
+      if (typeof byData === 'string' && BUSINESS_VENUES.has(byData)) return byData
+      current = current.parent
+    }
+    return undefined
   }
 
   const onNight = (e: Event) => {
@@ -387,19 +458,12 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     const r = renderer.domElement.getBoundingClientRect(), ray = new T.Raycaster()
     ray.setFromCamera(new T.Vector2(2 * (e.clientX - r.left) / r.width - 1, 1 - 2 * (e.clientY - r.top) / r.height), camera)
     const hit = ray.intersectObjects(clickables, false).find(h => isObjectVisible(h.object))
-    if (hit?.object.userData.venue) { select(hit.object.userData.venue); focusVenue(hit.object.userData.venue); return }
+    const picked = venueFromNode(hit?.object)
+    if (picked) { select(picked); focusVenue(picked); return }
     if (blenderWorld) {
       const worldHit = ray.intersectObjects([blenderWorld], true)[0]
-      const meshName = (worldHit?.object.name || '').toLowerCase()
-      if (worldHit && !meshName.includes('terrain') && !meshName.includes('road')) {
-        let nearest = '', bestDist = 105
-        for (const poi of g.pois) {
-          if (!BUSINESS_VENUES.has(poi.name)) continue
-          const d = Math.hypot(poi.pos[0] - worldHit.point.x, poi.pos[1] - worldHit.point.z)
-          if (d < bestDist) { bestDist = d; nearest = poi.name }
-        }
-        if (nearest) { select(nearest); focusVenue(nearest) }
-      }
+      const venue = venueFromNode(worldHit?.object)
+      if (worldHit && venue && BUSINESS_VENUES.has(venue)) { select(venue); focusVenue(venue) }
     }
   }
 
@@ -452,7 +516,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
       renderer.domElement.onpointerdown = null; renderer.domElement.onclick = null; renderer.domElement.ondblclick = null
       gsap.killTweensOf(controls.target); gsap.killTweensOf(camera.position)
       disposeObject(scene)
-      ;[groundTex, roadTex, roofTex, daySkyTex, nightSkyTex].forEach(t => t.dispose())
+      ;[groundTex, roadTex, roofTex, pavingTex, facadeTex, daySkyTex, nightSkyTex].forEach(t => t.dispose())
       dracoLoader.dispose(); envTarget?.dispose(); pmrem?.dispose()
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove()
     },
