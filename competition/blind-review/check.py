@@ -62,7 +62,7 @@ TEXT_SUFFIXES = {
     ".c", ".cjs", ".conf", ".cpp", ".css", ".csv", ".dockerfile", ".env", ".gradle", ".h",
     ".hpp", ".htm", ".html", ".ini", ".java", ".js", ".json", ".jsx", ".kt",
     ".kts", ".md", ".mjs", ".properties", ".ps1", ".py", ".rs", ".scss", ".sh",
-    ".sql", ".svg", ".toml", ".ts", ".tsv", ".tsx", ".txt", ".vue", ".xml", ".yaml",
+    ".sql", ".jsonl", ".svg", ".toml", ".ts", ".tsv", ".tsx", ".txt", ".vue", ".xml", ".yaml",
     ".yml",
 }
 TEXT_NAMES = {"dockerfile", "makefile"}

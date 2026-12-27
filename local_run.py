@@ -113,12 +113,16 @@ def prepare_webapp_dir(root, data, war, h2, native):
         if src_idx.exists() and ((not root_idx_dst.exists()) or src_idx.stat().st_mtime_ns > root_idx_dst.stat().st_mtime_ns or src_idx.stat().st_size != root_idx_dst.stat().st_size):
             shutil.copy2(src_idx, root_idx_dst)
 
-    glb_src = root / "src/main/webapp/assets/campus-world-v3.glb"
-    glb_dst = cache_root / "assets/campus-world-v3.glb"
-    if glb_src.is_file():
-        if (not glb_dst.exists()) or glb_src.stat().st_size != glb_dst.stat().st_size or glb_src.stat().st_mtime_ns > glb_dst.stat().st_mtime_ns:
-            glb_dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(glb_src, glb_dst)
+    # Keep the selected map, authored meshes and their shared tiles in sync.
+    assets = ("campus-world-v3.glb", "campus-world-neutral.glb", "campus-geo-neutral.json",
+              *(f"pbr/{surface}-neutral.webp" for surface in ("facade", "landscape", "paving", "road", "roof")))
+    for name in assets:
+        src = root / "src/main/webapp/assets" / name
+        dst = cache_root / "assets" / name
+        if src.is_file() and (not dst.exists() or src.stat().st_size != dst.stat().st_size
+                              or src.stat().st_mtime_ns > dst.stat().st_mtime_ns):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
 
     codecs_src = root / "src/main/webapp/assets/twin-codecs"
     codecs_dst = cache_root / "assets/twin-codecs"

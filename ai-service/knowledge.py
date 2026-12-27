@@ -161,21 +161,30 @@ def rerank_passage(row):
     text=(row.get("text") or "").strip()
     return f"{heading}\n{text}" if heading else text
 
-def _check_clause_grounding(clause,source_terms,cited_pool,valid_ids):
-    sent_refs={int(n) for n in re.findall(r"\[(\d+)\]",clause or "")}
-    if not sent_refs:
-        return False
-    if not sent_refs.issubset(valid_ids):
+_CITATION_GROUP = re.compile(r"(?:\[\d+\]\s*)+")
+
+
+def _check_segment_grounding(segment, source_terms, refs):
+    """Require every substantive token in a cited span to come from its sources.
+
+    This is deliberately conservative lexical verification, not a claim of
+    semantic entailment. A citation after the span applies to that whole span;
+    text after the final citation is checked separately as an uncited tail.
+    """
+    terms = _grounding_terms(segment)
+    if not terms:
+        # A citation must introduce or close a substantive claim. Bare
+        # reference lists such as "事实 [1]。 [2]" are not acceptable.
         raise ValueError("invalid citations")
-    sent_terms=_grounding_terms(clause)
-    local_pool=set().union(*(source_terms.get(ref_id,set()) for ref_id in sent_refs))
-    target_pool=local_pool if local_pool else cited_pool
-    if len(target_pool)>=5 and len(sent_terms)>=5:
-        overlap=len(sent_terms.intersection(target_pool))
-        required=max(2,(len(sent_terms)+4)//5)
-        if overlap<required:
-            raise ValueError("ungrounded citations")
-    return True
+    pool = set().union(*(source_terms.get(ref_id, set()) for ref_id in refs))
+    if not pool:
+        raise ValueError("ungrounded citations")
+    overlap = len(terms.intersection(pool))
+    # Short claims are especially easy to bypass with a percentage threshold.
+    # Require complete coverage for one or two terms, then 80% for longer spans.
+    required = len(terms) if len(terms) <= 4 else (len(terms) * 4 + 4) // 5
+    if overlap < required:
+        raise ValueError("ungrounded citations")
 
 def verify_streaming_segment(segment,sources):
     """Only flush self-contained cited facts. Refusals use one final frame."""
@@ -199,19 +208,21 @@ def verify_answer(text,sources):
         raise ValueError("invalid citations")
     cited_sources = [r for r in sources if int(r["ref"]) in refs]
     source_terms = {int(r["ref"]): _grounding_terms(rerank_passage(r)) for r in cited_sources}
-    cited_pool = set().union(*source_terms.values())
-    answer_terms = _grounding_terms(raw)
-    if len(cited_pool) >= 5 and len(answer_terms) >= 5:
-        overlap = len(answer_terms.intersection(cited_pool))
-        if overlap < max(2, (len(answer_terms) + 4) // 5):
-            raise ValueError("ungrounded citations")
-    for sentence in _BOUNDARY.split(raw):
-        if not sentence.strip():
-            continue
-        if not re.search(r"\w", _CITATION.sub("", sentence)):
+    cursor = 0
+    for citation in _CITATION_GROUP.finditer(raw):
+        segment = raw[cursor:citation.start()]
+        segment_refs = {int(n) for n in _CITATION.findall(citation.group())}
+        if not segment_refs.issubset(valid_ids):
             raise ValueError("invalid citations")
-        if not _check_clause_grounding(sentence, source_terms, cited_pool, valid_ids):
-            raise ValueError("invalid citations")
+        _check_segment_grounding(segment, source_terms, segment_refs)
+        cursor = citation.end()
+    tail = raw[cursor:]
+    # A comma does not end citation coverage. Any substantive assertion after
+    # the last reference marker is an uncited claim and must not reach a client.
+    if _grounding_terms(tail):
+        raise ValueError("invalid citations")
+    if not re.search(r"\w", _CITATION.sub("", raw)):
+        raise ValueError("invalid citations")
     return {"answer": text, "sources": cited_sources}
 
 def answer(owner,scope,question,mode,workflow):

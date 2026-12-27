@@ -47,9 +47,12 @@ class KnowledgeCitationTests(unittest.TestCase):
         )
 
     def test_valid_citation_returns_referenced_sources(self):
-        sources = [{"ref": 1, "chunk": "c1"}, {"ref": 2, "chunk": "c2"}]
+        sources = [
+            {"ref": 1, "chunk": "c1", "heading": "", "text": "开放时间为 08:00-22:00"},
+            {"ref": 2, "chunk": "c2", "heading": "", "text": "开放时间为 08:00-22:00"},
+        ]
         out = knowledge.verify_answer("开放时间为 08:00-22:00 [2]。", sources)
-        self.assertEqual(out["sources"], [{"ref": 2, "chunk": "c2"}])
+        self.assertEqual(out["sources"], [sources[1]])
         self.assertNotIn("abstained", out)
 
     def test_honest_abstention_allowed_without_citation(self):
