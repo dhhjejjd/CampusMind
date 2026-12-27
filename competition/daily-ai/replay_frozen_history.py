@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "lab"))
 import replay246 as replay
 
 RECEIPT = HERE / "frozen_history_20261226.json"
-RECEIPT_SHA = "73c43df64dfa636bde02f2a9f3e9a1971c4f8ec325aad6e4e80c5f44f9b298a2"
+RECEIPT_SHA = "3b77b27318ef55e0679364440011f76a562d18ca65b9d3c06294afef5ecd62a3"
 ORIGINAL_SHA = "a6f9137792bc5ad826df01d29b4202c5247f47024d90c77c0b1d3b7187a71b2d"
 SCHEMA_SHA = "e23fbc7edd2de1c621b7913af03408386b30cd2a1b4ea35b07459a914d9356f6"
 LABELS = {"boundary", "containment", "travel", "and", "or", "other"}
