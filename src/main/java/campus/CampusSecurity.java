@@ -52,8 +52,11 @@ public class CampusSecurity {
                 .requestMatchers(HttpMethod.GET,"/api/maps/config","/api/board","/api/state","/api/detail",
                     "/api/venueDirectory","/compat/room","/compat/room-minutes").permitAll()
                 .requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()
-                // Static assets and the public shell are outside the API surface.
-                .anyRequest().permitAll())
+                // Only the public shell and its immutable assets are anonymous.
+                // New controllers and non-static routes must opt in to auth.
+                .requestMatchers("/","/index.html","/classic.html","/display.html","/room-screen.html",
+                    "/ui-dist/**","/assets/**","/vue.js","/echarts.js","/scan.js","/favicon.ico").permitAll()
+                .anyRequest().authenticated())
             .exceptionHandling(c->c.authenticationEntryPoint((r,s,e)->ApiFilter.unauthenticated(r,s)))
             .addFilterBefore(filter,AnonymousAuthenticationFilter.class).build();
     }
