@@ -24,7 +24,7 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
-      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250
+      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366
       - run: python -B lab/audit344.py
       - run: python -B lab/test_gateway207.py
       - run: python -B -m unittest lab.test_architecture_check
@@ -208,25 +208,26 @@ jobs:
           set +a
           # Maven Central can answer 429 while the dependencies are already
           # cached by setup-java. Retry only that network class, and fail fast
-          # for test or application defects. Each retry starts a clean stack
-          # without rebuilding the images or skipping integration.
+          # for test or application defects. Maven resolves this project's
+          # dependencies before tests mutate data, so a rate-limited retry
+          # reuses the already-built, seeded stack without rebuilding images.
           status=1
           for attempt in 1 2 3; do
             echo "stack-it attempt $attempt/3"
+            log="$RUNNER_TEMP/stack-it-$attempt.log"
             set +e
-            mvn -B -Pstack-it verify 2>&1 | tee "target/stack-it-$attempt.log"
+            mvn -B -Pstack-it verify 2>&1 | tee "$log"
             status=${PIPESTATUS[0]}
             set -e
             if test "$status" -eq 0; then exit 0; fi
-            if ! grep -Eqi '429|too many requests|could not transfer|non-resolvable import POM' "target/stack-it-$attempt.log"; then
+            if ! grep -Eqi '429|too many requests|could not transfer|non-resolvable import POM' "$log"; then
               echo "stack-it failed for a non-network reason; no retry"
               exit "$status"
             fi
             if test "$attempt" -lt 3; then
               echo "Maven Central rate-limited the integration dependency lookup; retrying with bounded backoff"
-              docker compose --env-file .private/compose.env down --volumes --remove-orphans || true
               sleep $((attempt * 20))
-              sh lab/deploy.sh up
+              sh lab/deploy.sh up-existing
             fi
           done
           echo "stack-it exhausted three bounded network retries"

@@ -61,6 +61,14 @@ PY
    python3 lab/deploy_check.py ready "$address"
    python3 lab/seed_posters.py "$PWD/lab/compose-mysql.sh"
    CAMPUS_TEST_CREDENTIALS="$PWD/.private/accounts.json" python3 verify.py --base "http://$address" --report acceptance.json ;;
+ up-existing)
+   # Retry path for CI after dependency-rate-limit failures. Images and the
+   # seeded volumes already exist; never rebuild or wipe the stack here.
+   dc config --format json | python3 lab/deploy_check.py config
+   dc up -d --no-build
+   sh lab/wait-replica.sh
+   address=$(dc port gateway 80)
+   python3 lab/deploy_check.py ready "$address" ;;
  stop) dc stop ;;
  status) dc ps ;;
  logs) dc logs --tail 80 ;;
