@@ -11,6 +11,8 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -43,6 +45,7 @@ class LiveTest {
         final List<String> messages = new ArrayList<>();
         final ArrayDeque<SendHandler> pending = new ArrayDeque<>();
         final List<Integer> closes = new ArrayList<>();
+        final Map<String,Object> properties = new ConcurrentHashMap<>();
         boolean failSend, failClose;
         final RemoteEndpoint.Async remote = stub(RemoteEndpoint.Async.class, (obj, method, args) -> {
             if (method.getName().equals("sendText")) {
@@ -54,6 +57,7 @@ class LiveTest {
         });
         final Session session = stub(Session.class, (obj, method, args) -> switch (method.getName()) {
             case "getAsyncRemote" -> remote;
+            case "getUserProperties" -> properties;
             case "hashCode" -> System.identityHashCode(obj);
             case "equals" -> obj == args[0];
             case "close" -> {
@@ -65,9 +69,15 @@ class LiveTest {
         });
     }
 
+    private void openWithPermit(Client client, String handshake) {
+        assertTrue(Live.reserveHandshake("198.51.100.40", handshake, System.currentTimeMillis()));
+        client.properties.put("campus.live.handshake", handshake);
+        endpoint.open(client.session);
+    }
+
     @Test void coalescesWhileBusyAndClosesOnDeliveryFailure() {
         Client c = new Client();
-        endpoint.open(c.session);
+        openWithPermit(c, "coalesces");
         try {
             endpoint.heartbeat(c.session, "refresh");
             assertTrue(c.messages.isEmpty());
@@ -95,7 +105,7 @@ class LiveTest {
 
     @Test void sustainedHeartbeatsCannotStarveRefresh() {
         Client c = new Client();
-        endpoint.open(c.session);
+        openWithPermit(c, "heartbeats");
         try {
             Live.changed();
             for (int i = 1; i <= 100; i++) {

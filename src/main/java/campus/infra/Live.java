@@ -95,13 +95,14 @@ public class Live {
 
     /** Claim a permit reserved by the HTTP filter; production fails closed without one. */
     static boolean registerReserved(Session session, int limit, String handshake, long nowMillis) {
-        if (handshake == null || handshake.isBlank()) return false;
         synchronized (connections) {
+            // Repeated lifecycle callbacks retain the already admitted slot.
+            if (connections.containsKey(session)) return true;
+            if (handshake == null || handshake.isBlank()) return false;
             purgeExpired(nowMillis);
             String key = handshakeKey(handshake);
             Reservation reservation = reservations.get(key);
             if (reservation == null) return false;
-            if (connections.containsKey(session)) return true;
             if (connections.size() >= limit) {
                 reservations.remove(key);
                 return false;
@@ -132,9 +133,8 @@ public class Live {
             LOG.log(System.Logger.Level.DEBUG, "Live handshake properties unavailable: {0}",
                     unavailable.getClass().getSimpleName());
         }
-        boolean accepted = handshake instanceof String key
-                ? registerReserved(session, MAX_CONNECTIONS, key, System.currentTimeMillis())
-                : register(session, MAX_CONNECTIONS);
+        boolean accepted = registerReserved(session, MAX_CONNECTIONS,
+                handshake instanceof String key ? key : null, System.currentTimeMillis());
         if (!accepted) {
             closeSocket(session, CloseReason.CloseCodes.TRY_AGAIN_LATER, "Live connection limit");
         } else if ("initial=refresh".equals(session.getQueryString())) {
