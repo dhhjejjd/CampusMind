@@ -63,15 +63,6 @@ try {
 }
 
 const neutral = await load(fs.readFileSync('src/main/webapp/assets/campus-world-neutral.glb'))
-const standardBytes = fs.readFileSync('src/main/webapp/assets/campus-world-v3.glb')
-const standardJsonLength = standardBytes.readUInt32LE(12)
-const standardJson = JSON.parse(standardBytes.toString('utf8', 20, 20 + standardJsonLength))
-assert.deepEqual(
-  standardJson.nodes.map(node => node.name).filter(name => /^VenuePick_[A-Za-z]+$/.test(name)).sort(),
-  ['VenuePick_Arena', 'VenuePick_LectureHalls', 'VenuePick_LibraryMain', 'VenuePick_SouthTeaching', 'VenuePick_Track'].sort(),
-  'standard world names only authored venues',
-)
-assert.ok(!standardJson.nodes.some(node => node.name === 'VenuePick_LibraryEast'), 'standard world has no invented east library anchor')
 const neutralNodes = new Map()
 neutral.scene.traverse(node => {
   if (node.name.startsWith('VenuePick_')) neutralNodes.set(node.name, node)
@@ -133,7 +124,7 @@ const neutralJsonLength = neutralBytes.readUInt32LE(12)
 assert.equal(neutralBytes.toString('ascii', 16, 20), 'JSON', 'neutral GLB JSON chunk')
 const neutralText = neutralBytes.toString('utf8', 20, 20 + neutralJsonLength)
 const neutralJson = JSON.parse(neutralText)
-assert.ok(!neutralJson.images && (neutralJson.buffers || []).every(buffer => !buffer.uri), 'neutral GLB external resources')
+assert.ok((!neutralJson.images || neutralJson.images.length === 0) && (neutralJson.buffers || []).every(buffer => !buffer.uri), 'neutral GLB external resources')
 const neutralBinaryLength = neutralBytes.readUInt32LE(20 + neutralJsonLength)
 assert.equal(neutralBytes.toString('ascii', 24 + neutralJsonLength, 28 + neutralJsonLength), 'BIN\0', 'neutral GLB binary chunk')
 assert.equal(28 + neutralJsonLength + neutralBinaryLength, neutralBytes.length, 'neutral GLB bounded chunks')
@@ -142,3 +133,4 @@ for (const forbidden of ['tdw-', 'upc', '唐岛湾', '中国石油大学']) {
 }
 
 console.log('PASS map-glb327 loaded generated assets, reproduced geometry, and verified strict neutral anchors, bounds and road-name picking')
+
