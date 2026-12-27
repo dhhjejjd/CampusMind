@@ -11,8 +11,10 @@ import argparse, hashlib, json, os, re, time, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 import freeze
-
+import sys
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parents[2] / "ai-service"))
+import graph_rag
 API = "https://api.deepseek.com/chat/completions"
 PROMPT = """你是高校规章问答助手。只依据提供的证据回答。输出一个 JSON 对象，字段 answer 和 citations。
 answer 必须是中文简洁回答。每个事实句末用 [n] 标记证据编号，编号只能来自证据。
@@ -23,7 +25,7 @@ ABSTAIN = "依据不足或请求超出范围，无法回答。"
 def sha(b: bytes) -> str: return hashlib.sha256(b).hexdigest()
 def utc(): return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00","Z")
 def tokens(s: str) -> set[str]:
-    s=re.sub(r"[^w㐀-鿿]"," ",s.lower())
+    s=re.sub(r"[^\w\u3400-\u9fff]"," ",s.lower())
     out=set(re.findall(r"[a-z0-9]{2,}",s))
     for run in re.findall(r"[㐀-鿿]+",s):
         out.update(run[i:i+2] for i in range(len(run)-1))
@@ -40,23 +42,21 @@ def chunks():
             out.append({"sourceId":src["id"],"line":i,"text":line,"terms":tokens(line)})
     return out
 
-def retrieve(all_chunks, question, mode, allowed):
+def retrieve(all_chunks, question, mode):
     q=tokens(question)
     scored=[]
     for c in all_chunks:
-        if c["sourceId"] not in allowed: continue
         score=len(q & c["terms"])
         if score: scored.append((score,c))
     scored.sort(key=lambda x:(-x[0],x[1]["sourceId"],x[1]["line"]))
     chosen=[c for _,c in scored[:6]]
     if mode=="graphrag":
-        have={(c["sourceId"],c["line"]) for c in chosen}
-        for c in list(chosen):
-            for line in (c["line"]-1,c["line"]+1):
-                n=(c["sourceId"],line)
-                for cand in all_chunks:
-                    if (cand["sourceId"],cand["line"])==n and n not in have:
-                        chosen.append(cand);have.add(n)
+        edges=[]
+        for c in all_chunks:
+            edges.append({"source":c["sourceId"],"relation":c["line"],"target":c["line"],"chunk":(c["sourceId"],c["line"]),"text":c["text"]})
+        ranked=graph_rag.rank_edges(edges,question)
+        wanted={e.get("chunk") for e in ranked[:8]}
+        chosen += [c for c in all_chunks if (c["sourceId"],c["line"]) in wanted and c not in chosen]
     return chosen[:8]
 
 def call(key, question, evidence):
@@ -80,18 +80,18 @@ def call(key, question, evidence):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--output",type=Path,required=True)
-    ap.add_argument("--key-file",type=Path,default=Path.home()/".zhixing-campus/key-deepseek")
+    ap.add_argument("--key-file",type=Path,default=None)
     ap.add_argument("--pace",type=float,default=0.15)
     args=ap.parse_args()
     manifest=freeze.verify_frozen()
     if args.output.exists(): raise SystemExit("output exists")
-    key=args.key_file.read_text(encoding="utf-8-sig").strip()
+    key=(args.key_file.read_text(encoding="utf-8-sig").strip() if args.key_file else os.environ.get("DEEPSEEK_API_KEY"," ").strip())
     if not key or "\\n" in key: raise SystemExit("missing key")
     questions=json.loads((ROOT/"questions40.json").read_text(encoding="utf8"))["questions"]
     all_chunks=chunks(); rows=[]; started=utc()
     for mode in ("rag","graphrag"):
         for item in questions:
-            evidence=retrieve(all_chunks,item["question"],mode,set(item["sourceIds"]) if item["sourceIds"] else {c["sourceId"] for c in all_chunks})
+            evidence=retrieve(all_chunks,item["question"],mode)
             answer,ms,usage=call(key,item["question"],evidence)
             refs=answer.get("citations",[]) if isinstance(answer,dict) else []
             answer_text=str(answer.get("answer","")) if isinstance(answer,dict) else ""

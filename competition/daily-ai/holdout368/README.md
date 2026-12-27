@@ -57,6 +57,8 @@ python -B competition/daily-ai/holdout368/verify_holdout.py
 
 复核输出是词面筛查和引用结构统计。它不会把模型回答自动升级为人工语义正确率，也不会在 CI 中再次调用云模型。
 
+Zero-Tuning 运行器的检索候选固定来自六份冻结文档，禁止使用题目中的 `sourceIds` 过滤候选。GraphRAG 臂调用仓库中的 `ai-service/graph_rag.rank_edges`，不是用题目答案拼接邻行。密钥只通过 `DEEPSEEK_API_KEY` 或操作者在命令行显式提供的私密文件读取。
+
 `run_holdout.py` 记录：
 
 - 冻结数据集哈希、实际上传文档 UUID 与哈希；

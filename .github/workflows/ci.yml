@@ -122,6 +122,7 @@ jobs:
           python -B competition/daily-ai/holdout368/test_freeze.py
           python -B competition/daily-ai/holdout368/freeze.py --verify
           python -B competition/daily-ai/holdout368/verify_holdout.py
+          python -B -m unittest discover -s competition/daily-ai/holdout368 -p "test_zero_tuning.py"
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil

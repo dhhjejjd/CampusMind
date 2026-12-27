@@ -18,6 +18,9 @@ def main():
     assert data["datasetId"]==manifest["datasetId"]
     assert data["service"]["provider"]=="DeepSeek API"
     assert data["service"]["promptSha256"]
+    assert data["service"]["retrievalPolicy"]=="all six frozen documents; no question sourceIds used"
+    assert data["service"]["graphRetriever"]=="ai-service/graph_rag.rank_edges"
+    assert "zhixing-campus" not in json.dumps(data,ensure_ascii=False)
     assert len(data["rows"])==80
     questions={q["id"]:q for q in json.loads((ROOT/"questions40.json").read_text(encoding="utf8"))["questions"]}
     modes={"rag","graphrag"}

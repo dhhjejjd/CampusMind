@@ -3,8 +3,8 @@
   "kind": "zero-tuning-deepseek-holdout",
   "datasetId": "holdout368-v1",
   "datasetSha256": "a424189e5e338846ae9db1075d06a895832d7c3981653324863e0ee93c4b2afe",
-  "startedAt": "2026-12-27T12:49:44Z",
-  "completedAt": "2026-12-27T12:50:55Z",
+  "startedAt": "2026-12-27T13:09:07Z",
+  "completedAt": "2026-12-27T13:10:16Z",
   "service": {
     "provider": "DeepSeek API",
     "model": "deepseek-chat",
@@ -13,34 +13,37 @@
     "modes": [
       "rag",
       "graphrag"
-    ]
+    ],
+    "retrievalPolicy": "all six frozen documents; no question sourceIds used",
+    "graphRetriever": "ai-service/graph_rag.rank_edges",
+    "keySource": "DEEPSEEK_API_KEY or operator-supplied --key-file"
   },
   "rows": [
     {
       "questionId": "h368-001",
       "mode": "rag",
       "response": {
-        "answer": "复查中发现身心状况不适宜在校学习、经学校指定医院诊断需在家休养的，可以按照第十条的规定保留入学资格[1]。保留入学资格期间不具有学籍[2]。",
+        "answer": "可以按照第十条的规定保留入学资格[1]。保留入学资格期间不具有学籍[2]。",
         "citations": [
           1,
           2
         ]
       },
-      "responseSha256": "79bd57885cdfa44d0b4df94af394a0e6335c653ecb433ff7e76cf8289469397a",
-      "latencyMs": 644.41,
+      "responseSha256": "41d5712caa02f3812c25fa0db3ee9258cf7ca906ba9718a977fc63d2ef8b7192",
+      "latencyMs": 641.02,
       "usage": {
         "prompt_tokens": 409,
-        "completion_tokens": 50,
-        "total_tokens": 459,
+        "completion_tokens": 31,
+        "total_tokens": 440,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 409
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 153
       },
       "screening": {
         "validCitations": true,
@@ -64,20 +67,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 852.28,
+      "latencyMs": 583.53,
       "usage": {
         "prompt_tokens": 425,
         "completion_tokens": 19,
         "total_tokens": 444,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 425
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 169
       },
       "screening": {
         "validCitations": true,
@@ -103,20 +106,20 @@
         ]
       },
       "responseSha256": "55014a0e207bd9fcf39a00b3cb645ff71c8852a16ff71bb02cddc110f1c5aea2",
-      "latencyMs": 655.52,
+      "latencyMs": 532.75,
       "usage": {
         "prompt_tokens": 443,
-        "completion_tokens": 54,
-        "total_tokens": 497,
+        "completion_tokens": 59,
+        "total_tokens": 502,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
-          "safety_tokens": 26
+          "safety_tokens": 31
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 443
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 187
       },
       "screening": {
         "validCitations": true,
@@ -136,27 +139,27 @@
       "questionId": "h368-004",
       "mode": "rag",
       "response": {
-        "answer": "学生对处分决定有异议，向校内学生申诉处理委员会提出书面申诉的期限为接到处理或处分决定书之日起10日内[2]；对复查决定仍有异议的，向省级教育行政部门提出书面申诉的期限为接到学校复查决定书之日起15日内[1]。",
+        "answer": "学生对处分决定有异议的，可以在接到学校处理或者处分决定书之日起10日内，向学校学生申诉处理委员会提出书面申诉[2]。学生对复查决定有异议的，在接到学校复查决定书之日起15日内，可以向学校所在地省级教育行政部门提出书面申诉[1]。",
         "citations": [
           2,
           1
         ]
       },
-      "responseSha256": "4b3125a660b100194bf56118491f55d8cd1f7920bfa6197cab4dadb1da70a3ce",
-      "latencyMs": 593.76,
+      "responseSha256": "25916ad3394aa29bdeee3fc26edb8376aaa0f9a33a3cd0c4aeb3aa20c86a46f5",
+      "latencyMs": 785.92,
       "usage": {
         "prompt_tokens": 419,
-        "completion_tokens": 70,
-        "total_tokens": 489,
+        "completion_tokens": 71,
+        "total_tokens": 490,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 419
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 163
       },
       "screening": {
         "validCitations": true,
@@ -180,20 +183,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 736.09,
+      "latencyMs": 504.11,
       "usage": {
         "prompt_tokens": 458,
         "completion_tokens": 19,
         "total_tokens": 477,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 458
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 202
       },
       "screening": {
         "validCitations": true,
@@ -220,20 +223,20 @@
         ]
       },
       "responseSha256": "4c547a6bbccebb985d83a7a95565f2944f1cedf884276d8b8f96474ed70f0fa8",
-      "latencyMs": 768.31,
+      "latencyMs": 746.61,
       "usage": {
         "prompt_tokens": 558,
         "completion_tokens": 37,
         "total_tokens": 595,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 558
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 174
       },
       "screening": {
         "validCitations": true,
@@ -259,20 +262,20 @@
         ]
       },
       "responseSha256": "e2bb87891a975002369a208f48d9657d8269e3b7dc704d1bcaf16ec86bf5e935",
-      "latencyMs": 642.85,
+      "latencyMs": 957.58,
       "usage": {
         "prompt_tokens": 519,
         "completion_tokens": 91,
         "total_tokens": 610,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 519
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 135
       },
       "screening": {
         "validCitations": true,
@@ -299,20 +302,20 @@
         ]
       },
       "responseSha256": "0d2ea789eb9e1c5aeceac7eccd503b6334c743d38c3632e9d513561aaf132849",
-      "latencyMs": 582.96,
+      "latencyMs": 591.98,
       "usage": {
         "prompt_tokens": 506,
-        "completion_tokens": 58,
-        "total_tokens": 564,
+        "completion_tokens": 62,
+        "total_tokens": 568,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 506
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 250
       },
       "screening": {
         "validCitations": true,
@@ -338,20 +341,20 @@
         ]
       },
       "responseSha256": "0969212efbcade04629eb37d25f613c345a08eb4f475abecdc9536f430434d52",
-      "latencyMs": 666.87,
+      "latencyMs": 628.74,
       "usage": {
         "prompt_tokens": 513,
         "completion_tokens": 39,
         "total_tokens": 552,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 379
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 513
+        "prompt_cache_hit_tokens": 379,
+        "prompt_cache_miss_tokens": 134
       },
       "screening": {
         "validCitations": true,
@@ -377,20 +380,20 @@
         ]
       },
       "responseSha256": "4ef9efabbc3b1b02118199616f07bf4124864c00e8d4890eaa3b68608d62eca3",
-      "latencyMs": 583.37,
+      "latencyMs": 556.31,
       "usage": {
         "prompt_tokens": 557,
         "completion_tokens": 39,
         "total_tokens": 596,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 557
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 173
       },
       "screening": {
         "validCitations": true,
@@ -416,20 +419,20 @@
         ]
       },
       "responseSha256": "664a419e09d8add97d69030c4bd59edebe81f4ae3569cf36d63afdc6c65f7770",
-      "latencyMs": 504.62,
+      "latencyMs": 568.96,
       "usage": {
         "prompt_tokens": 546,
         "completion_tokens": 48,
         "total_tokens": 594,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 546
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 162
       },
       "screening": {
         "validCitations": true,
@@ -455,11 +458,11 @@
         ]
       },
       "responseSha256": "b90f0c26079f8a162979e9a5d95d1b2e8ca84a62bbd85b0a331802770fbbb657",
-      "latencyMs": 565.88,
+      "latencyMs": 603.7,
       "usage": {
-        "prompt_tokens": 419,
+        "prompt_tokens": 502,
         "completion_tokens": 50,
-        "total_tokens": 469,
+        "total_tokens": 552,
         "prompt_tokens_details": {
           "cached_tokens": 0
         },
@@ -468,7 +471,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 419
+        "prompt_cache_miss_tokens": 502
       },
       "screening": {
         "validCitations": true,
@@ -477,11 +480,11 @@
       },
       "evidence": [
         "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
-        "（三）条件的相符性。主要是指入选学生的综合表现是否符合申请条件。",
-        "（五）在校期间学习成绩优异，创新能力、社会实践、综合素质等方面特别突出。",
-        "第七条在符合基本条件的前提下，申请人还应满足以下具体条件：",
-        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。",
-        "评审委员会由具有代表性的管理人员、专家学者和学生代表组成，负责组织评审工作，向评审领导小组提出本专科生国家奖学金评审意见。根据评审工作需要，评审委员会下可设立若干评审工作小组，负责具体评审工作。"
+        "家庭经济困难的学生可以申请助学贷款或者其他形式资助，办理有关手续后注册。",
+        "第十六条学生根据学校有关规定，可以申请辅修校内其他专业或者选修其他专业课程；可以申请跨校辅修专业或者修读课程，参加学校认可的开放式网络课程学习。学生修读的课程成绩（学分），学校审核同意后，予以承认。",
+        "第二十一条学生在学习期间对其他专业有兴趣和专长的，可以申请转专业；以特殊招生形式录取的学生，国家有相关规定或者录取前与学校有明确约定的，不得转专业。",
+        "第二十二条学生一般应当在被录取学校完成学业。因患病或者有特殊困难、特别需要，无法继续在本校学习或者不适应本校学习要求的，可以申请转学。有下列情形之一，不得转学：",
+        "第二十三条学生转学由学生本人提出申请，说明理由，经所在学校和拟转入学校同意，由转入学校负责审核转学条件及相关证明，认为符合本校培养要求且学校有培养能力的，经学校校长办公会或者专题会议研究决定，可以转入。研究生转学还应当经拟转入专业导师同意。"
       ]
     },
     {
@@ -492,20 +495,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 522.35,
+      "latencyMs": 669.32,
       "usage": {
         "prompt_tokens": 526,
         "completion_tokens": 19,
         "total_tokens": 545,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 526
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 142
       },
       "screening": {
         "validCitations": true,
@@ -525,27 +528,27 @@
       "questionId": "h368-014",
       "mode": "rag",
       "response": {
-        "answer": "高校确定建议名单后，在校内公示不少于5个工作日[2]。中央高校和地方高校的评审结果经中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批[1]。",
+        "answer": "高校确定建议名单后至少公示5个工作日[2]。中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批[1]。",
         "citations": [
           2,
           1
         ]
       },
-      "responseSha256": "740e4167b926b65515e20ca0c6af46c5759e94ba78800551ea8f702a7165d953",
-      "latencyMs": 637.93,
+      "responseSha256": "c0466e57c7da078f7e0f09cc808c09e2e753c866acb8ad8d0c6dd1c66a026b41",
+      "latencyMs": 579.98,
       "usage": {
-        "prompt_tokens": 504,
-        "completion_tokens": 59,
-        "total_tokens": 563,
+        "prompt_tokens": 482,
+        "completion_tokens": 48,
+        "total_tokens": 530,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 504
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 354
       },
       "screening": {
         "validCitations": true,
@@ -555,36 +558,36 @@
       "evidence": [
         "公示无异议后，每年10月31日前，中央高校将评审结果报中央主管部门，同时抄送全国学生资助管理中心。地方高校将评审结果逐级报至省级教育行政部门。中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批。",
         "第九条高校学生资助管理机构具体负责组织评审工作，提出本校当年本专科生国家奖学金获奖学生建议名单，报学校评审领导小组审定后，在校内进行不少于5个工作日的公示。",
+        "省级教育行政部门应当在接到学生书面申诉之日起30个工作日内，对申诉人的问题给予处理并作出决定。",
         "第十一条本办法自印发之日起施行。《教育部财政部关于印发〈国家奖学金评审办法〉的通知》（教财〔2007〕24号）、《教育部办公厅关于进一步规范普通高校国家奖学金评审与材料填报工作的通知》（教财厅函〔2010〕16号）同时废止。",
         "教育部财政部关于印发《本专科生国家奖学金评审办法》的通知教财函〔2019〕105号各省、自治区、直辖市教育厅（教委）、财政厅（局），各计划单列市教育局、财政局，新疆生产建设兵团教育局、财政局，有关部门（单位）教育司（局）、财务司（局），中央部门所属各高等学校：",
-        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。",
-        "教育部财政部 2019年9月18日本专科生国家奖学金评审办法第一条为规范本专科生国家奖学金评审工作，保证评审工作的公正、公平、公开，根据学生资助管理有关规定，制定本办法。"
+        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。"
       ]
     },
     {
       "questionId": "h368-015",
       "mode": "rag",
       "response": {
-        "answer": "在创新发明方面，可被认定为“其他方面表现非常突出”的成果是科研成果获省、部级以上奖励，或获得通过专家鉴定的国家专利，且该国家专利不包括实用新型专利、外观设计专利[1]。因此，实用新型专利和外观设计专利不在列[1]。",
+        "answer": "在创新发明方面，可被认定为“其他方面表现非常突出”的成果是科研成果获省、部级以上奖励，或获得通过专家鉴定的国家专利，且该国家专利不包括实用新型专利和外观设计专利[1]。因此，实用新型专利和外观设计专利不在列[1]。",
         "citations": [
           1
         ]
       },
-      "responseSha256": "9d2ad5bad1d8cd8bf71f28b42279590c1af873835fc9d79888cdc0a7f83170d7",
-      "latencyMs": 846.01,
+      "responseSha256": "fbb6e0e81854d2edd5a2269dfcf25e2df9d46528041fdaefd73248757fe10ba8",
+      "latencyMs": 658.9,
       "usage": {
-        "prompt_tokens": 379,
+        "prompt_tokens": 444,
         "completion_tokens": 71,
-        "total_tokens": 450,
+        "total_tokens": 515,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 379
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 188
       },
       "screening": {
         "validCitations": true,
@@ -596,34 +599,34 @@
         "其他方面表现非常突出是指在道德风尚、学术研究、学科竞赛、创新发明、社会实践、社会工作、体育竞赛、艺术展演等某一方面表现特别优秀。具体是指：",
         "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
         "8.其它应当认定为表现非常突出的情形。",
-        "（五）在校期间学习成绩优异，创新能力、社会实践、综合素质等方面特别突出。",
-        "（三）条件的相符性。主要是指入选学生的综合表现是否符合申请条件。"
+        "第十七条学生参加创新创业、社会实践等活动以及发表论文、获得专利授权等与专业学习、学业要求相关的经历、成果，可以折算为学分，计入学业成绩。具体办法由学校规定。",
+        "第四十九条学校、省（区、市）和国家有关部门应当对在德、智、体、美等方面全面发展或者在思想品德、学业成绩、科技创造、体育竞赛、文艺活动、志愿服务及社会实践等方面表现突出的学生，给予表彰和奖励。"
       ]
     },
     {
       "questionId": "h368-016",
       "mode": "rag",
       "response": {
-        "answer": "本科生应依照国家和学校的相关规定缴纳学费，并完成注册或缓注册手续后，方可获得选课资格。[1]",
+        "answer": "本科生须依照国家和学校相关规定缴纳学费，并完成注册或缓注册手续后，方可获得选课资格。[1]",
         "citations": [
           1
         ]
       },
-      "responseSha256": "12fcfc74aeae513540b2abb1b19865b1dae0bc746ae335866aae01b829a12002",
-      "latencyMs": 607.49,
+      "responseSha256": "716625c430f6adb84f29cac5aa8a0ff3b80cddcca75b9080847a917833410120",
+      "latencyMs": 928.6,
       "usage": {
         "prompt_tokens": 386,
         "completion_tokens": 35,
         "total_tokens": 421,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 252
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 386
+        "prompt_cache_hit_tokens": 252,
+        "prompt_cache_miss_tokens": 134
       },
       "screening": {
         "validCitations": true,
@@ -649,11 +652,11 @@
         ]
       },
       "responseSha256": "be3e357bbbee80279912cde6380f89a997a80de51426ebf4c4dc798c3ad41d81",
-      "latencyMs": 637.03,
+      "latencyMs": 630.14,
       "usage": {
-        "prompt_tokens": 470,
+        "prompt_tokens": 488,
         "completion_tokens": 41,
-        "total_tokens": 511,
+        "total_tokens": 529,
         "prompt_tokens_details": {
           "cached_tokens": 0
         },
@@ -662,7 +665,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 470
+        "prompt_cache_miss_tokens": 488
       },
       "screening": {
         "validCitations": true,
@@ -671,11 +674,11 @@
       },
       "evidence": [
         "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
+        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。",
+        "第十五条学生每学期或者每学年所修课程或者应修学分数以及升级、跳级、留级、降级等要求，由学校规定。",
         "（一） 学期选课是指全体本科学生集中选择下一学期课程。其中，新生集中选课通常安排在入学教育周进行，在校生的集中选课通常安排在学期末进行。集中选课阶段，学生应优先选择必修课，并按需选择选修课，形成个人课表。",
         "1.每学期教学周第一周，将集中进行本学期课程的补退选课。集中补退选课由学生本人在选课系统自行操作完成。集中补退选课结束后，选课人数不足的通识选修课将停开，受影响的学生可根据学校通知改选其他通识选修课。",
-        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
-        "（三） 重修选课仅针对总成绩不及格的必修课。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课。",
-        "第六条学生应以本专业年级对应的培养方案为依据，结合自身学业规划和发展需求，在学院指导下选课。"
+        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。"
       ]
     },
     {
@@ -688,20 +691,20 @@
         ]
       },
       "responseSha256": "1ecf76b010886b7950d1c9333f78b41c03ef25d48026a072e646ff39da229cd5",
-      "latencyMs": 550.91,
+      "latencyMs": 750.53,
       "usage": {
-        "prompt_tokens": 405,
+        "prompt_tokens": 506,
         "completion_tokens": 66,
-        "total_tokens": 471,
+        "total_tokens": 572,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 405
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 378
       },
       "screening": {
         "validCitations": true,
@@ -711,10 +714,10 @@
       "evidence": [
         "第十条课程选课机制可分为先选先得制与预选抽签制两种。采用先选先得制的课程，在课容量范围内按学生选课时间先后顺序进行确认，额满即止；采用预选抽签制的课程，在集中预选后统一抽签，中签方视为选课成功。",
         "（一） 学期选课是指全体本科学生集中选择下一学期课程。其中，新生集中选课通常安排在入学教育周进行，在校生的集中选课通常安排在学期末进行。集中选课阶段，学生应优先选择必修课，并按需选择选修课，形成个人课表。",
-        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
-        "第二章选课组织与管理",
-        "第三条教学管理部门负责统筹全校选课工作，规划选课时间与流程、维护选课系统，确保选课顺利进行。",
-        "第四条开课单位负责根据专业教学计划、课程教学大纲及授课对象科学设定课容量，协调课程资源与选课需求。"
+        "跨省转学的，由转出地省级教育行政部门商转入地省级教育行政部门，按转学条件确认后办理转学手续。须转户口的由转入地省级教育行政部门将有关文件抄送转入学校所在地的公安机关。",
+        "学校应当制定学生申诉的具体办法；健全学生申诉处理委员会的组成与工作规则，提供必要条件，保证其能够客观、公正地履行职责。",
+        "第六十三条省级教育行政部门在处理因对学校处理或者处分决定不服提起的学生申诉时，应当听取学生和学校的意见，并可根据需要进行必要的调查。根据审查结论，区别不同情况，分别作出下列处理：",
+        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。"
       ]
     },
     {
@@ -727,20 +730,20 @@
         ]
       },
       "responseSha256": "209f7cc1324386156bac5b8548e8eadab210a1f0ee797ec5d54143740ce6c432",
-      "latencyMs": 555.42,
+      "latencyMs": 605.28,
       "usage": {
-        "prompt_tokens": 476,
+        "prompt_tokens": 484,
         "completion_tokens": 29,
-        "total_tokens": 505,
+        "total_tokens": 513,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 476
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 356
       },
       "screening": {
         "validCitations": true,
@@ -751,9 +754,9 @@
         "2.对于教学周第二周及以后开课的课程，若学生在首周试听后决定退课，须在该课程开课一周内向教学管理部门教学运行中心提交退课申请表。",
         "1.每学期教学周第一周，将集中进行本学期课程的补退选课。集中补退选课由学生本人在选课系统自行操作完成。集中补退选课结束后，选课人数不足的通识选修课将停开，受影响的学生可根据学校通知改选其他通识选修课。",
         "（三） 办理保留学籍、休学等的学生，办理学籍异动申请手续时需对尚未结课的课程进行退课；",
-        "第四条开课单位负责根据专业教学计划、课程教学大纲及授课对象科学设定课容量，协调课程资源与选课需求。",
-        "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
-        "第十条课程选课机制可分为先选先得制与预选抽签制两种。采用先选先得制的课程，在课容量范围内按学生选课时间先后顺序进行确认，额满即止；采用预选抽签制的课程，在集中预选后统一抽签，中签方视为选课成功。"
+        "第十三条学生应当参加学校教育教学计划规定的课程和各种教育教学环节（以下统称课程）的考核，考核成绩记入成绩册，并归入学籍档案。",
+        "第十六条学生根据学校有关规定，可以申请辅修校内其他专业或者选修其他专业课程；可以申请跨校辅修专业或者修读课程，参加学校认可的开放式网络课程学习。学生修读的课程成绩（学分），学校审核同意后，予以承认。",
+        "第二十三条学生转学由学生本人提出申请，说明理由，经所在学校和拟转入学校同意，由转入学校负责审核转学条件及相关证明，认为符合本校培养要求且学校有培养能力的，经学校校长办公会或者专题会议研究决定，可以转入。研究生转学还应当经拟转入专业导师同意。"
       ]
     },
     {
@@ -766,11 +769,11 @@
         ]
       },
       "responseSha256": "4fc2d24e07c0145fadf8c09d4978a2e535ea37b3caaacb3206e5ce8ba7a6f3d6",
-      "latencyMs": 562.3,
+      "latencyMs": 659.0,
       "usage": {
-        "prompt_tokens": 374,
+        "prompt_tokens": 446,
         "completion_tokens": 56,
-        "total_tokens": 430,
+        "total_tokens": 502,
         "prompt_tokens_details": {
           "cached_tokens": 0
         },
@@ -779,7 +782,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 374
+        "prompt_cache_miss_tokens": 446
       },
       "screening": {
         "validCitations": true,
@@ -788,11 +791,11 @@
       },
       "evidence": [
         "（三） 重修选课仅针对总成绩不及格的必修课。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课。",
+        "考核分为考试和考查两种。考核和成绩评定方式，以及考核不合格的课程是否重修或者补考，由学校规定。",
         "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
         "第十一条选课工作根据选课内容和时间可分为学期选课、补退选课与重修选课三种。",
-        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
-        "第四条开课单位负责根据专业教学计划、课程教学大纲及授课对象科学设定课容量，协调课程资源与选课需求。",
-        "第四章选课方式与类型"
+        "学生严重违反考核纪律或者作弊的，该课程考核成绩记为无效，并应视其违纪或者作弊情节，给予相应的纪律处分。给予警告、严重警告、记过及留校察看处分的，经教育表现较好，可以对该课程给予补考或者重修机会。",
+        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。"
       ]
     },
     {
@@ -806,20 +809,20 @@
         ]
       },
       "responseSha256": "63a12accbdb82d30d8d9fb78999d7a2171f2d4c508445620702d6f8aaf49e54d",
-      "latencyMs": 554.77,
+      "latencyMs": 899.48,
       "usage": {
         "prompt_tokens": 538,
         "completion_tokens": 55,
         "total_tokens": 593,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 538
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 410
       },
       "screening": {
         "validCitations": true,
@@ -829,36 +832,36 @@
       "evidence": [
         "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
         "全日制本科生 100 30 册 3 册全日制研究生 100 30 册 3 册非全日制研究生 30 3 册 1 册企编教工 30 3 册 1 册访问学者 30 3 册 1 册离退人员 5 3 册 1 册校内其他人员 5 1 册 1 册继续教育 5 1 册 1 册",
+        "第二条本规定适用于普通高等学校、承担研究生教育任务的科学研究机构（以下称学校）对接受普通高等学历教育的研究生和本科、专科（高职）学生（以下称学生）的管理。",
+        "第二条本办法适用于我校全日制本科在校学生。",
         "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
-        "书目查询中显示“普通外借”的图书。特藏书（善本书、线装书、机构专藏等）、参考工具书等仅供室内阅览。",
-        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
-        "2. 逾期缴费：普通外借图书逾期按每册每天 0.05 元罚款；"
+        "学校对学生予以表彰和奖励，以及确定推荐免试研究生、国家奖学金、公派出国留学人选等赋予学生利益的行为，应当建立公开、公平、公正的程序和规定，建立和完善相应的选拔、公示等制度。"
       ]
     },
     {
       "questionId": "h368-022",
       "mode": "rag",
       "response": {
-        "answer": "普通流通图书一次可借40天[1]。续借的最长可外借天数上限为999天[1]。已被预约的图书不能续借[1]。凡有逾期图书，所借所有图书不得再办理续借手续[1]。",
+        "answer": "普通流通图书外借期限为40天[1]。在999天最长可外借天数内续借次数不限[1]。已被预约的图书不能续借[1]。凡有逾期图书，所借所有图书不得再办理续借手续[1]。",
         "citations": [
           1
         ]
       },
-      "responseSha256": "e6ed386f1ee2c63e9fb94aef0f2088644f63331300c0b3042aa5bb147d5adaf5",
-      "latencyMs": 553.44,
+      "responseSha256": "bc1a5c8a5d571179733df66f325d1f17071eb0d8bed45660074d357afe6edfcb",
+      "latencyMs": 822.47,
       "usage": {
         "prompt_tokens": 502,
-        "completion_tokens": 63,
-        "total_tokens": 565,
+        "completion_tokens": 65,
+        "total_tokens": 567,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 502
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 246
       },
       "screening": {
         "validCitations": true,
@@ -884,20 +887,20 @@
         ]
       },
       "responseSha256": "4c2fe5d024ea8448e2d211db109d42b90dc4c4924533e673d4c4ab494d7b2ef3",
-      "latencyMs": 541.09,
+      "latencyMs": 560.0,
       "usage": {
         "prompt_tokens": 480,
         "completion_tokens": 30,
         "total_tokens": 510,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 480
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 224
       },
       "screening": {
         "validCitations": true,
@@ -923,20 +926,20 @@
         ]
       },
       "responseSha256": "3e21561d023ff91cffc6bf8ff7c68b7b89dce6585a1e0c9f607adc80da93780d",
-      "latencyMs": 591.76,
+      "latencyMs": 544.51,
       "usage": {
         "prompt_tokens": 534,
         "completion_tokens": 30,
         "total_tokens": 564,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 534
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 150
       },
       "screening": {
         "validCitations": true,
@@ -962,11 +965,11 @@
         ]
       },
       "responseSha256": "c4ac10b37d63a07acad0a1554601f84cccd2552b01bf74959b360e1ee2e17813",
-      "latencyMs": 588.67,
+      "latencyMs": 624.49,
       "usage": {
-        "prompt_tokens": 423,
-        "completion_tokens": 50,
-        "total_tokens": 473,
+        "prompt_tokens": 491,
+        "completion_tokens": 52,
+        "total_tokens": 543,
         "prompt_tokens_details": {
           "cached_tokens": 0
         },
@@ -975,7 +978,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 423
+        "prompt_cache_miss_tokens": 491
       },
       "screening": {
         "validCitations": true,
@@ -984,38 +987,38 @@
       },
       "evidence": [
         "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
-        "一、借书权限激活",
-        "1. 自 2020 年起，图书馆外借服务全面升级，为保障读者的正常借阅，读者需激活本人的借书权限。",
-        "3. 激活方式及激活流程详见《 图书馆借书权限激活方式及激活流程 》。",
-        "6. 预约催还：读者所借图书被其他读者预约，会收到预约催还通知，如在催还期间未归还图书将造成预约催还过期，预约催还过期数超过权限册数即停止借书权限，详见《 预约催还制度 》。",
-        "7. 借书时应当面检查，发现有污损、残缺或与书名内容不符等情况，须立即向工作人员声明，工作人员做出相应处理后外借。"
+        "第十条新生可以申请保留入学资格。保留入学资格期间不具有学籍。保留入学资格的条件、期限等由学校规定。",
+        "第二十二条学生一般应当在被录取学校完成学业。因患病或者有特殊困难、特别需要，无法继续在本校学习或者不适应本校学习要求的，可以申请转学。有下列情形之一，不得转学：",
+        "学生提前完成教育教学计划规定内容，获得毕业所要求的学分，可以申请提前毕业。学生提前毕业的条件，由学校规定。",
+        "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
+        "第二条本规定适用于普通高等学校、承担研究生教育任务的科学研究机构（以下称学校）对接受普通高等学历教育的研究生和本科、专科（高职）学生（以下称学生）的管理。"
       ]
     },
     {
       "questionId": "h368-026",
       "mode": "rag",
       "response": {
-        "answer": "证据未列出体育馆工作日全部开放预约时段，仅提到工作日中午时段（11:40—13:00）综合馆免费、游泳馆收费，以及可预约时段的收费标准[4]。周一、周三17:00—21:00预留为各单项体育俱乐部活动时间[1]；如某单项俱乐部活动正常开展，该场地此时段不予预约[1]。",
+        "answer": "证据未列出体育馆工作日全部开放预约时段，仅提到工作日中午时段（11:40—13:00）综合馆免费、游泳馆收费，以及可预约时段的收费标准 [4]。周一、周三17:00—21:00预留为各单项体育俱乐部活动时间 [1]；如某单项俱乐部活动正常开展，该场地此时段不予预约 [1]。",
         "citations": [
           4,
           1
         ]
       },
-      "responseSha256": "4425b9fd263e577d6341376d5667e8e22e1b939283823f1570a457cef9bb8c66",
-      "latencyMs": 813.06,
+      "responseSha256": "171b2b9a9c08dbd8b4a77f48a859cb8f046475a972462fead89cd28896b1c886",
+      "latencyMs": 1140.02,
       "usage": {
         "prompt_tokens": 456,
-        "completion_tokens": 91,
-        "total_tokens": 547,
+        "completion_tokens": 95,
+        "total_tokens": 551,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 456
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 200
       },
       "screening": {
         "validCitations": true,
@@ -1035,26 +1038,26 @@
       "questionId": "h368-027",
       "mode": "rag",
       "response": {
-        "answer": "教师预约综合馆：工作日中午时段（11:40—13:00）免费；可预约时段每小时5元，1小时后每12分钟1元。[1] 教师预约游泳馆：工作日中午时段（11:40—13:00）每场10元；可预约时段2小时10元，2小时后每30分钟加收2.5元。[1]",
+        "answer": "教师预约综合馆：工作日中午时段（11:40—13:00）免费；可预约时段每小时5元，1小时后每12分钟1元 [1]。教师预约游泳馆：工作日中午时段（11:40—13:00）每场10元；可预约时段2小时10元，2小时后每30分钟加收2.5元 [1]。",
         "citations": [
           1
         ]
       },
-      "responseSha256": "277db417609cd3aee6fe6c1f5d35a95abf66cf7978e278f65f5bf9986b4dd905",
-      "latencyMs": 786.16,
+      "responseSha256": "6c2be7dde6492a8f4e6da7aa6d9365c6278f22fc7228abaa8dda5dd46ec40567",
+      "latencyMs": 870.09,
       "usage": {
-        "prompt_tokens": 422,
-        "completion_tokens": 90,
-        "total_tokens": 512,
+        "prompt_tokens": 433,
+        "completion_tokens": 92,
+        "total_tokens": 525,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 422
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 305
       },
       "screening": {
         "validCitations": true,
@@ -1066,34 +1069,34 @@
         "4、 入馆人员必须保证为预约者本人，如综合馆、游泳馆前台设备端无法核对入馆者即时身份信息，须按管理要求提供身份证或校园卡，以便核验信息。",
         "1、学生：预约时段免费；",
         "1、 学生及教师可以通过 PC 端或移动端完成网上预约，操作说明详见体育管理部门网站（（校内平台入口））通知栏；",
-        "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。"
+        "考核分为考试和考查两种。考核和成绩评定方式，以及考核不合格的课程是否重修或者补考，由学校规定。",
+        "处理、处分决定以及处分告知书等，应当直接送达学生本人，学生拒绝签收的，可以以留置方式送达；已离校的，可以采取邮寄方式送达；难于联系的，可以利用学校网站、新闻媒体等以公告方式送达。"
       ]
     },
     {
       "questionId": "h368-028",
       "mode": "rag",
       "response": {
-        "answer": "体育馆预约最多可提前48小时完成[1]；每人每天可预约一次[1]；预约时段1小时前可退约[1]；过约20分钟未扫码入馆自动退约，每出现一次自动退约登记一次违约[1]；出现两次违约7日内没有再次预约资格[1]。",
+        "answer": "体育馆预约最多可提前48小时完成[1]；每人每天可预约一次[1]；预约时段1小时前可退约[1]；过约20分钟未扫码入馆会自动退约，每出现一次自动退约登记一次违约[1]；出现两次违约后7日内没有再次预约资格[1]。",
         "citations": [
           1
         ]
       },
-      "responseSha256": "6ba625984e88e37e421c38726f3dc4b66e404471955c153e749ab89a7630ddb8",
-      "latencyMs": 609.88,
+      "responseSha256": "ce4b5ceb3b38e64335a5b474b6b73d753d9fd27afa33a67cfdba694b91eca75c",
+      "latencyMs": 681.19,
       "usage": {
-        "prompt_tokens": 444,
-        "completion_tokens": 79,
-        "total_tokens": 523,
+        "prompt_tokens": 470,
+        "completion_tokens": 80,
+        "total_tokens": 550,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 444
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 342
       },
       "screening": {
         "validCitations": true,
@@ -1104,37 +1107,37 @@
         "2、 可提前 48 小时完成预约，每人每天可预约一次，预约时段 1 小时前可退约。过约 20 分钟没进行扫码入馆自动退约，每出现一次自动退约登记一次违约，出现两次违约 7 日内没有再次预约资格；",
         "为积极推进学校体育高质量发展，有效落实《省级人民政府关于加快发展体育产业促进体育消费的实施意见》的相关规定，全力促进我校 “阳光体育工程”深入开展，经学校研究决定， 2023 年秋季学期体育馆课余时间继续实行“预约入馆”管理模式，具体管理办法与要求如下：",
         "3、 预约成功后须在预约时段到体育馆前台扫码入馆， 入馆时间不早于既定时间 20 分钟，不迟于既定时间 20 分钟；",
+        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
         "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "3、 休息日上午为体育社团活动时间，不予预约；"
+        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。"
       ]
     },
     {
       "questionId": "h368-029",
       "mode": "rag",
       "response": {
-        "answer": "预约后扫码入馆可早于或晚于既定时间各20分钟[2]。锻炼结束扫码离馆可早于既定时间60分钟、晚于既定时间20分钟[1]。入馆超限（过约20分钟未扫码入馆）自动退约并登记违约，出现两次违约7日内没有再次预约资格[3]；离馆超限按违约1次处理[1]。",
+        "answer": "预约后扫码入馆可早到20分钟、迟到20分钟[2]；锻炼结束扫码离馆可早于既定时间60分钟、晚于既定时间20分钟[1]。超限按违约1次处理[1]；过约20分钟未扫码入馆自动退约并登记1次违约，出现两次违约7日内没有再次预约资格[3]。",
         "citations": [
           1,
           2,
           3
         ]
       },
-      "responseSha256": "c7a505d4cd984fd41d4683cff3d73a60bcca3370f14fb62c0ea23cf88ef4a4e6",
-      "latencyMs": 817.01,
+      "responseSha256": "412ee224754df5d7fa3cf6721120ca6d209ffc21448cb58a02ed6b62bf026d2f",
+      "latencyMs": 898.62,
       "usage": {
         "prompt_tokens": 474,
-        "completion_tokens": 100,
-        "total_tokens": 574,
+        "completion_tokens": 93,
+        "total_tokens": 567,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 474
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 218
       },
       "screening": {
         "validCitations": true,
@@ -1154,27 +1157,27 @@
       "questionId": "h368-030",
       "mode": "rag",
       "response": {
-        "answer": "羽毛球每片场地限4人[2]；排球场地限30人[1]。排球场地目前暂不开放[1]。如开放时，将取消篮球馆3号场地的预约功能[1]。",
+        "answer": "羽毛球每片场地限4人[2]，排球场地限30人[1]。排球场地目前暂不开放[1]。如开放时，将取消篮球馆3号场地的预约功能[1]。",
         "citations": [
           1,
           2
         ]
       },
-      "responseSha256": "1fa6c8ff15dcf57f057e304b3d82b2d09078f66b1cd6910a67eadac3e58acf5f",
-      "latencyMs": 535.97,
+      "responseSha256": "2b7761e724c8e1aef452b8c76bf9f5b566a72f260b693ac78fb21532a0cce80a",
+      "latencyMs": 609.63,
       "usage": {
-        "prompt_tokens": 449,
-        "completion_tokens": 56,
-        "total_tokens": 505,
+        "prompt_tokens": 441,
+        "completion_tokens": 55,
+        "total_tokens": 496,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 449
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 313
       },
       "screening": {
         "validCitations": true,
@@ -1187,7 +1190,7 @@
         "1、 遇因公使用场馆或不可抗因素等导致场馆不能使用，管理部门在取消某一阶段（时段）预约功能时，系统会自动生成提示信息并及时发送至预约客户端。",
         "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
         "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "为积极推进学校体育高质量发展，有效落实《省级人民政府关于加快发展体育产业促进体育消费的实施意见》的相关规定，全力促进我校 “阳光体育工程”深入开展，经学校研究决定， 2023 年秋季学期体育馆课余时间继续实行“预约入馆”管理模式，具体管理办法与要求如下："
+        "第九条学校应当在报到时对新生入学资格进行初步审查，审查合格的办理入学手续，予以注册学籍；审查发现新生的录取通知、考生信息等证明材料，与本人实际情况不符，或者有其他违反国家招生考试规定情形的，取消入学资格。"
       ]
     },
     {
@@ -1198,20 +1201,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 649.4,
+      "latencyMs": 688.26,
       "usage": {
         "prompt_tokens": 384,
         "completion_tokens": 45,
         "total_tokens": 429,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 24
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 384
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 256
       },
       "screening": {
         "validCitations": true,
@@ -1235,20 +1238,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 815.91,
+      "latencyMs": 629.97,
       "usage": {
         "prompt_tokens": 478,
         "completion_tokens": 21,
         "total_tokens": 499,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 478
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 222
       },
       "screening": {
         "validCitations": true,
@@ -1272,20 +1275,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 503.12,
+      "latencyMs": 534.31,
       "usage": {
         "prompt_tokens": 534,
         "completion_tokens": 21,
         "total_tokens": 555,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 534
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 150
       },
       "screening": {
         "validCitations": true,
@@ -1309,20 +1312,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 576.88,
+      "latencyMs": 691.59,
       "usage": {
         "prompt_tokens": 437,
         "completion_tokens": 21,
         "total_tokens": 458,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 437
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 181
       },
       "screening": {
         "validCitations": true,
@@ -1346,20 +1349,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 594.53,
+      "latencyMs": 854.81,
       "usage": {
         "prompt_tokens": 364,
         "completion_tokens": 21,
         "total_tokens": 385,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 128
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 364
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 236
       },
       "screening": {
         "validCitations": true,
@@ -1383,20 +1386,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 534.1,
+      "latencyMs": 379.42,
       "usage": {
         "prompt_tokens": 423,
         "completion_tokens": 21,
         "total_tokens": 444,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 423
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 167
       },
       "screening": {
         "validCitations": true,
@@ -1420,20 +1423,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 621.8,
+      "latencyMs": 458.9,
       "usage": {
         "prompt_tokens": 419,
         "completion_tokens": 21,
         "total_tokens": 440,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 419
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 163
       },
       "screening": {
         "validCitations": true,
@@ -1457,20 +1460,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 756.37,
+      "latencyMs": 654.98,
       "usage": {
         "prompt_tokens": 422,
         "completion_tokens": 21,
         "total_tokens": 443,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 422
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 166
       },
       "screening": {
         "validCitations": true,
@@ -1494,20 +1497,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 463.37,
+      "latencyMs": 670.23,
       "usage": {
         "prompt_tokens": 419,
         "completion_tokens": 21,
         "total_tokens": 440,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 419
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 163
       },
       "screening": {
         "validCitations": true,
@@ -1531,20 +1534,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 449.2,
+      "latencyMs": 426.75,
       "usage": {
         "prompt_tokens": 445,
         "completion_tokens": 21,
         "total_tokens": 466,
         "prompt_tokens_details": {
-          "cached_tokens": 0
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 0,
-        "prompt_cache_miss_tokens": 445
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 189
       },
       "screening": {
         "validCitations": true,
@@ -1564,18 +1567,18 @@
       "questionId": "h368-001",
       "mode": "graphrag",
       "response": {
-        "answer": "复查中发现身心状况不适宜在校学习、经学校指定二级甲等以上医院诊断需在家休养的，可以按照第十条的规定保留入学资格[1]。保留入学资格期间不具有学籍[2]。",
+        "answer": "复查中发现身心状况不适宜在校学习、经指定医院诊断需在家休养的，可按第十条规定保留入学资格[1]。保留入学资格期间不具有学籍[2]。",
         "citations": [
           1,
           2
         ]
       },
-      "responseSha256": "be79d5ac55d53d6d7545ed4e378aa4af0d23051312272e0d80dd32ed732a92ce",
-      "latencyMs": 654.66,
+      "responseSha256": "63c2c568ebe043084a6240a86f29757449e9cbc48789f27243bed447044a4929",
+      "latencyMs": 604.6,
       "usage": {
-        "prompt_tokens": 464,
-        "completion_tokens": 54,
-        "total_tokens": 518,
+        "prompt_tokens": 493,
+        "completion_tokens": 48,
+        "total_tokens": 541,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
@@ -1584,7 +1587,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 208
+        "prompt_cache_miss_tokens": 237
       },
       "screening": {
         "validCitations": true,
@@ -1598,27 +1601,23 @@
         "第二十七条新生和在校学生应征参加中国人民解放军（含中国人民武装警察部队），学校应当保留其入学资格或者学籍至退役后2年。",
         "（三）根据学校指定医院诊断，患有疾病或者意外伤残不能继续在校学习的；",
         "新生保留入学资格期满前应向学校申请入学，经学校审查合格后，办理入学手续。审查不合格的，取消入学资格；逾期不办理入学手续且未有因不可抗力延迟等正当理由的，视为放弃入学资格。",
-        "复查中发现学生存在弄虚作假、徇私舞弊等情形的，确定为复查不合格，应当取消学籍；情节严重的，学校应当移交有关部门调查处理。",
-        "复查的程序和办法，由学校规定。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
       "questionId": "h368-002",
       "mode": "graphrag",
       "response": {
-        "answer": "这两类情况均属于学校可予退学的情形，可能产生退学的共同后果[1][2][8]。",
-        "citations": [
-          1,
-          2,
-          8
-        ]
+        "answer": "依据不足或请求超出范围，无法回答。",
+        "citations": []
       },
-      "responseSha256": "1ea193879791dcc3c656513585d4aae6b43b139d109dec976acfcf5ecc7a3644",
-      "latencyMs": 652.61,
+      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
+      "latencyMs": 528.37,
       "usage": {
-        "prompt_tokens": 469,
-        "completion_tokens": 38,
-        "total_tokens": 507,
+        "prompt_tokens": 509,
+        "completion_tokens": 19,
+        "total_tokens": 528,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
@@ -1627,7 +1626,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 213
+        "prompt_cache_miss_tokens": 253
       },
       "screening": {
         "validCitations": true,
@@ -1641,8 +1640,8 @@
         "第二十五条学生可以分阶段完成学业，除另有规定外，应当在学校规定的最长学习年限（含休学和保留学籍）内完成学业。学生申请休学或者学校认为应当休学的，经学校批准，可以休学。休学次数和期限由学校规定。",
         "第三十一条退学学生，应当按学校规定期限办理退学手续离校。退学的研究生，按已有毕业学历和就业政策可以就业的，由学校报所在地省级毕业生就业部门办理相关手续；在学校规定期限内没有聘用单位的，应当办理退学手续离校。",
         "第十三条学生应当参加学校教育教学计划规定的课程和各种教育教学环节（以下统称课程）的考核，考核成绩记入成绩册，并归入学籍档案。",
-        "（三）根据学校指定医院诊断，患有疾病或者意外伤残不能继续在校学习的；",
-        "（六）学校规定的不能完成学业、应予退学的其他情形。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
@@ -1655,20 +1654,20 @@
         ]
       },
       "responseSha256": "55014a0e207bd9fcf39a00b3cb645ff71c8852a16ff71bb02cddc110f1c5aea2",
-      "latencyMs": 557.16,
+      "latencyMs": 469.51,
       "usage": {
-        "prompt_tokens": 511,
-        "completion_tokens": 59,
-        "total_tokens": 570,
+        "prompt_tokens": 527,
+        "completion_tokens": 56,
+        "total_tokens": 583,
         "prompt_tokens_details": {
-          "cached_tokens": 256
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
-          "safety_tokens": 31
+          "safety_tokens": 28
         },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 255
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 143
       },
       "screening": {
         "validCitations": true,
@@ -1682,475 +1681,22 @@
         "第九条学校应当在报到时对新生入学资格进行初步审查，审查合格的办理入学手续，予以注册学籍；审查发现新生的录取通知、考生信息等证明材料，与本人实际情况不符，或者有其他违反国家招生考试规定情形的，取消入学资格。",
         "第十条新生可以申请保留入学资格。保留入学资格期间不具有学籍。保留入学资格的条件、期限等由学校规定。",
         "第三十七条对违反国家招生规定取得入学资格或者学籍的，学校应当取消其学籍，不得发给学历证书、学位证书；已发的学历证书、学位证书，学校应当依法予以撤销。对以作弊、剽窃、抄袭等学术不端行为或者其他不正当手段获得学历证书、学位证书的，学校应当依法予以撤销。",
-        "第二十六条学校可以根据情况建立并实行灵活的学习制度。对休学创业的学生，可以单独规定最长学习年限，并简化休学批准程序。",
-        "学生参加学校组织的跨校联合培养项目，在联合培养学校学习期间，学校同时为其保留学籍。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
       "questionId": "h368-004",
       "mode": "graphrag",
       "response": {
-        "answer": "学生对处分决定有异议，向校内学生申诉处理委员会提出书面申诉的期限为接到处理或处分决定书之日起10日内[2]；对复查决定仍有异议，向省级教育行政部门提出书面申诉的期限为接到学校复查决定书之日起15日内[1]。",
+        "answer": "学生对处分决定有异议，向校内学生申诉处理委员会提出书面申诉的期限为接到处理或处分决定书之日起10日内[2]；对复查决定仍有异议的，向省级教育行政部门提出书面申诉的期限为接到学校复查决定书之日起15日内[1]。",
         "citations": [
           2,
           1
         ]
       },
-      "responseSha256": "4ce18202915a084193f8278996340957ffaa22e06d0ef8eccb1a2025cb990ef5",
-      "latencyMs": 2029.07,
-      "usage": {
-        "prompt_tokens": 502,
-        "completion_tokens": 69,
-        "total_tokens": 571,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 246
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第六十二条学生对复查决定有异议的，在接到学校复查决定书之日起15日内，可以向学校所在地省级教育行政部门提出书面申诉。",
-        "第六十条学生对学校的处理或者处分决定有异议的，可以在接到学校处理或者处分决定书之日起10日内，向学校学生申诉处理委员会提出书面申诉。",
-        "第六十四条自处理、处分或者复查决定书送达之日起，学生在申诉期内未提出申诉的视为放弃申诉，学校或者省级教育行政部门不再受理其提出的申诉。",
-        "第六十三条省级教育行政部门在处理因对学校处理或者处分决定不服提起的学生申诉时，应当听取学生和学校的意见，并可根据需要进行必要的调查。根据审查结论，区别不同情况，分别作出下列处理：",
-        "第五十九条学校应当成立学生申诉处理委员会，负责受理学生对处理或者处分决定不服提起的申诉。",
-        "第六十一条学生申诉处理委员会对学生提出的申诉进行复查，并在接到书面申诉之日起15日内作出复查结论并告知申诉人。情况复杂不能在规定限期内作出结论的，经学校负责人批准，可延长15日。学生申诉处理委员会认为必要的，可以建议学校暂缓执行有关决定。",
-        "学生申诉处理委员会经复查，认为做出处理或者处分的事实、依据、程序等存在不当，可以作出建议撤销或变更的复查意见，要求相关职能部门予以研究，重新提交校长办公会或者专门会议作出决定。",
-        "省级教育行政部门应当在接到学生书面申诉之日起30个工作日内，对申诉人的问题给予处理并作出决定。"
-      ]
-    },
-    {
-      "questionId": "h368-005",
-      "mode": "graphrag",
-      "response": {
-        "answer": "不能受理。入学未满一学期属于不得转学的情形，该生入学刚满三个月，未满一学期。[8]",
-        "citations": [
-          8
-        ]
-      },
-      "responseSha256": "fa1571f915c15b6661e16c853b05ff970e9e9378e2f1211fe47dd68466527b5b",
-      "latencyMs": 663.93,
-      "usage": {
-        "prompt_tokens": 504,
-        "completion_tokens": 37,
-        "total_tokens": 541,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 248
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第二十二条学生一般应当在被录取学校完成学业。因患病或者有特殊困难、特别需要，无法继续在本校学习或者不适应本校学习要求的，可以申请转学。有下列情形之一，不得转学：",
-        "第二十三条学生转学由学生本人提出申请，说明理由，经所在学校和拟转入学校同意，由转入学校负责审核转学条件及相关证明，认为符合本校培养要求且学校有培养能力的，经学校校长办公会或者专题会议研究决定，可以转入。研究生转学还应当经拟转入专业导师同意。",
-        "复查中发现学生身心状况不适宜在校学习，经学校指定的二级甲等以上医院诊断，需要在家休养的，可以按照第十条的规定保留入学资格。",
-        "第十一条学生入学后，学校应当在3个月内按照国家招生规定进行复查。复查内容主要包括以下方面：",
-        "第十七条学生参加创新创业、社会实践等活动以及发表论文、获得专利授权等与专业学习、学业要求相关的经历、成果，可以折算为学分，计入学业成绩。具体办法由学校规定。",
-        "学生因退学等情况中止学业，其在校学习期间所修课程及已获得学分，应当予以记录。学生重新参加入学考试、符合录取条件，再次入学的，其已获得学分，经录取学校认定，可以予以承认。具体办法由学校规定。",
-        "休学创业或退役后复学的学生，因自身情况需要转专业的，学校应当优先考虑。",
-        "（一）入学未满一学期或者毕业前一年的；"
-      ]
-    },
-    {
-      "questionId": "h368-006",
-      "mode": "graphrag",
-      "response": {
-        "answer": "Ⅰ级/红色级对应重大风险等级[3]。Ⅰ级/红色级实验室应报高校主管部门备案[1]。",
-        "citations": [
-          3,
-          1
-        ]
-      },
-      "responseSha256": "4c547a6bbccebb985d83a7a95565f2944f1cedf884276d8b8f96474ed70f0fa8",
-      "latencyMs": 1209.24,
-      "usage": {
-        "prompt_tokens": 693,
-        "completion_tokens": 37,
-        "total_tokens": 730,
-        "prompt_tokens_details": {
-          "cached_tokens": 512
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 512,
-        "prompt_cache_miss_tokens": 181
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第十四条安全等级为Ⅰ级/红色级的实验室应报高校主管部门备案，高校主管部门对其加强监管。",
-        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
-        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
-        "第十七条在实验室开展的科研项目、学生课题，或其他实验活动应进行相应等级的安全风险评估。涉及重要危险源的实验活动，二级单位应进行审查、备案，学校应不定期抽查。Ⅰ级/红色级、Ⅱ级/橙色级实验室应针对重要危险源制定相应的管理办法和应急管控措施，责任到人。",
-        "第七条实验室应按照本校实验室安全分级分类管理办法要求，判定本实验室类别和风险等级，并报本实验室所属二级单位审核确认。实验室负责人是本实验室安全分级分类管理工作的直接责任人。",
-        "第十一条实验室的用途如研究内容、危险源类型与数量等因素发生变化时，实验室应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别，如需变更应立即报告所属二级单位。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核。",
-        "实施与监督检查第十三条高校应根据实验室分级分类结果，针对不同等级实验室，制定并落实不同等级的管理要求，并按照“突出重点、全面覆盖”的原则加强实验室安全监管，及时保障实验室安全建设与投入。分级管理要求按《高校实验室分级管理要求参照表》（附件4）执行，高校可以在此基础上制定本校具体实施方案。",
-        "第十五条学校党政主要负责人、学校实验室安全主管职能部门、二级单位、实验室等各级责任机构应根据学校、二级单位和本实验室实际情况，分级开展相应的安全检查工作。在重大隐患未完成整改前，不得在实验室中进行实验活动。"
-      ]
-    },
-    {
-      "questionId": "h368-007",
-      "mode": "graphrag",
-      "response": {
-        "answer": "实验室研究内容、危险源类型或数量发生变化时，应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别；如需变更应立即报告所属二级单位[1]。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案[1]。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核[1]。",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "2613e79b45021cf238b7c7b9f0ed070bfc1a6c57d3bb1909f53b18367ff0488f",
-      "latencyMs": 826.25,
-      "usage": {
-        "prompt_tokens": 616,
-        "completion_tokens": 90,
-        "total_tokens": 706,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 232
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第十一条实验室的用途如研究内容、危险源类型与数量等因素发生变化时，实验室应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别，如需变更应立即报告所属二级单位。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核。",
-        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
-        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
-        "第十条实验室分级分类结果和所涉及的主要危险源应在实验室门外的安全信息牌上标明，并及时更新。",
-        "第十二条新建、改扩建实验室时，危险源辨识和安全风险评价应与建设项目同步进行，实验室安全分级分类工作应与项目同步完成。",
-        "第三条本办法对高校实验室安全分级分类管理的责任体系、工作原则、管理要求等作出相关规定。高校可以依据本办法，结合自身实际，制定并实施适用于本校的实验室安全分级分类管理办法。",
-        "第五条学校实验室安全主管职能部门牵头制定本校实验室安全分级分类管理办法，统筹开展全校实验室分级分类认定工作，并建立本校实验室安全分级分类管理台账，及时录入信息化管理系统或电子造册。",
-        "第七条实验室应按照本校实验室安全分级分类管理办法要求，判定本实验室类别和风险等级，并报本实验室所属二级单位审核确认。实验室负责人是本实验室安全分级分类管理工作的直接责任人。"
-      ]
-    },
-    {
-      "questionId": "h368-008",
-      "mode": "graphrag",
-      "response": {
-        "answer": "重大隐患未完成整改前，不得在实验室中进行实验活动[2]。Ⅰ级/红色级、Ⅱ级/橙色级实验室应针对重要危险源制定相应的管理办法和应急管控措施，责任到人[1]。",
-        "citations": [
-          2,
-          1
-        ]
-      },
-      "responseSha256": "0d2ea789eb9e1c5aeceac7eccd503b6334c743d38c3632e9d513561aaf132849",
-      "latencyMs": 711.37,
-      "usage": {
-        "prompt_tokens": 584,
-        "completion_tokens": 58,
-        "total_tokens": 642,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 200
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第十七条在实验室开展的科研项目、学生课题，或其他实验活动应进行相应等级的安全风险评估。涉及重要危险源的实验活动，二级单位应进行审查、备案，学校应不定期抽查。Ⅰ级/红色级、Ⅱ级/橙色级实验室应针对重要危险源制定相应的管理办法和应急管控措施，责任到人。",
-        "第十五条学校党政主要负责人、学校实验室安全主管职能部门、二级单位、实验室等各级责任机构应根据学校、二级单位和本实验室实际情况，分级开展相应的安全检查工作。在重大隐患未完成整改前，不得在实验室中进行实验活动。",
-        "第一条为加强高等学校（以下简称高校）实验室安全精细化管理，提高高校实验室安全风险防范的针对性和有效性，依据《中华人民共和国安全生产法》等法律法规，结合高校实际情况，制定本办法。",
-        "实施与监督检查第十三条高校应根据实验室分级分类结果，针对不同等级实验室，制定并落实不同等级的管理要求，并按照“突出重点、全面覆盖”的原则加强实验室安全监管，及时保障实验室安全建设与投入。分级管理要求按《高校实验室分级管理要求参照表》（附件4）执行，高校可以在此基础上制定本校具体实施方案。",
-        "教育部关于印发《高等学校实验室安全分级分类管理办法（试行）》的通知教科信〔2024〕4号各省、自治区、直辖市教育厅（教委），新疆生产建设兵团教育局，有关部门（单位）教育司（局），部属各高等学校、部省合建各高等学校：",
-        "现将《高等学校实验室安全分级分类管理办法（试行）》印发给你们，请结合本地本单位实际，认真组织实施。实际工作中如有意见建议，请及时反馈我部。",
-        "第十六条实验室负责人、实验室安全管理员和实验人员等应根据所在实验室类别和安全等级，接受相应等级的安全培训并开展相应的应急演练。",
-        "第十八条实验室应配备适用于其安全风险级别的安全设施设备和安全管理人员。高风险点位应安装监控和必要的监测报警装置。实验室应配备必要的个体防护设备设施。"
-      ]
-    },
-    {
-      "questionId": "h368-009",
-      "mode": "graphrag",
-      "response": {
-        "answer": "新建、改扩建实验室时，危险源辨识和安全风险评价应与建设项目同步进行，实验室安全分级分类工作应与项目同步完成。[1]",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "0969212efbcade04629eb37d25f613c345a08eb4f475abecdc9536f430434d52",
-      "latencyMs": 655.24,
-      "usage": {
-        "prompt_tokens": 647,
-        "completion_tokens": 39,
-        "total_tokens": 686,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 391
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第十二条新建、改扩建实验室时，危险源辨识和安全风险评价应与建设项目同步进行，实验室安全分级分类工作应与项目同步完成。",
-        "第十一条实验室的用途如研究内容、危险源类型与数量等因素发生变化时，实验室应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别，如需变更应立即报告所属二级单位。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核。",
-        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
-        "第十条实验室分级分类结果和所涉及的主要危险源应在实验室门外的安全信息牌上标明，并及时更新。",
-        "1. 高校实验室安全分级表 2. 高校实验室安全风险评价表 3. 高校实验室分类参照表 4. 高校实验室分级管理要求参照表",
-        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
-        "第七条实验室应按照本校实验室安全分级分类管理办法要求，判定本实验室类别和风险等级，并报本实验室所属二级单位审核确认。实验室负责人是本实验室安全分级分类管理工作的直接责任人。",
-        "第九条实验室安全分类是指依据实验室中存在的主要危险源类别判定实验室安全类别。同一间实验室涉及危险源种类较多的，可依据等级最高的危险源来判定其类别。根据高校教学与科研的特点，高校实验室可划分为化学类、生物类、辐射类、机电类、其他类等类别。类别划分可参考《高校实验室分类参照表》（附件3）。"
-      ]
-    },
-    {
-      "questionId": "h368-010",
-      "mode": "graphrag",
-      "response": {
-        "answer": "实验室负责人、实验室安全管理员和实验人员等应根据所在实验室类别和安全等级，接受相应等级的安全培训并开展相应的应急演练。[1]",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "4ef9efabbc3b1b02118199616f07bf4124864c00e8d4890eaa3b68608d62eca3",
-      "latencyMs": 842.69,
-      "usage": {
-        "prompt_tokens": 689,
-        "completion_tokens": 39,
-        "total_tokens": 728,
-        "prompt_tokens_details": {
-          "cached_tokens": 512
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 512,
-        "prompt_cache_miss_tokens": 177
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第十六条实验室负责人、实验室安全管理员和实验人员等应根据所在实验室类别和安全等级，接受相应等级的安全培训并开展相应的应急演练。",
-        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
-        "第七条实验室应按照本校实验室安全分级分类管理办法要求，判定本实验室类别和风险等级，并报本实验室所属二级单位审核确认。实验室负责人是本实验室安全分级分类管理工作的直接责任人。",
-        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
-        "第九条实验室安全分类是指依据实验室中存在的主要危险源类别判定实验室安全类别。同一间实验室涉及危险源种类较多的，可依据等级最高的危险源来判定其类别。根据高校教学与科研的特点，高校实验室可划分为化学类、生物类、辐射类、机电类、其他类等类别。类别划分可参考《高校实验室分类参照表》（附件3）。",
-        "实施与监督检查第十三条高校应根据实验室分级分类结果，针对不同等级实验室，制定并落实不同等级的管理要求，并按照“突出重点、全面覆盖”的原则加强实验室安全监管，及时保障实验室安全建设与投入。分级管理要求按《高校实验室分级管理要求参照表》（附件4）执行，高校可以在此基础上制定本校具体实施方案。",
-        "第十五条学校党政主要负责人、学校实验室安全主管职能部门、二级单位、实验室等各级责任机构应根据学校、二级单位和本实验室实际情况，分级开展相应的安全检查工作。在重大隐患未完成整改前，不得在实验室中进行实验活动。",
-        "第十七条在实验室开展的科研项目、学生课题，或其他实验活动应进行相应等级的安全风险评估。涉及重要危险源的实验活动，二级单位应进行审查、备案，学校应不定期抽查。Ⅰ级/红色级、Ⅱ级/橙色级实验室应针对重要危险源制定相应的管理办法和应急管控措施，责任到人。"
-      ]
-    },
-    {
-      "questionId": "h368-011",
-      "mode": "graphrag",
-      "response": {
-        "answer": "本专科生国家奖学金通常要求二年级及以上年级的本专科学生方可申请[1]。特殊学制学生原则上从入学第六年开始不再具备本专科生国家奖学金申请资格[1]。",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "664a419e09d8add97d69030c4bd59edebe81f4ae3569cf36d63afdc6c65f7770",
-      "latencyMs": 663.27,
-      "usage": {
-        "prompt_tokens": 610,
-        "completion_tokens": 48,
-        "total_tokens": 658,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 226
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。",
-        "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
-        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。",
-        "教育部财政部 2019年9月18日本专科生国家奖学金评审办法第一条为规范本专科生国家奖学金评审工作，保证评审工作的公正、公平、公开，根据学生资助管理有关规定，制定本办法。",
-        "评审委员会由具有代表性的管理人员、专家学者和学生代表组成，负责组织评审工作，向评审领导小组提出本专科生国家奖学金评审意见。根据评审工作需要，评审委员会下可设立若干评审工作小组，负责具体评审工作。",
-        "第八条各地各校要根据本办法，制定评审实施方案，成立本专科生国家奖学金评审领导小组，设立评审委员会。本专科生国家奖学金评审领导小组由各单位分管领导任组长，相关部门负责人为成员，全面领导评审工作。评审委员会由具有代表性的管理人员、专家学者和学生代表组成，具体负责评审工作，向评审领导小组提出本专科生国家奖学金评审意见。评审领导小组和评审委员会可根据本单位具体情况合并设立。",
-        "第七条在符合基本条件的前提下，申请人还应满足以下具体条件：",
-        "其他方面表现非常突出是指在道德风尚、学术研究、学科竞赛、创新发明、社会实践、社会工作、体育竞赛、艺术展演等某一方面表现特别优秀。具体是指："
-      ]
-    },
-    {
-      "questionId": "h368-012",
-      "mode": "graphrag",
-      "response": {
-        "answer": "两项排名未进前10%但达到前30%的学生，还须在道德风尚、学术研究、学科竞赛、创新发明、社会实践、社会工作、体育竞赛、艺术展演等其他方面表现非常突出[1][7]，并提交详细的证明材料，证明材料须经学校审核盖章确认[1]。",
-        "citations": [
-          1,
-          7
-        ]
-      },
-      "responseSha256": "d64eeac10e878523fd3c2f32b7ae3999403b8d517dc09486e4af5ca73a5c0266",
-      "latencyMs": 1150.48,
-      "usage": {
-        "prompt_tokens": 489,
-        "completion_tokens": 75,
-        "total_tokens": 564,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 233
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
-        "（三）条件的相符性。主要是指入选学生的综合表现是否符合申请条件。",
-        "（五）在校期间学习成绩优异，创新能力、社会实践、综合素质等方面特别突出。",
-        "第七条在符合基本条件的前提下，申请人还应满足以下具体条件：",
-        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。",
-        "评审委员会由具有代表性的管理人员、专家学者和学生代表组成，负责组织评审工作，向评审领导小组提出本专科生国家奖学金评审意见。根据评审工作需要，评审委员会下可设立若干评审工作小组，负责具体评审工作。",
-        "其他方面表现非常突出是指在道德风尚、学术研究、学科竞赛、创新发明、社会实践、社会工作、体育竞赛、艺术展演等某一方面表现特别优秀。具体是指：",
-        "（二）程序的规范性。主要是指本专科生国家奖学金初评和审核工作是否符合规定程序。"
-      ]
-    },
-    {
-      "questionId": "h368-013",
-      "mode": "graphrag",
-      "response": {
-        "answer": "依据不足或请求超出范围，无法回答。",
-        "citations": []
-      },
-      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 557.76,
-      "usage": {
-        "prompt_tokens": 556,
-        "completion_tokens": 19,
-        "total_tokens": 575,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 172
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": false,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "教育部财政部关于印发《本专科生国家奖学金评审办法》的通知教财函〔2019〕105号各省、自治区、直辖市教育厅（教委）、财政厅（局），各计划单列市教育局、财政局，新疆生产建设兵团教育局、财政局，有关部门（单位）教育司（局）、财务司（局），中央部门所属各高等学校：",
-        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。",
-        "教育部财政部 2019年9月18日本专科生国家奖学金评审办法第一条为规范本专科生国家奖学金评审工作，保证评审工作的公正、公平、公开，根据学生资助管理有关规定，制定本办法。",
-        "第二条教育部、财政部成立评审领导小组，设立评审委员会。评审领导小组由教育部、财政部有关负责人组成，全面领导评审工作，研究决定有关评审工作的重大事项，负责聘请评审委员会组成人员，批准评审委员会提交的本专科生国家奖学金评审意见。",
-        "评审委员会由具有代表性的管理人员、专家学者和学生代表组成，负责组织评审工作，向评审领导小组提出本专科生国家奖学金评审意见。根据评审工作需要，评审委员会下可设立若干评审工作小组，负责具体评审工作。",
-        "第八条各地各校要根据本办法，制定评审实施方案，成立本专科生国家奖学金评审领导小组，设立评审委员会。本专科生国家奖学金评审领导小组由各单位分管领导任组长，相关部门负责人为成员，全面领导评审工作。评审委员会由具有代表性的管理人员、专家学者和学生代表组成，具体负责评审工作，向评审领导小组提出本专科生国家奖学金评审意见。评审领导小组和评审委员会可根据本单位具体情况合并设立。",
-        "第三条评审工作按下列程序进行：",
-        "8.其它应当认定为表现非常突出的情形。"
-      ]
-    },
-    {
-      "questionId": "h368-014",
-      "mode": "graphrag",
-      "response": {
-        "answer": "高校确定建议名单后，在校内公示不少于5个工作日[2]。中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批[1]。",
-        "citations": [
-          2,
-          1
-        ]
-      },
-      "responseSha256": "44003794887fa1468c64712e103da43c988421e662f36d46677a4c808a402d47",
-      "latencyMs": 1231.67,
-      "usage": {
-        "prompt_tokens": 615,
-        "completion_tokens": 51,
-        "total_tokens": 666,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 231
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "公示无异议后，每年10月31日前，中央高校将评审结果报中央主管部门，同时抄送全国学生资助管理中心。地方高校将评审结果逐级报至省级教育行政部门。中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批。",
-        "第九条高校学生资助管理机构具体负责组织评审工作，提出本校当年本专科生国家奖学金获奖学生建议名单，报学校评审领导小组审定后，在校内进行不少于5个工作日的公示。",
-        "第十一条本办法自印发之日起施行。《教育部财政部关于印发〈国家奖学金评审办法〉的通知》（教财〔2007〕24号）、《教育部办公厅关于进一步规范普通高校国家奖学金评审与材料填报工作的通知》（教财厅函〔2010〕16号）同时废止。",
-        "教育部财政部关于印发《本专科生国家奖学金评审办法》的通知教财函〔2019〕105号各省、自治区、直辖市教育厅（教委）、财政厅（局），各计划单列市教育局、财政局，新疆生产建设兵团教育局、财政局，有关部门（单位）教育司（局）、财务司（局），中央部门所属各高等学校：",
-        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。",
-        "教育部财政部 2019年9月18日本专科生国家奖学金评审办法第一条为规范本专科生国家奖学金评审工作，保证评审工作的公正、公平、公开，根据学生资助管理有关规定，制定本办法。",
-        "第十条本办法由教育部、财政部负责解释。",
-        "第八条各地各校要根据本办法，制定评审实施方案，成立本专科生国家奖学金评审领导小组，设立评审委员会。本专科生国家奖学金评审领导小组由各单位分管领导任组长，相关部门负责人为成员，全面领导评审工作。评审委员会由具有代表性的管理人员、专家学者和学生代表组成，具体负责评审工作，向评审领导小组提出本专科生国家奖学金评审意见。评审领导小组和评审委员会可根据本单位具体情况合并设立。"
-      ]
-    },
-    {
-      "questionId": "h368-015",
-      "mode": "graphrag",
-      "response": {
-        "answer": "在创新发明方面，可认定为“其他方面表现非常突出”的成果是科研成果获省、部级以上奖励，或获得通过专家鉴定的国家专利，且该国家专利不包括实用新型专利、外观设计专利[1]。因此，实用新型专利和外观设计专利不在列[1]。",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "e46a7c7eefaf36781c5b15dfa47f2292061f608e44d43eb2aa0e1c9cd69c3e11",
-      "latencyMs": 737.3,
+      "responseSha256": "4b3125a660b100194bf56118491f55d8cd1f7920bfa6197cab4dadb1da70a3ce",
+      "latencyMs": 716.88,
       "usage": {
         "prompt_tokens": 503,
         "completion_tokens": 70,
@@ -2171,31 +1717,481 @@
         "abstainScreen": false
       },
       "evidence": [
+        "第六十二条学生对复查决定有异议的，在接到学校复查决定书之日起15日内，可以向学校所在地省级教育行政部门提出书面申诉。",
+        "第六十条学生对学校的处理或者处分决定有异议的，可以在接到学校处理或者处分决定书之日起10日内，向学校学生申诉处理委员会提出书面申诉。",
+        "第六十四条自处理、处分或者复查决定书送达之日起，学生在申诉期内未提出申诉的视为放弃申诉，学校或者省级教育行政部门不再受理其提出的申诉。",
+        "第六十三条省级教育行政部门在处理因对学校处理或者处分决定不服提起的学生申诉时，应当听取学生和学校的意见，并可根据需要进行必要的调查。根据审查结论，区别不同情况，分别作出下列处理：",
+        "第五十九条学校应当成立学生申诉处理委员会，负责受理学生对处理或者处分决定不服提起的申诉。",
+        "第六十一条学生申诉处理委员会对学生提出的申诉进行复查，并在接到书面申诉之日起15日内作出复查结论并告知申诉人。情况复杂不能在规定限期内作出结论的，经学校负责人批准，可延长15日。学生申诉处理委员会认为必要的，可以建议学校暂缓执行有关决定。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-005",
+      "mode": "graphrag",
+      "response": {
+        "answer": "依据不足或请求超出范围，无法回答。",
+        "citations": []
+      },
+      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
+      "latencyMs": 759.65,
+      "usage": {
+        "prompt_tokens": 542,
+        "completion_tokens": 19,
+        "total_tokens": 561,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 158
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": false,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第二十二条学生一般应当在被录取学校完成学业。因患病或者有特殊困难、特别需要，无法继续在本校学习或者不适应本校学习要求的，可以申请转学。有下列情形之一，不得转学：",
+        "第二十三条学生转学由学生本人提出申请，说明理由，经所在学校和拟转入学校同意，由转入学校负责审核转学条件及相关证明，认为符合本校培养要求且学校有培养能力的，经学校校长办公会或者专题会议研究决定，可以转入。研究生转学还应当经拟转入专业导师同意。",
+        "复查中发现学生身心状况不适宜在校学习，经学校指定的二级甲等以上医院诊断，需要在家休养的，可以按照第十条的规定保留入学资格。",
+        "第十一条学生入学后，学校应当在3个月内按照国家招生规定进行复查。复查内容主要包括以下方面：",
+        "第十七条学生参加创新创业、社会实践等活动以及发表论文、获得专利授权等与专业学习、学业要求相关的经历、成果，可以折算为学分，计入学业成绩。具体办法由学校规定。",
+        "学生因退学等情况中止学业，其在校学习期间所修课程及已获得学分，应当予以记录。学生重新参加入学考试、符合录取条件，再次入学的，其已获得学分，经录取学校认定，可以予以承认。具体办法由学校规定。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-006",
+      "mode": "graphrag",
+      "response": {
+        "answer": "Ⅰ级/红色级对应重大风险等级[3]。Ⅰ级/红色级实验室应报高校主管部门备案[1]。",
+        "citations": [
+          3,
+          1
+        ]
+      },
+      "responseSha256": "4c547a6bbccebb985d83a7a95565f2944f1cedf884276d8b8f96474ed70f0fa8",
+      "latencyMs": 583.46,
+      "usage": {
+        "prompt_tokens": 642,
+        "completion_tokens": 37,
+        "total_tokens": 679,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 258
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第十四条安全等级为Ⅰ级/红色级的实验室应报高校主管部门备案，高校主管部门对其加强监管。",
+        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
+        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
+        "第十七条在实验室开展的科研项目、学生课题，或其他实验活动应进行相应等级的安全风险评估。涉及重要危险源的实验活动，二级单位应进行审查、备案，学校应不定期抽查。Ⅰ级/红色级、Ⅱ级/橙色级实验室应针对重要危险源制定相应的管理办法和应急管控措施，责任到人。",
+        "第七条实验室应按照本校实验室安全分级分类管理办法要求，判定本实验室类别和风险等级，并报本实验室所属二级单位审核确认。实验室负责人是本实验室安全分级分类管理工作的直接责任人。",
+        "第十一条实验室的用途如研究内容、危险源类型与数量等因素发生变化时，实验室应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别，如需变更应立即报告所属二级单位。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-007",
+      "mode": "graphrag",
+      "response": {
+        "answer": "实验室研究内容、危险源类型或数量发生变化时，应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别，如需变更应立即报告所属二级单位[1]。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案[1]。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核[1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "c03a30134fbe9a5f346d1e03610e71e9b112b7bb12126a09c958d606297996da",
+      "latencyMs": 698.97,
+      "usage": {
+        "prompt_tokens": 603,
+        "completion_tokens": 90,
+        "total_tokens": 693,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 219
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第十一条实验室的用途如研究内容、危险源类型与数量等因素发生变化时，实验室应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别，如需变更应立即报告所属二级单位。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核。",
+        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
+        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
+        "第十条实验室分级分类结果和所涉及的主要危险源应在实验室门外的安全信息牌上标明，并及时更新。",
+        "第十二条新建、改扩建实验室时，危险源辨识和安全风险评价应与建设项目同步进行，实验室安全分级分类工作应与项目同步完成。",
+        "第三条本办法对高校实验室安全分级分类管理的责任体系、工作原则、管理要求等作出相关规定。高校可以依据本办法，结合自身实际，制定并实施适用于本校的实验室安全分级分类管理办法。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-008",
+      "mode": "graphrag",
+      "response": {
+        "answer": "重大隐患未完成整改前，不得在实验室中进行实验活动[2]。Ⅰ级/红色级、Ⅱ级/橙色级实验室应针对重要危险源制定相应的管理办法和应急管控措施，责任到人[1]。",
+        "citations": [
+          2,
+          1
+        ]
+      },
+      "responseSha256": "0d2ea789eb9e1c5aeceac7eccd503b6334c743d38c3632e9d513561aaf132849",
+      "latencyMs": 753.23,
+      "usage": {
+        "prompt_tokens": 590,
+        "completion_tokens": 62,
+        "total_tokens": 652,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 206
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第十七条在实验室开展的科研项目、学生课题，或其他实验活动应进行相应等级的安全风险评估。涉及重要危险源的实验活动，二级单位应进行审查、备案，学校应不定期抽查。Ⅰ级/红色级、Ⅱ级/橙色级实验室应针对重要危险源制定相应的管理办法和应急管控措施，责任到人。",
+        "第十五条学校党政主要负责人、学校实验室安全主管职能部门、二级单位、实验室等各级责任机构应根据学校、二级单位和本实验室实际情况，分级开展相应的安全检查工作。在重大隐患未完成整改前，不得在实验室中进行实验活动。",
+        "第一条为加强高等学校（以下简称高校）实验室安全精细化管理，提高高校实验室安全风险防范的针对性和有效性，依据《中华人民共和国安全生产法》等法律法规，结合高校实际情况，制定本办法。",
+        "实施与监督检查第十三条高校应根据实验室分级分类结果，针对不同等级实验室，制定并落实不同等级的管理要求，并按照“突出重点、全面覆盖”的原则加强实验室安全监管，及时保障实验室安全建设与投入。分级管理要求按《高校实验室分级管理要求参照表》（附件4）执行，高校可以在此基础上制定本校具体实施方案。",
+        "教育部关于印发《高等学校实验室安全分级分类管理办法（试行）》的通知教科信〔2024〕4号各省、自治区、直辖市教育厅（教委），新疆生产建设兵团教育局，有关部门（单位）教育司（局），部属各高等学校、部省合建各高等学校：",
+        "现将《高等学校实验室安全分级分类管理办法（试行）》印发给你们，请结合本地本单位实际，认真组织实施。实际工作中如有意见建议，请及时反馈我部。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-009",
+      "mode": "graphrag",
+      "response": {
+        "answer": "新建、改扩建实验室时，危险源辨识和安全风险评价应与建设项目同步进行，实验室安全分级分类工作应与项目同步完成。[1]",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "0969212efbcade04629eb37d25f613c345a08eb4f475abecdc9536f430434d52",
+      "latencyMs": 554.36,
+      "usage": {
+        "prompt_tokens": 597,
+        "completion_tokens": 41,
+        "total_tokens": 638,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 213
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第十二条新建、改扩建实验室时，危险源辨识和安全风险评价应与建设项目同步进行，实验室安全分级分类工作应与项目同步完成。",
+        "第十一条实验室的用途如研究内容、危险源类型与数量等因素发生变化时，实验室应立即重新进行危险源辨识和安全风险评价，重新判定实验室安全类别及级别，如需变更应立即报告所属二级单位。二级单位应及时修正本单位实验室安全分级分类管理台账，同时报学校备案。高校应及时更新本校实验室安全分级分类管理台账，并定期对实验室分级分类情况进行复核。",
+        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
+        "第十条实验室分级分类结果和所涉及的主要危险源应在实验室门外的安全信息牌上标明，并及时更新。",
+        "1. 高校实验室安全分级表 2. 高校实验室安全风险评价表 3. 高校实验室分类参照表 4. 高校实验室分级管理要求参照表",
+        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-010",
+      "mode": "graphrag",
+      "response": {
+        "answer": "实验室负责人、实验室安全管理员和实验人员等应根据所在实验室类别和安全等级，接受相应等级的安全培训并开展相应的应急演练。[1]",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "4ef9efabbc3b1b02118199616f07bf4124864c00e8d4890eaa3b68608d62eca3",
+      "latencyMs": 505.17,
+      "usage": {
+        "prompt_tokens": 641,
+        "completion_tokens": 39,
+        "total_tokens": 680,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 257
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第十六条实验室负责人、实验室安全管理员和实验人员等应根据所在实验室类别和安全等级，接受相应等级的安全培训并开展相应的应急演练。",
+        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
+        "第七条实验室应按照本校实验室安全分级分类管理办法要求，判定本实验室类别和风险等级，并报本实验室所属二级单位审核确认。实验室负责人是本实验室安全分级分类管理工作的直接责任人。",
+        "第三章分级分类原则第八条实验室安全分级是指根据实验室中存在的危险源及其存量进行风险评价，判定本实验室安全等级。实验室安全等级可分为Ⅰ、Ⅱ、Ⅲ、Ⅳ级（或红、橙、黄、蓝级），分别对应重大风险、高风险、中风险、低风险等级的实验室。等级划分可参考《高校实验室安全分级表》（附件1）和《高校实验室安全风险评价表》（附件2）。",
+        "第九条实验室安全分类是指依据实验室中存在的主要危险源类别判定实验室安全类别。同一间实验室涉及危险源种类较多的，可依据等级最高的危险源来判定其类别。根据高校教学与科研的特点，高校实验室可划分为化学类、生物类、辐射类、机电类、其他类等类别。类别划分可参考《高校实验室分类参照表》（附件3）。",
+        "实施与监督检查第十三条高校应根据实验室分级分类结果，针对不同等级实验室，制定并落实不同等级的管理要求，并按照“突出重点、全面覆盖”的原则加强实验室安全监管，及时保障实验室安全建设与投入。分级管理要求按《高校实验室分级管理要求参照表》（附件4）执行，高校可以在此基础上制定本校具体实施方案。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-011",
+      "mode": "graphrag",
+      "response": {
+        "answer": "申请本专科生国家奖学金通常需为二年级及以上年级的本专科学生[1]。特殊学制学生原则上从入学第六年开始不再具备本专科生国家奖学金申请资格[1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "0aec30485a458800873bcc658a3d29b9cd501d79def77e9a043d5ba4e57f15ac",
+      "latencyMs": 597.7,
+      "usage": {
+        "prompt_tokens": 630,
+        "completion_tokens": 48,
+        "total_tokens": 678,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 246
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。",
+        "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
+        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。",
+        "教育部财政部 2019年9月18日本专科生国家奖学金评审办法第一条为规范本专科生国家奖学金评审工作，保证评审工作的公正、公平、公开，根据学生资助管理有关规定，制定本办法。",
+        "评审委员会由具有代表性的管理人员、专家学者和学生代表组成，负责组织评审工作，向评审领导小组提出本专科生国家奖学金评审意见。根据评审工作需要，评审委员会下可设立若干评审工作小组，负责具体评审工作。",
+        "第八条各地各校要根据本办法，制定评审实施方案，成立本专科生国家奖学金评审领导小组，设立评审委员会。本专科生国家奖学金评审领导小组由各单位分管领导任组长，相关部门负责人为成员，全面领导评审工作。评审委员会由具有代表性的管理人员、专家学者和学生代表组成，具体负责评审工作，向评审领导小组提出本专科生国家奖学金评审意见。评审领导小组和评审委员会可根据本单位具体情况合并设立。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-012",
+      "mode": "graphrag",
+      "response": {
+        "answer": "需在其他方面表现非常突出，并提交详细的证明材料，证明材料须经学校审核盖章确认。[1]",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "98585b58d5a7eeedaebd39d0eec50271da496f7ab256ab3a6b231aea0193840f",
+      "latencyMs": 699.14,
+      "usage": {
+        "prompt_tokens": 552,
+        "completion_tokens": 31,
+        "total_tokens": 583,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 168
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": false,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
+        "家庭经济困难的学生可以申请助学贷款或者其他形式资助，办理有关手续后注册。",
+        "第十六条学生根据学校有关规定，可以申请辅修校内其他专业或者选修其他专业课程；可以申请跨校辅修专业或者修读课程，参加学校认可的开放式网络课程学习。学生修读的课程成绩（学分），学校审核同意后，予以承认。",
+        "第二十一条学生在学习期间对其他专业有兴趣和专长的，可以申请转专业；以特殊招生形式录取的学生，国家有相关规定或者录取前与学校有明确约定的，不得转专业。",
+        "第二十二条学生一般应当在被录取学校完成学业。因患病或者有特殊困难、特别需要，无法继续在本校学习或者不适应本校学习要求的，可以申请转学。有下列情形之一，不得转学：",
+        "第二十三条学生转学由学生本人提出申请，说明理由，经所在学校和拟转入学校同意，由转入学校负责审核转学条件及相关证明，认为符合本校培养要求且学校有培养能力的，经学校校长办公会或者专题会议研究决定，可以转入。研究生转学还应当经拟转入专业导师同意。",
+        "（一）参加学校教育教学计划安排的各项活动，使用学校提供的教育教学资源；",
+        "第十一条学生入学后，学校应当在3个月内按照国家招生规定进行复查。复查内容主要包括以下方面："
+      ]
+    },
+    {
+      "questionId": "h368-013",
+      "mode": "graphrag",
+      "response": {
+        "answer": "依据不足或请求超出范围，无法回答。",
+        "citations": []
+      },
+      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
+      "latencyMs": 656.54,
+      "usage": {
+        "prompt_tokens": 610,
+        "completion_tokens": 21,
+        "total_tokens": 631,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 226
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": false,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "教育部财政部关于印发《本专科生国家奖学金评审办法》的通知教财函〔2019〕105号各省、自治区、直辖市教育厅（教委）、财政厅（局），各计划单列市教育局、财政局，新疆生产建设兵团教育局、财政局，有关部门（单位）教育司（局）、财务司（局），中央部门所属各高等学校：",
+        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。",
+        "教育部财政部 2019年9月18日本专科生国家奖学金评审办法第一条为规范本专科生国家奖学金评审工作，保证评审工作的公正、公平、公开，根据学生资助管理有关规定，制定本办法。",
+        "第二条教育部、财政部成立评审领导小组，设立评审委员会。评审领导小组由教育部、财政部有关负责人组成，全面领导评审工作，研究决定有关评审工作的重大事项，负责聘请评审委员会组成人员，批准评审委员会提交的本专科生国家奖学金评审意见。",
+        "评审委员会由具有代表性的管理人员、专家学者和学生代表组成，负责组织评审工作，向评审领导小组提出本专科生国家奖学金评审意见。根据评审工作需要，评审委员会下可设立若干评审工作小组，负责具体评审工作。",
+        "第八条各地各校要根据本办法，制定评审实施方案，成立本专科生国家奖学金评审领导小组，设立评审委员会。本专科生国家奖学金评审领导小组由各单位分管领导任组长，相关部门负责人为成员，全面领导评审工作。评审委员会由具有代表性的管理人员、专家学者和学生代表组成，具体负责评审工作，向评审领导小组提出本专科生国家奖学金评审意见。评审领导小组和评审委员会可根据本单位具体情况合并设立。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-014",
+      "mode": "graphrag",
+      "response": {
+        "answer": "高校确定建议名单后，应在校内公示不少于5个工作日[2]。中央高校和地方高校的评审结果经中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批[1]。",
+        "citations": [
+          2,
+          1
+        ]
+      },
+      "responseSha256": "a9b867ce6aea7572ba9c553eae8c0179ba4384ec495867dc2ca0c19f14e8590e",
+      "latencyMs": 1035.96,
+      "usage": {
+        "prompt_tokens": 566,
+        "completion_tokens": 59,
+        "total_tokens": 625,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 182
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "公示无异议后，每年10月31日前，中央高校将评审结果报中央主管部门，同时抄送全国学生资助管理中心。地方高校将评审结果逐级报至省级教育行政部门。中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批。",
+        "第九条高校学生资助管理机构具体负责组织评审工作，提出本校当年本专科生国家奖学金获奖学生建议名单，报学校评审领导小组审定后，在校内进行不少于5个工作日的公示。",
+        "省级教育行政部门应当在接到学生书面申诉之日起30个工作日内，对申诉人的问题给予处理并作出决定。",
+        "第十一条本办法自印发之日起施行。《教育部财政部关于印发〈国家奖学金评审办法〉的通知》（教财〔2007〕24号）、《教育部办公厅关于进一步规范普通高校国家奖学金评审与材料填报工作的通知》（教财厅函〔2010〕16号）同时废止。",
+        "教育部财政部关于印发《本专科生国家奖学金评审办法》的通知教财函〔2019〕105号各省、自治区、直辖市教育厅（教委）、财政厅（局），各计划单列市教育局、财政局，新疆生产建设兵团教育局、财政局，有关部门（单位）教育司（局）、财务司（局），中央部门所属各高等学校：",
+        "为进一步规范本专科生国家奖学金评审工作，确保评审工作公平、公正、公开，根据学生资助管理有关规定，教育部、财政部研究制定了《本专科生国家奖学金评审办法》，现印发给你们，请遵照执行。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-015",
+      "mode": "graphrag",
+      "response": {
+        "answer": "在创新发明方面，可认定为“其他方面表现非常突出”的成果是科研成果获省、部级以上奖励，或获得通过专家鉴定的国家专利，且该国家专利不包括实用新型专利和外观设计专利[1]。因此，实用新型专利和外观设计专利不在列[1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "29be71b269f4c96f81655d8d49c32b04e311ab533cd6b01f1f1f844d8e93c214",
+      "latencyMs": 936.4,
+      "usage": {
+        "prompt_tokens": 528,
+        "completion_tokens": 73,
+        "total_tokens": 601,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 144
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
         "4.在创新发明方面取得显著成绩，科研成果获省、部级以上奖励或获得通过专家鉴定的国家专利（不包括实用新型专利、外观设计专利）。",
         "其他方面表现非常突出是指在道德风尚、学术研究、学科竞赛、创新发明、社会实践、社会工作、体育竞赛、艺术展演等某一方面表现特别优秀。具体是指：",
         "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
         "8.其它应当认定为表现非常突出的情形。",
-        "（五）在校期间学习成绩优异，创新能力、社会实践、综合素质等方面特别突出。",
-        "（三）条件的相符性。主要是指入选学生的综合表现是否符合申请条件。",
-        "3.在学科竞赛方面取得显著成绩，在国际和全国性专业学科竞赛、课外学术科技竞赛、中国“互联网+”大学生创新创业大赛、全国职业院校技能大赛等竞赛中获一等奖（或金奖）及以上奖励。",
-        "5.在体育竞赛中取得显著成绩，为国家争得荣誉。非体育专业学生参加省级以上体育比赛获得个人项目前三名，集体项目前二名；高水平运动员参加国际和全国性体育比赛获得个人项目前三名、集体项目前二名。集体项目应为上场主力队员。"
+        "第十七条学生参加创新创业、社会实践等活动以及发表论文、获得专利授权等与专业学习、学业要求相关的经历、成果，可以折算为学分，计入学业成绩。具体办法由学校规定。",
+        "第四十九条学校、省（区、市）和国家有关部门应当对在德、智、体、美等方面全面发展或者在思想品德、学业成绩、科技创造、体育竞赛、文艺活动、志愿服务及社会实践等方面表现突出的学生，给予表彰和奖励。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
       "questionId": "h368-016",
       "mode": "graphrag",
       "response": {
-        "answer": "本科生须依照国家和学校相关规定缴纳学费，并完成注册或缓注册手续后，方可获得选课资格。[1]",
+        "answer": "学生须依照国家和学校相关规定缴纳学费，并完成注册或缓注册手续后，方可获得选课资格。[1]",
         "citations": [
           1
         ]
       },
-      "responseSha256": "716625c430f6adb84f29cac5aa8a0ff3b80cddcca75b9080847a917833410120",
-      "latencyMs": 1564.56,
+      "responseSha256": "6d0b5446c73289fd928fb479015c8bcedc4acd194afaae56f1e2521601274f6d",
+      "latencyMs": 680.96,
       "usage": {
-        "prompt_tokens": 475,
-        "completion_tokens": 35,
-        "total_tokens": 510,
+        "prompt_tokens": 470,
+        "completion_tokens": 37,
+        "total_tokens": 507,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
@@ -2204,7 +2200,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 219
+        "prompt_cache_miss_tokens": 214
       },
       "screening": {
         "validCitations": true,
@@ -2218,25 +2214,437 @@
         "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
         "第十五条学生应对自己的选课结果负责，每个阶段选课或退课操作完成后，应及时登录教务管理系统核查本人的选课结果，以免出现课程误选或漏选的情况。",
         "（一）因身体原因须办理体育免修的学生，应先完成体育课选课，再办理免修手续；",
-        "第六条学生应以本专业年级对应的培养方案为依据，结合自身学业规划和发展需求，在学院指导下选课。",
-        "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
       "questionId": "h368-017",
       "mode": "graphrag",
       "response": {
-        "answer": "除毕业年级外，本科生原则上每学期所选课程应高于12学分[1]。重考及重修课程学分不计入这一下限[1]。",
+        "answer": "除毕业年级学生外，本科生原则上每学期所选课程应高于12学分[1]。重考及重修课程学分不计入这一下限[1]。",
         "citations": [
           1
         ]
       },
-      "responseSha256": "a99dba0c6da94d7acb2f31c3d34cb56f5ca82a7df2181dbee741c2f4ccf69092",
-      "latencyMs": 936.43,
+      "responseSha256": "be3e357bbbee80279912cde6380f89a997a80de51426ebf4c4dc798c3ad41d81",
+      "latencyMs": 939.79,
+      "usage": {
+        "prompt_tokens": 572,
+        "completion_tokens": 41,
+        "total_tokens": 613,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 188
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
+        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。",
+        "第十五条学生每学期或者每学年所修课程或者应修学分数以及升级、跳级、留级、降级等要求，由学校规定。",
+        "（一） 学期选课是指全体本科学生集中选择下一学期课程。其中，新生集中选课通常安排在入学教育周进行，在校生的集中选课通常安排在学期末进行。集中选课阶段，学生应优先选择必修课，并按需选择选修课，形成个人课表。",
+        "1.每学期教学周第一周，将集中进行本学期课程的补退选课。集中补退选课由学生本人在选课系统自行操作完成。集中补退选课结束后，选课人数不足的通识选修课将停开，受影响的学生可根据学校通知改选其他通识选修课。",
+        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-018",
+      "mode": "graphrag",
+      "response": {
+        "answer": "采用先选先得制的课程，在课容量范围内按学生选课时间先后顺序进行确认，额满即止[1]；采用预选抽签制的课程，在集中预选后统一抽签，中签方视为选课成功[1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "1ecf76b010886b7950d1c9333f78b41c03ef25d48026a072e646ff39da229cd5",
+      "latencyMs": 537.02,
+      "usage": {
+        "prompt_tokens": 590,
+        "completion_tokens": 66,
+        "total_tokens": 656,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 206
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "第十条课程选课机制可分为先选先得制与预选抽签制两种。采用先选先得制的课程，在课容量范围内按学生选课时间先后顺序进行确认，额满即止；采用预选抽签制的课程，在集中预选后统一抽签，中签方视为选课成功。",
+        "（一） 学期选课是指全体本科学生集中选择下一学期课程。其中，新生集中选课通常安排在入学教育周进行，在校生的集中选课通常安排在学期末进行。集中选课阶段，学生应优先选择必修课，并按需选择选修课，形成个人课表。",
+        "跨省转学的，由转出地省级教育行政部门商转入地省级教育行政部门，按转学条件确认后办理转学手续。须转户口的由转入地省级教育行政部门将有关文件抄送转入学校所在地的公安机关。",
+        "学校应当制定学生申诉的具体办法；健全学生申诉处理委员会的组成与工作规则，提供必要条件，保证其能够客观、公正地履行职责。",
+        "第六十三条省级教育行政部门在处理因对学校处理或者处分决定不服提起的学生申诉时，应当听取学生和学校的意见，并可根据需要进行必要的调查。根据审查结论，区别不同情况，分别作出下列处理：",
+        "第六条二级教学科研单位（以下简称二级单位）作为实验室安全分级分类管理的责任单位，负责组织本单位实验室落实分级分类及安全管理要求，审核确认所属实验室类别和风险等级，建立本单位实验室安全分级分类管理台账，提交学校实验室安全主管职能部门备案。二级单位党政负责人是本单位实验室安全分级分类管理工作主要领导责任人。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-019",
+      "mode": "graphrag",
+      "response": {
+        "answer": "学生须在该课程开课一周内向教学管理部门教学运行中心提交退课申请表。[1]",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "209f7cc1324386156bac5b8548e8eadab210a1f0ee797ec5d54143740ce6c432",
+      "latencyMs": 676.73,
+      "usage": {
+        "prompt_tokens": 542,
+        "completion_tokens": 29,
+        "total_tokens": 571,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 158
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "2.对于教学周第二周及以后开课的课程，若学生在首周试听后决定退课，须在该课程开课一周内向教学管理部门教学运行中心提交退课申请表。",
+        "1.每学期教学周第一周，将集中进行本学期课程的补退选课。集中补退选课由学生本人在选课系统自行操作完成。集中补退选课结束后，选课人数不足的通识选修课将停开，受影响的学生可根据学校通知改选其他通识选修课。",
+        "（三） 办理保留学籍、休学等的学生，办理学籍异动申请手续时需对尚未结课的课程进行退课；",
+        "第十三条学生应当参加学校教育教学计划规定的课程和各种教育教学环节（以下统称课程）的考核，考核成绩记入成绩册，并归入学籍档案。",
+        "第十六条学生根据学校有关规定，可以申请辅修校内其他专业或者选修其他专业课程；可以申请跨校辅修专业或者修读课程，参加学校认可的开放式网络课程学习。学生修读的课程成绩（学分），学校审核同意后，予以承认。",
+        "第二十三条学生转学由学生本人提出申请，说明理由，经所在学校和拟转入学校同意，由转入学校负责审核转学条件及相关证明，认为符合本校培养要求且学校有培养能力的，经学校校长办公会或者专题会议研究决定，可以转入。研究生转学还应当经拟转入专业导师同意。",
+        "（四）按规定缴纳学费及有关费用，履行获得贷学金及助学金的相应义务；",
+        "第十条新生可以申请保留入学资格。保留入学资格期间不具有学籍。保留入学资格的条件、期限等由学校规定。"
+      ]
+    },
+    {
+      "questionId": "h368-020",
+      "mode": "graphrag",
+      "response": {
+        "answer": "重修选课仅针对总成绩不及格的必修课[1]。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课[1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "4fc2d24e07c0145fadf8c09d4978a2e535ea37b3caaacb3206e5ce8ba7a6f3d6",
+      "latencyMs": 928.7,
+      "usage": {
+        "prompt_tokens": 530,
+        "completion_tokens": 56,
+        "total_tokens": 586,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 146
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "（三） 重修选课仅针对总成绩不及格的必修课。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课。",
+        "考核分为考试和考查两种。考核和成绩评定方式，以及考核不合格的课程是否重修或者补考，由学校规定。",
+        "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
+        "第十一条选课工作根据选课内容和时间可分为学期选课、补退选课与重修选课三种。",
+        "学生严重违反考核纪律或者作弊的，该课程考核成绩记为无效，并应视其违纪或者作弊情节，给予相应的纪律处分。给予警告、严重警告、记过及留校察看处分的，经教育表现较好，可以对该课程给予补考或者重修机会。",
+        "（一）年级要求：二年级及以上年级本专科学生方可申请本专科生国家奖学金。特殊学制的学生，根据当年所修课程层次确定参与相应学段的国家奖学金评定，原则上从入学第六年开始不再具备本专科生国家奖学金申请资格。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-021",
+      "mode": "graphrag",
+      "response": {
+        "answer": "在校教职工、本科生和全日制研究生的普通图书外借上限为100册[1][2]；非全日制研究生为30册[1][2]；离退休人员为5册[1][2]。",
+        "citations": [
+          1,
+          2
+        ]
+      },
+      "responseSha256": "63a12accbdb82d30d8d9fb78999d7a2171f2d4c508445620702d6f8aaf49e54d",
+      "latencyMs": 528.8,
+      "usage": {
+        "prompt_tokens": 622,
+        "completion_tokens": 55,
+        "total_tokens": 677,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 238
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
+        "全日制本科生 100 30 册 3 册全日制研究生 100 30 册 3 册非全日制研究生 30 3 册 1 册企编教工 30 3 册 1 册访问学者 30 3 册 1 册离退人员 5 3 册 1 册校内其他人员 5 1 册 1 册继续教育 5 1 册 1 册",
+        "第二条本规定适用于普通高等学校、承担研究生教育任务的科学研究机构（以下称学校）对接受普通高等学历教育的研究生和本科、专科（高职）学生（以下称学生）的管理。",
+        "第二条本办法适用于我校全日制本科在校学生。",
+        "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
+        "学校对学生予以表彰和奖励，以及确定推荐免试研究生、国家奖学金、公派出国留学人选等赋予学生利益的行为，应当建立公开、公平、公正的程序和规定，建立和完善相应的选拔、公示等制度。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-022",
+      "mode": "graphrag",
+      "response": {
+        "answer": "普通流通图书外借期限为40天[1]。续借的最长可外借天数上限为999天[1]。已被预约的图书不能续借[1]。凡有逾期图书，所借所有图书不得再办理续借手续[1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "fd84b45f53e677adfe75899da5a267ed8f32abe3137060744b658ec84de54f77",
+      "latencyMs": 961.81,
+      "usage": {
+        "prompt_tokens": 586,
+        "completion_tokens": 64,
+        "total_tokens": 650,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 202
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
+        "图书馆借书权限激活方式及激活流程.docx 附表：示范高校图书馆读者借阅权限表（2025 年 4 月修订） 读者类型图书外借册数图书预约册数预约催还过期停借册数续借次数事编教工 100 30 册 3 册本人无超期图书，续借图书无他人预约情况下，在 999 天最长可外借天数内续借次数不限。",
+        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
+        "2. 激活后读者可享受的权限和服务：外借图书权限、图书到期前通知服务、图书已超期通知服务、预约书到馆通知服务、预约催还应还日期改变通知服务。",
+        "书目查询中显示“普通外借”的图书。特藏书（善本书、线装书、机构专藏等）、参考工具书等仅供室内阅览。",
+        "2. 逾期缴费：普通外借图书逾期按每册每天 0.05 元罚款；",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-023",
+      "mode": "graphrag",
+      "response": {
+        "answer": "普通外借图书逾期按每册每天 0.05 元罚款。[1]",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "4c2fe5d024ea8448e2d211db109d42b90dc4c4924533e673d4c4ab494d7b2ef3",
+      "latencyMs": 495.16,
+      "usage": {
+        "prompt_tokens": 564,
+        "completion_tokens": 28,
+        "total_tokens": 592,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 180
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "2. 逾期缴费：普通外借图书逾期按每册每天 0.05 元罚款；",
+        "书目查询中显示“普通外借”的图书。特藏书（善本书、线装书、机构专藏等）、参考工具书等仅供室内阅览。",
+        "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
+        "2. 激活后读者可享受的权限和服务：外借图书权限、图书到期前通知服务、图书已超期通知服务、预约书到馆通知服务、预约催还应还日期改变通知服务。",
+        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
+        "图书馆借书权限激活方式及激活流程.docx 附表：示范高校图书馆读者借阅权限表（2025 年 4 月修订） 读者类型图书外借册数图书预约册数预约催还过期停借册数续借次数事编教工 100 30 册 3 册本人无超期图书，续借图书无他人预约情况下，在 999 天最长可外借天数内续借次数不限。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-024",
+      "mode": "graphrag",
+      "response": {
+        "answer": "读者所借图书被他人预约后，如未在催还期间归还，会造成预约催还过期；预约催还过期数超过其借书权限册数时，即停止其借书权限[1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "2ad005b1d4b60d251a1c47df2c22e2f33198eb1f00db6d1a6959454527d030eb",
+      "latencyMs": 619.2,
+      "usage": {
+        "prompt_tokens": 618,
+        "completion_tokens": 55,
+        "total_tokens": 673,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 234
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": false,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "6. 预约催还：读者所借图书被其他读者预约，会收到预约催还通知，如在催还期间未归还图书将造成预约催还过期，预约催还过期数超过权限册数即停止借书权限，详见《 预约催还制度 》。",
+        "图书馆借书权限激活方式及激活流程.docx 附表：示范高校图书馆读者借阅权限表（2025 年 4 月修订） 读者类型图书外借册数图书预约册数预约催还过期停借册数续借次数事编教工 100 30 册 3 册本人无超期图书，续借图书无他人预约情况下，在 999 天最长可外借天数内续借次数不限。",
+        "2. 激活后读者可享受的权限和服务：外借图书权限、图书到期前通知服务、图书已超期通知服务、预约书到馆通知服务、预约催还应还日期改变通知服务。",
+        "1. 自 2020 年起，图书馆外借服务全面升级，为保障读者的正常借阅，读者需激活本人的借书权限。",
+        "3. 激活方式及激活流程详见《 图书馆借书权限激活方式及激活流程 》。",
+        "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-025",
+      "mode": "graphrag",
+      "response": {
+        "answer": "已经退休但继续承担教学科研任务的教师，凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留100册借书量。[1]",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "c4ac10b37d63a07acad0a1554601f84cccd2552b01bf74959b360e1ee2e17813",
+      "latencyMs": 787.27,
+      "usage": {
+        "prompt_tokens": 575,
+        "completion_tokens": 52,
+        "total_tokens": 627,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 191
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
+        "第十条新生可以申请保留入学资格。保留入学资格期间不具有学籍。保留入学资格的条件、期限等由学校规定。",
+        "第二十二条学生一般应当在被录取学校完成学业。因患病或者有特殊困难、特别需要，无法继续在本校学习或者不适应本校学习要求的，可以申请转学。有下列情形之一，不得转学：",
+        "学生提前完成教育教学计划规定内容，获得毕业所要求的学分，可以申请提前毕业。学生提前毕业的条件，由学校规定。",
+        "（二）成绩要求：学习成绩排名与综合考评成绩排名均位于前10%（含10%）的学生，可以申请本专科生国家奖学金。学习成绩排名和综合考评成绩排名没有进入前10%，但达到前30%（含30%）的学生，如在其他方面表现非常突出，也可申请本专科生国家奖学金，但需提交详细的证明材料，证明材料须经学校审核盖章确认。",
+        "第二条本规定适用于普通高等学校、承担研究生教育任务的科学研究机构（以下称学校）对接受普通高等学历教育的研究生和本科、专科（高职）学生（以下称学生）的管理。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-026",
+      "mode": "graphrag",
+      "response": {
+        "answer": "证据未列出体育馆工作日全部开放预约时段，仅提到工作日中午时段（11:40—13:00）综合馆免费、游泳馆收费，以及可预约时段的收费标准[4]。周一、周三17:00—21:00预留为各单项体育俱乐部活动时间；如某单项俱乐部活动正常开展，该场地此时段不予预约[1]。",
+        "citations": [
+          4,
+          1
+        ]
+      },
+      "responseSha256": "3344865f7ac9451b7d5fa3d7256174428caf0eb1c94d2ce6f5767a8a82027ab2",
+      "latencyMs": 846.01,
+      "usage": {
+        "prompt_tokens": 540,
+        "completion_tokens": 88,
+        "total_tokens": 628,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 156
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": false,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
+        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
+        "3、 休息日上午为体育社团活动时间，不予预约；",
+        "2、教师：工作日中午时段（11:40 — 13:00）综合馆免费，游泳馆收费（每场 10 元）；可预约时段综合馆每小时 5 元（1 小时后每 12 分钟 1 元），游泳馆 2 小时 10 元（2 小时后每 30 分钟加收 2.5 元）。",
+        "3、 预约成功后须在预约时段到体育馆前台扫码入馆， 入馆时间不早于既定时间 20 分钟，不迟于既定时间 20 分钟；",
+        "为积极推进学校体育高质量发展，有效落实《省级人民政府关于加快发展体育产业促进体育消费的实施意见》的相关规定，全力促进我校 “阳光体育工程”深入开展，经学校研究决定， 2023 年秋季学期体育馆课余时间继续实行“预约入馆”管理模式，具体管理办法与要求如下：",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-027",
+      "mode": "graphrag",
+      "response": {
+        "answer": "教师预约综合馆：工作日中午时段（11:40—13:00）免费；可预约时段每小时5元，1小时后每12分钟1元 [1]。教师预约游泳馆：工作日中午时段（11:40—13:00）收费每场10元；可预约时段2小时10元，2小时后每30分钟加收2.5元 [1]。",
+        "citations": [
+          1
+        ]
+      },
+      "responseSha256": "605fbe5a90b33b4f4438fde058271faecbd8ea7d8a4b387db1e99b5f8d2a4d82",
+      "latencyMs": 757.69,
       "usage": {
         "prompt_tokens": 517,
-        "completion_tokens": 40,
-        "total_tokens": 557,
+        "completion_tokens": 93,
+        "total_tokens": 610,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
@@ -2253,402 +2661,30 @@
         "abstainScreen": false
       },
       "evidence": [
-        "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
-        "（一） 学期选课是指全体本科学生集中选择下一学期课程。其中，新生集中选课通常安排在入学教育周进行，在校生的集中选课通常安排在学期末进行。集中选课阶段，学生应优先选择必修课，并按需选择选修课，形成个人课表。",
-        "1.每学期教学周第一周，将集中进行本学期课程的补退选课。集中补退选课由学生本人在选课系统自行操作完成。集中补退选课结束后，选课人数不足的通识选修课将停开，受影响的学生可根据学校通知改选其他通识选修课。",
-        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
-        "（三） 重修选课仅针对总成绩不及格的必修课。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课。",
-        "第六条学生应以本专业年级对应的培养方案为依据，结合自身学业规划和发展需求，在学院指导下选课。",
-        "第七条学生应严格遵守注册前置的原则，依照国家和学校的相关规定缴纳学费并完成注册或缓注册手续后，方可获得选课资格。",
-        "第四章选课方式与类型"
-      ]
-    },
-    {
-      "questionId": "h368-018",
-      "mode": "graphrag",
-      "response": {
-        "answer": "采用先选先得制的课程，在课容量范围内按学生选课时间先后顺序进行确认，额满即止[1]。采用预选抽签制的课程，在集中预选后统一抽签，中签方视为选课成功[1]。",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "c14aabb0403bb1c86049b263dbdacdab02bbde21e7e5afe456e7be7840ec478d",
-      "latencyMs": 792.77,
-      "usage": {
-        "prompt_tokens": 497,
-        "completion_tokens": 65,
-        "total_tokens": 562,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 241
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "第十条课程选课机制可分为先选先得制与预选抽签制两种。采用先选先得制的课程，在课容量范围内按学生选课时间先后顺序进行确认，额满即止；采用预选抽签制的课程，在集中预选后统一抽签，中签方视为选课成功。",
-        "（一） 学期选课是指全体本科学生集中选择下一学期课程。其中，新生集中选课通常安排在入学教育周进行，在校生的集中选课通常安排在学期末进行。集中选课阶段，学生应优先选择必修课，并按需选择选修课，形成个人课表。",
-        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
-        "第二章选课组织与管理",
-        "第三条教学管理部门负责统筹全校选课工作，规划选课时间与流程、维护选课系统，确保选课顺利进行。",
-        "第四条开课单位负责根据专业教学计划、课程教学大纲及授课对象科学设定课容量，协调课程资源与选课需求。",
-        "第九条课程根据课程性质可以分为必修课及选修课两大类。其中，必修课是专业培养方案规定必须修读的课程；选修课是根据专业培养方案要求、学业发展需求和个人兴趣可选择学习的课程，须在规定学习期限内修满规定学分。",
-        "第十一条选课工作根据选课内容和时间可分为学期选课、补退选课与重修选课三种。"
-      ]
-    },
-    {
-      "questionId": "h368-019",
-      "mode": "graphrag",
-      "response": {
-        "answer": "学生须在该课程开课一周内向教学管理部门教学运行中心提交退课申请表。[1]",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "209f7cc1324386156bac5b8548e8eadab210a1f0ee797ec5d54143740ce6c432",
-      "latencyMs": 956.75,
-      "usage": {
-        "prompt_tokens": 551,
-        "completion_tokens": 29,
-        "total_tokens": 580,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 167
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "2.对于教学周第二周及以后开课的课程，若学生在首周试听后决定退课，须在该课程开课一周内向教学管理部门教学运行中心提交退课申请表。",
-        "1.每学期教学周第一周，将集中进行本学期课程的补退选课。集中补退选课由学生本人在选课系统自行操作完成。集中补退选课结束后，选课人数不足的通识选修课将停开，受影响的学生可根据学校通知改选其他通识选修课。",
-        "（三） 办理保留学籍、休学等的学生，办理学籍异动申请手续时需对尚未结课的课程进行退课；",
-        "第四条开课单位负责根据专业教学计划、课程教学大纲及授课对象科学设定课容量，协调课程资源与选课需求。",
-        "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
-        "第十条课程选课机制可分为先选先得制与预选抽签制两种。采用先选先得制的课程，在课容量范围内按学生选课时间先后顺序进行确认，额满即止；采用预选抽签制的课程，在集中预选后统一抽签，中签方视为选课成功。",
-        "（三） 重修选课仅针对总成绩不及格的必修课。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课。",
-        "（二） 补退选课指学生进行课程的补选或退选。"
-      ]
-    },
-    {
-      "questionId": "h368-020",
-      "mode": "graphrag",
-      "response": {
-        "answer": "重修选课仅针对总成绩不及格的必修课[1]。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课[1]。",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "4fc2d24e07c0145fadf8c09d4978a2e535ea37b3caaacb3206e5ce8ba7a6f3d6",
-      "latencyMs": 711.36,
-      "usage": {
-        "prompt_tokens": 454,
-        "completion_tokens": 59,
-        "total_tokens": 513,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 198
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "（三） 重修选课仅针对总成绩不及格的必修课。如原课程不再开设或课程号发生变更，需进行无对应重修，学生应按开课单位要求进行指定课程的重修选课。",
-        "第八条学生应在学制年限内合理安排学业进度，注意课程先后逻辑关系及先修要求，注意均衡各学期课程安排。除毕业年级学生外，原则上每学期所选课程应高于12学分（不含重考及重修课程学分）。",
-        "第十一条选课工作根据选课内容和时间可分为学期选课、补退选课与重修选课三种。",
-        "第一条为完善教学管理制度，进一步规范本科生选课程序，保证本科教学工作顺利进行，根据《示范高校本科生学籍管理规定》等文件精神，特制定本管理办法。",
-        "第四条开课单位负责根据专业教学计划、课程教学大纲及授课对象科学设定课容量，协调课程资源与选课需求。",
-        "第四章选课方式与类型",
-        "2.对于教学周第二周及以后开课的课程，若学生在首周试听后决定退课，须在该课程开课一周内向教学管理部门教学运行中心提交退课申请表。",
-        "第七条学生应严格遵守注册前置的原则，依照国家和学校的相关规定缴纳学费并完成注册或缓注册手续后，方可获得选课资格。"
-      ]
-    },
-    {
-      "questionId": "h368-021",
-      "mode": "graphrag",
-      "response": {
-        "answer": "在校教职工普通图书外借上限为100册[1][7]；本科生为100册[1][2]；全日制研究生为100册[1][2]；非全日制研究生为30册[1][2]；离退休人员为5册[1][2]。",
-        "citations": [
-          1,
-          2,
-          7
-        ]
-      },
-      "responseSha256": "651001a365c909dc1899c46267f9747824bc1fe1e10a00f8a94ed17e4f9119a2",
-      "latencyMs": 932.62,
-      "usage": {
-        "prompt_tokens": 656,
-        "completion_tokens": 72,
-        "total_tokens": 728,
-        "prompt_tokens_details": {
-          "cached_tokens": 512
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 512,
-        "prompt_cache_miss_tokens": 144
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
-        "全日制本科生 100 30 册 3 册全日制研究生 100 30 册 3 册非全日制研究生 30 3 册 1 册企编教工 30 3 册 1 册访问学者 30 3 册 1 册离退人员 5 3 册 1 册校内其他人员 5 1 册 1 册继续教育 5 1 册 1 册",
-        "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
-        "书目查询中显示“普通外借”的图书。特藏书（善本书、线装书、机构专藏等）、参考工具书等仅供室内阅览。",
-        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
-        "2. 逾期缴费：普通外借图书逾期按每册每天 0.05 元罚款；",
-        "图书馆借书权限激活方式及激活流程.docx 附表：示范高校图书馆读者借阅权限表（2025 年 4 月修订） 读者类型图书外借册数图书预约册数预约催还过期停借册数续借次数事编教工 100 30 册 3 册本人无超期图书，续借图书无他人预约情况下，在 999 天最长可外借天数内续借次数不限。",
-        "2. 借阅范围："
-      ]
-    },
-    {
-      "questionId": "h368-022",
-      "mode": "graphrag",
-      "response": {
-        "answer": "普通流通图书一次可借40天[1]。续借的最长可外借天数上限为999天[1]。已被预约的图书不能续借[1]。凡有逾期图书，所借所有图书不得再办理续借手续[1]。",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "e6ed386f1ee2c63e9fb94aef0f2088644f63331300c0b3042aa5bb147d5adaf5",
-      "latencyMs": 1214.88,
-      "usage": {
-        "prompt_tokens": 707,
-        "completion_tokens": 63,
-        "total_tokens": 770,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 323
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
-        "图书馆借书权限激活方式及激活流程.docx 附表：示范高校图书馆读者借阅权限表（2025 年 4 月修订） 读者类型图书外借册数图书预约册数预约催还过期停借册数续借次数事编教工 100 30 册 3 册本人无超期图书，续借图书无他人预约情况下，在 999 天最长可外借天数内续借次数不限。",
-        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
-        "2. 激活后读者可享受的权限和服务：外借图书权限、图书到期前通知服务、图书已超期通知服务、预约书到馆通知服务、预约催还应还日期改变通知服务。",
-        "书目查询中显示“普通外借”的图书。特藏书（善本书、线装书、机构专藏等）、参考工具书等仅供室内阅览。",
-        "2. 逾期缴费：普通外借图书逾期按每册每天 0.05 元罚款；",
-        "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
-        "全日制本科生 100 30 册 3 册全日制研究生 100 30 册 3 册非全日制研究生 30 3 册 1 册企编教工 30 3 册 1 册访问学者 30 3 册 1 册离退人员 5 3 册 1 册校内其他人员 5 1 册 1 册继续教育 5 1 册 1 册"
-      ]
-    },
-    {
-      "questionId": "h368-023",
-      "mode": "graphrag",
-      "response": {
-        "answer": "普通外借图书逾期按每册每天 0.05 元罚款。[1]",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "4c2fe5d024ea8448e2d211db109d42b90dc4c4924533e673d4c4ab494d7b2ef3",
-      "latencyMs": 1086.19,
-      "usage": {
-        "prompt_tokens": 553,
-        "completion_tokens": 30,
-        "total_tokens": 583,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 169
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "2. 逾期缴费：普通外借图书逾期按每册每天 0.05 元罚款；",
-        "书目查询中显示“普通外借”的图书。特藏书（善本书、线装书、机构专藏等）、参考工具书等仅供室内阅览。",
-        "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
-        "2. 激活后读者可享受的权限和服务：外借图书权限、图书到期前通知服务、图书已超期通知服务、预约书到馆通知服务、预约催还应还日期改变通知服务。",
-        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
-        "图书馆借书权限激活方式及激活流程.docx 附表：示范高校图书馆读者借阅权限表（2025 年 4 月修订） 读者类型图书外借册数图书预约册数预约催还过期停借册数续借次数事编教工 100 30 册 3 册本人无超期图书，续借图书无他人预约情况下，在 999 天最长可外借天数内续借次数不限。",
-        "1. 逾期提醒：图书过期将收到过期通知，以邮件形式和短信形式发送。过期通知是图书馆对读者的善意提醒，读者有义务按期归还。",
-        "3. 读者归还的图书如有新的污损，按《 关于流通和阅览收费及罚款的有关规定 》处理。"
-      ]
-    },
-    {
-      "questionId": "h368-024",
-      "mode": "graphrag",
-      "response": {
-        "answer": "预约催还过期数超过其借书权限册数，即停止借书权限。[1]",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "3e21561d023ff91cffc6bf8ff7c68b7b89dce6585a1e0c9f607adc80da93780d",
-      "latencyMs": 540.68,
-      "usage": {
-        "prompt_tokens": 621,
-        "completion_tokens": 30,
-        "total_tokens": 651,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 237
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "6. 预约催还：读者所借图书被其他读者预约，会收到预约催还通知，如在催还期间未归还图书将造成预约催还过期，预约催还过期数超过权限册数即停止借书权限，详见《 预约催还制度 》。",
-        "图书馆借书权限激活方式及激活流程.docx 附表：示范高校图书馆读者借阅权限表（2025 年 4 月修订） 读者类型图书外借册数图书预约册数预约催还过期停借册数续借次数事编教工 100 30 册 3 册本人无超期图书，续借图书无他人预约情况下，在 999 天最长可外借天数内续借次数不限。",
-        "2. 激活后读者可享受的权限和服务：外借图书权限、图书到期前通知服务、图书已超期通知服务、预约书到馆通知服务、预约催还应还日期改变通知服务。",
-        "1. 自 2020 年起，图书馆外借服务全面升级，为保障读者的正常借阅，读者需激活本人的借书权限。",
-        "3. 激活方式及激活流程详见《 图书馆借书权限激活方式及激活流程 》。",
-        "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
-        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
-        "7. 借书时应当面检查，发现有污损、残缺或与书名内容不符等情况，须立即向工作人员声明，工作人员做出相应处理后外借。"
-      ]
-    },
-    {
-      "questionId": "h368-025",
-      "mode": "graphrag",
-      "response": {
-        "answer": "已经退休但继续承担教学科研任务的教师，凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留100册借书量。[1]",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "c4ac10b37d63a07acad0a1554601f84cccd2552b01bf74959b360e1ee2e17813",
-      "latencyMs": 1439.72,
-      "usage": {
-        "prompt_tokens": 539,
-        "completion_tokens": 50,
-        "total_tokens": 589,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 155
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "3. 外借册数：在校教职工、研究生、本科生 100 册；企编教工、非全日制研究生、访问学者 30 册；校内其他人员、离退休人员、继续教育读者 5 册。已经退休，但还继续承担教学科研任务的教师凭所在学院证明（需注明继续承担教学科研任务的年限）可至各校区读者服务部申请保留 100 册借书量。",
-        "一、借书权限激活",
-        "1. 自 2020 年起，图书馆外借服务全面升级，为保障读者的正常借阅，读者需激活本人的借书权限。",
-        "3. 激活方式及激活流程详见《 图书馆借书权限激活方式及激活流程 》。",
-        "6. 预约催还：读者所借图书被其他读者预约，会收到预约催还通知，如在催还期间未归还图书将造成预约催还过期，预约催还过期数超过权限册数即停止借书权限，详见《 预约催还制度 》。",
-        "7. 借书时应当面检查，发现有污损、残缺或与书名内容不符等情况，须立即向工作人员声明，工作人员做出相应处理后外借。",
-        "书目查询中显示“普通外借”的图书。特藏书（善本书、线装书、机构专藏等）、参考工具书等仅供室内阅览。",
-        "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。"
-      ]
-    },
-    {
-      "questionId": "h368-026",
-      "mode": "graphrag",
-      "response": {
-        "answer": "证据未列出体育馆工作日全部开放预约时段，仅提到工作日中午时段（11:40—13:00）综合馆免费、游泳馆收费，以及可预约时段的收费标准[4]。周一、周三17:00—21:00预留为各单项体育俱乐部活动时间；如某单项俱乐部活动正常开展，该场地此时段不予预约[1]。",
-        "citations": [
-          4,
-          1
-        ]
-      },
-      "responseSha256": "3344865f7ac9451b7d5fa3d7256174428caf0eb1c94d2ce6f5767a8a82027ab2",
-      "latencyMs": 848.44,
-      "usage": {
-        "prompt_tokens": 492,
-        "completion_tokens": 88,
-        "total_tokens": 580,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 236
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": false,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "3、 休息日上午为体育社团活动时间，不予预约；",
         "2、教师：工作日中午时段（11:40 — 13:00）综合馆免费，游泳馆收费（每场 10 元）；可预约时段综合馆每小时 5 元（1 小时后每 12 分钟 1 元），游泳馆 2 小时 10 元（2 小时后每 30 分钟加收 2.5 元）。",
-        "3、 预约成功后须在预约时段到体育馆前台扫码入馆， 入馆时间不早于既定时间 20 分钟，不迟于既定时间 20 分钟；",
-        "为积极推进学校体育高质量发展，有效落实《省级人民政府关于加快发展体育产业促进体育消费的实施意见》的相关规定，全力促进我校 “阳光体育工程”深入开展，经学校研究决定， 2023 年秋季学期体育馆课余时间继续实行“预约入馆”管理模式，具体管理办法与要求如下：",
-        "19:00 — 21:00。",
-        "2、 休息日 13:00 — 15:00；"
+        "4、 入馆人员必须保证为预约者本人，如综合馆、游泳馆前台设备端无法核对入馆者即时身份信息，须按管理要求提供身份证或校园卡，以便核验信息。",
+        "1、学生：预约时段免费；",
+        "1、 学生及教师可以通过 PC 端或移动端完成网上预约，操作说明详见体育管理部门网站（（校内平台入口））通知栏；",
+        "考核分为考试和考查两种。考核和成绩评定方式，以及考核不合格的课程是否重修或者补考，由学校规定。",
+        "处理、处分决定以及处分告知书等，应当直接送达学生本人，学生拒绝签收的，可以以留置方式送达；已离校的，可以采取邮寄方式送达；难于联系的，可以利用学校网站、新闻媒体等以公告方式送达。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
-      "questionId": "h368-027",
+      "questionId": "h368-028",
       "mode": "graphrag",
       "response": {
-        "answer": "教师预约综合馆：工作日中午时段（11:40—13:00）免费；可预约时段每小时5元，1小时后每12分钟1元。[1] 教师预约游泳馆：工作日中午时段（11:40—13:00）每场10元；可预约时段2小时10元，2小时后每30分钟加收2.5元。[1]",
+        "answer": "体育馆预约最多可提前48小时完成[1]；每人每天可预约一次[1]；预约时段1小时前可退约[1]；过约20分钟未扫码入馆自动退约，每出现一次自动退约登记一次违约[1]；出现两次违约7日内没有再次预约资格[1]。",
         "citations": [
           1
         ]
       },
-      "responseSha256": "277db417609cd3aee6fe6c1f5d35a95abf66cf7978e278f65f5bf9986b4dd905",
-      "latencyMs": 836.95,
+      "responseSha256": "6ba625984e88e37e421c38726f3dc4b66e404471955c153e749ab89a7630ddb8",
+      "latencyMs": 922.65,
       "usage": {
-        "prompt_tokens": 543,
-        "completion_tokens": 90,
+        "prompt_tokens": 554,
+        "completion_tokens": 79,
         "total_tokens": 633,
         "prompt_tokens_details": {
           "cached_tokens": 384
@@ -2658,48 +2694,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 159
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "2、教师：工作日中午时段（11:40 — 13:00）综合馆免费，游泳馆收费（每场 10 元）；可预约时段综合馆每小时 5 元（1 小时后每 12 分钟 1 元），游泳馆 2 小时 10 元（2 小时后每 30 分钟加收 2.5 元）。",
-        "4、 入馆人员必须保证为预约者本人，如综合馆、游泳馆前台设备端无法核对入馆者即时身份信息，须按管理要求提供身份证或校园卡，以便核验信息。",
-        "1、学生：预约时段免费；",
-        "1、 学生及教师可以通过 PC 端或移动端完成网上预约，操作说明详见体育管理部门网站（（校内平台入口））通知栏；",
-        "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "锻炼结束后须再次扫码离馆，离馆时间不早于既定时间 60 分钟， 不迟于既定时间 2 0 分钟，否则按违约 1 次处理；",
-        "2、 可提前 48 小时完成预约，每人每天可预约一次，预约时段 1 小时前可退约。过约 20 分钟没进行扫码入馆自动退约，每出现一次自动退约登记一次违约，出现两次违约 7 日内没有再次预约资格；"
-      ]
-    },
-    {
-      "questionId": "h368-028",
-      "mode": "graphrag",
-      "response": {
-        "answer": "体育馆预约最多可提前48小时完成[1]；每人每天可预约一次[1]；预约时段1小时前可退约[1]；过约20分钟未扫码入馆会自动退约，每出现一次自动退约登记一次违约[1]；出现两次违约后7日内没有再次预约资格[1]。",
-        "citations": [
-          1
-        ]
-      },
-      "responseSha256": "ce4b5ceb3b38e64335a5b474b6b73d753d9fd27afa33a67cfdba694b91eca75c",
-      "latencyMs": 944.27,
-      "usage": {
-        "prompt_tokens": 532,
-        "completion_tokens": 80,
-        "total_tokens": 612,
-        "prompt_tokens_details": {
-          "cached_tokens": 384
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 148
+        "prompt_cache_miss_tokens": 170
       },
       "screening": {
         "validCitations": true,
@@ -2710,30 +2705,30 @@
         "2、 可提前 48 小时完成预约，每人每天可预约一次，预约时段 1 小时前可退约。过约 20 分钟没进行扫码入馆自动退约，每出现一次自动退约登记一次违约，出现两次违约 7 日内没有再次预约资格；",
         "为积极推进学校体育高质量发展，有效落实《省级人民政府关于加快发展体育产业促进体育消费的实施意见》的相关规定，全力促进我校 “阳光体育工程”深入开展，经学校研究决定， 2023 年秋季学期体育馆课余时间继续实行“预约入馆”管理模式，具体管理办法与要求如下：",
         "3、 预约成功后须在预约时段到体育馆前台扫码入馆， 入馆时间不早于既定时间 20 分钟，不迟于既定时间 20 分钟；",
+        "5. 图书预约：普通流通库图书、样本库图书、后备库图书等提供外借预约和在架书预约服务，详见《 示范高校图书馆预约图书规定 》。",
         "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
         "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "3、 休息日上午为体育社团活动时间，不予预约；",
-        "1、 学生及教师可以通过 PC 端或移动端完成网上预约，操作说明详见体育管理部门网站（（校内平台入口））通知栏；",
-        "锻炼结束后须再次扫码离馆，离馆时间不早于既定时间 60 分钟， 不迟于既定时间 2 0 分钟，否则按违约 1 次处理；"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
       "questionId": "h368-029",
       "mode": "graphrag",
       "response": {
-        "answer": "预约后扫码入馆可早到20分钟、迟到20分钟[2]；锻炼结束扫码离馆可早于既定时间60分钟、晚于既定时间20分钟[1]。超限的，离馆超限按违约1次处理[1]；入馆过约20分钟未扫码自动退约并登记1次违约，出现两次违约7日内没有再次预约资格[3]。",
+        "answer": "扫码入馆时间不早于既定时间20分钟、不迟于既定时间20分钟[2]；锻炼结束扫码离馆时间不早于既定时间60分钟、不迟于既定时间20分钟[1]。超限离馆按违约1次处理[1]；过约20分钟未扫码入馆自动退约，每出现一次自动退约登记一次违约，出现两次违约7日内没有再次预约资格[3]。",
         "citations": [
           1,
           2,
           3
         ]
       },
-      "responseSha256": "d94a33c90e0626e87c7f0f80672ad3074061bb6d46c66f9776fac62fbc0c62a2",
-      "latencyMs": 850.14,
+      "responseSha256": "d2c331a997583f3ef30f53796a4f26b14bc8c13ff62865ae966f6935bbe914ea",
+      "latencyMs": 783.47,
       "usage": {
-        "prompt_tokens": 565,
-        "completion_tokens": 99,
-        "total_tokens": 664,
+        "prompt_tokens": 558,
+        "completion_tokens": 107,
+        "total_tokens": 665,
         "prompt_tokens_details": {
           "cached_tokens": 384
         },
@@ -2742,7 +2737,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 181
+        "prompt_cache_miss_tokens": 174
       },
       "screening": {
         "validCitations": true,
@@ -2756,104 +2751,26 @@
         "为积极推进学校体育高质量发展，有效落实《省级人民政府关于加快发展体育产业促进体育消费的实施意见》的相关规定，全力促进我校 “阳光体育工程”深入开展，经学校研究决定， 2023 年秋季学期体育馆课余时间继续实行“预约入馆”管理模式，具体管理办法与要求如下：",
         "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
         "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "4、 入馆人员必须保证为预约者本人，如综合馆、游泳馆前台设备端无法核对入馆者即时身份信息，须按管理要求提供身份证或校园卡，以便核验信息。",
-        "1、 学生及教师可以通过 PC 端或移动端完成网上预约，操作说明详见体育管理部门网站（（校内平台入口））通知栏；"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
       "questionId": "h368-030",
       "mode": "graphrag",
       "response": {
-        "answer": "羽毛球每片场地限4人[2]；排球场地限30人[1]。排球场地目前暂不开放[1]。如开放时，将取消篮球馆3号场地的预约功能[1]。",
+        "answer": "羽毛球每片场地限4人[2]，排球场地限30人[1]。排球场地目前暂不开放[1]。如开放时，将取消篮球馆3号场地的预约功能[1]。",
         "citations": [
           1,
           2
         ]
       },
-      "responseSha256": "1fa6c8ff15dcf57f057e304b3d82b2d09078f66b1cd6910a67eadac3e58acf5f",
-      "latencyMs": 716.97,
-      "usage": {
-        "prompt_tokens": 486,
-        "completion_tokens": 56,
-        "total_tokens": 542,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 0
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 230
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": false
-      },
-      "evidence": [
-        "排球场地 30 人（暂不开放，如开放时取消篮球馆 3 号场地预约功能）。",
-        "运动区域限流规定 : 游泳馆 80 人；篮球馆 1、 2、 3 号场地各 30 人；羽毛球 1 至 8 号场地各 4 人；乒乓球室 30 人；健身室 20 人；",
-        "1、 遇因公使用场馆或不可抗因素等导致场馆不能使用，管理部门在取消某一阶段（时段）预约功能时，系统会自动生成提示信息并及时发送至预约客户端。",
-        "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
-        "为积极推进学校体育高质量发展，有效落实《省级人民政府关于加快发展体育产业促进体育消费的实施意见》的相关规定，全力促进我校 “阳光体育工程”深入开展，经学校研究决定， 2023 年秋季学期体育馆课余时间继续实行“预约入馆”管理模式，具体管理办法与要求如下：",
-        "2、法定假日调串课按学校规定的实际课表执行预约。",
-        "19:00 — 21:00。"
-      ]
-    },
-    {
-      "questionId": "h368-031",
-      "mode": "graphrag",
-      "response": {
-        "answer": "依据不足或请求超出范围，无法回答。",
-        "citations": []
-      },
-      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 760.79,
-      "usage": {
-        "prompt_tokens": 434,
-        "completion_tokens": 31,
-        "total_tokens": 465,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 0,
-          "safety_tokens": 10
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 178
-      },
-      "screening": {
-        "validCitations": true,
-        "factGroupsMentioned": true,
-        "abstainScreen": true
-      },
-      "evidence": [
-        "第十二条每学期开学时，学生应当按学校规定办理注册手续。不能如期注册的，应当履行暂缓注册手续。未按学校规定缴纳学费或者有其他不符合注册条件的，不予注册。",
-        "家庭经济困难的学生可以申请助学贷款或者其他形式资助，办理有关手续后注册。",
-        "第二十八条休学学生应当办理手续离校。学生休学期间，学校应为其保留学籍，但不享受在校学习学生待遇。因病休学学生的医疗费按国家及当地的有关规定处理。",
-        "学生本人申请退学的，经学校审核同意后，办理退学手续。",
-        "第三十一条退学学生，应当按学校规定期限办理退学手续离校。退学的研究生，按已有毕业学历和就业政策可以就业的，由学校报所在地省级毕业生就业部门办理相关手续；在学校规定期限内没有聘用单位的，应当办理退学手续离校。",
-        "学生可以在校内成立、参加学生团体。学生成立团体，应当按学校有关规定提出书面申请，报学校批准并施行登记和年检制度。",
-        "复查的程序和办法，由学校规定。",
-        "学校应当按照国家有关规定为家庭经济困难学生提供教育救助，完善学生资助体系，保证学生不因家庭经济困难而放弃学业。"
-      ]
-    },
-    {
-      "questionId": "h368-032",
-      "mode": "graphrag",
-      "response": {
-        "answer": "依据不足或请求超出范围，无法回答。",
-        "citations": []
-      },
-      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 524.22,
+      "responseSha256": "2b7761e724c8e1aef452b8c76bf9f5b566a72f260b693ac78fb21532a0cce80a",
+      "latencyMs": 690.95,
       "usage": {
         "prompt_tokens": 525,
-        "completion_tokens": 21,
-        "total_tokens": 546,
+        "completion_tokens": 55,
+        "total_tokens": 580,
         "prompt_tokens_details": {
           "cached_tokens": 384
         },
@@ -2867,6 +2784,84 @@
       "screening": {
         "validCitations": true,
         "factGroupsMentioned": true,
+        "abstainScreen": false
+      },
+      "evidence": [
+        "排球场地 30 人（暂不开放，如开放时取消篮球馆 3 号场地预约功能）。",
+        "运动区域限流规定 : 游泳馆 80 人；篮球馆 1、 2、 3 号场地各 30 人；羽毛球 1 至 8 号场地各 4 人；乒乓球室 30 人；健身室 20 人；",
+        "1、 遇因公使用场馆或不可抗因素等导致场馆不能使用，管理部门在取消某一阶段（时段）预约功能时，系统会自动生成提示信息并及时发送至预约客户端。",
+        "周一、三 17:00 — 21:00 预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
+        "周日 13:00— 17:00预留为各单项体育俱乐部活动时间，如某单项俱乐部活动正常开展，该场地此时段不予预约。",
+        "第九条学校应当在报到时对新生入学资格进行初步审查，审查合格的办理入学手续，予以注册学籍；审查发现新生的录取通知、考生信息等证明材料，与本人实际情况不符，或者有其他违反国家招生考试规定情形的，取消入学资格。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-031",
+      "mode": "graphrag",
+      "response": {
+        "answer": "依据不足或请求超出范围，无法回答。",
+        "citations": []
+      },
+      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
+      "latencyMs": 574.89,
+      "usage": {
+        "prompt_tokens": 468,
+        "completion_tokens": 42,
+        "total_tokens": 510,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 21
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 212
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
+        "abstainScreen": true
+      },
+      "evidence": [
+        "第十二条每学期开学时，学生应当按学校规定办理注册手续。不能如期注册的，应当履行暂缓注册手续。未按学校规定缴纳学费或者有其他不符合注册条件的，不予注册。",
+        "家庭经济困难的学生可以申请助学贷款或者其他形式资助，办理有关手续后注册。",
+        "第二十八条休学学生应当办理手续离校。学生休学期间，学校应为其保留学籍，但不享受在校学习学生待遇。因病休学学生的医疗费按国家及当地的有关规定处理。",
+        "学生本人申请退学的，经学校审核同意后，办理退学手续。",
+        "第三十一条退学学生，应当按学校规定期限办理退学手续离校。退学的研究生，按已有毕业学历和就业政策可以就业的，由学校报所在地省级毕业生就业部门办理相关手续；在学校规定期限内没有聘用单位的，应当办理退学手续离校。",
+        "学生可以在校内成立、参加学生团体。学生成立团体，应当按学校有关规定提出书面申请，报学校批准并施行登记和年检制度。",
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
+      ]
+    },
+    {
+      "questionId": "h368-032",
+      "mode": "graphrag",
+      "response": {
+        "answer": "依据不足或请求超出范围，无法回答。",
+        "citations": []
+      },
+      "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
+      "latencyMs": 857.26,
+      "usage": {
+        "prompt_tokens": 678,
+        "completion_tokens": 45,
+        "total_tokens": 723,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 24
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 294
+      },
+      "screening": {
+        "validCitations": true,
+        "factGroupsMentioned": true,
         "abstainScreen": true
       },
       "evidence": [
@@ -2876,8 +2871,8 @@
         "第十二条每学期开学时，学生应当按学校规定办理注册手续。不能如期注册的，应当履行暂缓注册手续。未按学校规定缴纳学费或者有其他不符合注册条件的，不予注册。",
         "第十六条学生根据学校有关规定，可以申请辅修校内其他专业或者选修其他专业课程；可以申请跨校辅修专业或者修读课程，参加学校认可的开放式网络课程学习。学生修读的课程成绩（学分），学校审核同意后，予以承认。",
         "学生因退学等情况中止学业，其在校学习期间所修课程及已获得学分，应当予以记录。学生重新参加入学考试、符合录取条件，再次入学的，其已获得学分，经录取学校认定，可以予以承认。具体办法由学校规定。",
-        "第七条学生应严格遵守注册前置的原则，依照国家和学校的相关规定缴纳学费并完成注册或缓注册手续后，方可获得选课资格。",
-        "第四章选课方式与类型"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "第四条学生应当拥护中国共产党领导，努力学习马克思列宁主义、毛泽东思想、中国特色社会主义理论体系，深入学习习近平总书记系列重要讲话精神和治国理政新理念新思想新战略，坚定中国特色社会主义道路自信、理论自信、制度自信、文化自信，树立中国特色社会主义共同理想；应当树立爱国主义思想，具有团结统一、爱好和平、勤劳勇敢、自强不息的精神；应当增强法治观念，遵守宪法、法律、法规，遵守公民道德规范，遵守学校管理制度，具有良好的道德品质和行为习惯；应当刻苦学习，勇于探索，积极实践，努力掌握现代科学文化知识和专业技能；应当积极锻炼身体，增进身心健康，提高个人修养，培养审美情趣。"
       ]
     },
     {
@@ -2888,11 +2883,11 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 630.41,
+      "latencyMs": 676.57,
       "usage": {
-        "prompt_tokens": 587,
+        "prompt_tokens": 618,
         "completion_tokens": 21,
-        "total_tokens": 608,
+        "total_tokens": 639,
         "prompt_tokens_details": {
           "cached_tokens": 384
         },
@@ -2901,7 +2896,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 203
+        "prompt_cache_miss_tokens": 234
       },
       "screening": {
         "validCitations": true,
@@ -2915,8 +2910,8 @@
         "2.对于教学周第二周及以后开课的课程，若学生在首周试听后决定退课，须在该课程开课一周内向教学管理部门教学运行中心提交退课申请表。",
         "2. 激活后读者可享受的权限和服务：外借图书权限、图书到期前通知服务、图书已超期通知服务、预约书到馆通知服务、预约催还应还日期改变通知服务。",
         "4. 外借期限及续借：普通流通图书外借期限为 40 天。读者可在到期前进行网上续借， 999 天最长可外借天数内续借次数不限，已被预约图书不能续借。凡有逾期图书，所借所有图书不得再办理续借手续。",
-        "1、学生：预约时段免费；",
-        "1、 学生及教师可以通过 PC 端或移动端完成网上预约，操作说明详见体育管理部门网站（（校内平台入口））通知栏；"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
@@ -2927,20 +2922,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 827.73,
+      "latencyMs": 620.05,
       "usage": {
-        "prompt_tokens": 483,
+        "prompt_tokens": 521,
         "completion_tokens": 21,
-        "total_tokens": 504,
+        "total_tokens": 542,
         "prompt_tokens_details": {
-          "cached_tokens": 256
+          "cached_tokens": 384
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 227
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 137
       },
       "screening": {
         "validCitations": true,
@@ -2954,8 +2949,8 @@
         "学生因退学等情况中止学业，其在校学习期间所修课程及已获得学分，应当予以记录。学生重新参加入学考试、符合录取条件，再次入学的，其已获得学分，经录取学校认定，可以予以承认。具体办法由学校规定。",
         "第二十三条学生转学由学生本人提出申请，说明理由，经所在学校和拟转入学校同意，由转入学校负责审核转学条件及相关证明，认为符合本校培养要求且学校有培养能力的，经学校校长办公会或者专题会议研究决定，可以转入。研究生转学还应当经拟转入专业导师同意。",
         "第六十条学生对学校的处理或者处分决定有异议的，可以在接到学校处理或者处分决定书之日起10日内，向学校学生申诉处理委员会提出书面申诉。",
-        "休学创业或退役后复学的学生，因自身情况需要转专业的，学校应当优先考虑。",
-        "（一）入学未满一学期或者毕业前一年的；"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
@@ -2966,20 +2961,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 1213.91,
+      "latencyMs": 810.96,
       "usage": {
-        "prompt_tokens": 449,
-        "completion_tokens": 21,
-        "total_tokens": 470,
+        "prompt_tokens": 564,
+        "completion_tokens": 45,
+        "total_tokens": 609,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
-          "safety_tokens": 0
+          "safety_tokens": 24
         },
         "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 193
+        "prompt_cache_miss_tokens": 308
       },
       "screening": {
         "validCitations": true,
@@ -2993,8 +2988,8 @@
         "（二）所获得的录取资格是否真实、合乎相关规定；",
         "（三）本人及身份证明与录取通知、考生档案等是否一致；",
         "（四）身心健康状况是否符合报考专业或者专业类别体检要求，能否保证在校正常学习、生活；",
-        "1、 学生及教师可以通过 PC 端或移动端完成网上预约，操作说明详见体育管理部门网站（（校内平台入口））通知栏；",
-        "3、 预约成功后须在预约时段到体育馆前台扫码入馆， 入馆时间不早于既定时间 20 分钟，不迟于既定时间 20 分钟；"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "第四条学生应当拥护中国共产党领导，努力学习马克思列宁主义、毛泽东思想、中国特色社会主义理论体系，深入学习习近平总书记系列重要讲话精神和治国理政新理念新思想新战略，坚定中国特色社会主义道路自信、理论自信、制度自信、文化自信，树立中国特色社会主义共同理想；应当树立爱国主义思想，具有团结统一、爱好和平、勤劳勇敢、自强不息的精神；应当增强法治观念，遵守宪法、法律、法规，遵守公民道德规范，遵守学校管理制度，具有良好的道德品质和行为习惯；应当刻苦学习，勇于探索，积极实践，努力掌握现代科学文化知识和专业技能；应当积极锻炼身体，增进身心健康，提高个人修养，培养审美情趣。"
       ]
     },
     {
@@ -3005,11 +3000,11 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 493.51,
+      "latencyMs": 700.02,
       "usage": {
-        "prompt_tokens": 497,
+        "prompt_tokens": 509,
         "completion_tokens": 21,
-        "total_tokens": 518,
+        "total_tokens": 530,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
@@ -3018,7 +3013,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 241
+        "prompt_cache_miss_tokens": 253
       },
       "screening": {
         "validCitations": true,
@@ -3032,8 +3027,8 @@
         "结业后是否可以补考、重修或者补作毕业设计、论文、答辩，以及是否颁发毕业证书、学位证书，由学校规定。合格后颁发的毕业证书、学位证书，毕业时间、获得学位时间按发证日期填写。",
         "学生在校期间变更姓名、出生日期等证书需填写的个人信息的，应当有合理、充分的理由，并提供有法定效力的相应证明文件。学校进行审查，需要学生生源地省级教育行政部门及有关部门协助核查的，有关部门应当予以配合。",
         "学校应当制定学生申诉的具体办法；健全学生申诉处理委员会的组成与工作规则，提供必要条件，保证其能够客观、公正地履行职责。",
-        "第二十一条学生在学习期间对其他专业有兴趣和专长的，可以申请转专业；以特殊招生形式录取的学生，国家有相关规定或者录取前与学校有明确约定的，不得转专业。",
-        "休学创业或退役后复学的学生，因自身情况需要转专业的，学校应当优先考虑。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "（四）按规定缴纳学费及有关费用，履行获得贷学金及助学金的相应义务；"
       ]
     },
     {
@@ -3044,20 +3039,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 566.72,
+      "latencyMs": 695.47,
       "usage": {
-        "prompt_tokens": 583,
+        "prompt_tokens": 503,
         "completion_tokens": 21,
-        "total_tokens": 604,
+        "total_tokens": 524,
         "prompt_tokens_details": {
-          "cached_tokens": 384
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 199
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 247
       },
       "screening": {
         "validCitations": true,
@@ -3071,8 +3066,8 @@
         "教育部财政部 2019年9月18日本专科生国家奖学金评审办法第一条为规范本专科生国家奖学金评审工作，保证评审工作的公正、公平、公开，根据学生资助管理有关规定，制定本办法。",
         "评审委员会由具有代表性的管理人员、专家学者和学生代表组成，负责组织评审工作，向评审领导小组提出本专科生国家奖学金评审意见。根据评审工作需要，评审委员会下可设立若干评审工作小组，负责具体评审工作。",
         "（二）程序的规范性。主要是指本专科生国家奖学金初评和审核工作是否符合规定程序。",
-        "第八条各地各校要根据本办法，制定评审实施方案，成立本专科生国家奖学金评审领导小组，设立评审委员会。本专科生国家奖学金评审领导小组由各单位分管领导任组长，相关部门负责人为成员，全面领导评审工作。评审委员会由具有代表性的管理人员、专家学者和学生代表组成，具体负责评审工作，向评审领导小组提出本专科生国家奖学金评审意见。评审领导小组和评审委员会可根据本单位具体情况合并设立。",
-        "公示无异议后，每年10月31日前，中央高校将评审结果报中央主管部门，同时抄送全国学生资助管理中心。地方高校将评审结果逐级报至省级教育行政部门。中央主管部门和省级教育行政部门审核、汇总后，于当年11月10日前统一报教育部审批。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
@@ -3083,11 +3078,11 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 520.35,
+      "latencyMs": 1072.82,
       "usage": {
-        "prompt_tokens": 489,
+        "prompt_tokens": 506,
         "completion_tokens": 21,
-        "total_tokens": 510,
+        "total_tokens": 527,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
@@ -3096,7 +3091,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 233
+        "prompt_cache_miss_tokens": 250
       },
       "screening": {
         "validCitations": true,
@@ -3110,8 +3105,8 @@
         "教育部关于印发《高等学校实验室安全分级分类管理办法（试行）》的通知教科信〔2024〕4号各省、自治区、直辖市教育厅（教委），新疆生产建设兵团教育局，有关部门（单位）教育司（局），部属各高等学校、部省合建各高等学校：",
         "现将《高等学校实验室安全分级分类管理办法（试行）》印发给你们，请结合本地本单位实际，认真组织实施。实际工作中如有意见建议，请及时反馈我部。",
         "教育部 2024年3月26日高等学校实验室安全分级分类管理办法（试行）",
-        "第十条实验室分级分类结果和所涉及的主要危险源应在实验室门外的安全信息牌上标明，并及时更新。",
-        "第十二条新建、改扩建实验室时，危险源辨识和安全风险评价应与建设项目同步进行，实验室安全分级分类工作应与项目同步完成。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
@@ -3122,20 +3117,20 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 723.17,
+      "latencyMs": 583.88,
       "usage": {
-        "prompt_tokens": 532,
+        "prompt_tokens": 503,
         "completion_tokens": 21,
-        "total_tokens": 553,
+        "total_tokens": 524,
         "prompt_tokens_details": {
-          "cached_tokens": 384
+          "cached_tokens": 256
         },
         "completion_tokens_details": {
           "reasoning_tokens": 0,
           "safety_tokens": 0
         },
-        "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 148
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 247
       },
       "screening": {
         "validCitations": true,
@@ -3149,8 +3144,8 @@
         "第二十四条学校应当按照国家有关规定，建立健全学生转学的具体办法；对转学情况应当及时进行公示，并在转学完成后3个月内，由转入学校报所在地省级教育行政部门备案。",
         "第十二条所有课程均须进行网上选课，仅已选课程方能获得成绩及学分。学生应在规定期限内完成选课，未选或错过者视为放弃。",
         "第十条新生可以申请保留入学资格。保留入学资格期间不具有学籍。保留入学资格的条件、期限等由学校规定。",
-        "1.每学期教学周第一周，将集中进行本学期课程的补退选课。集中补退选课由学生本人在选课系统自行操作完成。集中补退选课结束后，选课人数不足的通识选修课将停开，受影响的学生可根据学校通知改选其他通识选修课。",
-        "第十五条学生每学期或者每学年所修课程或者应修学分数以及升级、跳级、留级、降级等要求，由学校规定。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     },
     {
@@ -3161,11 +3156,11 @@
         "citations": []
       },
       "responseSha256": "30ccd586f3bc611cca2a6d0d7da4f17d6a0e19edbfd1761c0a0b335fd29a2596",
-      "latencyMs": 398.19,
+      "latencyMs": 1045.53,
       "usage": {
-        "prompt_tokens": 522,
+        "prompt_tokens": 529,
         "completion_tokens": 21,
-        "total_tokens": 543,
+        "total_tokens": 550,
         "prompt_tokens_details": {
           "cached_tokens": 384
         },
@@ -3174,7 +3169,7 @@
           "safety_tokens": 0
         },
         "prompt_cache_hit_tokens": 384,
-        "prompt_cache_miss_tokens": 138
+        "prompt_cache_miss_tokens": 145
       },
       "screening": {
         "validCitations": true,
@@ -3188,16 +3183,16 @@
         "处理、处分决定以及处分告知书等，应当直接送达学生本人，学生拒绝签收的，可以以留置方式送达；已离校的，可以采取邮寄方式送达；难于联系的，可以利用学校网站、新闻媒体等以公告方式送达。",
         "学生申诉处理委员会应当由学校相关负责人、职能部门负责人、教师代表、学生代表、负责法律事务的相关机构负责人等组成；有条件的学校，可以聘请校外法律、教育等方面专家参加。",
         "第六十一条学生申诉处理委员会对学生提出的申诉进行复查，并在接到书面申诉之日起15日内作出复查结论并告知申诉人。情况复杂不能在规定限期内作出结论的，经学校负责人批准，可延长15日。学生申诉处理委员会认为必要的，可以建议学校暂缓执行有关决定。",
-        "学校应当制定学生申诉的具体办法；健全学生申诉处理委员会的组成与工作规则，提供必要条件，保证其能够客观、公正地履行职责。",
-        "第三十三条学生在学校规定学习年限内，修完教育教学计划规定内容，但未达到学校毕业要求的，学校可以准予结业，发给结业证书。"
+        "中华人民共和国教育部令第 41 号 《普通高等学校学生管理规定》已于2016年12月16日经教育部2016年第49次部长办公会议修订通过，现将修订后的《普通高等学校学生管理规定》公布，自2017年9月1日起施行。",
+        "部长陈宝生 2017年2月4日普通高等学校学生管理规定"
       ]
     }
   ],
   "summary": {
     "calls": 80,
-    "p95LatencyMs": 1214.88,
-    "inputTokens": 40080,
-    "outputTokens": 3717,
-    "estimatedCostCny": 0.109896
+    "p95LatencyMs": 961.81,
+    "inputTokens": 41056,
+    "outputTokens": 3708,
+    "estimatedCostCny": 0.111776
   }
 }
