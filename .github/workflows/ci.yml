@@ -29,7 +29,7 @@ jobs:
       - run: python -B lab/test_gateway207.py
       - run: python -B -m unittest lab.test_architecture_check
       - run: python -B lab/architecture_check.py --report
-      - run: npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node ui/tests/inferenceBadge.mjs && node ui/tests/actionCards325.cjs && node ui/tests/httpDedup344.cjs && node lab/map327.mjs && node lab/map-glb327.mjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
+      - run: python -B lab/test_athletics370.py && npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node ui/tests/inferenceBadge.mjs && node ui/tests/actionCards325.cjs && node ui/tests/httpDedup344.cjs && node lab/map327.mjs && node lab/map-glb327.mjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         shell: bash
         run: |

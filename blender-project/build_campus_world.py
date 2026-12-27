@@ -6,7 +6,7 @@ Iteration 2 (Photorealistic Architectural Polish):
   - Triplanar-projected horizontal brick/stone shaders (eliminates vertical wall striping)
   - Multi-pane recessed windows with vertical & horizontal mullions + entrance canopies
   - Smooth-shaded ribbed elliptical Gymnasium dome + tiered grandstand + soccer goals
-  - Catmull-Rom smoothed 400m athletics track lanes (no jagged polygon corners)
+  - Eight constant-width lanes and football markings fitted to the surveyed straightaways
   - Smooth-shaded multi-species trees (16-lobe branching sycamore, tapered coastal pine, golden ginkgo) + hedges
   - Smooth high-res fractal Northern mountain ridge + surrounding urban context + Coastal Bay sea view
   - 6 curated showcase cameras (including South-facing Coastal Bay coastal aerial) + 240-frame eye-level walkthrough
@@ -112,21 +112,6 @@ def ensure_ccw(pts: Sequence[XY]) -> List[XY]:
 def inset_poly(pts: Sequence[XY], scale: float) -> List[XY]:
     cx, cy = poly_centroid(pts)
     return [(cx + (x - cx) * scale, cy + (y - cy) * scale) for x, y in pts]
-
-def smooth_closed_poly(pts: Sequence[XY], subdivisions: int = 3) -> List[XY]:
-    """Chaikin corner-cutting smoothing for organic curved track rings."""
-    cur = list(pts)
-    for _ in range(subdivisions):
-        nxt: List[XY] = []
-        n = len(cur)
-        for i in range(n):
-            p0 = cur[i]
-            p1 = cur[(i + 1) % n]
-            nxt.append((p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25))
-            nxt.append((p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75))
-        cur = nxt
-    return cur
-
 
 def point_in_poly(x: float, y: float, poly: Sequence[XY]) -> bool:
     inside = False
@@ -580,6 +565,7 @@ def create_material_library() -> Dict[str, object]:
         "curb": make_pbr_material("Mat_Granite_Curb", (0.40, 0.40, 0.39, 1.0), roughness=0.72, noise_scale=0.8, noise_strength=0.16, bump_strength=0.07),
         "line_white": make_pbr_material("Mat_Paint_White", (0.82, 0.82, 0.80, 1.0), roughness=0.55, bump_strength=0.0),
         "track_red": make_pbr_material("Mat_Track_Red", (0.42, 0.09, 0.06, 1.0), roughness=0.80, noise_scale=2.2, noise_strength=0.20, bump_strength=0.10),
+        "stripe": make_pbr_material("Mat_Turf_Stripe", (0.09, 0.32, 0.10, 1.0), roughness=0.88, noise_scale=0.25, bump_strength=0.08),
         "turf": make_pbr_material("Mat_Turf_Green", (0.07, 0.26, 0.08, 1.0), color2=(0.05, 0.21, 0.06, 1.0), roughness=0.88, noise_scale=0.25, noise_strength=0.25, bump_strength=0.08),
         "court_blue": make_pbr_material("Mat_Court_Blue", (0.08, 0.22, 0.38, 1.0), roughness=0.72, noise_scale=1.2, noise_strength=0.12, bump_strength=0.04),
         "lawn": make_pbr_material("Mat_Campus_Lawn", (0.09, 0.23, 0.07, 1.0), color2=(0.06, 0.16, 0.05, 1.0), roughness=0.94, noise_scale=0.18, noise_strength=0.38, bump_strength=0.14, tile_file="landscape-neutral.webp"),
@@ -824,55 +810,175 @@ def build_roads_and_plazas(geo: dict, to_xy, mats: Dict[str, object], col):
     return main_segments
 
 
-def build_athletics_and_courts(geo: dict, to_xy, mats: Dict[str, object], col):
+# Metres in a shared stadium frame. Lane dimensions are modelling targets,
+# not a claim of survey-grade or competition certification.
+HALF_STRAIGHT = 42.195
+INNER_RADIUS = 36.5
+LANE_WIDTH = 1.22
+LANES = 8
+OUTER_RADIUS = INNER_RADIUS + LANES * LANE_WIDTH
+STAND_V = 55.0  # positive Blender normal, negative normal on the source map
+
+
+class TrackFrame:
+    """Fit the two surveyed straights without copying the sprint extensions into bends."""
+
+    def __init__(self, outline: Sequence[XY]):
+        pts = ensure_ccw(outline)
+        if len(pts) < 4 or not all(math.isfinite(n) for p in pts for n in p):
+            raise ValueError("Missing or non-finite athletics outline")
+        sides = sorted(((math.dist(p, q), math.atan2(q[1] - p[1], q[0] - p[0]))
+                        for p, q in zip(pts, pts[1:] + pts[:1])), reverse=True)
+        (length, a), (other, b) = sides[:2]
+        if other < 0.65 * length or math.cos(a - b) > -0.98:
+            raise ValueError("Expected two opposing athletics straights")
+        # Average unoriented lines, so reversing the winding does not cancel them.
+        angle = math.atan2(math.sin(2*a) + math.sin(2*b), math.cos(2*a) + math.cos(2*b)) / 2
+        self.c, self.s = math.cos(angle), math.sin(angle)
+        u0, u1, v0, v1 = poly_bbox([(x*self.c + y*self.s, y*self.c - x*self.s) for x, y in pts])
+        u, v = (u0 + u1) / 2, (v0 + v1) / 2
+        self.x, self.y = u*self.c - v*self.s, u*self.s + v*self.c
+        self.scale = min(1.0, (u1 - u0) / (2 * (HALF_STRAIGHT + OUTER_RADIUS)),
+                         (v1 - v0) / (2 * OUTER_RADIUS))
+        if self.scale < 0.75 or not 1.5 < (u1-u0)/(v1-v0) < 2.5:
+            raise ValueError("Implausible athletics dimensions")
+
+    def world(self, u, v):
+        return (self.x + self.scale*(u*self.c - v*self.s),
+                self.y + self.scale*(u*self.s + v*self.c))
+
+    def local(self, x, y):
+        dx, dy = (x - self.x) / self.scale, (y - self.y) / self.scale
+        return dx*self.c + dy*self.s, dy*self.c - dx*self.s
+
+    def excludes_tree(self, x, y):
+        u, v = self.local(x, y)
+        margin = 5.0 / self.scale
+        return (math.hypot(max(0, abs(u)-HALF_STRAIGHT), v) < OUTER_RADIUS + margin
+                or (abs(u) < 43 + margin and abs(v-STAND_V) < 5.75 + margin)
+                or (abs(abs(u)-70) < 3 + margin and abs(abs(v)-44) < 1 + margin))
+
+
+def stadium_ring(radius: float, segments: int = 80) -> List[XY]:
+    """CCW capsule. Both endpoints of each semicircle lie on the tangents."""
+    return [(sign * (HALF_STRAIGHT + radius*math.sin(i*math.pi/segments)),
+             -sign * radius*math.cos(i*math.pi/segments))
+            for sign in (1, -1) for i in range(segments + 1)]
+
+
+def build_track_mesh(frame: TrackFrame) -> FastMeshBuilder:
     fb = FastMeshBuilder()
-    mat_list = [mats["track_red"], mats["turf"], mats["line_white"], mats["plinth"], mats["canopy_white"], mats["court_blue"], mats["lamp_pole"], mats["lamp_glow"]]
+    rubber, grass, paint, concrete, canopy, blue, steel, lamp, stripe = range(9)
 
+    def band(inner, outer, z, material, closed=True):
+        # Shared vertices along the seam, with upward-facing quads throughout.
+        n = len(inner)
+        base = len(fb.verts)
+        fb.verts.extend((x, y, z) for x, y in inner + outer)
+        for i in range(n if closed else n-1):
+            j = (i+1) % n
+            fb.faces.append((base+i, base+n+i, base+n+j, base+j))
+            fb.mats.append(material)
+            fb.smooth.append(False)
+
+    # Interleave rubber and paint on the same surface, never overlapping it.
+    half_line = 0.075
+    running_z = 0.24
+    edge = stadium_ring(INNER_RADIUS - half_line)
+    fb.add_extruded_poly(edge, 0, running_z, grass)
+    for lane in range(LANES + 1):
+        radius = INNER_RADIUS + lane * LANE_WIDTH
+        outer = stadium_ring(radius + half_line)
+        band(edge, outer, running_z, paint)
+        if lane < LANES:
+            edge = stadium_ring(radius + LANE_WIDTH - half_line)
+            band(outer, edge, running_z, rubber)
+    rim = stadium_ring(OUTER_RADIUS + 0.45)
+    band(outer, rim, running_z, rubber)
+    fb.add_extruded_poly(rim, 0, running_z, rubber, cap_top=False)
+
+    def rect(u, v, width, height, z=0.33, material=paint):
+        a, b = width/2, height/2
+        fb.add_flat_poly([(u-a,v-b), (u+a,v-b), (u+a,v+b), (u-a,v+b)], z, material)
+
+    def arc(u, v, r, start=0.0, end=math.tau):
+        n = max(10, math.ceil((end-start)*12))
+        closed = end-start == math.tau
+        angles = [start + i*(end-start)/n for i in range(n if closed else n+1)]
+        def points(radius):
+            return [(u + radius*math.cos(a), v + radius*math.sin(a)) for a in angles]
+        band(points(r-0.105), points(r+0.105), 0.36, paint, closed)
+
+    # Finish and staggered starts. Each short radial mark stays inside its lane.
+    rect(HALF_STRAIGHT, (INNER_RADIUS + OUTER_RADIUS)/2, 0.2, LANES*LANE_WIDTH)
+    for lane in range(LANES):
+        r = INNER_RADIUS + (lane + 0.5)*LANE_WIDTH
+        angle = math.tau * lane*LANE_WIDTH/r
+        rect(-HALF_STRAIGHT, -r, 0.16, LANE_WIDTH - 0.16)
+        if lane:
+            x, y = HALF_STRAIGHT + r*math.sin(angle), -r*math.cos(angle)
+            fb.add_box(x, y, 0.31, 0.18, LANE_WIDTH - 0.16, 0.04, angle, paint)
+
+    # A 105 x 68 pitch fits even at all four corners. Keep turf layers and
+    # markings separated by more than the exported Draco quantisation step.
+    end, side = 52.5, 34.0
+    for i in range(0, 18, 2):
+        rect(-end + (i+0.5)*105/18, 0, 105/18, 68, 0.28, stripe)
+    rect(0, 0, 0.22, 68)
+    arc(0, 0, 9.15)
+    rect(0, 0, 0.46, 0.46, 0.37)
+    for sign in (-1, 1):
+        rect(0, sign*side, 105.22, 0.22)
+        rect(sign*end, 0, 0.22, 67.78)
+        for depth, width in ((16.5, 40.32), (5.5, 18.32)):
+            rect(sign*(end-depth), 0, 0.22, width+0.22)
+            for flank in (-1, 1):
+                rect(sign*(end-depth/2), flank*width/2, depth-0.22, 0.22)
+        spot = sign*(end-11)
+        rect(spot, 0, 0.42, 0.42)
+        phi = math.acos(5.5/9.15)
+        mid = math.pi if sign > 0 else 0.0
+        arc(spot, 0, 9.15, mid-phi, mid+phi)
+        for flank in (-1, 1):
+            a = math.atan2(-flank, -sign)
+            arc(sign*end, flank*side, 1, a-math.pi/4, a+math.pi/4)
+            fb.add_box(sign*end, flank*3.66, 1.46, 0.16, 0.16, 2.44, 0, paint)
+            fb.add_box(sign*(end+1), flank*3.66, 0.36, 2, 0.12, 0.12, 0, paint)
+            fb.add_box(sign*(end+2), flank*3.66, 1.32, 0.1, 0.1, 2, 0, paint)
+        fb.add_box(sign*end, 0, 2.76, 0.16, 7.48, 0.16, 0, paint)
+        fb.add_box(sign*(end+2), 0, 2.32, 0.1, 7.42, 0.1, 0, paint)
+        for v in (-44, 44):
+            fb.add_box(sign*70, v, 13.5, 0.75, 0.75, 27, 0, steel)
+            fb.add_box(sign*70, v, 27, 5.5, 1.6, 2.2, 0, steel)
+            for dx in (-2,-1,0,1,2):
+                for dz in (-0.5,0.5):
+                    fb.add_box(sign*70+dx, v-math.copysign(0.8,v), 27+dz, 0.82, 0.14, 0.78, 0, lamp)
+
+    # Tiered seating faces the home straight, clear of the opposite footpath.
+    for tier in range(9):
+        v, h = STAND_V - 5 + tier*1.05, 0.65 + tier*0.55
+        fb.add_box(0, v, h/2, 86, 1.05, h, 0, concrete)
+        for u in range(-35, 36, 14):
+            fb.add_box(u, v, h+0.12, 12.5, 0.64, 0.24, 0, blue)
+    for u in range(-42, 43, 14):
+        fb.add_box(u, STAND_V+4.9, 5.2, 0.5, 0.55, 10.4, 0, steel)
+        fb.add_box(u, STAND_V+1, 10.2, 0.42, 9.2, 0.4, 0, steel)
+    fb.add_box(0, STAND_V+1, 10.62, 86, 9.5, 0.44, 0, canopy)
+    for u in range(-42, 43, 7):
+        fb.add_box(u, STAND_V+1, 10.9, 0.14, 9.5, 0.12, 0, concrete)
+    fb.verts = [(*frame.world(u, v), z) for u, v, z in fb.verts]
+    return fb
+
+
+def build_athletics_and_courts(geo: dict, to_xy, mats: Dict[str, object], col):
+    mat_list = [mats[key] for key in ("track_red", "turf", "line_white", "plinth", "canopy_white",
+                                      "court_blue", "lamp_pole", "lamp_glow", "stripe")]
     if geo.get("track"):
-        outer = smooth_closed_poly(ensure_ccw([to_xy(p) for p in geo["track"]["outer"]]), subdivisions=2)
-        inner = smooth_closed_poly(ensure_ccw([to_xy(p) for p in geo["track"]["inner"]]), subdivisions=2)
-        fb.add_extruded_poly(outer, 0.0, 0.14, 0)
-        fb.add_extruded_poly(inner, 0.0, 0.18, 1)
+        frame = TrackFrame([to_xy(p) for p in geo["track"]["outer"]])
+        build_track_mesh(frame).to_object(VENUE_NODES["田径场"], mat_list, col)
 
-        ox0, ox1, oy0, oy1 = poly_bbox(outer)
-        tcx, tcy = (ox0 + ox1) * 0.5, (oy0 + oy1) * 0.5
-        for scale in (0.76, 0.84, 0.92, 0.985):
-            ring = [(tcx + (x - tcx) * scale, tcy + (y - tcy) * scale) for x, y in outer]
-            for i in range(len(ring)):
-                p1, p2 = ring[i], ring[(i + 1) % len(ring)]
-                L = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
-                ang = math.atan2(p2[1] - p1[1], p2[0] - p1[0])
-                fb.add_box((p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5, 0.17, L + 0.08, 0.20, 0.02, ang, 2)
-
-        ix0, ix1, iy0, iy1 = poly_bbox(inner)
-        fw, fh = (ix1 - ix0) * 0.72, (iy1 - iy0) * 0.72
-        fb.add_box(tcx, tcy, 0.21, fw, 0.26, 0.02, 0.0, 2)
-        fb.add_box(tcx, tcy + fh * 0.5, 0.21, fw, 0.26, 0.02, 0.0, 2)
-        fb.add_box(tcx, tcy - fh * 0.5, 0.21, fw, 0.26, 0.02, 0.0, 2)
-        fb.add_box(tcx - fw * 0.5, tcy, 0.21, 0.26, fh, 0.02, 0.0, 2)
-        fb.add_box(tcx + fw * 0.5, tcy, 0.21, 0.26, fh, 0.02, 0.0, 2)
-        # Soccer goalposts at North & South ends
-        for gy in (tcy + fh * 0.5, tcy - fh * 0.5):
-            fb.add_box(tcx - 3.6, gy, 1.25, 0.14, 0.14, 2.5, 0.0, 2)
-            fb.add_box(tcx + 3.6, gy, 1.25, 0.14, 0.14, 2.5, 0.0, 2)
-            fb.add_box(tcx, gy, 2.5, 7.34, 0.14, 0.14, 0.0, 2)
-
-        # West Grandstand with stepped concrete tiers & cantilevered white canopy
-        gx = ox0 - 11.0
-        for tier in range(6):
-            fb.add_box(gx - tier * 1.4, tcy, 0.7 + tier * 0.85, 1.6, 86.0, 1.4 + tier * 1.7, 0.0, 3)
-        fb.add_box(gx - 3.0, tcy, 12.2, 14.5, 90.0, 0.75, 0.0, 4)
-        for py in (-38.0, -19.0, 0.0, 19.0, 38.0):
-            fb.add_box(gx - 8.5, tcy + py, 6.2, 0.7, 0.7, 12.0, 0.0, 6)
-        for fx, fy in ((ox0 - 10, oy0 + 16), (ox0 - 10, oy1 - 16), (ox1 + 10, oy0 + 16), (ox1 + 10, oy1 - 16)):
-            fb.add_box(fx, fy, 13.5, 0.9, 0.9, 27.0, 0.0, 6)
-            fb.add_box(fx, fy, 27.2, 5.5, 1.6, 2.2, 0.0, 7)
-
-        # The track, turf, goalposts and grandstand form one venue. The
-        # adjoining courts are context geometry and must not select the track.
-        fb.to_object(VENUE_NODES["田径场"], mat_list, col)
-        fb = FastMeshBuilder()
-
+    # Adjacent courts are context geometry, never part of the pickable stadium.
+    fb = FastMeshBuilder()
     for pitch in geo.get("pitches", []):
         for ring in pitch.get("rings", []):
             rp = ensure_ccw([to_xy(p) for p in ring])
@@ -1004,8 +1110,7 @@ def create_tree_prototype(name: str, trunk_mat, canopy_mat, seed: int, height: f
 
 
 def build_trees(geo: dict, to_xy, main_segments, mats: Dict[str, object], col):
-    track_outer = ensure_ccw([to_xy(p) for p in geo["track"]["outer"]]) if geo.get("track") else []
-    track_bb = poly_bbox(track_outer) if track_outer else (0, 0, 0, 0)
+    track = TrackFrame([to_xy(p) for p in geo["track"]["outer"]]) if geo.get("track") else None
     pitch_polys = [ensure_ccw([to_xy(p) for p in ring]) for p in geo.get("pitches", []) for ring in p.get("rings", [])]
     bldg_polys = [(ensure_ccw([to_xy(p) for p in pts]), poly_bbox(ensure_ccw([to_xy(p) for p in pts]))) for _, pts, _ in geo["buildings"]]
 
@@ -1015,16 +1120,9 @@ def build_trees(geo: dict, to_xy, main_segments, mats: Dict[str, object], col):
         create_tree_prototype("Tree_Ginkgo_Gold", mats["trunk"], mats["foliage_gold"], 37, height=8.8, spread=3.0, conifer=False),
     ]
 
-    tcy_track = (track_bb[2] + track_bb[3]) * 0.5 if track_outer else 0.0
-
     def is_blocked(tx: float, ty: float) -> bool:
-        if track_outer:
-            # Exclude entire athletics track AND West Grandstand footprint (no floating trees!)
-            if (track_bb[0] - 28.0 <= tx <= track_bb[0] + 4.0) and (tcy_track - 52.0 <= ty <= tcy_track + 52.0):
-                return True
-            if (track_bb[0] - 9 <= tx <= track_bb[1] + 9 and track_bb[2] - 9 <= ty <= track_bb[3] + 9):
-                if point_in_poly(tx, ty, track_outer):
-                    return True
+        if track and track.excludes_tree(tx, ty):
+            return True
         for pp in pitch_polys:
             px0, px1, py0, py1 = poly_bbox(pp)
             if px0 - 5 <= tx <= px1 + 5 and py0 - 5 <= ty <= py1 + 5 and point_in_poly(tx, ty, pp):
@@ -1061,7 +1159,7 @@ def build_trees(geo: dict, to_xy, main_segments, mats: Dict[str, object], col):
     for gpoly in geo["green"]:
         gp = ensure_ccw([to_xy(p) for p in gpoly])
         gcx, gcy = poly_centroid(gp)
-        if track_outer and point_in_poly(gcx, gcy, track_outer):
+        if track and track.excludes_tree(gcx, gcy):
             continue
         gx0, gx1, gy0, gy1 = poly_bbox(gp)
         count = max(2, min(18, int(poly_area(gp) / 360.0)))
@@ -1265,7 +1363,7 @@ def main():
     log(f"[3/7] Building 1,805 roads, curbs & plazas... ({time.time()-t0:.1f}s)")
     main_segments = build_roads_and_plazas(geo, to_xy, mats, get_or_create_collection("02_Roads_And_Plazas"))
 
-    log(f"[4/7] Building smooth 400m athletics track, goals, grandstand & 6 courts... ({time.time()-t0:.1f}s)")
+    log(f"[4/7] Building the eight-lane athletics track, goals, grandstand & 6 courts... ({time.time()-t0:.1f}s)")
     build_athletics_and_courts(geo, to_xy, mats, get_or_create_collection("03_Athletics_And_Courts"))
 
     log(f"[5/7] Building 76 metric buildings + ribbed stadium dome + multi-pane mullions... ({time.time()-t0:.1f}s)")
