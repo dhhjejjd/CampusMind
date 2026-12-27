@@ -143,7 +143,7 @@ _STOP_WORDS={
     "them","which","would","could","should","about","according","source","sources","data",
 }
 _STOP_PHRASE_RE=re.compile(
-    r"根据|依据|资料|文档|来源|所述|显示|表明|说明|提示|提到|给出|给定|如下|可以|应该|需要|进行|通过|关于|以及|并且|因此|所以|因为|但是|如果|相关|当前|目前|以上|没有|无法|可能|或者|其中|这些|那些|这个|那个|就是|只是|还是|活动|校园|学校|地点|时间|学生|人员|方式|内容|信息|问题|结果|情况|规定|要求|流程|系统|平台|服务"
+    r"根据|依据|资料|文档|来源|所述|显示|表明|说明|提示|提到|给出|给定|如下|可以|应该|需要|进行|通过|关于|以及|并且|因此|所以|因为|但是|如果|相关|有据可查|answer|当前|目前|以上|没有|无法|可能|或者|其中|这些|那些|这个|那个|就是|只是|还是|活动|校园|学校|地点|时间|学生|人员|方式|内容|信息|问题|结果|情况|规定|要求|流程|系统|平台|服务"
 )
 
 def _grounding_terms(text):
@@ -233,3 +233,5 @@ def answer(owner,scope,question,mode,workflow):
     verified=verify_answer(result,sources)
     if store.ready(owner,scope)!=manifest:raise RuntimeError("documents changed during query")
     return verified
+
+
