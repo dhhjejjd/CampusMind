@@ -124,7 +124,10 @@ const neutralJsonLength = neutralBytes.readUInt32LE(12)
 assert.equal(neutralBytes.toString('ascii', 16, 20), 'JSON', 'neutral GLB JSON chunk')
 const neutralText = neutralBytes.toString('utf8', 20, 20 + neutralJsonLength)
 const neutralJson = JSON.parse(neutralText)
-assert.ok(!neutralJson.images && !(neutralJson.buffers || []).every(buffer => !buffer.uri), 'neutral GLB external resources')
+assert.ok(!neutralJson.images && (neutralJson.buffers || []).every(buffer => !buffer.uri), 'neutral GLB external resources')
+const neutralBinaryLength = neutralBytes.readUInt32LE(20 + neutralJsonLength)
+assert.equal(neutralBytes.toString('ascii', 24 + neutralJsonLength, 28 + neutralJsonLength), 'BIN\0', 'neutral GLB binary chunk')
+assert.equal(28 + neutralJsonLength + neutralBinaryLength, neutralBytes.length, 'neutral GLB bounded chunks')
 for (const forbidden of ['tdw-', 'upc', '唐岛湾', '中国石油大学']) {
   assert.ok(!neutralText.toLowerCase().includes(forbidden.toLowerCase()), `neutral GLB contains ${forbidden}`)
 }
