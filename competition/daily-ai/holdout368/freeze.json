@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "holdout368-v1",
+  "frozenAt": "2026-12-27T09:33:20Z",
+  "counts": {
+    "sources": 6,
+    "total": 40,
+    "answerable": 30,
+    "mustAbstain": 10
+  },
+  "sourcesSha256": "cc043bee60168b75f3cd66e99998d73cf2888af9f51d1492d80629b53b0f92db",
+  "questionsSha256": "8ffa92371c8c238070f4a9cd91c6c374006548cdb3b7b261fe4b6f0b0134938c",
+  "documents": {
+    "d01": "dcf09347e8e1ebb050a6d6eb0a01e7d2a4071d280c041629ebb5c2244e6477c6",
+    "d02": "1aadb3dba4ee97e5608489695ab30d43e0ae94f5e4f71683e6812bb8cc8d9eb3",
+    "d03": "85b628f301b7e0d52ba3242cdc4e4669b7409be1b76d3d1de50e82d95da4d121",
+    "d04": "3a5f5a728ecf6f1d0e18b4ef166e82d0d07d71328300a67c0593db19ce6ecbee",
+    "d05": "3de12c5153b3ed17cd40d5937d13d66cea7d0bb85d487fd5515e844b222a5884",
+    "d06": "0da091caa874fcf39d65ba04fb118ecf5d35140ff6305b3f2187a26fe38eab8a"
+  },
+  "datasetSha256": "a424189e5e338846ae9db1075d06a895832d7c3981653324863e0ee93c4b2afe"
+}

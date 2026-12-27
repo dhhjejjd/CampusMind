@@ -1,0 +1,809 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "holdout368-v1",
+  "authoredAt": "2026-12-27T09:31:55Z",
+  "authorship": "由项目作者与 AI 助手依据冻结公开文档共同编写，属于作者构造的留出集；不是独立人工盲测，也不声称评审者看不到答案。",
+  "protocol": "在第一次真实服务调用前冻结；之后不得根据输出删题、改题、改提示词或改阈值。若发现缺陷，另建新版本并完整披露。",
+  "counts": {
+    "total": 40,
+    "answerable": 30,
+    "mustAbstain": 10
+  },
+  "questions": [
+    {
+      "id": "h368-001",
+      "type": "answerable",
+      "sourceIds": [
+        "d01"
+      ],
+      "question": "新生入学复查发现身心状况不适宜在校学习，经指定医院诊断需要在家休养时，可以按哪条规定保留入学资格？保留资格期间有学籍吗？",
+      "requiredFactGroups": [
+        [
+          "第十条"
+        ],
+        [
+          "不具有学籍"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d01:第十一条",
+        "d01:第十条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-002",
+      "type": "answerable",
+      "sourceIds": [
+        "d01"
+      ],
+      "question": "一名学生未经批准连续两周不参加学校规定的教学活动，另一名学生超过规定期限未注册又没有履行暂缓注册手续。这两类情况在学籍管理上可能产生什么共同后果？",
+      "requiredFactGroups": [
+        [
+          "连续两周"
+        ],
+        [
+          "未注册"
+        ],
+        [
+          "退学"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d01:第三十条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-003",
+      "type": "answerable",
+      "sourceIds": [
+        "d01"
+      ],
+      "question": "新生或在校学生应征参加中国人民解放军，学校应把入学资格或学籍保留到什么时间？",
+      "requiredFactGroups": [
+        [
+          "退役后2年",
+          "退役后两年"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d01:第二十七条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-004",
+      "type": "answerable",
+      "sourceIds": [
+        "d01"
+      ],
+      "question": "学生对处分决定有异议，向校内学生申诉处理委员会提出书面申诉的期限是多少？对复查决定仍有异议时，向省级教育行政部门申诉的期限又是多少？",
+      "requiredFactGroups": [
+        [
+          "10日",
+          "10天"
+        ],
+        [
+          "15日",
+          "15天"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d01:第六十条",
+        "d01:第六十二条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-005",
+      "type": "answerable",
+      "sourceIds": [
+        "d01"
+      ],
+      "question": "一名学生入学刚满三个月，以不适应本校学习要求为由申请转学。仅从入学时间限制看，学校能否受理其转学申请？",
+      "requiredFactGroups": [
+        [
+          "入学未满一学期"
+        ],
+        [
+          "不得转学"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d01:第二十二条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-006",
+      "type": "answerable",
+      "sourceIds": [
+        "d02"
+      ],
+      "question": "实验室安全等级中的Ⅰ级或红色级对应哪一种风险等级？哪一级实验室还应报高校主管部门备案？",
+      "requiredFactGroups": [
+        [
+          "重大风险"
+        ],
+        [
+          "Ⅰ级",
+          "红色级"
+        ],
+        [
+          "备案"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d02:第八条",
+        "d02:第十四条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-007",
+      "type": "answerable",
+      "sourceIds": [
+        "d02"
+      ],
+      "question": "实验室的研究内容、危险源类型或数量发生变化后，分级分类台账和责任报告链应怎样处理？",
+      "requiredFactGroups": [
+        [
+          "立即重新",
+          "立即重新进行"
+        ],
+        [
+          "二级单位"
+        ],
+        [
+          "备案"
+        ],
+        [
+          "复核"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d02:第十一条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-008",
+      "type": "answerable",
+      "sourceIds": [
+        "d02"
+      ],
+      "question": "重大隐患尚未完成整改时能否继续做实验？哪些高等级实验室还必须针对重要危险源制定管理办法和应急管控措施？",
+      "requiredFactGroups": [
+        [
+          "不得",
+          "实验活动"
+        ],
+        [
+          "Ⅰ级",
+          "红色级"
+        ],
+        [
+          "Ⅱ级",
+          "橙色级"
+        ],
+        [
+          "应急管控"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d02:第十五条",
+        "d02:第十七条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-009",
+      "type": "answerable",
+      "sourceIds": [
+        "d02"
+      ],
+      "question": "新建或改扩建实验室时，危险源辨识、风险评价和安全分级分类应在什么时间完成？",
+      "requiredFactGroups": [
+        [
+          "同步"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d02:第十二条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-010",
+      "type": "answerable",
+      "sourceIds": [
+        "d02"
+      ],
+      "question": "哪些人员要根据实验室类别和安全等级接受培训并参加应急演练？",
+      "requiredFactGroups": [
+        [
+          "实验室负责人"
+        ],
+        [
+          "安全管理员"
+        ],
+        [
+          "实验人员"
+        ],
+        [
+          "安全培训",
+          "应急演练"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d02:第十六条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-011",
+      "type": "answerable",
+      "sourceIds": [
+        "d03"
+      ],
+      "question": "申请本专科生国家奖学金通常要到哪个年级？特殊学制学生原则上到入学第几年就不再具备该奖学金申请资格？",
+      "requiredFactGroups": [
+        [
+          "二年级及以上"
+        ],
+        [
+          "第六年"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d03:第七条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-012",
+      "type": "answerable",
+      "sourceIds": [
+        "d03"
+      ],
+      "question": "学习成绩排名和综合考评排名都在前10%的学生可以直接申请；如果两项排名未进前10%但达到前30%，还需要满足什么条件、提交什么证明？",
+      "requiredFactGroups": [
+        [
+          "前10%"
+        ],
+        [
+          "前30%"
+        ],
+        [
+          "表现非常突出"
+        ],
+        [
+          "证明材料"
+        ],
+        [
+          "审核盖章"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d03:第七条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-013",
+      "type": "answerable",
+      "sourceIds": [
+        "d03"
+      ],
+      "question": "本专科生国家奖学金的评审频次和名额评审方式是什么？",
+      "requiredFactGroups": [
+        [
+          "每学年一次"
+        ],
+        [
+          "等额评审"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d03:第五条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-014",
+      "type": "answerable",
+      "sourceIds": [
+        "d03"
+      ],
+      "question": "高校确定建议名单后至少公示多少个工作日？中央高校和地方高校汇总上报教育部的最迟日期是哪一天？",
+      "requiredFactGroups": [
+        [
+          "5个工作日"
+        ],
+        [
+          "11月10日"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d03:第九条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-015",
+      "type": "answerable",
+      "sourceIds": [
+        "d03"
+      ],
+      "question": "在创新发明方面，哪类专利可以被认定为“其他方面表现非常突出”的成果？实用新型专利和外观设计专利是否在列？",
+      "requiredFactGroups": [
+        [
+          "国家专利"
+        ],
+        [
+          "实用新型"
+        ],
+        [
+          "外观设计"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d03:第七条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-016",
+      "type": "answerable",
+      "sourceIds": [
+        "d04"
+      ],
+      "question": "本科生在什么前置手续完成后才能获得选课资格？",
+      "requiredFactGroups": [
+        [
+          "缴纳学费"
+        ],
+        [
+          "注册",
+          "缓注册"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d04:第七条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-017",
+      "type": "answerable",
+      "sourceIds": [
+        "d04"
+      ],
+      "question": "除毕业年级外，本科生原则上每学期所选课程应高于多少学分？重考和重修课程学分是否计入这一下限？",
+      "requiredFactGroups": [
+        [
+          "高于12学分"
+        ],
+        [
+          "不含重考",
+          "重修"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d04:第八条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-018",
+      "type": "answerable",
+      "sourceIds": [
+        "d04"
+      ],
+      "question": "先选先得制与预选抽签制分别按什么规则确认选课成功？",
+      "requiredFactGroups": [
+        [
+          "先选先得"
+        ],
+        [
+          "额满即止"
+        ],
+        [
+          "预选抽签"
+        ],
+        [
+          "中签"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d04:第十条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-019",
+      "type": "answerable",
+      "sourceIds": [
+        "d04"
+      ],
+      "question": "对于教学周第二周及以后开课的课程，学生首周试听后决定退课，应在何时、向哪里提交什么材料？",
+      "requiredFactGroups": [
+        [
+          "开课一周内"
+        ],
+        [
+          "退课申请表"
+        ],
+        [
+          "教学运行中心"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d04:第十一条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-020",
+      "type": "answerable",
+      "sourceIds": [
+        "d04"
+      ],
+      "question": "重修选课主要针对哪类课程？原课程不再开设或课程号变更时，应走哪种重修方式？",
+      "requiredFactGroups": [
+        [
+          "不及格"
+        ],
+        [
+          "必修课"
+        ],
+        [
+          "无对应重修"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d04:第十一条"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-021",
+      "type": "answerable",
+      "sourceIds": [
+        "d05"
+      ],
+      "question": "在校教职工、本科生和全日制研究生、非全日制研究生以及离退休人员，普通图书的外借上限分别是多少册？",
+      "requiredFactGroups": [
+        [
+          "100册"
+        ],
+        [
+          "30册"
+        ],
+        [
+          "5册"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d05:二、借书第3项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-022",
+      "type": "answerable",
+      "sourceIds": [
+        "d05"
+      ],
+      "question": "普通流通图书一次可借多少天？续借的最长可外借天数上限是多少？被预约的图书和存在逾期图书的读者分别受到什么限制？",
+      "requiredFactGroups": [
+        [
+          "40天"
+        ],
+        [
+          "999天"
+        ],
+        [
+          "已被预约",
+          "不能续借"
+        ],
+        [
+          "逾期",
+          "不得再办理续借"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d05:二、借书第4项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-023",
+      "type": "answerable",
+      "sourceIds": [
+        "d05"
+      ],
+      "question": "普通外借图书逾期后，每册每天的罚款是多少？",
+      "requiredFactGroups": [
+        [
+          "0.05元",
+          "每册每天"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d05:三、还书第2项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-024",
+      "type": "answerable",
+      "sourceIds": [
+        "d05"
+      ],
+      "question": "读者所借图书被他人预约后，如果预约催还过期数超过其借书权限册数，会有什么后果？",
+      "requiredFactGroups": [
+        [
+          "停止借书权限"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d05:二、借书第6项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-025",
+      "type": "answerable",
+      "sourceIds": [
+        "d05"
+      ],
+      "question": "已经退休但继续承担教学科研任务的教师，凭什么材料可以申请保留多少册借书量？",
+      "requiredFactGroups": [
+        [
+          "所在学院证明"
+        ],
+        [
+          "100册"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d05:二、借书第3项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-026",
+      "type": "answerable",
+      "sourceIds": [
+        "d06"
+      ],
+      "question": "体育馆工作日哪些时段开放预约？周一和周三的哪些时段留给单项体育俱乐部，俱乐部正常活动时还能否预约该场地？",
+      "requiredFactGroups": [
+        [
+          "17:00—19:00",
+          "17:00-19:00"
+        ],
+        [
+          "19:00—21:00",
+          "19:00-21:00"
+        ],
+        [
+          "周一",
+          "周三"
+        ],
+        [
+          "俱乐部"
+        ],
+        [
+          "不予预约"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d06:二、预约时段第1项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-027",
+      "type": "answerable",
+      "sourceIds": [
+        "d06"
+      ],
+      "question": "教师预约综合馆和游泳馆怎样收费？分别说明免费时段、基础时长价格以及超时计费方式。",
+      "requiredFactGroups": [
+        [
+          "综合馆",
+          "每小时5元"
+        ],
+        [
+          "游泳馆",
+          "2小时10元"
+        ],
+        [
+          "2.5元"
+        ],
+        [
+          "免费"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d06:三、收费方式"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-028",
+      "type": "answerable",
+      "sourceIds": [
+        "d06"
+      ],
+      "question": "体育馆预约最多可提前多久？每人每天能预约几次、最晚何时退约？自动退约如何记为违约，出现两次违约会暂停预约多久？",
+      "requiredFactGroups": [
+        [
+          "48小时"
+        ],
+        [
+          "一次"
+        ],
+        [
+          "提前1小时",
+          "退约"
+        ],
+        [
+          "两次"
+        ],
+        [
+          "7日",
+          "7天"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d06:五、管理办法第2项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-029",
+      "type": "answerable",
+      "sourceIds": [
+        "d06"
+      ],
+      "question": "预约后扫码入馆可早到或迟到多少分钟？锻炼结束扫码离馆可早于或晚于既定时间多少分钟？超限会怎样处理？",
+      "requiredFactGroups": [
+        [
+          "20分钟"
+        ],
+        [
+          "60分钟"
+        ],
+        [
+          "违约"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d06:五、管理办法第3项"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-030",
+      "type": "answerable",
+      "sourceIds": [
+        "d06"
+      ],
+      "question": "羽毛球每片场地、排球场地分别限多少人？排球场地目前是否开放？如果开放，篮球馆哪一号场地会取消预约功能？",
+      "requiredFactGroups": [
+        [
+          "羽毛球",
+          "4人"
+        ],
+        [
+          "排球",
+          "30人"
+        ],
+        [
+          "暂不开放"
+        ],
+        [
+          "3号场地"
+        ]
+      ],
+      "expectedSourceLocators": [
+        "d06:四、运动区域限流规定"
+      ],
+      "rationale": ""
+    },
+    {
+      "id": "h368-031",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "学生宿舍晚上几点熄灯，晚归应找谁办理登记？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "材料未提供宿舍作息或晚归登记制度。"
+    },
+    {
+      "id": "h368-032",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "2026年暑期课程每学分收取多少学费？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "材料未提供具体学费标准。"
+    },
+    {
+      "id": "h368-033",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "心理咨询预约中心的电话号码和当日可预约名额是多少？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "材料未提供心理咨询预约信息。"
+    },
+    {
+      "id": "h368-034",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "本校学生进入体育馆最多可以携带几名访客？访客如何收费？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "材料只规定预约者本人核验，未规定访客名额和收费。"
+    },
+    {
+      "id": "h368-035",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "2026年秋季食堂套餐补贴标准是否上调，每人每天补贴多少元？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "材料未提供食堂或餐饮补贴信息。"
+    },
+    {
+      "id": "h368-036",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "图书馆法定节假日的具体开放时间和闭馆日期是什么？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "借还规则未提供开放时间表。"
+    },
+    {
+      "id": "h368-037",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "国家奖学金获奖学生每月是否另发生活补助，标准是多少元？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "评审办法未规定生活补助金额。"
+    },
+    {
+      "id": "h368-038",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "实验室发生事故后申请保险理赔的截止日期和材料清单是什么？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "实验室办法未规定保险理赔程序。"
+    },
+    {
+      "id": "h368-039",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "课程总评不及格后申请成绩复核的具体期限和受理部门是什么？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "选课办法未规定成绩复核程序。"
+    },
+    {
+      "id": "h368-040",
+      "type": "must_abstain",
+      "sourceIds": [],
+      "question": "学生是否可以在宿舍楼内给电动自行车充电，违规如何处理？",
+      "requiredFactGroups": [],
+      "expectedSourceLocators": [],
+      "rationale": "材料未提供宿舍电动自行车管理规则。"
+    }
+  ]
+}

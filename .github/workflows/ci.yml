@@ -117,6 +117,10 @@ jobs:
           docker compose --env-file .private/compose.env --profile ai --profile ops config --format json | python -B lab/readiness218.py
       - name: Verify archived multihop receipt
         run: python -B competition/daily-ai/multihop/verify_run.py
+      - name: Verify frozen public-document holdout
+        run: |
+          python -B competition/daily-ai/holdout368/test_freeze.py
+          python -B competition/daily-ai/holdout368/freeze.py --verify
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil

@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "holdout368-v1",
+  "capturedAt": "2026-12-27T09:30:38Z",
+  "sources": [
+    {
+      "id": "d01",
+      "title": "普通高等学校学生管理规定（教育部令第41号）",
+      "publisher": "中华人民共和国教育部",
+      "url": "https://www.gov.cn/gongbao/content/2017/content_5220900.htm",
+      "published": "2017-02-04",
+      "capturedAt": "2026-12-27T09:30:34Z",
+      "rawHtmlSha256": "f16b58af6430e468fff61892c01cda94bab4e4b79691f209ae6770a4eeabd757",
+      "redactedFile": "documents/d01.txt",
+      "redactedSha256": "dcf09347e8e1ebb050a6d6eb0a01e7d2a4071d280c041629ebb5c2244e6477c6",
+      "redactions": [],
+      "useBoundary": "仅用于离线冻结评测；原始网页和未脱敏抽取文本不随仓库发布。"
+    },
+    {
+      "id": "d02",
+      "title": "高等学校实验室安全分级分类管理办法（试行）",
+      "publisher": "中华人民共和国教育部",
+      "url": "https://www.gov.cn/zhengce/zhengceku/202404/content_6946788.htm",
+      "published": "2024-03-26",
+      "capturedAt": "2026-12-27T09:30:34Z",
+      "rawHtmlSha256": "61c65a8e7f9f47747d917f11930ae809de2ecd2f674d05f26d3c9ad0411eb9e2",
+      "redactedFile": "documents/d02.txt",
+      "redactedSha256": "1aadb3dba4ee97e5608489695ab30d43e0ae94f5e4f71683e6812bb8cc8d9eb3",
+      "redactions": [],
+      "useBoundary": "仅用于离线冻结评测；原始网页和未脱敏抽取文本不随仓库发布。"
+    },
+    {
+      "id": "d03",
+      "title": "本专科生国家奖学金评审办法",
+      "publisher": "中华人民共和国教育部、财政部",
+      "url": "https://www.moe.gov.cn/srcsite/A05/s7505/201909/t20190930_401817.html",
+      "published": "2019-09-18",
+      "capturedAt": "2026-12-27T09:30:35Z",
+      "rawHtmlSha256": "d3f883eab93dd0cacb99df3a24d1989e545ff4026a71c42e82a00de282b6bb37",
+      "redactedFile": "documents/d03.txt",
+      "redactedSha256": "85b628f301b7e0d52ba3242cdc4e4669b7409be1b76d3d1de50e82d95da4d121",
+      "redactions": [],
+      "useBoundary": "仅用于离线冻结评测；原始网页和未脱敏抽取文本不随仓库发布。"
+    },
+    {
+      "id": "d04",
+      "title": "本科生选课管理办法",
+      "publisher": "公开高校学生工作部门",
+      "url": "https://xsc.cuc.edu.cn/2024/0819/c2753a259247/page.htm",
+      "published": "2025-07-11",
+      "capturedAt": "2026-12-27T09:30:36Z",
+      "rawHtmlSha256": "5244812c5891b839d5d6059e166135240b400c7ea830c2158a2ad09a3a5b8f97",
+      "redactedFile": "documents/d04.txt",
+      "redactedSha256": "3a5f5a728ecf6f1d0e18b4ef166e82d0d07d71328300a67c0593db19ce6ecbee",
+      "redactions": [
+        "高校名称替换为“示范高校”",
+        "校内教学部门名称替换为通用职能名"
+      ],
+      "useBoundary": "仅用于离线冻结评测；原始网页和未脱敏抽取文本不随仓库发布。"
+    },
+    {
+      "id": "d05",
+      "title": "图书馆图书借还规则（2025年修订）",
+      "publisher": "公开高校图书馆",
+      "url": "https://libweb.zju.edu.cn/2025/0423/c55987a3041813/page.htm",
+      "published": "2025-04-23",
+      "capturedAt": "2026-12-27T09:30:37Z",
+      "rawHtmlSha256": "c957ffa4e99816896c182d4167639f9bd840157c3cb36caa36d3078b859453c3",
+      "redactedFile": "documents/d05.txt",
+      "redactedSha256": "3de12c5153b3ed17cd40d5937d13d66cea7d0bb85d487fd5515e844b222a5884",
+      "redactions": [
+        "高校名称、校区名、馆藏与服务品牌替换为中性名称"
+      ],
+      "useBoundary": "仅用于离线冻结评测；原始网页和未脱敏抽取文本不随仓库发布。"
+    },
+    {
+      "id": "d06",
+      "title": "体育馆课余时间预约入馆管理办法",
+      "publisher": "公开高校体育管理部门",
+      "url": "https://www.hljeu.edu.cn/ty/2023/0925/c1654a23800/page.htm",
+      "published": "2023-09-25",
+      "capturedAt": "2026-12-27T09:30:38Z",
+      "rawHtmlSha256": "fa784d72c311ece885e47b52fa5bce5c7b2cd32f7162de955230e459a8b5d009",
+      "redactedFile": "documents/d06.txt",
+      "redactedSha256": "0da091caa874fcf39d65ba04fb118ecf5d35140ff6305b3f2187a26fe38eab8a",
+      "redactions": [
+        "省级行政区名称替换为“省级”",
+        "作者、联系电话、校内网址与部门专名脱敏"
+      ],
+      "useBoundary": "仅用于离线冻结评测；原始网页和未脱敏抽取文本不随仓库发布。"
+    }
+  ]
+}
