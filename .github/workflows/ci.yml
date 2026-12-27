@@ -123,6 +123,11 @@ jobs:
           python -B competition/daily-ai/holdout368/freeze.py --verify
           python -B competition/daily-ai/holdout368/verify_holdout.py
           python -B -m unittest discover -s competition/daily-ai/holdout368 -p "test_zero_tuning.py"
+      - name: Verify natural-policy zero-tuning holdout offline
+        run: |
+          python -B -m py_compile competition/daily-ai/holdout/run_holdout.py competition/daily-ai/holdout/run_service_holdout.py competition/daily-ai/holdout/verify_holdout.py
+          python -B competition/daily-ai/holdout/verify_holdout.py
+          python -B -m unittest discover -s competition/daily-ai/holdout -p "test_holdout.py"
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil

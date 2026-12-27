@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "natural-policy-holdout-v1",
+  "frozenCommit": "b4315f4fa410d39472eb8bebef76c91a1a484f30",
+  "frozenAt": "2026-12-27T13:04:20Z",
+  "counts": {
+    "corpus": 6,
+    "total": 40,
+    "singleDocumentFact": 15,
+    "multiHop": 15,
+    "mustAbstain": 10
+  },
+  "questionsSha256": "365e0f70e4cdaaf0ed668453e045537f1e5e89969baf8228fa7a137d0d08ea99",
+  "corpus": {
+    "d02-library-loans.md": "5a7e73a93bafe8e46300c8c5a24a442b7678641527d4143aa8ff30db5cdc8cc0",
+    "d06-hospital-referral.md": "973a8be16cae75a02009108865447df262b8d631934afd4f8253e6e9868e91a7",
+    "d04-club-venue-application.md": "b3ab8a439f75b8250c603b4c2ac99c2f73f9bb5ddc6563c86e9a8e910bae6ee2",
+    "d05-competition-reimbursement.md": "e8623508b2ee79eefc573965482182848cdd1770d486327e1067cf0b1e6c86a0",
+    "d01-course-selection.md": "1a9bfa74de75521ee4db3c5f73bf08aa6e2af551f1257515d6a9c9955d2b3a1b",
+    "d03-gym-booking.md": "d712103930659ee56912b72830de4058c1d846739147c9ebec18b0e8c3a42feb"
+  }
+}
