@@ -121,6 +121,7 @@ jobs:
         run: |
           python -B competition/daily-ai/holdout368/test_freeze.py
           python -B competition/daily-ai/holdout368/freeze.py --verify
+          python -B competition/daily-ai/holdout368/verify_holdout.py
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
           pip install requests psutil

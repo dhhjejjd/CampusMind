@@ -48,6 +48,15 @@ python -B competition/daily-ai/holdout368/run_holdout.py `
 
 ## 回执与裁决边界
 
+本仓库中的 `receipt.json` 是一次 Zero-Tuning DeepSeek 配对运行的脱敏回执。它由 `run_deepseek_zero_tuning.py` 生成，固定使用本文件夹中的冻结文档、题集和提示词。离线复核命令如下：
+
+```powershell
+python -B competition/daily-ai/holdout368/freeze.py --verify
+python -B competition/daily-ai/holdout368/verify_holdout.py
+```
+
+复核输出是词面筛查和引用结构统计。它不会把模型回答自动升级为人工语义正确率，也不会在 CI 中再次调用云模型。
+
 `run_holdout.py` 记录：
 
 - 冻结数据集哈希、实际上传文档 UUID 与哈希；
