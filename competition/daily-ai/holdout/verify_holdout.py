@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Offline verifier for the frozen natural-language holdout receipt.
+"""Offline audit for the frozen natural-language holdout receipt.
 
-This program never calls a model or a network. It reports lexical screening
-only. Human semantic adjudication is deliberately outside this gate.
+The receipt is historical evidence. This verifier independently checks the
+stored citations and lexical fact groups, then checks whether the two arms
+actually received different prompts. A receipt with identical paired prompts
+is retained for audit but is deliberately ineligible for a GraphRAG gain.
+No model or network is called here.
 """
 from __future__ import annotations
 
@@ -11,6 +14,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -34,7 +38,17 @@ def p95(values: list[int | float]) -> int | float:
     return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)] if ordered else 0
 
 
-def load_frozen() -> tuple[dict, list[dict], set[str]]:
+def _ai_service_root() -> Path:
+    """Find ai-service after the holdout directory is archived or moved."""
+    for parent in (ROOT, *ROOT.parents):
+        candidate = parent / "ai-service"
+        if (candidate / "content.py").is_file():
+            return candidate
+    fail("ai-service directory not found")
+    raise AssertionError
+
+
+def load_frozen() -> tuple[dict, list[dict], dict[str, dict]]:
     freeze = json.loads((ROOT / "freeze.json").read_text(encoding="utf-8"))
     questions = json.loads(
         (ROOT / "questions40.json").read_text(encoding="utf-8")
@@ -43,27 +57,94 @@ def load_frozen() -> tuple[dict, list[dict], set[str]]:
         fail("question count")
     if digest(ROOT / "questions40.json") != freeze["questionsSha256"]:
         fail("questions hash")
-    chunk_ids: set[str] = set()
+    chunks: dict[str, dict] = {}
+    service = _ai_service_root()
+    if str(service) not in sys.path:
+        sys.path.insert(0, str(service))
+    import content
+
     for name, expected in freeze["corpus"].items():
         path = ROOT / "corpus" / name
         if not path.is_file() or digest(path) != expected:
             fail("corpus hash " + name)
         stem = Path(name).stem
-        import sys
-        sys.path.insert(0, str(ROOT.parents[2] / "ai-service"))
-        import content
-        chunk_ids.update(
-            f"{stem}-{i}" for i, _ in enumerate(content.chunks("md", path.read_bytes()))
-        )
-    return freeze, questions, chunk_ids
+        for i, chunk in enumerate(content.chunks("md", path.read_bytes())):
+            chunks[f"{stem}-{i}"] = {
+                "id": f"{stem}-{i}",
+                "doc": name,
+                **chunk,
+            }
+    return freeze, questions, chunks
+
+
+def _contains_fact_groups(answer: str, groups: list[list[str]]) -> bool:
+    """Use the frozen lexical screen without trusting the receipt's verdict."""
+    normalized = re.sub(r"\s+", "", answer or "").lower()
+    return all(
+        any(re.sub(r"\s+", "", str(term)).lower() in normalized for term in group)
+        for group in groups
+    )
+
+
+def _source_rows(selected: list[str], chunks: dict[str, dict]) -> list[dict]:
+    return [
+        {
+            "ref": index,
+            "chunk": chunks[chunk_id]["id"],
+            "document": chunks[chunk_id]["doc"],
+            "version": 1,
+            "location": chunks[chunk_id]["location"],
+            "heading": chunks[chunk_id]["heading"],
+            "text": chunks[chunk_id]["text"],
+        }
+        for index, chunk_id in enumerate(selected, 1)
+    ]
+
+
+def _independent_verdict(row: dict, question: dict, chunks: dict[str, dict]) -> tuple[str, str]:
+    """Return (verdict, reason) from stored answer and sources only."""
+    selected = row.get("selected")
+    if not isinstance(selected, list) or not selected or any(x not in chunks for x in selected):
+        return "unverifiable", "invalid selected context"
+    if row.get("error"):
+        return "unverifiable", "runner error: " + str(row["error"])
+    cited = row.get("cited")
+    if not isinstance(cited, list) or any(not isinstance(x, int) for x in cited):
+        return "unverifiable", "invalid citation list"
+    try:
+        service = _ai_service_root()
+        if str(service) not in sys.path:
+            sys.path.insert(0, str(service))
+        import knowledge
+
+        checked = knowledge.verify_answer(row.get("answer", ""), _source_rows(selected, chunks))
+    except Exception as exc:  # Stored failures are evidence gaps, never a pass.
+        return "unverifiable", "citation gate: " + type(exc).__name__
+    actual_cited = [int(source["ref"]) for source in checked.get("sources", [])]
+    if actual_cited != cited:
+        return "unverifiable", "citation list differs from citation gate"
+    if question["type"] == "must_abstain":
+        if checked.get("abstained") and not cited:
+            return "correct", "refusal with zero citations"
+        return "incorrect", "refusal contract failed"
+    if checked.get("abstained") or not cited:
+        return "incorrect", "answerable question was refused"
+    if _contains_fact_groups(row.get("answer", ""), question.get("requiredFactGroups", [])):
+        return "correct", "citation and frozen fact groups verified"
+    return "incorrect", "required fact group missing"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--receipt", type=Path, default=ROOT / "receipt.json")
+    parser.add_argument(
+        "--require-valid",
+        action="store_true",
+        help="fail when the archived paired prompts are not a valid comparison",
+    )
     args = parser.parse_args()
 
-    freeze, questions, chunk_ids = load_frozen()
+    freeze, questions, chunks = load_frozen()
     if not args.receipt.is_file():
         fail("receipt missing")
     receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
@@ -111,7 +192,7 @@ def main() -> None:
         selected = row.get("selected")
         if not isinstance(selected, list) or not selected:
             fail("empty selected context")
-        if any(chunk not in chunk_ids for chunk in selected):
+        if any(chunk not in chunks for chunk in selected):
             fail("selected chunk outside frozen corpus")
         arms[arm].append(row)
         by_question.setdefault(qid, []).append(row)
@@ -129,6 +210,25 @@ def main() -> None:
         if tuple(row["arm"] for row in ordered[index : index + 2]) != expected:
             fail("non-interleaved execution")
 
+    qmap = {q["id"]: q for q in questions}
+    for pair_id, pair_rows in by_question.items():
+        pair_rows.sort(key=lambda row: row["arm"])
+    integrity_pairs = []
+    for question_id in sorted(by_question):
+        pair = {row["arm"]: row for row in by_question[question_id]}
+        same_prompt = pair["rag"].get("promptSha") == pair["graph"].get("promptSha")
+        same_selected = pair["rag"].get("selected") == pair["graph"].get("selected")
+        integrity_pairs.append(
+            {
+                "id": question_id,
+                "samePromptSha": same_prompt,
+                "sameSelected": same_selected,
+                "sameStoredInput": same_prompt and same_selected,
+            }
+        )
+    invalid_pairs = [p["id"] for p in integrity_pairs if p["sameStoredInput"]]
+    control_valid = not invalid_pairs
+
     metrics: dict[str, dict] = {}
     for arm, values in arms.items():
         answerable = [row for row in values if qmap[row["id"]]["type"] == "answerable"]
@@ -138,16 +238,28 @@ def main() -> None:
         refusals = [row for row in values if qmap[row["id"]]["type"] in ABSTAIN_TYPES]
         if len(answerable) != 30 or len(multi_hop) != 15 or len(refusals) != 10:
             fail("question category counts")
-        refusal_ok = sum(bool(row.get("abstained")) and not row.get("cited") for row in refusals)
+        verdicts = {
+            row["id"] + ":" + str(row["sequence"]): _independent_verdict(
+                row, qmap[row["id"]], chunks
+            )
+            for row in values
+        }
+        correct = sum(verdict == "correct" for verdict, _ in verdicts.values())
+        validated = sum(verdict != "unverifiable" for verdict, _ in verdicts.values())
+        unverifiable = len(values) - validated
+        refusal_ok = sum(
+            verdicts[row["id"] + ":" + str(row["sequence"])][0] == "correct"
+            for row in refusals
+        )
         input_tokens = sum(int(row.get("promptTokens", 0)) for row in values)
         output_tokens = sum(int(row.get("outputTokens", 0)) for row in values)
         metrics[arm] = {
-            "screenedAccuracy": round(
-                sum(bool(row.get("expectedCheck")) for row in answerable) / 30, 4
-            ),
-            "multiHopScreenedAccuracy": round(
-                sum(bool(row.get("expectedCheck")) for row in multi_hop) / 15, 4
-            ),
+            "screenedAccuracy": None if unverifiable else round(correct / len(values), 4),
+            "validatedCorrect": correct,
+            "validatedRows": validated,
+            "unverifiableRows": unverifiable,
+            "receiptExpectedCheckIgnored": True,
+            "multiHopScreenedAccuracy": None,
             "refusalZeroCitationRate": round(refusal_ok / 10, 4),
             "p95Ms": p95([int(row["ms"]) for row in values]),
             "inputTokens": input_tokens,
@@ -168,21 +280,41 @@ def main() -> None:
     if float(usage.get("estimatedCostCny", -1)) != expected_cost:
         fail("overall cost")
 
+    if control_valid:
+        for arm, values in arms.items():
+            multi_hop = [row for row in values if qmap[row["id"]]["category"] == "multi_hop"]
+            if any(_independent_verdict(row, qmap[row["id"]], chunks)[0] == "unverifiable" for row in multi_hop):
+                metrics[arm]["multiHopScreenedAccuracy"] = None
+            else:
+                metrics[arm]["multiHopScreenedAccuracy"] = round(
+                    sum(_independent_verdict(row, qmap[row["id"]], chunks)[0] == "correct" for row in multi_hop) / len(multi_hop), 4
+                )
+
     report = {
-        "status": "VERIFIED",
+        "status": "VERIFIED" if control_valid else "ARCHIVED_INVALID_CONTROL",
         "datasetId": freeze["datasetId"],
         "frozenCommit": freeze["frozenCommit"],
         "screenDefinition": "expectedFactGroups + ai-service/knowledge.py citation gate",
         "semanticReview": "not performed by this offline verifier",
+        "control": {
+            "validForComparativeGain": control_valid,
+            "pairedQuestions": len(integrity_pairs),
+            "samePromptShaPairs": sum(p["samePromptSha"] for p in integrity_pairs),
+            "sameSelectedPairs": sum(p["sameSelected"] for p in integrity_pairs),
+            "invalidControlQuestionIds": invalid_pairs,
+            "rule": "same promptSha and selected context makes a pair ineligible for gain",
+        },
         "metrics": metrics,
-        "multiHopNetDeltaGraphMinusRag": round(
-            metrics["graph"]["multiHopScreenedAccuracy"]
-            - metrics["rag"]["multiHopScreenedAccuracy"],
-            4,
+        "multiHopNetDeltaGraphMinusRag": (
+            round(metrics["graph"]["multiHopScreenedAccuracy"] - metrics["rag"]["multiHopScreenedAccuracy"], 4)
+            if control_valid and metrics["graph"]["multiHopScreenedAccuracy"] is not None and metrics["rag"]["multiHopScreenedAccuracy"] is not None
+            else None
         ),
         "p95MsAll": p95([int(row["ms"]) for row in rows]),
         "estimatedCostCnyAll": float(usage["estimatedCostCny"]),
     }
+    if args.require_valid and not control_valid:
+        fail("invalid comparative control: identical paired prompt and context")
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

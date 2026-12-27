@@ -56,7 +56,42 @@ class NaturalPolicyHoldoutTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('"status": "VERIFIED"', result.stdout)
+        self.assertIn('"status": "ARCHIVED_INVALID_CONTROL"', result.stdout)
+        self.assertIn('"validForComparativeGain": false', result.stdout)
+        self.assertIn('"samePromptShaPairs": 40', result.stdout)
+        self.assertIn('"multiHopNetDeltaGraphMinusRag": null', result.stdout)
+
+    def test_invalid_comparison_cannot_be_used_as_gain(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(ROOT / "verify_holdout.py"),
+                "--require-valid",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid comparative control", result.stderr + result.stdout)
+
+    def test_expected_check_is_not_a_source_of_truth(self):
+        receipt = json.loads((ROOT / "receipt.json").read_text(encoding="utf-8"))
+        receipt["rows"][0]["expectedCheck"] = True
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "tampered.json"
+            path.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "verify_holdout.py"), "--receipt", str(path)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('"receiptExpectedCheckIgnored": true', result.stdout)
 
     def test_mutated_receipt_is_rejected(self):
         receipt = json.loads((ROOT / "receipt.json").read_text(encoding="utf-8"))

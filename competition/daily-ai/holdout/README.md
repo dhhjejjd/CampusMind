@@ -42,17 +42,17 @@ python -B competition/daily-ai/holdout/run_holdout.py `
 
 ## 本轮回执与边界
 
-`receipt.json` 是一次固定提示词、零调参、交错 80 次回答请求加 20 次关系抽取请求的脱敏回执。它由本机 WorkBuddy OpenAI-compatible gateway 返回 `workbuddy-ai/deepseek-v4.1-flash`，不是 DeepSeek 官方签章。当前回执的词面筛查结果如下。
+`receipt.json` 是一次固定提示词、零调参、交错 80 次回答请求加 20 次关系抽取请求的脱敏回执。它由本机 WorkBuddy OpenAI-compatible gateway 返回 `workbuddy-ai/deepseek-v4.1-flash`，不是 DeepSeek 官方签章。当前回执的原始词面筛查结果如下，但它不具备组间对照资格。
 
 | 指标 | RAG | GraphRAG |
 |---|---:|---:|
 | 可答题词面筛查 | 36.67% | 36.67% |
 | 多跳词面筛查 | 13.33% | 20.00% |
-| 多跳净差 |  | +6.67 个百分点 |
+| 多跳净差 |  | **不计入（对照无效）** |
 | 拒答零引文率 | 100% | 100% |
 | P95 延迟 | 6710 ms | 7233 ms |
 
-整轮输入 280,987 tokens、输出 38,410 tokens，按回执中的公开单价占位估算 ¥0.869254。该数字是本次兼容网关回执的估算成本，不是采购账单。
+整轮输入 280,987 tokens、输出 38,410 tokens，按回执中的公开单价占位估算 ¥0.869254。该数字是本次兼容网关回执的估算成本，不是采购账单。离线审计发现 40/40 对的 `promptSha` 和候选块完全相同，普通臂也注入了相同图上下文，因此不能把两臂差异解释为 GraphRAG 增益。旧增益结论已撤回，回执保留作为失败审计样本。
 
 “词面筛查”只表示事实组字符串命中并通过引用结构门禁。它没有经过逐题人工语义裁决，不得写成正式准确率、真人效果或生产收益。真机、真实学生和机构账单仍属于待验证范围。
 
@@ -63,4 +63,4 @@ python -B competition/daily-ai/holdout/test_holdout.py
 python -B competition/daily-ai/holdout/verify_holdout.py
 ```
 
-复算器只读冻结文件和既有回执，不发起网络请求或付费模型调用。它检查哈希、候选范围、成对行数、交错顺序、拒答零引文、GraphRAG 生产模块声明、P95、成本和脱敏规则。
+复算器只读冻结文件和既有回执，不发起网络请求或付费模型调用。它独立检查哈希、候选范围、成对行数、交错顺序、引用接地、拒答零引文、成对输入差异、P95、成本和脱敏规则。发现相同输入时输出 `ARCHIVED_INVALID_CONTROL`，并将多跳净差置空。使用 `--require-valid` 可把无效对照作为门禁失败。
