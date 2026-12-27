@@ -60,6 +60,8 @@ class NaturalPolicyHoldoutTests(unittest.TestCase):
         self.assertIn('"validForComparativeGain": false', result.stdout)
         self.assertIn('"samePromptShaPairs": 40', result.stdout)
         self.assertIn('"multiHopNetDeltaGraphMinusRag": null', result.stdout)
+        self.assertIn('"verifiability": "incomplete"', result.stdout)
+        self.assertIn('"promptShaDefinition": "sha256(canonical JSON of the complete request payload', result.stdout)
 
     def test_invalid_comparison_cannot_be_used_as_gain(self):
         result = subprocess.run(
@@ -76,6 +78,52 @@ class NaturalPolicyHoldoutTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("invalid comparative control", result.stderr + result.stdout)
+
+    def test_strict_mode_rejects_distinct_but_incomplete_evidence(self):
+        receipt = json.loads((ROOT / "receipt.json").read_text(encoding="utf-8"))
+        # Make every pair distinguishable without fabricating a successful
+        # answer. The strict gate must still reject the archive as incomplete.
+        for item in receipt["rows"]:
+            if item["arm"] == "graph":
+                item["promptSha"] = (item["id"] + "-distinct").encode().hex().ljust(64, "0")[:64]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "incomplete.json"
+            path.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(ROOT / "verify_holdout.py"),
+                    "--receipt",
+                    str(path),
+                    "--require-valid",
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("incomplete evidence", result.stderr + result.stdout)
+
+    def test_wrong_stored_answer_is_not_counted_as_correct(self):
+        receipt = json.loads((ROOT / "receipt.json").read_text(encoding="utf-8"))
+        row = next(item for item in receipt["rows"] if item.get("answer") and not item.get("error"))
+        row["answer"] = "伪造的无依据结论 [1]"
+        row["cited"] = [1]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "wrong-answer.json"
+            path.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "verify_holdout.py"), "--receipt", str(path)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        report = json.loads(result.stdout)
+        self.assertGreaterEqual(report["metrics"][row["arm"]]["unverifiableRows"], 1)
 
     def test_expected_check_is_not_a_source_of_truth(self):
         receipt = json.loads((ROOT / "receipt.json").read_text(encoding="utf-8"))

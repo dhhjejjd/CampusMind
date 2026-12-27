@@ -216,6 +216,10 @@ def main() -> None:
     integrity_pairs = []
     for question_id in sorted(by_question):
         pair = {row["arm"]: row for row in by_question[question_id]}
+        for arm in ("rag", "graph"):
+            prompt_sha = pair[arm].get("promptSha")
+            if not isinstance(prompt_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", prompt_sha):
+                fail("invalid promptSha")
         same_prompt = pair["rag"].get("promptSha") == pair["graph"].get("promptSha")
         same_selected = pair["rag"].get("selected") == pair["graph"].get("selected")
         integrity_pairs.append(
@@ -253,11 +257,17 @@ def main() -> None:
         )
         input_tokens = sum(int(row.get("promptTokens", 0)) for row in values)
         output_tokens = sum(int(row.get("outputTokens", 0)) for row in values)
+        reasons = {}
+        for verdict, reason in verdicts.values():
+            if verdict == "unverifiable":
+                reasons[reason] = reasons.get(reason, 0) + 1
         metrics[arm] = {
             "screenedAccuracy": None if unverifiable else round(correct / len(values), 4),
             "validatedCorrect": correct,
             "validatedRows": validated,
             "unverifiableRows": unverifiable,
+            "verifiability": "complete" if not unverifiable else "incomplete",
+            "unverifiableReasons": reasons,
             "receiptExpectedCheckIgnored": True,
             "multiHopScreenedAccuracy": None,
             "refusalZeroCitationRate": round(refusal_ok / 10, 4),
@@ -290,8 +300,13 @@ def main() -> None:
                     sum(_independent_verdict(row, qmap[row["id"]], chunks)[0] == "correct" for row in multi_hop) / len(multi_hop), 4
                 )
 
+    all_verifiable = all(item["unverifiableRows"] == 0 for item in metrics.values())
     report = {
-        "status": "VERIFIED" if control_valid else "ARCHIVED_INVALID_CONTROL",
+        "status": (
+            "VERIFIED" if control_valid and all_verifiable
+            else "ARCHIVED_INVALID_CONTROL" if not control_valid
+            else "INCOMPLETE_EVIDENCE"
+        ),
         "datasetId": freeze["datasetId"],
         "frozenCommit": freeze["frozenCommit"],
         "screenDefinition": "expectedFactGroups + ai-service/knowledge.py citation gate",
@@ -302,6 +317,8 @@ def main() -> None:
             "samePromptShaPairs": sum(p["samePromptSha"] for p in integrity_pairs),
             "sameSelectedPairs": sum(p["sameSelected"] for p in integrity_pairs),
             "invalidControlQuestionIds": invalid_pairs,
+            "promptShaDefinition": "sha256(canonical JSON of the complete request payload, including question, sources and graph)",
+            "selectedDefinition": "ordered chunk IDs supplied as sources to the request payload",
             "rule": "same promptSha and selected context makes a pair ineligible for gain",
         },
         "metrics": metrics,
@@ -313,8 +330,11 @@ def main() -> None:
         "p95MsAll": p95([int(row["ms"]) for row in rows]),
         "estimatedCostCnyAll": float(usage["estimatedCostCny"]),
     }
-    if args.require_valid and not control_valid:
-        fail("invalid comparative control: identical paired prompt and context")
+    if args.require_valid:
+        if not control_valid:
+            fail("invalid comparative control: identical paired prompt and context")
+        if not all_verifiable:
+            fail("incomplete evidence: one or more rows cannot be independently verified")
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
