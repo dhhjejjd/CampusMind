@@ -9,6 +9,9 @@
 | **日常无感副驾驶** | 「今日副驾驶」自动聚合时间窗推荐、冲突预警、待确认席位与复习续读；受控 Action Card 基于结构化工具意图与否定词约束动态推导 `requiresConfirmation` | [TodayCopilot.vue](../ui/src/TodayCopilot.vue)、[AgentActionCards.java](../src/main/java/campus/AgentActionCards.java) |
 | **多工具事务闭环** | 三条学生端状态机分别覆盖请假/缓考、空间路线与本地预约、学业/资助资格初筛；预览只计算，确认才在锁内复核并写入，撤回只释放该工作流创建的提醒或时段占用 | [AgentWorkflowPolicy.java](../src/main/java/campus/agent/AgentWorkflowPolicy.java)、[AgentWorkflowService.java](../src/main/java/campus/agent/AgentWorkflowService.java)、[AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue) |
 | **自然语言工作流入口** | 一句话先由云端模型抽取受控槽位，随后按原句做语义接地并由 `AgentWorkflowPolicy` 二次校验；缺参只追问，模型异常回退确定性解析，完整参数才进入预览、3D 路线、确认与撤回 | [AgentWorkflowAiClient.java](../src/main/java/campus/agent/AgentWorkflowAiClient.java)、[AgentWorkflowUtteranceParser.java](../src/main/java/campus/agent/AgentWorkflowUtteranceParser.java)、[AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue) |
+| **规章前置合规体检** | Policy Guard 只读查询已验签的 50 份公开规章索引，仅接收工作流类别与白名单槽位；病假、缓考和资格草稿返回 `clauseId/title/article/snippet` 与证明提示，超时或异常 fail-safe 为 `unavailable`/`no_match`，不替代人工确认 | [app.py](../ai-service/app.py)、[policy_snapshot.py](../ai-service/policy_snapshot.py)、[AgentWorkflowAiClient.java](../src/main/java/campus/agent/AgentWorkflowAiClient.java)、[test_policy_guard.py](../ai-service/test_policy_guard.py) |
+| **今日校园副驾驶行动卡** | `/api/agent-workflows/daily-briefing` 只读聚合本人未来 24 小时真实待办、未确认批次和跟进提醒，确定性排序且最多 3 张；前端只允许打开本人工作流、批次、待办或已校验 3D 路线，不接受任意 URL 或静默写入 | [AgentWorkflowService.java](../src/main/java/campus/agent/AgentWorkflowService.java)、[AgentWorkflowBriefingTest.java](../src/test/java/campus/agent/AgentWorkflowBriefingTest.java)、[Chat.vue](../ui/src/Chat.vue) |
+| **证明图片只读核对** | `proof-text` 复用内部 OCR 识别证明原文，前端以纯文本展示并允许清除；该入口不会创建工作流、写入待办或把 OCR 文本当作审批结论 | [AgentWorkflowController.java](../src/main/java/campus/web/AgentWorkflowController.java)、[AgentWorkflowImageClientTest.java](../src/test/java/campus/agent/AgentWorkflowImageClientTest.java)、[AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue) |
 | **工作流检索来源标记** | AgentWorkflow 预览优先调用已配置的知识库问答端点并在响应中返回 `sourceMode=live-ai`；服务不可用或未配置时明确返回 `sourceMode=deterministic-fallback`，保留冻结制度依据。当前没有把 fallback 的检出率计作 AI 检索准确率 | [AgentWorkflowAiClient.java](../src/main/java/campus/agent/AgentWorkflowAiClient.java)、[AgentWorkflowService.java](../src/main/java/campus/agent/AgentWorkflowService.java) |
 | **可信执行与跨栈安全** | `/api/**` 与 `/compat/**` 默认认证闭锁（仅显式开放登录引导与公开只读目录）、右起 CIDR 可信代理链防 `X-Forwarded-For` 伪造、6 类动作白名单、ECDSA 设备挑战绑定、`anti-spoof-mn3` 活体与 AES-256-GCM 保险库 | [CampusSecurity.java](../src/main/java/campus/CampusSecurity.java)、[FaceDevice.java](../src/main/java/campus/FaceDevice.java)、[FIX344 审计硬化](../docs/fixes/FIX344-audit-hardening.md) |
 | **端云协同与接地 GraphRAG** | 身份接口默认首跳对齐 `http://gateway/api/auth/me` 并支持多节点有序故障转移、生命周期级异步 Redis 复用、SQLite WAL + 审计微批提交；流式问答采用分句核对来源并限制未经核验的正文输出；分布式回收站/恢复与实体归一化 GraphRAG（离线兜底使用字词特征哈希与别名匹配） | [app.py](../ai-service/app.py)、[knowledge.py](../ai-service/knowledge.py)、[graph_rag.py](../ai-service/graph_rag.py) |
@@ -121,4 +124,17 @@
 | 平均端到端耗时 | **1,155 ms** | 12 次合成请求的隔离本机回环均值，包含模型、后端接地、策略和预览；不是供应商 SLA 或生产容量 |
 
 逐例哈希、状态、安全投影、耗时和复算汇总见 [脱敏回执](daily-ai/persona_sim/workflow_parse12_receipt.json)，由 [运行器](daily-ai/persona_sim/run_workflow_parse12.py) 采集、[离线验证器](daily-ai/persona_sim/verify_workflow_parse12.py) 重算。`evaluationType` 为 `automated-live-llm-workflow-parse-regression`，`humanParticipants = 0`。该结果证明给定隔离实例中模型调用、fail-closed 回退和接口状态符合契约，不代表模型语义准确率、真实学生节时或正式校务办理成功率。
+
+## 第390批规章约束与今日副驾驶收口（2026-12-29）
+
+本节只登记已提交代码、本地回归和一次性本地演示回执。Policy Guard 的命中条款来自仓库内经 SHA-256 校验的公开规章快照，查询不读取学生私库、不持有 JDBC 连接，也不会把条款命中变成自动批准。Daily Briefing 只返回数据库中属于当前学生且处于未来 24 小时窗口的事项，没有数据时返回空态。
+
+| 验收 | 结果 | 证据与边界 |
+| --- | --- | --- |
+| Policy Guard 命中、无命中、超时、恶意字段 | **本地回归通过** | [ai-service/test_policy_guard.py](../ai-service/test_policy_guard.py)、[AgentWorkflowGuardTest.java](../src/test/java/campus/agent/AgentWorkflowGuardTest.java)。覆盖严格网关令牌、重复字段、未知槽位、过期/伪造条款和超时降级。它是服务契约与隔离索引测试，不是校规适用性的人工法律意见。 |
+| Daily Briefing 本人隔离与确定性排序 | **本地回归通过** | [AgentWorkflowBriefingTest.java](../src/test/java/campus/agent/AgentWorkflowBriefingTest.java)。覆盖空态、未来 24 小时窗口、同批次去重、跨账号读取拒绝和优先级排序。没有真实校园日历或真人账户数据。 |
+| 证明 OCR 只读核对 | **本地回归通过** | [AgentWorkflowImageClientTest.java](../src/test/java/campus/agent/AgentWorkflowImageClientTest.java) 与 [AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue)。覆盖格式/大小边界、内部 OCR 失败和纯文本展示，证明图片不会因预览而自动落库。该结果不构成真实证件识别率。 |
+| 六场景浏览器演示 | **本地合成回环** | [demo-autoplay-receipt.json](resilience/demo-autoplay-receipt.json) 记录 `scenes=6`、`elapsedMs=46015`、`syntheticFixture=true`、`mockedResponses=false`、`cloudGeneration=false`。它验证本地 WAR + H2 + portable AI 的交互链路，不代表真人、实体手机、生产容量或云端 SLA。 |
+
+本批没有修改 `daily-ai/benchmark_v2/` 或 `daily-ai/benchmark_v3/`。两套历史结果仍按原冻结协议复算，不能把本地副驾驶回环或条款命中测试写成独立盲测、真人效果或生产部署证据。
 

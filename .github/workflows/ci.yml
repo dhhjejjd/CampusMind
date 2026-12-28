@@ -24,7 +24,7 @@ jobs:
         with: {distribution: temurin, java-version: '17', cache: maven}
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
-      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_multihop_ci367
+      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_multihop_ci367 competition.test_scorecard390
       - run: python -B lab/audit344.py
       - run: python -B lab/test_gateway207.py
       - run: python -B -m unittest lab.test_architecture_check
