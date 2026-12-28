@@ -119,6 +119,10 @@ jobs:
         run: python -B competition/daily-ai/multihop/verify_run.py
       - name: Check policy graph extraction offline
         run: python -B competition/daily-ai/benchmark_v2/test_build_graph_index.py
+      - name: Verify policy benchmark v2 receipt offline
+        run: |
+          python -B competition/daily-ai/benchmark_v2/test_verify_benchmark_v2.py
+          python -B competition/daily-ai/benchmark_v2/verify_benchmark_v2.py
       - name: Audit archived public-document control and test service protocol offline
         run: |
           python -B competition/daily-ai/holdout368/test_freeze.py

@@ -1,0 +1,96 @@
+{
+  "arms": {
+    "graph": {
+      "accuracy": 0.766667,
+      "correct": 92,
+      "estimatedCny": 0.444179,
+      "latency": {
+        "p50Ms": 453.049,
+        "p95Ms": 668.96
+      },
+      "outcomes": {
+        "correct": 92,
+        "refused": 3,
+        "wrong-evidence": 18,
+        "wrong-values": 7
+      },
+      "tokens": {
+        "cacheHit": 3072,
+        "cacheMiss": 215144,
+        "output": 1721,
+        "prompt": 218216
+      },
+      "total": 120
+    },
+    "rag": {
+      "accuracy": 0.8,
+      "correct": 96,
+      "estimatedCny": 0.408241,
+      "latency": {
+        "p50Ms": 404.036,
+        "p95Ms": 589.034
+      },
+      "outcomes": {
+        "correct": 96,
+        "refused": 2,
+        "wrong-evidence": 14,
+        "wrong-values": 8
+      },
+      "tokens": {
+        "cacheHit": 2816,
+        "cacheMiss": 197152,
+        "output": 1728,
+        "prompt": 199968
+      },
+      "total": 120
+    }
+  },
+  "calls": 240,
+  "clauses": 1252,
+  "documents": 50,
+  "endpoint": "https://api.deepseek.com/v1/chat/completions",
+  "estimatedCnyTotal": 0.85242,
+  "facts": 2429,
+  "freezeSha256": "2a05160a6e7522dc8535e416f2d001a5dc923c8bc44b564ae801b9fa38fc9112",
+  "mcnemar": {
+    "alpha": 0.05,
+    "byKind": {
+      "abstain": {
+        "graphLosses": 0,
+        "graphWins": 0,
+        "pTwoSided": 1,
+        "significantAdvantage": false
+      },
+      "boundary": {
+        "graphLosses": 2,
+        "graphWins": 4,
+        "pTwoSided": 0.6875,
+        "significantAdvantage": false
+      },
+      "cross": {
+        "graphLosses": 10,
+        "graphWins": 4,
+        "pTwoSided": 0.1795654296875,
+        "significantAdvantage": false
+      }
+    },
+    "overall": {
+      "graphLosses": 12,
+      "graphWins": 8,
+      "pTwoSided": 0.5034446716308594,
+      "significantAdvantage": false
+    },
+    "primary": {
+      "graphLosses": 10,
+      "graphWins": 4,
+      "pTwoSided": 0.1795654296875,
+      "significantAdvantage": false
+    },
+    "primaryKind": "cross"
+  },
+  "model": "deepseek-flash",
+  "protocol": "policy-paired-v2",
+  "questions": 120,
+  "receiptSha256": "b58ea6d4b0f94188c547915191c10c11cbd9d4373c91429c42b349611be8250c",
+  "verified": true
+}
