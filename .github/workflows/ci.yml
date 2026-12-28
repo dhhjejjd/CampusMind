@@ -123,6 +123,10 @@ jobs:
           python -B competition/daily-ai/holdout368/freeze.py --verify
           python -B competition/daily-ai/holdout368/verify_holdout.py
           python -B -m unittest discover -s competition/daily-ai/holdout368 -p "test_zero_tuning.py"
+      - name: Replay corrected natural policy controls without provider credentials
+        run: |
+          python -B competition/daily-ai/holdout/test_holdout.py
+          python -B competition/daily-ai/holdout/verify_holdout.py
       - name: Audit archived natural-policy control offline
         run: |
           python -B -m py_compile competition/daily-ai/archive/natural-v1/run_holdout.py competition/daily-ai/archive/natural-v1/run_service_holdout.py competition/daily-ai/archive/natural-v1/verify_holdout.py

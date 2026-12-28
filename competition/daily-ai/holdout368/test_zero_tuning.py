@@ -24,7 +24,11 @@ class ZeroTuningTest(unittest.TestCase):
         self.assertIn("competition/daily-ai/archive/natural-v1/run_holdout.py", source)
 
     def test_archived_module_references_are_not_a_second_active_holdout(self):
-        self.assertFalse((ROOT.parent / "holdout").exists(), "duplicate holdout directory")
+        # The corrected replication shares the immutable archive. No cloned corpus or labels.
+        rerun = ROOT.parent / "holdout"
+        for name in ("corpus", "documents", "freeze.json", "questions40.json"):
+            self.assertFalse((rerun / name).exists(), "duplicate holdout data")
+        self.assertTrue((rerun / "run_holdout.py").is_file())
         current=(ROOT.parent/"archive"/"natural-v1"/"run_holdout.py").read_text(encoding="utf8")
         tree=ast.parse(current)
         source=ast.unparse(tree)

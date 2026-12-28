@@ -55,6 +55,8 @@ CampusMind 面向高校活动、学习求助、场馆变更和跨设备接续。
 
 若每名学生使用 30 次，按同一用量假设，单校学期合计约 ¥2,938.32，单生约 ¥0.1469。预算未测算模型建图、向量检索、人工运维及冗余扩容，也没有证据表明单台主机能承载全校峰值。
 
+[修复后原题复测](daily-ai/holdout/README.md) 使用 DeepSeek 官方接口。20 次关系抽取和 80 次问答共消耗输入 242,297、输出 5,385 tokens。按[模型价格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)的高峰档和实际缓存计量估算共 ¥0.527674。该费用涵盖一次建图，不能直接外推为持续服务的每问价格。
+
 本轮归档的 [natural-policy-holdout-v1 回执](daily-ai/archive/natural-v1/receipt.json) 走的是本机 WorkBuddy OpenAI-compatible gateway，不能当作 DeepSeek 官方计费凭证。它共记录 100 次调用、输入 280,987 tokens、输出 38,410 tokens，按同一公开价格占位估算 ¥0.869254。该数字只用于评测成本敏感性，不替换上表的 DeepSeek API 单价，也不代表采购账单。因40/40对提示摘要与候选块完全相同，该回执不支持RAG与GraphRAG成本或效果差异结论。
 
 ### 三阶段低阻力接入路径
