@@ -77,6 +77,14 @@ def init():
             try:c.execute("ALTER TABLE job ADD COLUMN next_attempt INTEGER DEFAULT 0")
             except sqlite3.OperationalError:
                 if not any(r["name"]=="next_attempt" for r in c.execute("PRAGMA table_info(job)")):raise
+        if not any(r["name"]=="cleanup_pending" for r in c.execute("PRAGMA table_info(job)")):
+            try:c.execute("ALTER TABLE job ADD COLUMN cleanup_pending INTEGER DEFAULT 0")
+            except sqlite3.OperationalError:
+                if not any(r["name"]=="cleanup_pending" for r in c.execute("PRAGMA table_info(job)")):raise
+        if not any(r["name"]=="cleanup_epoch" for r in c.execute("PRAGMA table_info(job)")):
+            try:c.execute("ALTER TABLE job ADD COLUMN cleanup_epoch INTEGER DEFAULT 0")
+            except sqlite3.OperationalError:
+                if not any(r["name"]=="cleanup_epoch" for r in c.execute("PRAGMA table_info(job)")):raise
         columns={r["name"] for r in c.execute("PRAGMA table_info(audit)")}
         for name in ("target","request_id"):
             if name not in columns:
@@ -241,4 +249,31 @@ def sparse_search(c,owner,scope,question):
 def due(job):
     # Redeliveries must not bypass the retry delay or restart terminal failures.
     with db() as c:
-        return c.execute("SELECT 1 FROM job WHERE id=? AND sent<>2 AND next_attempt<=unixepoch()",(job,)).fetchone() is not None
+        return c.execute("SELECT 1 FROM job WHERE id=? AND (sent<>2 OR cleanup_pending=1) "
+                         "AND next_attempt<=unixepoch()",(job,)).fetchone() is not None
+
+def mark_cleanup(job):
+    """Durably remember that a stale job still needs exact-index cleanup."""
+    with db() as c:
+        c.execute("UPDATE job SET cleanup_pending=1,cleanup_epoch=cleanup_epoch+1 WHERE id=?", (job,))
+        row = c.execute("SELECT cleanup_epoch FROM job WHERE id=?", (job,)).fetchone()
+        return row[0] if row else None
+
+def cleanup_epoch(job):
+    with db() as c:
+        row = c.execute("SELECT cleanup_pending,cleanup_epoch FROM job WHERE id=?", (job,)).fetchone()
+        return (bool(row[0]), row[1]) if row else (False, None)
+
+def clear_cleanup(job, epoch):
+    """Clear only the cleanup generation that was actually deleted."""
+    with db() as c:
+        return c.execute("UPDATE job SET cleanup_pending=0 WHERE id=? AND cleanup_pending=1 "
+                         "AND cleanup_epoch=?", (job, epoch)).rowcount == 1
+
+def finish_job(job):
+    """Delete a completed outbox row only when no newer cleanup is pending."""
+    with db() as c:
+        deleted = c.execute("DELETE FROM job WHERE id=? AND cleanup_pending=0", (job,)).rowcount == 1
+        if not deleted:
+            c.execute("UPDATE job SET sent=0,next_attempt=unixepoch()+1 WHERE id=?", (job,))
+        return deleted

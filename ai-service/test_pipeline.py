@@ -108,6 +108,185 @@ class PipelineTests(unittest.TestCase):
             knowledge.process(event["job"])
         self.assertEqual(store.ready("alice", "course"), {"doc": 1})
 
+    def test_superseded_index_is_cleaned_by_exact_version(self):
+        first = store.enqueue("alice", "course", "doc", "txt", b"first version")
+        sentinel = {
+            "sentinel-v2": {"payload": {"owner_uid": "alice", "scope": "course",
+                                          "doc": "doc", "version": 2}},
+            "sentinel-foreign": {"payload": {"owner_uid": "bob", "scope": "course",
+                                                "doc": "doc", "version": 1}},
+        }
+        self.points.update(sentinel)
+        graph_nodes = [("alice", "course", "doc", 2), ("bob", "course", "doc", 1)]
+        removed = []
+        discarded = []
+        original_put = backends.put
+        replacement = []
+
+        def put_then_replace(name, rows):
+            original_put(name, rows)
+            if not replacement:
+                replacement.append(store.enqueue("alice", "course", "doc", "txt",
+                                                  b"second version", expected=1))
+
+        def remove(name, where):
+            removed.append((name, where))
+            criteria = {
+                item["key"]: item["match"]["value"]
+                for item in where.get("must", [])
+                if isinstance(item, dict) and "match" in item and "value" in item["match"]
+            }
+            for point_id, point in list(self.points.items()):
+                payload = point.get("payload", {})
+                if all(payload.get(key) == value for key, value in criteria.items()):
+                    del self.points[point_id]
+
+        def discard(owner, scope, doc, version):
+            discarded.append((owner, scope, doc, version))
+            graph_nodes[:] = [node for node in graph_nodes
+                              if node != (owner, scope, doc, version)]
+
+        def index(owner, scope, doc, version, rows):
+            graph_nodes.append((owner, scope, doc, version))
+
+        with patch.object(backends, "put", side_effect=put_then_replace), \
+                patch.object(backends, "remove", side_effect=remove), \
+                patch.object(graph_rag, "index", side_effect=index), \
+                patch.object(graph_rag, "discard", side_effect=discard):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(knowledge.process, (first["job"], first["job"])))
+
+        self.assertEqual(len(replacement), 1)
+        second = replacement[0]
+        self.assertEqual(store.ready("alice", "course"), {})
+        self.assertEqual(discarded, [("alice", "course", "doc", 1),
+                                     ("alice", "course", "doc", 1)])
+        self.assertNotIn(("alice", "course", "doc", 1), graph_nodes)
+        self.assertIn(("alice", "course", "doc", 2), graph_nodes)
+        self.assertIn(("bob", "course", "doc", 1), graph_nodes)
+        self.assertFalse(any(row.get("payload", {}).get("version") == 1
+                             and row.get("payload", {}).get("owner_uid") == "alice"
+                             for row in self.points.values()))
+        exact_filters = [where for name, where in removed
+                         if name == backends.DOCS and any(
+                             item.get("key") == "version"
+                             and item.get("match", {}).get("value") == 1
+                             for item in where.get("must", []))]
+        self.assertTrue(exact_filters)
+        self.assertTrue(any(row.get("payload", {}).get("owner_uid") == "bob"
+                            for row in self.points.values()))
+
+        with patch.object(backends, "remove", side_effect=remove):
+            knowledge.process(second["job"])
+        self.assertEqual(store.ready("alice", "course"), {"doc": 2})
+        self.assertFalse(any(row.get("payload", {}).get("version") == 1
+                             and row.get("payload", {}).get("owner_uid") == "alice"
+                             for row in self.points.values()))
+
+    def test_stale_retry_repeats_cleanup_after_partial_failure(self):
+        first = store.enqueue("alice", "course", "doc", "txt", b"first version")
+        replacement = []
+        graph_nodes = [("alice", "course", "doc", 1)]
+        original_put = backends.put
+
+        def put_then_replace(name, rows):
+            original_put(name, rows)
+            if not replacement:
+                replacement.append(store.enqueue("alice", "course", "doc", "txt",
+                                                  b"second version", expected=1))
+
+        def index(owner, scope, doc, version, rows):
+            graph_nodes.append((owner, scope, doc, version))
+
+        def discard(owner, scope, doc, version):
+            if discard.calls == 0:
+                discard.calls += 1
+                raise RuntimeError("graph cleanup offline")
+            graph_nodes[:] = [node for node in graph_nodes
+                              if node != (owner, scope, doc, version)]
+            discard.calls += 1
+
+        discard.calls = 0
+        with patch.object(backends, "put", side_effect=put_then_replace), \
+                patch.object(graph_rag, "index", side_effect=index), \
+                patch.object(graph_rag, "discard", side_effect=discard):
+            with self.assertRaisesRegex(RuntimeError, "index rollback failed"):
+                knowledge.process(first["job"])
+            self.assertIn(("alice", "course", "doc", 1), graph_nodes)
+            knowledge.process(replacement[0]["job"])
+            self.assertEqual(store.ready("alice", "course"), {"doc": 2})
+            with store.db() as conn:
+                self.assertEqual(conn.execute(
+                    "SELECT cleanup_pending FROM job WHERE id=?", (first["job"],)
+                ).fetchone()[0], 1)
+            knowledge.process(first["job"])
+        self.assertEqual(store.ready("alice", "course"), {"doc": 2})
+        self.assertEqual(discard.calls, 2)
+        self.assertNotIn(("alice", "course", "doc", 1), graph_nodes)
+        self.assertIn(("alice", "course", "doc", 2), graph_nodes)
+        with store.db() as conn:
+            self.assertEqual(conn.execute(
+                "SELECT cleanup_pending FROM job WHERE id=?", (first["job"],)
+            ).fetchone()[0], 0)
+
+    def test_cleanup_epoch_cannot_clear_a_newer_failure(self):
+        event = store.enqueue("alice", "course", "doc", "txt", b"pending")
+        first = store.mark_cleanup(event["job"])
+        second = store.mark_cleanup(event["job"])
+        self.assertEqual((first, second), (1, 2))
+        self.assertEqual(store.cleanup_epoch(event["job"]), (True, 2))
+        self.assertFalse(store.clear_cleanup(event["job"], first))
+        self.assertEqual(store.cleanup_epoch(event["job"]), (True, 2))
+        self.assertTrue(store.clear_cleanup(event["job"], second))
+        self.assertEqual(store.cleanup_epoch(event["job"]), (False, 2))
+
+    def test_terminal_job_with_cleanup_marker_remains_due(self):
+        event = store.enqueue("alice", "course", "doc", "txt", b"pending")
+        store.mark_cleanup(event["job"])
+        with store.db() as conn:
+            conn.execute("UPDATE job SET sent=2 WHERE id=?", (event["job"],))
+        self.assertTrue(store.due(event["job"]))
+        store.clear_cleanup(event["job"], 1)
+        self.assertFalse(store.due(event["job"]))
+
+    def test_finish_job_keeps_new_cleanup_marker(self):
+        event = store.enqueue("alice", "course", "doc", "txt", b"pending")
+        store.mark_cleanup(event["job"])
+        self.assertFalse(store.finish_job(event["job"]))
+        with store.db() as conn:
+            row = conn.execute(
+                "SELECT cleanup_pending,sent FROM job WHERE id=?", (event["job"],)
+            ).fetchone()
+        self.assertEqual(tuple(row), (1, 0))
+        store.clear_cleanup(event["job"], 1)
+        self.assertTrue(store.finish_job(event["job"]))
+        with store.db() as conn:
+            self.assertIsNone(conn.execute(
+                "SELECT 1 FROM job WHERE id=?", (event["job"],)
+            ).fetchone())
+
+    def test_mismatched_job_registers_cleanup_before_failure(self):
+        first = store.enqueue("alice", "course", "doc", "txt", b"first")
+        second = store.enqueue("alice", "course", "doc", "txt", b"second", expected=1)
+        calls = []
+
+        def discard(owner, scope, doc, version):
+            calls.append((owner, scope, doc, version))
+            if len(calls) == 1:
+                raise RuntimeError("graph cleanup offline")
+
+        with patch.object(graph_rag, "discard", side_effect=discard):
+            with self.assertRaisesRegex(RuntimeError, "index rollback failed"):
+                knowledge.process(first["job"])
+            self.assertEqual(store.cleanup_epoch(first["job"]), (True, 1))
+            knowledge.process(second["job"])
+            self.assertEqual(store.ready("alice", "course"), {"doc": 2})
+            knowledge.process(first["job"])
+        self.assertEqual(calls, [("alice", "course", "doc", 1),
+                                 ("alice", "course", "doc", 1)])
+        self.assertEqual(store.cleanup_epoch(first["job"]), (False, 1))
+        self.assertEqual(store.ready("alice", "course"), {"doc": 2})
+
     def test_malformed_graph_is_discarded_before_fusion(self):
         self.publish("alice", "course", b"second version")
         key, = self.points

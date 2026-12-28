@@ -91,9 +91,22 @@ def process(job):
 
 def _process(job):
     with store.db() as c:
-        row=c.execute("""SELECT d.*,j.version AS wanted FROM job j JOIN doc d ON
+        row=c.execute("""SELECT d.*,j.version AS wanted,j.cleanup_pending AS cleanup_pending,
+            j.cleanup_epoch AS cleanup_epoch FROM job j JOIN doc d ON
             d.owner=j.owner AND d.scope=j.scope AND d.id=j.doc WHERE j.id=?""",(job,)).fetchone()
-    if not row or row["wanted"]!=row["version"]:return
+    if not row:
+        return
+    if row["wanted"] != row["version"]:
+        # A retry can arrive after a newer version replaced the document. If
+        # the newer version is still pending or failed, the old job may have
+        # left external records behind after a partial rollback. Re-run the
+        # exact old-version cleanup, while leaving a newer ready version alone.
+        if row["cleanup_pending"] or row["state"] in {"pending", "failed", "deleting", "trash"}:
+            epoch = row["cleanup_epoch"] if row["cleanup_pending"] else store.mark_cleanup(job)
+            _rollback_index(row["owner"], row["scope"], row["id"], row["wanted"],
+                            graph_started=True)
+            store.clear_cleanup(job, epoch)
+        return
     if row["state"] == "ready":
         return
     o,s,d,v=(row[k] for k in ("owner","scope","id","version"))
@@ -136,7 +149,15 @@ def _process(job):
                     c.execute(f"DELETE FROM {table} WHERE doc=?",(d,))
         store.audit(o,"index_trash","ok" if ok else "superseded",d,job)
         return
-    publish_chunks(o,s,d,v,rows,deleted,job)
+    published = publish_chunks(o,s,d,v,rows,deleted,job)
+    # A newer document may have replaced this job while the external indexes
+    # were being built.  The version fence keeps the stale job invisible, but
+    # it must also remove the exact-version records that were just written.
+    if not published and not deleted and not trashed:
+        pending, epoch = store.cleanup_epoch(job)
+        _rollback_index(o, s, d, v, graph_started=True)
+        if pending:
+            store.clear_cleanup(job, epoch)
 
 def publish_chunks(o,s,d,v,rows,deleted,job):
     """Publish FTS and visibility in the same transaction, fenced by current version."""
@@ -152,7 +173,12 @@ def publish_chunks(o,s,d,v,rows,deleted,job):
                           [(r["id"],d," ".join(keywords(r["heading"]+" "+r["text"]))) for r in rows])
             c.executemany("INSERT INTO chunk VALUES(?,?,?,?,?,?,?,?)",
                 [(o,s,d,v,r["id"],r["text"],r["location"],r["heading"]) for r in rows])
+        else:
+            # Keep the compensation request in the same transaction as the
+            # failed version fence so a crash cannot lose the cleanup intent.
+            c.execute("UPDATE job SET cleanup_pending=1,cleanup_epoch=cleanup_epoch+1 WHERE id=?", (job,))
     store.audit(o,"index_delete" if deleted else "index_publish","ok" if ok else "superseded",d,job)
+    return bool(ok)
 
 ABSTENTION_MESSAGE = "依据不足或请求超出范围，无法回答。"
 
