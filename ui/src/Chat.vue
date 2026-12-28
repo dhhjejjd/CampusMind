@@ -28,6 +28,7 @@ import { useChatItinerary } from './useChatItinerary'
 import { useChatRescue } from './useChatRescue'
 import { useChatSession } from './useChatSession'
 import { ROLE_GUIDES, buildModeChoices, buildSingleEventIcsBlob } from './chatHelpers'
+import { shouldAutoRouteWorkflow, workflowEligible } from './agentWorkflowRouting'
 
 const props = defineProps<{ todo?: (text: string) => boolean }>()
 const alertsPanel = ref<InstanceType<typeof AssistantAlerts>>()
@@ -74,14 +75,15 @@ const staffMode = computed(() => s.role !== 'student')
 const chatApi = computed(() => (staffMode.value ? '/api/agent/chat/stream' : '/student-chat.jsp'))
 const roleGuide = computed(() => ROLE_GUIDES[s.role] || ['工作助手', '我可以查询什么？'])
 const choices = computed(() => buildModeChoices(s.role))
-const workflowIntent = computed(() => {
-  const text = q.value.trim()
-  return !staffMode.value && mode.value === 'regular' && !graph.value && text.length >= 2 &&
-    /(?:请假|病假|缓考|补考|空闲教室|自习|办事窗口|3D|3d|路线|国奖|奖学金|资助|绩点|资格)/.test(text) &&
-    /(?:帮我|请|起草|办理|查|找|规划|核对|自检|生成|申请)/.test(text)
-})
+const workflowContext = computed(() => ({
+  staffMode: staffMode.value,
+  mode: mode.value,
+  graph: graph.value,
+}))
+const workflowCandidate = computed(() => workflowEligible(q.value, workflowContext.value))
+const workflowIntent = computed(() => shouldAutoRouteWorkflow(q.value, workflowContext.value))
 async function routeWorkflow(text = q.value.trim()) {
-  if (!workflowIntent.value || busy.value || loading.value || acting.value || !agentWorkflowPanel.value) return
+  if (!workflowCandidate.value || busy.value || loading.value || acting.value || !agentWorkflowPanel.value) return
   const routed = await agentWorkflowPanel.value.parseUtterance(text)
   if (routed) {
     q.value = ''
@@ -446,7 +448,7 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           <span>{{ localHelp.explicit ? '发送只会打开求助草稿' : '想找人一起弄懂这道题？' }}</span>
           <button type="button" :disabled="busy || loading || acting" @click="transferHelp">转为私密求助草稿</button>
         </aside>
-        <aside v-if="workflowIntent" class="help-transfer">
+        <aside v-if="workflowCandidate" class="help-transfer">
           <span>这句话可以进入受控事务解析，先生成确认卡和工具轨迹。</span>
           <button type="button" :disabled="busy || loading || acting" @click="routeWorkflow()">转为确认卡</button>
         </aside>
