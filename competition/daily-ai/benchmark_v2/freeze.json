@@ -1,0 +1,23 @@
+{
+  "protocol": "policy-paired-v2",
+  "files": {
+    "clauses.jsonl": "809070cb8b36fc504a7b7e5a6c813612f2f97a361ef50af6b0e36056531bfa3a",
+    "sources.json": "ab353dfd947c6fb44ae1c99932e6fcca50291b5d22c6e220ad660d522bd23eb3",
+    "questions120.json": "5f8d8264b81934e987c5e0ddcadca7bc990dafe04e098f578232f235b7235a41",
+    "gold.json": "c139df30952391f081ec16d53265484a920e425658fab5bf75760a087650ce18",
+    "build_graph_index.py": "cdbec6d7a651d71e118e1bd273ea720075c29374b95433e43f5fa0d632397913",
+    "run_benchmark_v2.py": "c9683a084074f8d65e184c31ab8cc7548802d27e717771c67a43465cf318116e",
+    "scoring.py": "f0cd2b507fab2cd3d99b874fba7e6c73cb7ae0c22fd8108b784363d7035df4fe",
+    "freeze.py": "950337303794a2d679ca3de655eb0c9cf599c6f4f1ed38cef46c6106f151c292",
+    "../deepseek_api.py": "72a901478f2a5b41d4759f1ad7a953ba3d4e9a7701c4fae65fdc527839367650",
+    "../../../ai-service/graph_index.py": "e31171378ebdddf92bfdfebe0089a23d14fa5b3efe5e30fac25f254bbf33a13e"
+  },
+  "documents": 50,
+  "clauses": 1252,
+  "articles": 1169,
+  "facts": 2429,
+  "graphSha256": "2e69c94fe86b1b458e2a967f7cff966286d3cc15e83519c397e39d0489014232",
+  "questions": 120,
+  "primary": "cross",
+  "alpha": 0.05
+}

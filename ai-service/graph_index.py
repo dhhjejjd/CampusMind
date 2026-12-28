@@ -4,10 +4,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import sqlite3
+import tempfile
 import unicodedata
 from collections import Counter, defaultdict
+from heapq import nsmallest
 from pathlib import Path
 
 
@@ -92,6 +95,10 @@ def _property_match(query, edge):
 class PolicyGraphIndex:
     """Build from one authorized version snapshot. Reject rather than label mixed data."""
 
+    # The query can expand at most 12 * (20 + 20 ** 2) paths, regardless of hub degree.
+    _MAX_ROOTS = 12
+    _FANOUT = 20
+
     def __init__(self, triples, clauses, aliases=None):
         self.clauses = {row["clauseId"]: dict(row) for row in clauses}
         if len(self.clauses) != len(clauses):
@@ -146,7 +153,7 @@ class PolicyGraphIndex:
 
     def _step(self, node, path, seen):
         # Edges are facts. A path of length two contains exactly two real edges.
-        for i in sorted(self.by_entity.get(node, ())):
+        for i in self.by_entity.get(node, ()):
             fact = self.triples[i]
             a, b = normal(fact["subject"]), normal(fact["target"])
             other = b if a == node else a
@@ -154,15 +161,38 @@ class PolicyGraphIndex:
                 continue
             yield other, (*path, i)
 
-    def _walk(self, root):
-        for mid, first in self._step(root, (), {root}):
+    def _walk(self, root, query_terms, *, query=None, affinity=None):
+        """Inspect all eligible edges but only expand the strongest branches."""
+        query_terms = frozenset(query_terms)
+        if affinity is None:
+            affinity = {}
+        if query is None:
+            query = " ".join(sorted(query_terms))
+
+        def ranked(node, path, seen):
+            def order(step):
+                end, ids = step
+                fact = self.triples[ids[-1]]
+                key = (ids[-1], end)
+                if key not in affinity:
+                    claim = " ".join((fact["relation"], end, *(fact.get("conditions") or ()),
+                                      *(fact.get("exceptions") or ()), str(fact.get("effectiveYear") or "")))
+                    affinity[key] = len(query_terms.intersection(terms(claim))) + _property_match(query, fact)
+                # For equally relevant facts, prefer new documents, then stable source IDs.
+                same_doc = bool(path) and self.triples[path[0]]["docId"] == fact["docId"]
+                return -affinity[key], same_doc, fact["clauseId"], end, ids[-1]
+
+            return nsmallest(self._FANOUT, self._step(node, path, seen), key=order)
+
+        expanded = set()
+        for mid, first in ranked(root, (), {root}):
             yield mid, first
-            # Avoid traversing generic hubs such as "学生" a second time.
-            if len(self.by_entity[mid]) <= 96:
-                yield from self._step(mid, first, {root, mid})
+            if mid not in expanded:
+                expanded.add(mid)
+                yield from ranked(mid, first, {root, mid})
 
     def _paths(self, query, coarse, scored):
-        roots = self._nodes(query)
+        roots = self._nodes(query).intersection(self.by_entity)
         start = set()
         for cid in coarse[:10]:
             for i in self.by_clause[cid]:
@@ -171,21 +201,24 @@ class PolicyGraphIndex:
         best, chains = {}, {}
         peak = max(scored.values(), default=1)
         qterms = set(terms(query))
-        cache = {}
-        for root in sorted(roots or start):
-            if len(root) < 2 or (root not in roots and len(self.by_entity[root]) > 96):
-                continue
-            for end, ids in self._walk(root):
+        affinity = {}
+        # Keep both explicitly named entities and the strongest BM25 anchors.
+        anchors = {normal(self.triples[i]["subject"]) for cid in coarse[:3]
+                   for i in self.by_clause[cid][:3]}
+        candidates = (roots | anchors) if roots else start
+        ordered = sorted((r for r in candidates if len(r) >= 2),
+                         key=lambda r: (r not in roots, r not in anchors, -len(r), r))
+        for root in ordered[:self._MAX_ROOTS]:
+            for end, ids in self._walk(root, qterms, query=query, affinity=affinity):
                 row = self.triples[ids[-1]]
                 cid = row["clauseId"]
-                bridge = len(ids) == 2 and self.triples[ids[0]]["docId"] != row["docId"]
-                key = (ids[-1], end)
-                if key not in cache:
-                    cache[key] = len(qterms.intersection(terms(row["relation"] + " " + end)))
-                # Prefer specific predicates. A two-hop path joining two named
-                # entities is stronger evidence than an incidental shared hub.
-                value = (1.0 + 2.5 * (end in roots) + 0.35 * bridge + 0.32 * min(cache[key], 5)
-                         + scored.get(cid, 0) / peak - 0.65 * (len(ids) - 1))
+                adjustment = 0
+                if len(ids) == 2:
+                    adjustment = 0.6 if self.triples[ids[0]]["docId"] != row["docId"] else -0.25
+                # Distinguish an on-topic predicate from a branch sharing only the hub.
+                match = affinity[ids[-1], end]
+                value = (1.0 + 0.6 * (root in roots) + 1.7 * (end in roots) + adjustment
+                         + bool(match) + 0.32 * min(match, 5) + scored.get(cid, 0) / peak)
                 if value > best.get(cid, 0):
                     best[cid] = value
                     chains[cid] = dict(clauseId=cid, root=root, path=[self.triples[i]["clauseId"] for i in ids],
@@ -194,8 +227,8 @@ class PolicyGraphIndex:
 
     def _facets(self, query, graph):
         """Rank predicate matches independently for each part of a compound request."""
-        facets = re.split(r"[，,。？?；;、]|以及|分别|同时|另外|然后|还要", normal(query))
-        facets = [f for f in facets if len(f) > 2] or [query]
+        facets = re.split(r"[，,。？?；;、和]|以及|分别|同时|另外|然后|还要|(?<!参)与|(?<!涉)及(?!格|时)", normal(query))
+        facets = [f.strip() for f in facets if len(f.strip()) >= 2] or [query]
         scores = defaultdict(float)
         for part in facets[:10]:
             expanded = part + " " + " ".join(sorted(self._nodes(part)))
@@ -209,6 +242,8 @@ class PolicyGraphIndex:
         local = self._facets(query, graph)
         roots = self._nodes(query)
         years = set(re.findall(r"(?:19|20)[0-9]{2}", query))
+        normalized = normal(query)
+        query_terms = set(terms(query))
         scores = {}
         for cid, score in graph.items():
             row = self.clauses[cid]
@@ -217,10 +252,13 @@ class PolicyGraphIndex:
             overlap = len(names & roots)
             attrs = sum(_property_match(query, e) for e in edges)
             era = str(row.get("effectiveYear")) in years
-            scope = row.get("heading", "").split("·")[0]
-            bonus = bool(scope and scope in query and "·" in row.get("heading", ""))
-            scores[cid] = (score + 2.5 * local[cid] + 0.6 * min(overlap, 4) + min(attrs, 2)
-                           + era + 0.6 * bonus - 1.2 * bool(row.get("until") and not years))
+            # Policy applicability is explicit metadata, distinct from tenant scope.
+            scope = normal(row.get("policyScope") or "")
+            bonus = bool(scope and scope in normalized)
+            expired = bool(row.get("until") and not era)
+            shared = query_terms.intersection(terms(row.get("heading", "")))
+            scores[cid] = (0.7 * score + 4 * local[cid] + 0.6 * min(overlap, 4) + min(attrs, 2)
+                           + era + 2.5 * bonus - 2.5 * expired + 0.2 * min(5, len(shared)))
         return _rank(scores)
 
     def search(self, query, *, limit=8):
@@ -251,8 +289,32 @@ class PolicyGraphIndex:
         return cls(obj["facts"], obj["clauses"], obj["aliases"])
 
     def to_sqlite(self, path):
-        with Path(path).open("xb"):
-            pass
+        """Publish a closed database without exposing a partially written target."""
+        target = Path(path)
+        if os.path.lexists(target):
+            raise FileExistsError(target)
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.",
+                                         suffix=".tmp", delete=False) as stream:
+            tmp = Path(stream.name)
+        try:
+            self._write_sqlite(tmp)
+            digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
+            # Serialize the final existence check and rename across builders.
+            # Do not reserve the public path with a zero-byte placeholder.
+            guard = target.with_name(f".{target.name}.publish")
+            with guard.open("xb"):
+                pass
+            try:
+                if os.path.lexists(target):
+                    raise FileExistsError(target)
+                os.replace(tmp, target)
+            finally:
+                guard.unlink()
+            return digest
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    def _write_sqlite(self, path):
         db = sqlite3.connect(path)
         try:
             with db:
@@ -268,4 +330,3 @@ class PolicyGraphIndex:
                                 for i, r in enumerate(self.triples)])
         finally:
             db.close()
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()

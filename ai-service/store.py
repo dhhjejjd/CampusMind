@@ -12,6 +12,8 @@ ROOT = Path(os.getenv("DATA_DIR", "/data"))
 _WAL_LOCK = threading.Lock()
 _WAL_SEEN = set()
 _AUDIT_BATCH_LIMIT = 64
+MAX_INDEX_TRIES = 4
+MAX_CLEANUP_TRIES = 12
 
 def _db_path():
     return (ROOT / "manifest.db").resolve()
@@ -63,7 +65,9 @@ def init():
           state TEXT,ext TEXT,body BLOB,PRIMARY KEY(owner,scope,id));
         CREATE TABLE IF NOT EXISTS doc_name(owner TEXT,scope TEXT,id TEXT,name TEXT NOT NULL,PRIMARY KEY(owner,scope,id));
         CREATE TABLE IF NOT EXISTS job(id TEXT PRIMARY KEY,owner TEXT,scope TEXT,doc TEXT,
-          version INTEGER,sent INTEGER DEFAULT 0,tries INTEGER DEFAULT 0);
+          version INTEGER,sent INTEGER DEFAULT 0,tries INTEGER DEFAULT 0,
+          next_attempt INTEGER DEFAULT 0,cleanup_pending INTEGER DEFAULT 0,
+          cleanup_epoch INTEGER DEFAULT 0,cleanup_tries INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS pending ON job(sent);
         CREATE TABLE IF NOT EXISTS chunk(owner TEXT,scope TEXT,doc TEXT,version INTEGER,
           id TEXT PRIMARY KEY,text TEXT,location TEXT,heading TEXT);
@@ -73,18 +77,12 @@ def init():
         CREATE TABLE IF NOT EXISTS doc_meta(owner TEXT,scope TEXT,id TEXT,folder TEXT,favorite INT,tags TEXT,
           PRIMARY KEY(owner,scope,id));
         """)
-        if not any(r["name"]=="next_attempt" for r in c.execute("PRAGMA table_info(job)")):
-            try:c.execute("ALTER TABLE job ADD COLUMN next_attempt INTEGER DEFAULT 0")
-            except sqlite3.OperationalError:
-                if not any(r["name"]=="next_attempt" for r in c.execute("PRAGMA table_info(job)")):raise
-        if not any(r["name"]=="cleanup_pending" for r in c.execute("PRAGMA table_info(job)")):
-            try:c.execute("ALTER TABLE job ADD COLUMN cleanup_pending INTEGER DEFAULT 0")
-            except sqlite3.OperationalError:
-                if not any(r["name"]=="cleanup_pending" for r in c.execute("PRAGMA table_info(job)")):raise
-        if not any(r["name"]=="cleanup_epoch" for r in c.execute("PRAGMA table_info(job)")):
-            try:c.execute("ALTER TABLE job ADD COLUMN cleanup_epoch INTEGER DEFAULT 0")
-            except sqlite3.OperationalError:
-                if not any(r["name"]=="cleanup_epoch" for r in c.execute("PRAGMA table_info(job)")):raise
+        # Serialize migrations when the API and its worker start together.
+        c.execute("BEGIN IMMEDIATE")
+        columns = {r["name"] for r in c.execute("PRAGMA table_info(job)")}
+        for name in ("next_attempt", "cleanup_pending", "cleanup_epoch", "cleanup_tries"):
+            if name not in columns:
+                c.execute(f"ALTER TABLE job ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0")
         columns={r["name"] for r in c.execute("PRAGMA table_info(audit)")}
         for name in ("target","request_id"):
             if name not in columns:
@@ -163,10 +161,11 @@ class _AuditBatcher:
 
 _AUDIT_BATCHER = _AuditBatcher()
 
+def _pseudonym(value):
+    return hashlib.sha256(value.encode()).hexdigest() if value else ""
+
 def audit(owner, operation, outcome, target="", request_id=""):
-    def pseudonym(value):
-        return hashlib.sha256(value.encode()).hexdigest() if value else ""
-    row = (pseudonym(owner), operation, outcome, pseudonym(target), request_id)
+    row = (_pseudonym(owner), operation, outcome, _pseudonym(target), request_id)
     _AUDIT_BATCHER.submit(str(_db_path()), row)
 
 class QuotaExceeded(ValueError):pass
@@ -184,7 +183,8 @@ def retry(owner,scope,doc,expected):
         version=expected+1
         job=str(uuid.uuid4())
         c.execute("UPDATE doc SET version=?,state='pending' WHERE owner=? AND scope=? AND id=?",(version,*key))
-        c.execute("DELETE FROM job WHERE owner=? AND scope=? AND doc=? AND sent=2",key)
+        c.execute("DELETE FROM job WHERE owner=? AND scope=? AND doc=? AND version=? "
+                  "AND sent=2 AND cleanup_pending=0", (*key, expected))
         c.execute("INSERT INTO job(id,owner,scope,doc,version) VALUES(?,?,?,?,?)",(job,*key,version))
         return {"document":doc,"version":version,"job":job}
 
@@ -246,17 +246,70 @@ def sparse_search(c,owner,scope,question):
     expression=" OR ".join('"'+t+'"' for t in terms)
     return [r[0] for r in c.execute(f"SELECT id FROM {table} WHERE {table} MATCH ? ORDER BY bm25({table}) LIMIT 40",(expression,))]
 
-def due(job):
-    # Redeliveries must not bypass the retry delay or restart terminal failures.
+def due(job, *, dispatched_only=False):
+    # Legacy failed jobs can be scheduled, but their old broker deliveries
+    # must not bypass the outbox's cleanup budget.
     with db() as c:
-        return c.execute("SELECT 1 FROM job WHERE id=? AND (sent<>2 OR cleanup_pending=1) "
-                         "AND next_attempt<=unixepoch()",(job,)).fetchone() is not None
+        return c.execute("SELECT 1 FROM job WHERE id=? AND next_attempt<=unixepoch() "
+                         "AND (sent IN (0,1) OR (? AND sent=2 AND cleanup_pending=1 AND cleanup_tries<?))",
+                         (job, not dispatched_only, MAX_CLEANUP_TRIES)).fetchone() is not None
+
+
+def _queue_cleanup(c, row, *, already_due=False):
+    """Reserve one retry in the caller's write transaction. Never reset index tries."""
+    attempts = row["cleanup_tries"]
+    if attempts >= MAX_CLEANUP_TRIES:
+        # Keep the unresolved marker for inspection. Audit and terminal state
+        # commit together, so a crash or a duplicate delivery cannot log twice.
+        changed = c.execute("UPDATE job SET sent=3 WHERE id=? AND sent<>3", (row["id"],))
+        if changed.rowcount:
+            c.execute("INSERT INTO audit(actor,operation,outcome,target,request_id) VALUES(?,?,?,?,?)",
+                      (_pseudonym(row["owner"]), "cleanup_dead_letter", "failed",
+                       _pseudonym(row["doc"]), row["id"]))
+        return False
+    delay = 0 if already_due else min(3600, 2 << attempts)
+    c.execute("UPDATE job SET sent=0,cleanup_tries=cleanup_tries+1,next_attempt=unixepoch()+? "
+              "WHERE id=?", (delay, row["id"]))
+    return True
+
+
+def pending_jobs():
+    """Reconcile uncompleted cleanups from older workers before publication."""
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        rows = c.execute("SELECT * FROM job WHERE next_attempt<=unixepoch() "
+                         "AND (sent=0 OR (sent=2 AND cleanup_pending=1)) ORDER BY rowid LIMIT 16").fetchall()
+        return [r["id"] for r in rows if r["sent"] == 0 or _queue_cleanup(c, r, already_due=True)]
+
+
+def fail_job(job):
+    """Only the current published attempt can consume an indexing or cleanup retry."""
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT * FROM job WHERE id=? AND sent IN (0,1) AND next_attempt<=unixepoch()",
+                        (job,)).fetchone()
+        if not row:
+            return
+        if row["cleanup_tries"] and row["cleanup_pending"]:
+            _queue_cleanup(c, row)
+            return
+        tries = row["tries"] + 1
+        if tries < MAX_INDEX_TRIES:
+            c.execute("UPDATE job SET sent=0,tries=?,next_attempt=unixepoch()+? WHERE id=?",
+                      (tries, 1 << tries, job))
+            return
+        c.execute("UPDATE doc SET state='failed' WHERE owner=? AND scope=? AND id=? AND version=? "
+                  "AND state IN ('pending','deleting')",
+                  (row["owner"], row["scope"], row["doc"], row["version"]))
+        c.execute("UPDATE job SET sent=2,tries=? WHERE id=?", (tries, job))
+        if row["cleanup_pending"]:
+            _queue_cleanup(c, row)
 
 def mark_cleanup(job):
     """Durably remember that a stale job still needs exact-index cleanup."""
     with db() as c:
-        c.execute("UPDATE job SET cleanup_pending=1,cleanup_epoch=cleanup_epoch+1 WHERE id=?", (job,))
-        row = c.execute("SELECT cleanup_epoch FROM job WHERE id=?", (job,)).fetchone()
+        c.execute("UPDATE job SET cleanup_pending=1,cleanup_epoch=cleanup_epoch+1 WHERE id=? AND sent<>3", (job,))
+        row = c.execute("SELECT cleanup_epoch FROM job WHERE id=? AND sent<>3", (job,)).fetchone()
         return row[0] if row else None
 
 def cleanup_epoch(job):
@@ -268,12 +321,15 @@ def clear_cleanup(job, epoch):
     """Clear only the cleanup generation that was actually deleted."""
     with db() as c:
         return c.execute("UPDATE job SET cleanup_pending=0 WHERE id=? AND cleanup_pending=1 "
-                         "AND cleanup_epoch=?", (job, epoch)).rowcount == 1
+                         "AND sent<>3 AND cleanup_epoch=?", (job, epoch)).rowcount == 1
 
 def finish_job(job):
     """Delete a completed outbox row only when no newer cleanup is pending."""
     with db() as c:
-        deleted = c.execute("DELETE FROM job WHERE id=? AND cleanup_pending=0", (job,)).rowcount == 1
+        deleted = c.execute("DELETE FROM job WHERE id=? AND sent<>3 AND cleanup_pending=0", (job,)).rowcount == 1
         if not deleted:
-            c.execute("UPDATE job SET sent=0,next_attempt=unixepoch()+1 WHERE id=?", (job,))
+            row = c.execute("SELECT * FROM job WHERE id=? AND sent IN (0,1) AND next_attempt<=unixepoch() "
+                            "AND cleanup_pending=1", (job,)).fetchone()
+            if row:
+                _queue_cleanup(c, row)
         return deleted

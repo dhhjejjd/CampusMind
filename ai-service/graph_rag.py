@@ -791,17 +791,23 @@ def _source_clauses(params, edges):
     keys = sorted({edge["chunk"] for edge in edges})
     if not keys:
         return {}
+    clauses = {}
     with store.db() as conn:
-        rows = conn.execute(
-            "SELECT id, doc, version, heading, text FROM chunk WHERE owner=? AND scope=? "
-            "AND id IN (" + ",".join("?" for _ in keys) + ")",
-            (params["o"], params["s"], *keys),
-        )
-        return {
-            row["id"]: {"clauseId": row["id"], "docId": row["doc"],
-                        "heading": row["heading"], "text": row["text"]}
-            for row in rows if params["versions"].get(row["doc"]) == row["version"]
-        }
+        # A multi-batch lookup must observe a single publication snapshot.
+        if len(keys) > 500 and not conn.in_transaction:
+            conn.execute("BEGIN")
+        for offset in range(0, len(keys), 500):
+            batch = keys[offset:offset + 500]
+            rows = conn.execute(
+                "SELECT id, doc, version, heading, text FROM chunk WHERE owner=? AND scope=? "
+                "AND id IN (" + ",".join("?" for _ in batch) + ")",
+                (params["o"], params["s"], *batch),
+            )
+            for row in rows:
+                if params["versions"].get(row["doc"]) == row["version"]:
+                    clauses[row["id"]] = {"clauseId": row["id"], "docId": row["doc"],
+                                          "heading": row["heading"], "text": row["text"]}
+    return clauses
 
 
 def _graph_clauses(edges):

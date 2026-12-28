@@ -117,6 +117,8 @@ jobs:
           docker compose --env-file .private/compose.env --profile ai --profile ops config --format json | python -B lab/readiness218.py
       - name: Verify archived multihop receipt
         run: python -B competition/daily-ai/multihop/verify_run.py
+      - name: Check policy graph extraction offline
+        run: python -B competition/daily-ai/benchmark_v2/test_build_graph_index.py
       - name: Audit archived public-document control and test service protocol offline
         run: |
           python -B competition/daily-ai/holdout368/test_freeze.py

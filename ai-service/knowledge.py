@@ -1,6 +1,7 @@
 import json
 import re
 import threading
+from contextlib import contextmanager
 
 import backends as be
 import graph_rag
@@ -15,9 +16,29 @@ _JOB_LOCKS = {}
 _JOB_LOCKS_GUARD = threading.Lock()
 
 
+class _JobLock:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.refs = 0
+
+
+@contextmanager
 def _job_lock(job):
+    # Count waiters before blocking so a handoff cannot split one job across
+    # two locks. The table guard is never held while waiting for a job.
     with _JOB_LOCKS_GUARD:
-        return _JOB_LOCKS.setdefault(job, threading.Lock())
+        entry = _JOB_LOCKS.get(job)
+        if entry is None:
+            entry = _JOB_LOCKS[job] = _JobLock()
+        entry.refs += 1
+    try:
+        with entry.lock:
+            yield
+    finally:
+        with _JOB_LOCKS_GUARD:
+            entry.refs -= 1
+            if entry.refs == 0:
+                del _JOB_LOCKS[job]
 
 
 def _article_windows(rows):
@@ -93,7 +114,7 @@ def _process(job):
     with store.db() as c:
         row=c.execute("""SELECT d.*,j.version AS wanted,j.cleanup_pending AS cleanup_pending,
             j.cleanup_epoch AS cleanup_epoch FROM job j JOIN doc d ON
-            d.owner=j.owner AND d.scope=j.scope AND d.id=j.doc WHERE j.id=?""",(job,)).fetchone()
+            d.owner=j.owner AND d.scope=j.scope AND d.id=j.doc WHERE j.id=? AND j.sent<>3""",(job,)).fetchone()
     if not row:
         return
     if row["wanted"] != row["version"]:
@@ -110,6 +131,15 @@ def _process(job):
     if row["state"] == "ready":
         return
     o,s,d,v=(row[k] for k in ("owner","scope","id","version"))
+    if row["cleanup_pending"]:
+        # A previous attempt failed half way through rollback. Finish the old
+        # write before reusing its point IDs, even when the version is unchanged.
+        _rollback_index(o, s, d, v, graph_started=True)
+        if not store.clear_cleanup(job, row["cleanup_epoch"]):
+            return
+    if row["state"] == "failed":
+        # Compensation must never restart an exhausted indexing operation.
+        return
     deleted=row["body"] is None
     trashed=row["state"]=="trash"
     rows=[]
@@ -131,7 +161,9 @@ def _process(job):
             graph_rag.index(o,s,d,v,rows)
         except Exception:
             if vectors_ready or graph_started:
-                _rollback_index(o,s,d,v,graph_started)
+                epoch = store.mark_cleanup(job)
+                _rollback_index(o, s, d, v, graph_started)
+                store.clear_cleanup(job, epoch)
             raise
     # Deletion or trashing of a never-indexed document also succeeds.
     where=be.filters(o,s,doc=d)
@@ -184,16 +216,35 @@ ABSTENTION_MESSAGE = "依据不足或请求超出范围，无法回答。"
 
 
 def _keep_bridges(ranked_ids, graph, limit):
-    """Retain a directly relevant clause and its bridge within the same evidence budget."""
-    chosen = list(ranked_ids[:limit])
-    paths = [chain.get("path", []) for chain in graph.get("evidenceChains", [])]
-    for path in paths:
-        if len(path) != 2 or path[-1] not in chosen[:3] or path[0] in chosen:
+    """Reserve complete paths for the top hits, then fill in reranker order."""
+    ranked = dict.fromkeys(ranked_ids)
+    chosen = list(ranked)[:max(0, limit)]
+    if len(chosen) <= 1 or len(chosen) == len(ranked):
+        return chosen
+    candidates = {hit: [] for hit in chosen[:3]}
+    for chain in _graph_rows(graph, "evidenceChains"):
+        path = chain.get("path")
+        if not isinstance(path, list) or len(path) != 2 or not all(isinstance(k, str) for k in path):
             continue
-        if path[0] in ranked_ids:
-            chosen = [*chosen[:limit - 1], path[0]]
+        bridge, hit = path
+        if hit in candidates and bridge in ranked and bridge != hit:
+            candidates[hit].append(bridge)
+
+    required = {chosen[0]}
+    bridges = set()
+    for hit, options in candidates.items():
+        for bridge in options:
+            if len(bridges) == 2:
+                break
+            pair = {hit, bridge}
+            if len(required | pair) <= limit:
+                required.update(pair)
+                bridges.add(bridge)
+    for key in chosen:
+        if len(required) == limit:
             break
-    return chosen
+        required.add(key)
+    return [key for key in ranked if key in required]
 
 
 _GRAPH_EDGE_FIELDS = ("source", "relation", "target", "chunk", "doc", "version",

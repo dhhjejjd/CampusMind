@@ -36,7 +36,9 @@ def index(job):
 def worker(stop):
     while not stop.is_set():
         try:
-            with store.db() as c:job=c.execute('SELECT * FROM job WHERE sent<>2 ORDER BY rowid LIMIT 1').fetchone()
+            with store.db() as c:
+                job = c.execute("SELECT * FROM job WHERE sent IN (0,1) AND cleanup_pending=0 "
+                                "AND next_attempt<=unixepoch() ORDER BY rowid LIMIT 1").fetchone()
             if job:index(job)
             else:stop.wait(1)
         except Exception:
