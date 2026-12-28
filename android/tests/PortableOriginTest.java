@@ -1,6 +1,7 @@
 package app.campusmind.mobile;
 
 import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpsServer;
 import java.net.*;
 import java.nio.file.*;
@@ -15,7 +16,10 @@ public final class PortableOriginTest {
   final HttpsServer server;
   final AtomicInteger reads=new AtomicInteger();
   final String origin;
-  Node(String host, KeyStore trust, char[] password) throws Exception {
+  Node(String host, KeyStore trust, char[] fixturePass) throws Exception {
+   this(host,trust,fixturePass,null);
+  }
+  Node(String host, KeyStore trust, char[] fixturePass, HttpHandler handler) throws Exception {
    Path keys=Path.of(host+".p12");
    int result=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","keytool"+
      (java.io.File.separatorChar=='\\'?".exe":"")).toString(),"-genkeypair","-alias","site",
@@ -23,15 +27,16 @@ public final class PortableOriginTest {
      "-storepass:env","FIXTURE_PASS","-dname","CN="+host,"-ext","SAN=dns:"+host,"-validity","1")
      .inheritIO().start().waitFor();
    if(result!=0)throw new AssertionError("fixture certificate");
-   KeyStore ks=KeyStore.getInstance(keys.toFile(),password);
+   KeyStore ks=KeyStore.getInstance(keys.toFile(),fixturePass);
    trust.setCertificateEntry(host,ks.getCertificate("site"));
    KeyManagerFactory km=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-   km.init(ks,password);
+   km.init(ks,fixturePass);
    SSLContext ctx=SSLContext.getInstance("TLS");
    ctx.init(km.getKeyManagers(),null,null);
    server=HttpsServer.create(new InetSocketAddress("127.0.0.1",0),0);
    server.setHttpsConfigurator(new HttpsConfigurator(ctx));
-   server.createContext("/api/board",x->{
+   if(handler!=null)server.createContext("/api/",handler);
+   else server.createContext("/api/board",x->{
     try{
      if(x.getRequestHeaders().containsKey("Authorization")||!"GET".equals(x.getRequestMethod())){
       x.sendResponseHeaders(400,-1);return;
@@ -47,16 +52,19 @@ public final class PortableOriginTest {
   }
   public void close(){server.stop(0);}
  }
- public static void main(String[] args)throws Exception{
-  var trust=KeyStore.getInstance("PKCS12");
-  trust.load(null,null);
-  char[] password=System.getenv("FIXTURE_PASS").toCharArray();
-  try(Node a=new Node("a.campus.test",trust,password);Node b=new Node("b.campus.test",trust,password)){
+ static void trustFixture(KeyStore trust)throws Exception{
    var tm=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
    tm.init(trust);
    var tls=SSLContext.getInstance("TLS");
    tls.init(null,tm.getTrustManagers(),null);
    HttpsURLConnection.setDefaultSSLSocketFactory(tls.getSocketFactory());
+ }
+ public static void main(String[] args)throws Exception{
+  var trust=KeyStore.getInstance("PKCS12");
+  trust.load(null,null);
+  char[] fixturePass=System.getenv("FIXTURE_PASS").toCharArray();
+  try(Node a=new Node("a.campus.test",trust,fixturePass);Node b=new Node("b.campus.test",trust,fixturePass)){
+   trustFixture(trust);
    for(Node n:new Node[]{a,b,a}){
     String site=SitePair.verify(SitePair.scan(SitePair.TAG+n.origin+"/"),SitePair.label(n.origin));
     SitePair.probe(site);

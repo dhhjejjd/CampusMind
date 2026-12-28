@@ -164,10 +164,17 @@ jobs:
           python -B lab/structured274/verify.py
           python -B lab/structured274/context_fix/verify.py
           cd "$RUNNER_TEMP"
-          curl -fsSLO --retry 3 https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.tar.gz
-          curl -fsSLO --retry 3 https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.tar.gz.sha512
-          sha512sum -c apache-tomcat-10.1.34.tar.gz.sha512
-          tar xzf apache-tomcat-10.1.34.tar.gz
+          # Match the checked Tomcat distribution used by start-demo.ps1.
+          archive=tomcat-10.1.34.zip
+          path="org/apache/tomcat/tomcat/10.1.34/$archive"
+          for mirror in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            echo "Fetching Tomcat from $mirror"
+            if curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "$mirror/$path" -o "$archive"; then
+              break
+            fi
+          done
+          echo "35027460556940e182ebcda21aeae58a1711029383c5499dcb08efdeaefe51ce  $archive" | sha256sum -c -
+          unzip -q "$archive"
           cd "$GITHUB_WORKSPACE"
           export CAMPUS_BROWSER="$(command -v google-chrome)"
           test -x "$CAMPUS_BROWSER"
@@ -204,7 +211,7 @@ jobs:
           node lab/evidence198.cjs
           pip install -r ai-service/portable-requirements.txt
           CAMPUS_LIBRARY_PYTHON="$(command -v python)" python -B lab/demo199.py
-          python -B lab/mobile245.py --isolated --browser
+          python -B lab/mobile245.py --isolated --https --browser
           python -B lab/review_samples.py
           python -B lab/mix247.py
           python -B lab/short256.py

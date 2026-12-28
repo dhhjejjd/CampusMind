@@ -1,5 +1,5 @@
 """No persistent campus data. Optional real-service run uses a new temporary H2 directory."""
-import argparse,json,os,subprocess,tempfile
+import argparse,json,os,secrets,subprocess,tempfile
 from pathlib import Path
 from unittest.mock import patch
 import plan_save175 as fixture
@@ -8,7 +8,10 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--isolated',action='store_true')
     parser.add_argument('--browser',action='store_true',help='Verify the Android receipt in the student web UI')
+    parser.add_argument('--https', action='store_true', help='Use a private TLS fixture for the Android review client')
     args=parser.parse_args()
+    if args.https and not args.isolated:
+        parser.error('--https requires --isolated')
     if args.browser and not args.isolated:
         parser.error('--browser requires --isolated')
     client=Path(__file__).resolve().parents[1]/'android'
@@ -16,7 +19,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         cp=os.pathsep.join((d,str(jar)))
         subprocess.run(['javac','--release','17','-encoding','UTF-8','-proc:none','-cp',cp,'-d',d,
-                        'src/Api.java','src/SitePair.java','src/ReviewLogin.java','src/TicketAction.java','src/ResumeTasks.java','tests/Resume245Test.java'],cwd=client,check=True)
+                        'src/Api.java','src/SitePair.java','src/ReviewLogin.java','src/TicketAction.java','src/ResumeTasks.java','tools/Probe.java','tests/PortableOriginTest.java','tests/Resume245Test.java'],cwd=client,check=True)
         cmd=['java','-cp',cp,'app.campusmind.mobile.Resume245Test']
         def verify(port,vault):
             fixture.require(port not in fixture.BLOCKED and vault.parent.name.startswith('cm175-'),'fixture only')
@@ -34,7 +37,16 @@ def main():
             fixture.call(port,'/api/venueRequest?id=3',club,dict(place=place))
             batch=batches()[0]['id']
             fixture.call(port,'/api/venueApprove?id=3',admin,dict(batch=batch))
-            subprocess.run([*cmd,str(port),str(vault)],check=True,timeout=100)
+            test=[*cmd,str(port),str(vault)]
+            if args.https:
+                hosts=Path(d)/'hosts'
+                hosts.write_text('127.0.0.1 review.campus.test\n',encoding='ascii')
+                test.insert(1,'-Djdk.net.hosts.file='+str(hosts))
+                test.append('--https')
+                subprocess.run(test,cwd=d,env=dict(os.environ,FIXTURE_PASS=secrets.token_hex(16)),
+                               check=True,timeout=100)
+            else:
+                subprocess.run(test,check=True,timeout=100)
             row=batches()[0]
             fixture.require(row['recipients']==2 and row['acknowledged']==2,'organizer count')
             print('PASS two distinct receipts counted on organizer endpoint')

@@ -28,8 +28,8 @@ android AndroidManifest.xml Ocr200.md ZXing-LICENSE.txt build.py
 android/res/drawable campus.xml
 android/res/xml network.xml
 android/src CampusProfile.java ReviewLogin.java PosterMatch.java ScheduleCheck.java ResumeTasks.java SitePair.java Api.java CameraScan.java ChatTurn.java EdgeRoute.java EntryPass.java GateProtocol.java HelpApi.java HelpCapture.java HelpCrop.java HelpCropCamera.java HelpOcr.java HelpOcrText.java HelpPage.java HomeCard.java ShareDraft.java Library.java LibraryApi.java Main.java PeerApi.java PeerOfferRows.java PeerPage.java PlanApi.java PlanPage.java QrCodec.java RoundApi.java RoundPage.java StudyRoom.java StudyRoomState.java TaskNotice.java TicketAction.java Today.java
-android/tests Move260Test.java Resume245Test.java SitePairTest.java HelpApiTest.java Lesson255Test.java Home257Test.java HelpProbe.java PeerOfferProbe.java PeerOfferTest.java StudyRoomProbe.java StudyRoomStateTest.java
-android/tools SitePoster.java HelpCropProbe.java Sign.java bootstrap.py
+android/tests Move260Test.java PortableOriginTest.java Resume245Test.java SitePairTest.java HelpApiTest.java Lesson255Test.java Home257Test.java HelpProbe.java PeerOfferProbe.java PeerOfferTest.java StudyRoomProbe.java StudyRoomStateTest.java
+android/tools Probe.java SitePoster.java HelpCropProbe.java Sign.java bootstrap.py
 lab study-help.sql
 src/main/java/campus AccountActions.java AgentActionCards.java AiController.java Api.java AssistantAlerts.java AssistantPreference.java AssistantTodo.java BoardMetrics.java BookingController.java BuildInfo.java CampusApplication.java CampusJobs.java CampusSecurity.java CatalogController.java CloudGateway.java EventQueries.java FaceDevice.java HelpDiagnosis.java JourneyIntent.java MixPlanner.java NoticeDraftController.java Preparation.java Result.java RoleAgent.java StudentChat.java StudentIntent.java StudyHelp.java StudyLab.java WishBudget.java WishChange.java WishMix.java WishPlanning.java WishSplit.java Wishes.java WorkAssistant.java
 src/main/java/campus/access Accounts.java Identity.java RequestAudit.java

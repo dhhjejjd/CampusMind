@@ -30,7 +30,7 @@ def main():
     with tempfile.TemporaryDirectory() as out:
         subprocess.run(["javac", "--release", "17", "-proc:none", "-encoding", "UTF-8",
                         "-cp", str(jar), "-d", out, *[f"src/{n}.java" for n in names],
-                        "tests/Resume245Test.java", "tests/Home257Test.java"],
+                        "tools/Probe.java", "tests/PortableOriginTest.java", "tests/Resume245Test.java", "tests/Home257Test.java"],
                        cwd=base, check=True, timeout=60)
         for probe in ["Resume245Test", "Home257Test"]:
             subprocess.run(["java", "-cp", os.pathsep.join([out, str(jar)]),

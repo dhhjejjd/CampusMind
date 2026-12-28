@@ -17,7 +17,9 @@ python android/build.py --variant review --review-origin https://review.example.
 
 生成的 `android/CampusMind-review.apk` 使用独立应用 ID `app.campusmind.mobile.review` 和本机测试签名。首次打开直接显示体验账号登录页。认证成功后若日程读取失败，可点「重新加载」复用本次会话。评审包固定使用匿名展示和 HTTPS 地址，标准包继续使用下方的校园配对流程。
 
-GitHub Actions 的 Android 检查会在隔离模拟器上安装评审包和专用检查包。使用 `python android/tools/device_build.py --review` 构建检查包，检查首次登录、历史站点设置、断网重试和合成待办。跨端回执使用 `python -B lab/mobile245.py --isolated --browser`，需要已构建的 WAR、Tomcat、H2 和 Chromium 浏览器。该命令仅在临时数据库中写入样例。
+GitHub Actions 的 Android 检查会在隔离模拟器上安装评审包和专用检查包。使用 `python android/tools/device_build.py --review` 构建检查包，检查首次登录、历史站点设置、断网重试和合成待办。跨端回执使用 `python -B lab/mobile245.py --isolated --https --browser`，需要已构建的 WAR、Tomcat、H2 和 Chromium 浏览器。Android JVM 客户端通过临时 HTTPS 服务登录并确认换场，模拟回执写入后响应丢失，核对客户端只提交一次。浏览器通过回环地址读取同一临时数据库中的回执和新地点。证书和域名映射仅用于本次 JVM 测试。
+
+公网联调前，用 `python -B lab/mobile243.py --review-origin <团队测试HTTPS根地址>` 检查证书、域名和公告板接口。若已安全注入专用学生账号的 `CM_USER` 和 `CM_PASSWORD`，追加 `--student` 验证登录、日程及待确认换场。检查结束后退出会话，保留待确认任务。
 
 正式评审构建追加 `--release`。在受控环境中提供 `CAMPUS_REVIEW_ORIGIN`（与命令行地址一致）、`CAMPUS_REVIEW_KEY`（团队 PKCS12 文件，别名为 `demo`）及 `CM_BUILD_PASS`。构建产物为 `android/CampusMind-review-release.apk`。构建结束核对证书和 APK 的 SHA-256。用正式地址和体验账号在真机上验证登录、换场及网页回执后再提交。
 
