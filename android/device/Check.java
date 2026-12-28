@@ -84,7 +84,7 @@ public final class Check extends Instrumentation {
   m.setAccessible(true);return m.invoke(target,parameters);
  }
  private void waitForLayout(String label){
-  long deadline=SystemClock.uptimeMillis()+5000;
+  long deadline=SystemClock.uptimeMillis()+("重试".equals(label)?25000:5000);
   boolean[] ready={false};
   do{
    ui(()->{
@@ -290,13 +290,93 @@ public final class Check extends Instrumentation {
   }
   start();
  }
+ private void reviewForm(){
+  expect(item("知行校园 · 线上评审")!=null&&item("账号") instanceof EditText);
+  expect(item("密码") instanceof EditText&&!item("密码").isSaveEnabled());
+  expect(item("登录") instanceof Button&&item("登录").isEnabled());
+  for(String label:new String[]{"连接校园","更换校园","检查连接","本机调试连接","注册新账号"})
+   expect(item(label)==null);
+ }
+ private void reviewSignIn(){
+  waitForLayout("登录");
+  ui(()->{
+   reviewForm();
+   bounds("登录");
+   expect((activity.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0);
+   expect(item("登录").performClick()&&item("请填写体验账号和密码。")!=null);
+   expect(activity.getPreferences(0).edit().putString("pairedSite","http://127.0.0.1:1").commit());
+   try{invoke(activity,"login",new Class<?>[]{boolean.class},false);}
+   catch(Exception e){throw new AssertionError(e);}
+   reviewForm();
+   ((EditText)item("账号")).setText("fixture");
+   ((EditText)item("密码")).setText("synthetic");
+   expect(item("登录").performClick()&&!item("登录").isEnabled());
+  });
+  waitForLayout("重试");
+  ui(()->{
+   expect(item("账号").isEnabled()&&"fixture".contentEquals(((EditText)item("账号")).getText()));
+   expect(item("密码").isEnabled()&&item("重试").isEnabled());
+   expect(item("网络连接失败，请检查网络后重试。")!=null||
+     item("评审服务暂时不可用，请稍后重试。")!=null);
+   expect(item("重试").performClick()&&!item("重试").isEnabled());
+  });
+  waitForLayout("重试");
+  ui(()->expect(item("重试").isEnabled()&&item("连接校园")==null));
+ }
+ private void reviewTask(){
+  try{
+   JSONObject event=new JSONObject().put("id",3).put("revision",2).put("title","模拟换场")
+     .put("phase","live").put("starts",2000).put("ends",3000).put("place","示范场馆");
+   JSONObject ticket=new JSONObject().put("ticket_id",9).put("event_id",3).put("state","booked").put("revision",2);
+   JSONObject move=new JSONObject(event.toString()).put("event_id",3).put("notice",12).put("batch","fixture")
+     .put("ticket_id",9);
+   JSONObject data=new JSONObject().put("updated",1000000).put("events",new JSONArray().put(event))
+     .put("mine",new JSONArray().put(ticket)).put("moveTasks",new JSONArray().put(move))
+     .put("moveReceipts",new JSONArray());
+   Class<?> api=activity.getClass().getClassLoader().loadClass("app.campusmind.mobile.Api");
+   java.lang.reflect.Constructor<?> client=api.getDeclaredConstructor(String.class);
+   client.setAccessible(true);
+   field(activity,"api").set(activity,client.newInstance("https://review.example.org"));
+   field(activity,"me").set(activity,new JSONObject().put("user","fixture").put("effective","fixture").put("role","student"));
+   field(activity,"state").set(activity,data);
+   field(activity,"foreground").setBoolean(activity,false);
+   invoke(activity,"home",new Class<?>[]{boolean.class},false);
+   expect(item("1 项日程待核对")!=null&&item("目前没有待确认事项")==null);
+   expect(item("地点已调整 · 模拟换场")!=null);
+   expect("核对新地点".contentEquals(((Button)field(activity,"copilotPendingAction").get(activity)).getText()));
+   field(activity,"syncError").set(activity,"offline");
+   invoke(activity,"updateCard",new Class<?>[0]);
+   expect(item("待办有待核对")!=null&&item("目前没有待确认事项")==null);
+   field(activity,"syncError").set(activity,"");
+   field(activity,"awaitingPeer").setInt(activity,1);
+   invoke(activity,"updateCard",new Class<?>[0]);
+   expect(item("1 项日程待核对 · 1 项互助预约")!=null);
+   data.put("moveTasks",new JSONArray());
+   invoke(activity,"updateCard",new Class<?>[0]);
+   expect(item("1 个互助预约待确认")!=null);
+   ticket.put("state","offered").put("expires",1500).put("actionVersion",1).put("canConfirm",true);
+   field(activity,"awaitingPeer").setInt(activity,0);
+   invoke(activity,"updateCard",new Class<?>[0]);
+   expect(item("1 项日程待核对")!=null&&item("核对候补席位")!=null);
+  }catch(Exception e){throw new AssertionError(e);}
+ }
  @Override public void onStart(){
   long started=SystemClock.elapsedRealtime();
   Bundle out=new Bundle();int result=Activity.RESULT_CANCELED;String stage="startup";
   try{
-   Intent launch=new Intent().setClassName("app.campusmind.mobile","app.campusmind.mobile.Main")
+   String target=getTargetContext().getPackageName();
+   Intent launch=new Intent().setClassName(target,"app.campusmind.mobile.Main")
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
    activity=startActivitySync(launch);waitForIdleSync();
+   if("app.campusmind.mobile.review".equals(target)){
+    stage="review sign-in";
+    reviewSignIn();
+    stage="review venue task";
+    ui(this::reviewTask);
+    out.putString("status","PASS review login, isolated origin, offline retry, venue task");
+    result=Activity.RESULT_OK;
+    return;
+   }
    stage="login";
    ui(()->{
     expect((activity.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0);

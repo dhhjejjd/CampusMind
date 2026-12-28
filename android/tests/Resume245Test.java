@@ -63,7 +63,18 @@ public final class Resume245Test {
   JSONObject fresh=ResumeTasks.read(resumed,user);
   expect(!ResumeTasks.current(user,opened,fresh));
   expect(TicketAction.acknowledged(fresh,3,opened.notice));
-  for(Api a:new Api[]{web,other,resumed})a.post("/api/auth/logout");
+  ReviewLogin second=new ReviewLogin(new Api(base),"s002");
+  second.load(fixture.getString("s002"));
+  var pending=ResumeTasks.move("s002",second.state,3);
+  expect(pending!=null&&pending.batch.equals(opened.batch)&&pending.notice!=opened.notice);
+  JSONObject confirmed=ResumeTasks.answer(second.api,pending,"ack",()->true);
+  expect("ack".equals(ResumeTasks.reply(confirmed,pending)));
+  expect(ResumeTasks.move("s002",confirmed,3)==null);
+  expect("booked".equals(TicketAction.find(confirmed,"mine","event_id",3).optString("state")));
+  expect(!ResumeTasks.current("s002",pending,ResumeTasks.read(second.api,"s002")));
+  expect(TicketAction.acknowledged(ResumeTasks.read(resumed,user),3,opened.notice));
+  System.out.println("PASS Android review session sent a scoped move receipt, retained booking and preserved the first student's receipt");
+  for(Api a:new Api[]{web,other,resumed,second.api})a.post("/api/auth/logout");
   System.out.println("PASS real API sessions: reopen, account switch, peer acknowledgement invalidates old task, readback");
  }
 }

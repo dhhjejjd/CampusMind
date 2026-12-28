@@ -70,9 +70,13 @@ jobs:
           python3 -B android/tools/check279.py
           python3 -B android/build.py
           python3 -B android/tools/device_build.py
+          python3 -B android/build.py --variant review --review-origin https://review.example.org
+          python3 -B android/tools/device_build.py --review
+          java -cp "$CAMPUS_ANDROID_TOOLS/apksig.jar" android/tools/VerifyPair.java android/CampusMind-review.apk android/CampusMind-review-check.apk
+          sha256sum android/CampusMind-review.apk >> "$RUNNER_TEMP/apk.sha256"
           java -cp "$CAMPUS_ANDROID_TOOLS/apksig.jar" android/tools/VerifyPair.java android/CampusMind.apk android/CampusMind-check.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/CampusMind.apk
-          sha256sum android/CampusMind.apk > "$RUNNER_TEMP/apk.sha256"
+          sha256sum android/CampusMind.apk >> "$RUNNER_TEMP/apk.sha256"
           cat "$RUNNER_TEMP/apk.sha256"
       - name: Cold launch and navigation on Android API 34
         id: navigation
@@ -106,6 +110,19 @@ jobs:
           adb shell input keyevent 82
           adb install android/CampusMind.apk
           adb install android/CampusMind-check.apk
+          adb install android/CampusMind-review.apk
+          adb install android/CampusMind-review-check.apk
+          echo 'Review APK: cold launch, legacy preference, offline retry and venue task.' >> "$progress"
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          timeout 90 adb shell am instrument -w app.campusmind.mobile.review.check/app.campusmind.mobile.check.Check > "$RUNNER_TEMP/navigation-review.raw" 2> "$RUNNER_TEMP/navigation-review.err"
+          python3 -B android/tools/check_run.py "$RUNNER_TEMP/navigation-review.raw" review
+          adb shell am force-stop app.campusmind.mobile.review
+          adb shell cmd connectivity airplane-mode disable
+          adb shell svc wifi enable
+          adb shell svc data enable
+          echo 'Verified review APK offline login and venue task.' >> "$progress"
           adb shell am force-stop app.campusmind.mobile
           echo 'Run base login, card, editor, keyboard, learning and account return.' >> "$progress"
           timeout 90 adb shell am instrument -w app.campusmind.mobile.check/.Check > "$RUNNER_TEMP/base.raw" 2> "$RUNNER_TEMP/base.err"

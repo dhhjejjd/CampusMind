@@ -26,7 +26,7 @@ def main():
                if any(a.get(ns+"name") == "android.intent.action.SEND" for a in item.findall("action"))]
     require(len(filters) == 1 and [d.get(ns+"mimeType") for d in filters[0].findall("data")] ==
             ["text/plain"], "one text-only inbound filter")
-    names = ["Api", "PeerApi", "TicketAction", "ResumeTasks", "PlanApi", "Today", "HomeCard", "ShareDraft"]
+    names = ["Api", "SitePair", "ReviewLogin", "PeerApi", "TicketAction", "ResumeTasks", "PlanApi", "Today", "HomeCard", "ShareDraft"]
     with tempfile.TemporaryDirectory() as out:
         subprocess.run(["javac", "--release", "17", "-proc:none", "-encoding", "UTF-8",
                         "-cp", str(jar), "-d", out, *[f"src/{n}.java" for n in names],

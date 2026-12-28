@@ -204,7 +204,7 @@ jobs:
           node lab/evidence198.cjs
           pip install -r ai-service/portable-requirements.txt
           CAMPUS_LIBRARY_PYTHON="$(command -v python)" python -B lab/demo199.py
-          python -B lab/mobile245.py --isolated
+          python -B lab/mobile245.py --isolated --browser
           python -B lab/mix247.py
           python -B lab/short256.py
           python -B lab/home249.py

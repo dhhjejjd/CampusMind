@@ -5,6 +5,7 @@ import sys
 
 STATUS = ('INSTRUMENTATION_RESULT: status=PASS login, registration, return, empty form, secure window, '
           'synthetic next card, 30 learning paths, account switch and return')
+REVIEW_STATUS = 'INSTRUMENTATION_RESULT: status=PASS review login, isolated origin, offline retry, venue task'
 CODE = 'INSTRUMENTATION_CODE: -1'
 LAYOUT = re.compile(r'INSTRUMENTATION_RESULT: layout=widthDp=([1-9][0-9]*) fontScale=([0-9]+\.[0-9]+) ime=(true|false)')
 TIME = re.compile(r'INSTRUMENTATION_RESULT: fixtureDurationMs=([1-9][0-9]*)')
@@ -33,6 +34,11 @@ def measurement(raw, target):
 
 
 def passed(raw, target):
+    if target == 'review':
+        decoded = raw.decode('utf-8', 'replace')
+        lines = [line.strip() for line in decoded.splitlines() if line.startswith('INSTRUMENTATION_')]
+        return ('FAILED' not in decoded and len(lines) == 3 and lines[-1] == CODE
+                and lines.count(REVIEW_STATUS) == 1 and sum(bool(TIME.fullmatch(line)) for line in lines) == 1)
     return measurement(raw, target) is not None
 
 
@@ -74,6 +80,13 @@ def self_test():
             raise AssertionError(i)
     if measurement(valid.encode(), '320') != ('320', '2.0', 'true', '7000'):
         raise AssertionError('measurement fields')
+    review = '\n'.join([REVIEW_STATUS, timer, CODE])
+    if not passed(review.encode(), 'review') or passed(valid.encode(), 'review'):
+        raise AssertionError('review status')
+    for bad in (review.replace(timer, ''), review.replace('-1', '0'), review + '\n' + CODE,
+                'INSTRUMENTATION_FAILED: abort\n' + review):
+        if passed(bad.encode(), 'review'):
+            raise AssertionError('incomplete review evidence')
     if passed((valid + '\n  ' + CODE).encode(), '320'):
         raise AssertionError('duplicate exit code')
     from tempfile import TemporaryDirectory
