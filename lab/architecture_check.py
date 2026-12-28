@@ -19,7 +19,7 @@ import sys
 
 INFRA = "campus.infra"
 INFRA_CLIENTS = {
-    "campus", "campus.community", "campus.event", "campus.venue", "campus.study",
+    "campus", "campus.agent", "campus.community", "campus.event", "campus.venue", "campus.study",
     "campus.web", "campus.schedule", "campus.access", "campus.booking",
 }
 
