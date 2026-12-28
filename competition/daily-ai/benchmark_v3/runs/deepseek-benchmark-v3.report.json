@@ -1,0 +1,191 @@
+{
+  "arms": {
+    "adaptive_v2": {
+      "abstainTotal": 15,
+      "abstainZeroCitation": 14,
+      "abstainZeroCitationRate": 0.933333,
+      "accuracy": 0.866667,
+      "correct": 52,
+      "estimatedCny": 0.225524,
+      "latency": {
+        "p50Ms": 522.767,
+        "p95Ms": 862.617
+      },
+      "outcomes": {
+        "correct": 52,
+        "failed-refusal": 1,
+        "wrong-evidence": 6,
+        "wrong-values": 1
+      },
+      "tokens": {
+        "cacheHit": 8704,
+        "cacheMiss": 108956,
+        "output": 908,
+        "prompt": 117660
+      },
+      "total": 60,
+      "wrongEvidence": 6
+    },
+    "bm25": {
+      "abstainTotal": 15,
+      "abstainZeroCitation": 14,
+      "abstainZeroCitationRate": 0.933333,
+      "accuracy": 0.9,
+      "correct": 54,
+      "estimatedCny": 0.176514,
+      "latency": {
+        "p50Ms": 468.19,
+        "p95Ms": 852.418
+      },
+      "outcomes": {
+        "correct": 54,
+        "failed-refusal": 1,
+        "wrong-evidence": 4,
+        "wrong-values": 1
+      },
+      "tokens": {
+        "cacheHit": 16896,
+        "cacheMiss": 84283,
+        "output": 909,
+        "prompt": 101179
+      },
+      "total": 60,
+      "wrongEvidence": 4
+    },
+    "graph_v1": {
+      "abstainTotal": 15,
+      "abstainZeroCitation": 13,
+      "abstainZeroCitationRate": 0.866667,
+      "accuracy": 0.816667,
+      "correct": 49,
+      "estimatedCny": 0.235924,
+      "latency": {
+        "p50Ms": 501.568,
+        "p95Ms": 908.802
+      },
+      "outcomes": {
+        "correct": 49,
+        "failed-refusal": 2,
+        "refused": 2,
+        "wrong-evidence": 3,
+        "wrong-values": 4
+      },
+      "tokens": {
+        "cacheHit": 3712,
+        "cacheMiss": 114092,
+        "output": 949,
+        "prompt": 117804
+      },
+      "total": 60,
+      "wrongEvidence": 3
+    }
+  },
+  "calls": 180,
+  "clauses": 1252,
+  "costCapCny": 1.5,
+  "documents": 50,
+  "endpoint": "https://api.deepseek.com/v1/chat/completions",
+  "estimatedCnyTotal": 0.637962,
+  "facts": 2429,
+  "freezeSha256": "1084338a444c9e61b3006752febd4134d340c8af00ded54f692d4b34270ae294",
+  "mcnemar": {
+    "adaptive_v2_vs_bm25": {
+      "alpha": 0.05,
+      "byKind": {
+        "abstain": {
+          "candidateWins": 0,
+          "pTwoSided": 1.0,
+          "referenceWins": 0,
+          "significantAdvantage": false
+        },
+        "boundary": {
+          "candidateWins": 0,
+          "pTwoSided": 1.0,
+          "referenceWins": 1,
+          "significantAdvantage": false
+        },
+        "cross": {
+          "candidateWins": 0,
+          "pTwoSided": 1.0,
+          "referenceWins": 1,
+          "significantAdvantage": false
+        }
+      },
+      "overall": {
+        "candidateWins": 0,
+        "pTwoSided": 0.5,
+        "referenceWins": 2,
+        "significantAdvantage": false
+      },
+      "primary": {
+        "candidateWins": 0,
+        "pTwoSided": 1.0,
+        "referenceWins": 1,
+        "significantAdvantage": false
+      },
+      "primaryKind": "cross"
+    },
+    "adaptive_v2_vs_graph_v1": {
+      "alpha": 0.05,
+      "byKind": {
+        "abstain": {
+          "candidateWins": 1,
+          "pTwoSided": 1.0,
+          "referenceWins": 0,
+          "significantAdvantage": false
+        },
+        "boundary": {
+          "candidateWins": 0,
+          "pTwoSided": 1.0,
+          "referenceWins": 0,
+          "significantAdvantage": false
+        },
+        "cross": {
+          "candidateWins": 2,
+          "pTwoSided": 0.5,
+          "referenceWins": 0,
+          "significantAdvantage": false
+        }
+      },
+      "overall": {
+        "candidateWins": 3,
+        "pTwoSided": 0.25,
+        "referenceWins": 0,
+        "significantAdvantage": false
+      },
+      "primary": {
+        "candidateWins": 2,
+        "pTwoSided": 0.5,
+        "referenceWins": 0,
+        "significantAdvantage": false
+      },
+      "primaryKind": "cross"
+    }
+  },
+  "model": "deepseek-flash",
+  "promptSha": {
+    "adaptiveV2EqualsBm25Questions": [
+      "v3-042",
+      "v3-048",
+      "v3-050",
+      "v3-051",
+      "v3-052",
+      "v3-053"
+    ],
+    "arms": [
+      "bm25",
+      "graph_v1",
+      "adaptive_v2"
+    ],
+    "pairwiseDifferences": {
+      "adaptive_v2_vs_bm25": 54,
+      "adaptive_v2_vs_graph_v1": 60,
+      "graph_v1_vs_bm25": 60
+    },
+    "questionsWithThreeDistinctArms": 54
+  },
+  "protocol": "policy-adaptive-v3",
+  "questions": 60,
+  "receiptSha256": "41b739d9b4a62adbcf49e3633725a875d5cd960fe21b2bb18d3a72e105243ecc",
+  "verified": true
+}
