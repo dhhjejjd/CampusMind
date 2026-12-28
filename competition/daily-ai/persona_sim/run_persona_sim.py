@@ -15,8 +15,6 @@ import pathlib
 import time
 from typing import Any
 
-import requests
-
 HERE = pathlib.Path(__file__).resolve().parent
 
 
@@ -57,17 +55,19 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 class Client:
     def __init__(self, base: str, token: str):
+        import requests
         self.base = base.rstrip("/")
         self.session = requests.Session()
         self.session.headers.update({"Authorization": "Bearer " + token})
 
-    def call(self, method: str, path: str, body: dict[str, Any] | None = None) -> tuple[requests.Response, int]:
+    def call(self, method: str, path: str, body: dict[str, Any] | None = None) -> tuple[Any, int]:
         started = time.perf_counter()
         response = self.session.request(method, self.base + path, json=body, timeout=25)
         return response, max(1, round((time.perf_counter() - started) * 1000))
 
 
 def login(base: str, uid: str, password: str) -> Client:
+    import requests
     response = requests.post(base.rstrip("/") + "/api/auth/login", data={"user": uid, "password": password}, timeout=25)
     response.raise_for_status()
     return Client(base, response.json()["token"])
@@ -85,14 +85,14 @@ def materialize(profile: dict[str, Any], now: int) -> dict[str, Any]:
     return payload
 
 
-def workflow_by_id(client: Client, identifier: str) -> tuple[requests.Response, dict[str, Any] | None, int]:
+def workflow_by_id(client: Client, identifier: str) -> tuple[Any, dict[str, Any] | None, int]:
     response, ms = client.call("GET", "/api/agent-workflows")
     if response.status_code != 200:
         return response, None, ms
     return response, next((row for row in response.json().get("workflows", []) if row.get("id") == identifier), None), ms
 
 
-def todo_contains(client: Client, task: str) -> tuple[requests.Response, bool, int]:
+def todo_contains(client: Client, task: str) -> tuple[Any, bool, int]:
     response, ms = client.call("GET", "/api/todo")
     present = response.status_code == 200 and any(row.get("task_id") == task for row in response.json().get("tasks", []))
     return response, present, ms
@@ -103,7 +103,7 @@ def run_profile(profile: dict[str, Any], owner: Client, other: Client, now: int)
     invalid: list[dict[str, Any]] = []
     payload = materialize(profile, now)
 
-    def step(name: str, response: requests.Response, elapsed: int, **extra: Any) -> None:
+    def step(name: str, response: Any, elapsed: int, **extra: Any) -> None:
         steps.append({"name": name, "status": response.status_code, "ms": elapsed, **extra})
 
     before, ms = owner.call("GET", "/api/agent-workflows")
