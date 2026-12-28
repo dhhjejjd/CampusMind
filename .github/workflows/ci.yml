@@ -133,6 +133,11 @@ jobs:
         run: |
           python -B competition/daily-ai/holdout/test_holdout.py
           python -B competition/daily-ai/holdout/verify_holdout.py
+      - name: Verify 50-persona synthetic workflow receipt offline
+        run: |
+          python -B -m py_compile competition/daily-ai/persona_sim/run_persona_sim.py competition/daily-ai/persona_sim/verify_receipt.py
+          python -B -m unittest discover -s competition/daily-ai/persona_sim -p "test_persona_sim.py"
+          python -B competition/daily-ai/persona_sim/verify_receipt.py
       - name: Audit archived natural-policy control offline
         run: |
           python -B -m py_compile competition/daily-ai/archive/natural-v1/run_holdout.py competition/daily-ai/archive/natural-v1/run_service_holdout.py competition/daily-ai/archive/natural-v1/verify_holdout.py

@@ -7,6 +7,7 @@
 | 维度 | 核心落地实现 | 代码与证据入口 |
 | :--- | :--- | :--- |
 | **日常无感副驾驶** | 「今日副驾驶」自动聚合时间窗推荐、冲突预警、待确认席位与复习续读；受控 Action Card 基于结构化工具意图与否定词约束动态推导 `requiresConfirmation` | [TodayCopilot.vue](../ui/src/TodayCopilot.vue)、[AgentActionCards.java](../src/main/java/campus/AgentActionCards.java) |
+| **多工具事务闭环** | 三条学生端状态机分别覆盖请假/缓考、空间路线与本地预约、学业/资助资格初筛；预览只计算，确认才在锁内复核并写入，撤回只释放该工作流创建的提醒或时段占用 | [AgentWorkflowPolicy.java](../src/main/java/campus/agent/AgentWorkflowPolicy.java)、[AgentWorkflowService.java](../src/main/java/campus/agent/AgentWorkflowService.java)、[AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue) |
 | **可信执行与跨栈安全** | `/api/**` 与 `/compat/**` 默认认证闭锁（仅显式开放登录引导与公开只读目录）、右起 CIDR 可信代理链防 `X-Forwarded-For` 伪造、6 类动作白名单、ECDSA 设备挑战绑定、`anti-spoof-mn3` 活体与 AES-256-GCM 保险库 | [CampusSecurity.java](../src/main/java/campus/CampusSecurity.java)、[FaceDevice.java](../src/main/java/campus/FaceDevice.java)、[FIX344 审计硬化](../docs/fixes/FIX344-audit-hardening.md) |
 | **端云协同与接地 GraphRAG** | 身份接口默认首跳对齐 `http://gateway/api/auth/me` 并支持多节点有序故障转移、生命周期级异步 Redis 复用、SQLite WAL + 审计微批提交；流式问答采用分句核对来源并限制未经核验的正文输出；分布式回收站/恢复与实体归一化 GraphRAG（离线兜底使用字词特征哈希与别名匹配） | [app.py](../ai-service/app.py)、[knowledge.py](../ai-service/knowledge.py)、[graph_rag.py](../ai-service/graph_rag.py) |
 | **交互式 3D 数字孪生** | Three.js + GSAP + Draco 压缩校园演示模型（`27.32 MB -> 2.29 MB`，缩减 `91.6%`）+ 本地 `DRACOLoader`、动态距离比例尺悬浮标签/瘦身光柱、建筑实体点击聚焦、真 A* 路网漫游与 WebGL 停帧恢复保护 | [GeoScene.ts](../ui/src/GeoScene.ts)、[CampusMap.vue](../ui/src/CampusMap.vue)、[3d-engine.md](../docs/3d-engine.md) |
@@ -17,6 +18,7 @@
 | 验证项 | 类别 | 执行命令 | 当前结果与边界说明 |
 | :--- | :---: | :--- | :--- |
 | 跨栈架构与安全硬化守卫 | **实测（单测+门禁）** | `mvnw.cmd -B -Dtest=ArchitectureHardening344Test test` / `python -B lab/audit344.py` | 通过（Java 6 项 + AI 服务 17 项 + `httpDedup344.cjs` + `audit344.py` 全栈静态与行为回归通过，见 [FIX344](../docs/fixes/FIX344-audit-hardening.md)） |
+| 50 角色多轮工具闭环 | **自动化仿真（真实隔离 HTTP）** | [运行器](daily-ai/persona_sim/run_persona_sim.py) · [回执](daily-ai/persona_sim/receipt.json) · [离线复算](daily-ai/persona_sim/verify_receipt.py) | 50 个合成画像经 Tomcat + H2 真实 HTTP 完成 600 次请求：TCR、工具参数准确率、非法操作拦截率、期望条款检出率均 **100%**，平均 `7.352 ms` / P95 `10 ms`；`humanParticipants = 0`，不是真人实验或正式校务办理成功率 |
 | 便携单机 8 并发与 3D 载荷传输 | **实测（本机回环）** | 见 [BENCH343-portable.md](../docs/BENCH343-portable.md) | `/api/board` 8 并发 5s 达 `998.4 RPS`（HTTP 200 P50 `5.82 ms` / P95 `25.21 ms`，`0` 5xx）；`campus-world-v3.glb` `2,400,888 B` 回环中位 `17.0–30.5 ms`；**仅代表本机单节点回环，不代表多机生产容量** |
 | 认证态浏览器 4 任务交互成本 | **实测（Playwright）** | `node competition/daily-ai/path_cost_eval.cjs --base http://127.0.0.1:18088` | 认证学生态 4 任务实测：路由跳转 `7 -> 4`（`-42.9%`）、交互点击 `12 -> 4`（`-66.7%`）、脚本耗时 `-45.6%`；**属自动化脚本路径对比，不代表真人用户节时结论** |
 | 盲审脱敏扫描与中性资产导出 | **实测（本地）** | `python -B competition/blind-review/check.py` / `export.py --verify` | 通过（`BLIND_REVIEW_CLEAN=8`，`export.py --verify` 逐字节校验通过，8+5 项单测通过；默认扫描针对公开盲审清单，不替代整仓人工匿名审查） |
@@ -86,4 +88,20 @@
 原始回执为 `daily-ai/benchmark_v2/runs/deepseek-benchmark-v2.json`，SHA-256 为 `b58ea6d4b0f94188c547915191c10c11cbd9d4373c91429c42b349611be8250c`。离线验证器会重新构建 50 份文档对应的索引、逐行重建 240 个请求，核对候选证据、图谱链、请求哈希、回答哈希、模型、状态、token 记账和交替顺序，再独立复算成绩与精确 McNemar 检验。CI 只执行离线复算，不读取密钥，也不会重新调用模型。
 
 本实验使用冻结的本地检索模块调用 DeepSeek 官方接口，不经过 FastAPI、Neo4j、Qdrant、身份网关或生产并发路径。题集与金标由项目内部构造并预先冻结，属于可复核的真实规章问答基准，不是独立人工盲测。费用是按输入、缓存与输出 token 计算的保守估算，不是供应商账单。结论仅适用于这份冻结语料、检索实现、提示词、模型返回与严格评分器，不能外推到真实学生效率、机构落地或生产容量。
+
+## 384 多工具闭环与 50 角色自动化仿真（2026-12-28）
+
+三条闭环均已接入受保护的学生端 HTTP 接口和聊天页操作面板。请假/缓考会检查有效票务行程冲突、引用 `student-19`、`B053-021` 及相应缓考条款，并保留“具体审批人须以本校细则为准”的边界。空间闭环把自然语言需求解析为教室初筛或办事窗口演示目录，返回稳定的 `VenuePick_*` 和 `/map?view=3d` 路线，确认时在数据库锁内重查冲突。资格闭环按 `B053-009` 的分段映射核算学分绩点，再按 `scholar-7` 的前 10% 与前 30% 突出表现分支逐项核对。
+
+| 自动化仿真指标 | 结果 | 口径 |
+| --- | ---: | --- |
+| 画像数 | 50 | 15 个请假/缓考、18 个空间路线、17 个学业/资助，覆盖新生、毕业班、转专业、病假、资助申请与缺口分支 |
+| 真实 HTTP 请求 | 600 | 预览、跨账号拒绝、确认、提醒回读、旧版本拒绝、撤回和最终回读；Tomcat + H2 隔离启动 |
+| 任务完成率 TCR | **50/50（100%）** | 完整完成多轮协议且撤回后无遗留 open 待办 |
+| 工具参数准确率 | **50/50（100%）** | 服务规范化输入与冻结画像精确一致，且四条工具轨迹名称一致 |
+| 非法操作拦截率 | **150/150（100%）** | 额外字段、跨账号确认、旧版本确认均返回预期 4xx，回读证明状态未变 |
+| 期望条款检出率 | **156/156（100%）** | 预览引用包含画像冻结的每一条期望真实条款；不代表生成文本的语义忠实度评测 |
+| 请求耗时 | 平均 **7.352 ms** / P95 **10 ms** | 单机回环的隔离 Tomcat + H2，不是生产网络、MySQL 主从或跨机容量 |
+
+`evaluationType` 固定为 `automated-synthetic-persona-simulation`，`humanParticipants` 固定为 0。运行器只保存脱敏状态码、耗时和规范化结果，离线验证器会从逐画像行重新计算五项指标并拒绝凭据样式字段。真实 HTTP 路径只证明接口权限、状态机、版本控制和本地副作用可运行；确认不会提交到学校审批系统，教室查询不是学校教务空教室目录，窗口目录是明确标注的项目演示数据，资格结果也不是正式获奖认定。
 

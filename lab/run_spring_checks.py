@@ -2,6 +2,7 @@
 import os
 import argparse
 import contextlib
+import json
 import pathlib
 import re
 import socket
@@ -10,6 +11,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import psutil
 
@@ -56,6 +58,14 @@ def ready(url,log):
         time.sleep(.5)
     raise RuntimeError("Node startup timed out: "+str(log))
 
+def register_student(base,uid,password):
+    body=urllib.parse.urlencode({"user":uid,"password":password}).encode()
+    request=urllib.request.Request(base+"/api/auth/register",data=body,method="POST",
+        headers={"Content-Type":"application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(request,timeout=20) as response:
+        if response.status!=200:
+            raise RuntimeError("temporary persona account registration failed")
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--tomcat",type=pathlib.Path,required=True)
@@ -76,6 +86,19 @@ def main():
                 ready(b,secondlog)
                 subprocess.run([sys.executable,str(ROOT/"lab/spring_smoke.py"),"--url",a,"--second",b,
                     "--accounts",str(root/"first/private-accounts.json")],check=True)
+                persona_password="P-"+__import__("secrets").token_urlsafe(24)
+                persona_accounts={f"persona384{letter}":persona_password for letter in "abcdef"}
+                for uid,password in persona_accounts.items():
+                    register_student(a,uid,password)
+                private_accounts=json.loads((root/"first/private-accounts.json").read_text("utf8"))
+                private_accounts.update(persona_accounts)
+                (root/"first/private-accounts.json").write_text(json.dumps(private_accounts),encoding="utf8")
+                persona_receipt=pathlib.Path(os.getenv("CAMPUS_PERSONA_RECEIPT",str(root/"persona-receipt.json")))
+                subprocess.run([sys.executable,str(ROOT/"competition/daily-ai/persona_sim/run_persona_sim.py"),
+                    "--url",a,"--accounts",str(root/"first/private-accounts.json"),
+                    "--persona-accounts",",".join(persona_accounts),"--output",str(persona_receipt)],check=True)
+                subprocess.run([sys.executable,str(ROOT/"competition/daily-ai/persona_sim/verify_receipt.py"),
+                    str(persona_receipt)],check=True)
                 if os.environ.get("CAMPUS_BROWSER"):
                     env = dict(os.environ, CAMPUS_UI_URL=a, CAMPUS_SECOND_URL=b, CAMPUS_UI_ACCOUNTS=str(root/"first/private-accounts.json"))
                     for script in ("start219", "perf217", "map213", "screen214", "quality218"):

@@ -80,6 +80,9 @@ CREATE TABLE IF NOT EXISTS assistant_delivery(owner_uid VARCHAR(64) NOT NULL,del
 -- Account devices and assistant state. Keep synchronized with upgrade scripts.
 CREATE TABLE IF NOT EXISTS assistant_preference(owner_uid VARCHAR(64) PRIMARY KEY,interest VARCHAR(16) NOT NULL,gap_min INT NOT NULL,paused INT NOT NULL,quiet INT NOT NULL,revision INT NOT NULL);
 CREATE TABLE IF NOT EXISTS assistant_todo(owner_uid VARCHAR(64) NOT NULL,task_id VARCHAR(36) NOT NULL,title VARCHAR(160) NOT NULL,due_at BIGINT NOT NULL,stage VARCHAR(16) NOT NULL,revision INT NOT NULL,PRIMARY KEY(owner_uid,task_id));
+CREATE TABLE IF NOT EXISTS agent_workflow(id VARCHAR(36) PRIMARY KEY,owner_uid VARCHAR(64) NOT NULL,kind VARCHAR(16) NOT NULL,state VARCHAR(16) NOT NULL,revision INT NOT NULL,title VARCHAR(160) NOT NULL,payload TEXT NOT NULL,venue VARCHAR(120),resource_key VARCHAR(120),starts_at BIGINT NOT NULL DEFAULT 0,ends_at BIGINT NOT NULL DEFAULT 0,expires BIGINT NOT NULL,task_id VARCHAR(36),created_at BIGINT NOT NULL,updated_at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_agent_workflow_owner ON agent_workflow(owner_uid,state,updated_at);
+CREATE INDEX IF NOT EXISTS ix_agent_workflow_space ON agent_workflow(kind,state,venue,starts_at,ends_at);
 CREATE TABLE IF NOT EXISTS campus_devices(uid VARCHAR(64) NOT NULL,kid CHAR(64) PRIMARY KEY,handle VARCHAR(64),reg TEXT,serial_no BIGINT,epoch CHAR(64),label VARCHAR(64),created_at BIGINT,last_used BIGINT);
 CREATE TABLE IF NOT EXISTS student_chat_thread (
   id CHAR(36) PRIMARY KEY, owner_uid VARCHAR(64) NOT NULL,

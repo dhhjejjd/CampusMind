@@ -21,6 +21,7 @@ import { themes } from './places'
 import { persist, preferences, syncState } from './preferences'
 import ChatItineraryPanel from './ChatItineraryPanel.vue'
 import ChatRescuePanel from './ChatRescuePanel.vue'
+import AgentWorkflowPanel from './AgentWorkflowPanel.vue'
 import ChatTurnList from './ChatTurnList.vue'
 import { useChatArchive } from './useChatArchive'
 import { useChatItinerary } from './useChatItinerary'
@@ -369,6 +370,7 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           @arrange-list="arrangeList" @check-listed="checkListed" @open-event="(id) => router.push('/events?id=' + id)"
           @preview-event="preview" @ask-quick="askQuick" @open-all-events="router.push('/events')" @open-wallet="router.push('/events?wallet=1')"
         />
+        <AgentWorkflowPanel v-if="!staffMode && mode === 'regular' && !graph" :key="s.user" />
         <small v-if="!retryText" role="status">{{ status }}</small>
       </div>
       <small v-if="memoryHint" role="status">{{ memoryHint }}</small>

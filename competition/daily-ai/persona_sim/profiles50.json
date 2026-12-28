@@ -1,0 +1,1727 @@
+[
+  {
+    "id": "p01",
+    "category": "新生病假",
+    "kind": "leave",
+    "input": {
+      "course": "大学英语",
+      "reason": "illness",
+      "exam": false
+    },
+    "startsOffsetHours": 724,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p02",
+    "category": "新生病假",
+    "kind": "leave",
+    "input": {
+      "course": "数据结构",
+      "reason": "illness",
+      "exam": false
+    },
+    "startsOffsetHours": 728,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p03",
+    "category": "新生病假",
+    "kind": "leave",
+    "input": {
+      "course": "毕业设计",
+      "reason": "illness",
+      "exam": false
+    },
+    "startsOffsetHours": 732,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p04",
+    "category": "新生病假",
+    "kind": "leave",
+    "input": {
+      "course": "专业导论",
+      "reason": "illness",
+      "exam": false
+    },
+    "startsOffsetHours": 736,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p05",
+    "category": "毕业班缓考",
+    "kind": "leave",
+    "input": {
+      "course": "工程训练",
+      "reason": "illness",
+      "exam": true
+    },
+    "startsOffsetHours": 740,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p06",
+    "category": "毕业班缓考",
+    "kind": "leave",
+    "input": {
+      "course": "高等数学",
+      "reason": "illness",
+      "exam": true
+    },
+    "startsOffsetHours": 744,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p07",
+    "category": "毕业班缓考",
+    "kind": "leave",
+    "input": {
+      "course": "大学英语",
+      "reason": "illness",
+      "exam": true
+    },
+    "startsOffsetHours": 748,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p08",
+    "category": "毕业班缓考",
+    "kind": "leave",
+    "input": {
+      "course": "数据结构",
+      "reason": "illness",
+      "exam": true
+    },
+    "startsOffsetHours": 752,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p09",
+    "category": "转专业期末考试缓考",
+    "kind": "leave",
+    "input": {
+      "course": "毕业设计",
+      "reason": "illness",
+      "exam": true
+    },
+    "startsOffsetHours": 756,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p10",
+    "category": "转专业期末考试缓考",
+    "kind": "leave",
+    "input": {
+      "course": "专业导论",
+      "reason": "other",
+      "exam": true
+    },
+    "startsOffsetHours": 760,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p11",
+    "category": "转专业期末考试缓考",
+    "kind": "leave",
+    "input": {
+      "course": "工程训练",
+      "reason": "illness",
+      "exam": true
+    },
+    "startsOffsetHours": 764,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p12",
+    "category": "转专业期末考试缓考",
+    "kind": "leave",
+    "input": {
+      "course": "高等数学",
+      "reason": "other",
+      "exam": true
+    },
+    "startsOffsetHours": 768,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p13",
+    "category": "病假后补考咨询",
+    "kind": "leave",
+    "input": {
+      "course": "大学英语",
+      "reason": "other",
+      "exam": true
+    },
+    "startsOffsetHours": 772,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p14",
+    "category": "病假后补考咨询",
+    "kind": "leave",
+    "input": {
+      "course": "数据结构",
+      "reason": "other",
+      "exam": true
+    },
+    "startsOffsetHours": 776,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p15",
+    "category": "病假后补考咨询",
+    "kind": "leave",
+    "input": {
+      "course": "毕业设计",
+      "reason": "other",
+      "exam": true
+    },
+    "startsOffsetHours": 780,
+    "durationMinutes": 60,
+    "expectedClauses": [
+      "student-19",
+      "B053-021",
+      "B053-023",
+      "B053-024",
+      "B053-025"
+    ],
+    "expectedTools": [
+      "schedule.check",
+      "policy.retrieve",
+      "application.draft",
+      "confirmation.gate"
+    ]
+  },
+  {
+    "id": "p16",
+    "category": "毕业班找答辩教室",
+    "kind": "space",
+    "input": {
+      "query": "找晚间空闲教室"
+    },
+    "startsOffsetHours": 784,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p17",
+    "category": "转专业找自习教室",
+    "kind": "space",
+    "input": {
+      "query": "找毕业答辩准备教室"
+    },
+    "startsOffsetHours": 788,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p18",
+    "category": "毕业班空教室初筛",
+    "kind": "space",
+    "input": {
+      "query": "找安静的空教室"
+    },
+    "startsOffsetHours": 792,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p19",
+    "category": "新生晚自习教室",
+    "kind": "space",
+    "input": {
+      "query": "找一间空闲教室上自习"
+    },
+    "startsOffsetHours": 796,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p20",
+    "category": "新生找空闲教室",
+    "kind": "space",
+    "input": {
+      "query": "找一间空闲教室上自习"
+    },
+    "startsOffsetHours": 800,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p21",
+    "category": "毕业班找答辩教室",
+    "kind": "space",
+    "input": {
+      "query": "找晚间空闲教室"
+    },
+    "startsOffsetHours": 804,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p22",
+    "category": "转专业找自习教室",
+    "kind": "space",
+    "input": {
+      "query": "找毕业答辩准备教室"
+    },
+    "startsOffsetHours": 808,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p23",
+    "category": "毕业班空教室初筛",
+    "kind": "space",
+    "input": {
+      "query": "找安静的空教室"
+    },
+    "startsOffsetHours": 812,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p24",
+    "category": "新生晚自习教室",
+    "kind": "space",
+    "input": {
+      "query": "找一间空闲教室上自习"
+    },
+    "startsOffsetHours": 816,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p25",
+    "category": "新生找空闲教室",
+    "kind": "space",
+    "input": {
+      "query": "找一间空闲教室上自习"
+    },
+    "startsOffsetHours": 820,
+    "durationMinutes": 45,
+    "expectedClauses": [],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p26",
+    "category": "毕业班材料窗口",
+    "kind": "space",
+    "input": {
+      "query": "找盖章窗口"
+    },
+    "startsOffsetHours": 824,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p27",
+    "category": "资助申请学生办事窗口",
+    "kind": "space",
+    "input": {
+      "query": "找资助材料咨询窗口"
+    },
+    "startsOffsetHours": 828,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p28",
+    "category": "新生报到咨询窗口",
+    "kind": "space",
+    "input": {
+      "query": "找学生事务办事窗口"
+    },
+    "startsOffsetHours": 832,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p29",
+    "category": "毕业班材料窗口",
+    "kind": "space",
+    "input": {
+      "query": "找教务咨询窗口"
+    },
+    "startsOffsetHours": 836,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p30",
+    "category": "转专业办事窗口",
+    "kind": "space",
+    "input": {
+      "query": "找盖章窗口"
+    },
+    "startsOffsetHours": 840,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p31",
+    "category": "资助申请学生办事窗口",
+    "kind": "space",
+    "input": {
+      "query": "找资助材料咨询窗口"
+    },
+    "startsOffsetHours": 844,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p32",
+    "category": "毕业班材料窗口",
+    "kind": "space",
+    "input": {
+      "query": "找学生事务办事窗口"
+    },
+    "startsOffsetHours": 848,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p33",
+    "category": "转专业办事窗口",
+    "kind": "space",
+    "input": {
+      "query": "找教务咨询窗口"
+    },
+    "startsOffsetHours": 852,
+    "durationMinutes": 30,
+    "expectedClauses": [
+      "demo-window-directory"
+    ],
+    "expectedTools": [
+      "intent.parse",
+      "availability.scan",
+      "route.plan",
+      "reminder.gate"
+    ]
+  },
+  {
+    "id": "p34",
+    "category": "新生了解资助政策",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 8,
+      "grade": 1,
+      "rankPercent": 2,
+      "comprehensiveRankPercent": 12,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p35",
+    "category": "毕业班国家奖学金前10%",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        }
+      ],
+      "requiredCredits": 4,
+      "grade": 4,
+      "rankPercent": 15,
+      "comprehensiveRankPercent": 18,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p36",
+    "category": "转专业学生前10%",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 3,
+      "rankPercent": 8,
+      "comprehensiveRankPercent": 6,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p37",
+    "category": "资助申请学生前10%",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        }
+      ],
+      "requiredCredits": 9,
+      "grade": 2,
+      "rankPercent": 7,
+      "comprehensiveRankPercent": 9,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p38",
+    "category": "新生高排名预检",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 1,
+      "rankPercent": 4,
+      "comprehensiveRankPercent": 3,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p39",
+    "category": "前30%突出表现申请",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 3,
+      "rankPercent": 18,
+      "comprehensiveRankPercent": 22,
+      "exceptionalEvidence": true,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p40",
+    "category": "竞赛突出表现前30%",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 2,
+      "rankPercent": 25,
+      "comprehensiveRankPercent": 26,
+      "exceptionalEvidence": true,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p41",
+    "category": "病假学期突出表现申请",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 4,
+      "rankPercent": 28,
+      "comprehensiveRankPercent": 21,
+      "exceptionalEvidence": true,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p42",
+    "category": "毕业班前30%材料申请",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 4,
+      "rankPercent": 14,
+      "comprehensiveRankPercent": 27,
+      "exceptionalEvidence": true,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p43",
+    "category": "转专业前30%审核申请",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 2,
+      "rankPercent": 30,
+      "comprehensiveRankPercent": 29,
+      "exceptionalEvidence": true,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p44",
+    "category": "学分不足缺口",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 2,
+      "rankPercent": 8,
+      "comprehensiveRankPercent": 8,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p45",
+    "category": "综合排名缺口",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 3,
+      "rankPercent": 9,
+      "comprehensiveRankPercent": 35,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p46",
+    "category": "前30%无证明材料缺口",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 3,
+      "rankPercent": 20,
+      "comprehensiveRankPercent": 25,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p47",
+    "category": "基本条件未确认缺口",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 2,
+      "rankPercent": 7,
+      "comprehensiveRankPercent": 6,
+      "exceptionalEvidence": false,
+      "basicConditions": false
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p48",
+    "category": "新生年级门槛缺口",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 1,
+      "rankPercent": 6,
+      "comprehensiveRankPercent": 5,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p49",
+    "category": "毕业班学分不足缺口",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 4,
+      "rankPercent": 12,
+      "comprehensiveRankPercent": 9,
+      "exceptionalEvidence": false,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  },
+  {
+    "id": "p50",
+    "category": "转专业排名缺口",
+    "kind": "eligibility",
+    "input": {
+      "courses": [
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        },
+        {
+          "credits": 1.5,
+          "score": 90
+        },
+        {
+          "credits": 1.5,
+          "score": 95
+        }
+      ],
+      "requiredCredits": 10,
+      "grade": 2,
+      "rankPercent": 32,
+      "comprehensiveRankPercent": 31,
+      "exceptionalEvidence": true,
+      "basicConditions": true
+    },
+    "expectedClauses": [
+      "scholar-6",
+      "scholar-7",
+      "grant-1",
+      "B053-009",
+      "degree-19"
+    ],
+    "expectedTools": [
+      "profile.validate",
+      "policy.cross-check",
+      "eligibility.compute",
+      "receipt.gate"
+    ]
+  }
+]
