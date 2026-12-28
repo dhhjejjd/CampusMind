@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { http } from './http'
 
-type Kind = 'leave' | 'space' | 'eligibility'
+type Kind = 'leave' | 'space' | 'eligibility' | 'todo' | 'repair'
 type ParseMode = 'live-llm' | 'deterministic-parser'
 type Candidate = {
   venue: string
@@ -20,6 +20,8 @@ type Candidate = {
 type Citation = { clauseId: string; heading: string; article: string; text: string; sourceMode?: string }
 type Workflow = {
   id: string
+  batchId?: string
+  batchIndex?: number
   kind: Kind
   state: string
   revision: number
@@ -36,25 +38,30 @@ type Workflow = {
   expires: number
   reminderReverted?: boolean
 }
-type ParsedWorkflow = {
-  parseMode: ParseMode
-  status: 'draft' | 'needs_clarification'
+type ParsedAction = {
+  status: 'ready' | 'needs_clarification'
   kind?: Kind
-  extractedSlots: Record<string, any>
-  missingFields: string[]
-  confidence: number
+  extractedSlots?: Record<string, any>
+  missingFields?: string[]
+  confidence?: number
   clarification?: string
-  workflow?: Workflow
-  sourceMode?: 'live-ai' | 'deterministic-fallback'
 }
-type ParseMeta = { parseMode: ParseMode; sourceMode?: 'live-ai' | 'deterministic-fallback'; confidence: number }
+type BatchWorkflow = { batchId: string; revision: number; state: string; parseMode?: ParseMode; actions: Workflow[] }
+type ParseMeta = { parseMode: ParseMode; sourceMode?: Workflow['sourceMode']; confidence?: number }
+type ParsedWorkflow = { recognizedText?: string; parseMode: ParseMode } & (
+  | (ParsedAction & { status: 'needs_clarification'; actions?: ParsedAction[] })
+  | ({ status: 'draft'; workflow: Workflow } & ParseMeta)
+  | ({ status: 'draft' } & BatchWorkflow)
+)
 
 const router = useRouter()
 const open = ref(false)
 const busy = ref(false)
 const kind = ref<Kind>('leave')
 const utterance = ref('')
+const responseArea = ref<HTMLElement>()
 const examples = [
+  '明天上午八点到十点高数课发烧请病假，并提醒我补交材料，然后报修南教楼空调漏水',
   '明天下午两点高数课发烧想去医院，帮我查下冲突并起草病假申请',
   '帮我找明天上午南教楼附近能自习的空闲教室并规划 3D 路线',
   '我大二修了 22 学分（高数 3 学分 92 分、线代 2 学分 88 分），专业排名 8%、综测 9%，帮我核对国奖申请资格',
@@ -62,8 +69,15 @@ const examples = [
 const parseMeta = ref<ParseMeta>()
 const parseClarification = ref('')
 const parsedMissing = ref<string[]>([])
+const incompleteActions = ref<ParsedAction[]>([])
+const missingKind = ref(false)
+const failure = ref('')
 const workflows = ref<Workflow[]>([])
 const current = ref<Workflow>()
+const batch = ref<BatchWorkflow>()
+const selectedBatchIds = ref<string[]>([])
+const batchUnverified = ref(false)
+const recognizedText = ref('')
 const course = ref('高等数学')
 const starts = ref('')
 const ends = ref('')
@@ -79,8 +93,16 @@ const rankPercent = ref<number | ''>(12)
 const comprehensiveRankPercent = ref<number | ''>(9)
 const exceptionalEvidence = ref(false)
 const basicConditions = ref(true)
+const todoTitle = ref('')
+const repairLocation = ref('')
+const repairDescription = ref('')
 const previewFailed = ref(false)
+const formChanged = ref(false)
+const now = ref(epoch())
 let refreshVersion = 0
+let disposed = false
+
+function epoch() { return Math.floor(Date.now() / 1000) }
 
 function localInput(date: Date) {
   const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
@@ -112,6 +134,16 @@ function payload() {
       ...(preferredVenue.value ? { preferredVenue: preferredVenue.value } : {}),
     }
   }
+  if (kind.value === 'todo') {
+    return { kind: 'todo', title: todoTitle.value.trim(),
+      ...(starts.value ? { startsAt: seconds(starts.value) } : {}),
+      ...(ends.value ? { endsAt: seconds(ends.value) } : {}) }
+  }
+  if (kind.value === 'repair') {
+    return { kind: 'repair', location: repairLocation.value.trim(), description: repairDescription.value.trim(),
+      ...(starts.value ? { startsAt: seconds(starts.value) } : {}),
+      ...(ends.value ? { endsAt: seconds(ends.value) } : {}) }
+  }
   const parsed = courses.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
     const [credit, score, ...extra] = line.split(/[,，\s]+/)
     if (extra.length) throw new Error('每门课程只填写“学分,成绩”两项')
@@ -127,8 +159,7 @@ function payload() {
   }
 }
 // The confirmed resource is stored on the workflow, not in the editable form.
-const selected = computed(() => {
-  const w = current.value
+function verifiedChoice(w?: Workflow) {
   if (w?.kind !== 'space' || w.input?.kind !== 'space') return
   const choice = w.result.selected
   if (!choice?.venue || !choice.resourceKey || choice.venue !== w.venue || choice.resourceKey !== w.resourceKey ||
@@ -138,24 +169,84 @@ const selected = computed(() => {
   if (candidate?.venue !== choice.venue || candidate.mapPath !== choice.mapPath ||
       candidate.route?.from !== choice.route.from || candidate.route?.to !== choice.venue) return
   return choice
-})
-const mapPath = computed(() => {
-  const choice = selected.value
+}
+const selected = computed(() => verifiedChoice(current.value))
+function mapPathFor(item?: Workflow) {
+  const choice = verifiedChoice(item)
   if (!choice || typeof choice.mapPath !== 'string' || !choice.mapPath.startsWith('/map?')) return
   const { query } = router.resolve(choice.mapPath)
   if (query.view === '3d' && query.from === choice.route.from && query.dest === choice.venue &&
       (query.venue === undefined || query.venue === choice.venue)) return choice.mapPath
-})
-const rules = computed(() => current.value?.citations.filter(c =>
-  c.sourceMode !== 'live-ai' && !c.clauseId.startsWith('live-')) || [])
-const liveReferences = computed(() => current.value?.result.liveAiCitations || [])
-function editableDraft(w: Workflow) {
-  return w.state === 'draft' && w.expires >= Math.floor(Date.now() / 1000) &&
-    w.result.confirmationBlocked === false && (w.kind !== 'space' || !!selected.value)
 }
-const canEdit = computed(() => current.value && editableDraft(current.value))
+function localRules(w: Workflow) {
+  return w.citations.filter(c => c.sourceMode !== 'live-ai' && !c.clauseId.startsWith('live-'))
+}
+const rules = computed(() => current.value ? localRules(current.value) : [])
+const liveReferences = computed(() => current.value?.result.liveAiCitations || [])
+function draftIssue(w: Workflow, at = now.value) {
+  if (w.state === 'expired' || (w.state === 'draft' && !(w.expires > at))) return '草稿已过期，请重新生成。'
+  if (w.state !== 'draft') return ''
+  if (w.result.confirmationBlocked !== false) return '存在冲突或尚未完成核对，暂不可确认。'
+  if (w.kind === 'space' && !verifiedChoice(w)) return '地点或时段不一致，请重新生成。'
+  const { startsAt, endsAt } = w.input
+  if ((w.kind === 'space' || w.kind === 'leave' || startsAt || endsAt) && !(startsAt > at && endsAt > startsAt))
+    return '原定时段已失效，请重新选择。'
+  return ''
+}
+function editableDraft(w: Workflow, at = now.value) {
+  return w.state === 'draft' && !draftIssue(w, at)
+}
+const canEdit = computed(() => current.value && !current.value.batchId && editableDraft(current.value))
 const canConfirm = computed(() => canEdit.value && !previewFailed.value)
 const canUndo = computed(() => current.value?.state === 'submitted')
+const showForm = computed(() => !batch.value && !incompleteActions.value.length && !missingKind.value)
+function selectable(w: Workflow, at = now.value) {
+  return !batchUnverified.value && ['draft', 'partially_submitted'].includes(batch.value?.state || '') &&
+    editableDraft(w, at)
+}
+// Wake up only when the next visible draft expires. Recheck elapsed time
+// synchronously on submission too, in case the browser paused background timers.
+watchEffect(cleanup => {
+  const actions = batch.value?.actions || (current.value ? [current.value] : [])
+  const at = Math.max(now.value, epoch())
+  const pending = actions.filter(w => w.state === 'draft')
+  const next = Math.min(...pending.flatMap(w => [w.expires, w.input.startsAt]).filter(t => t > at))
+  if (Number.isFinite(next)) {
+    const timer = window.setTimeout(() => { now.value = epoch() }, Math.min(next * 1000 - Date.now() + 10, 2147483647))
+    cleanup(() => clearTimeout(timer))
+  }
+  if (selectedBatchIds.value.length) {
+    const valid = selectedBatchIds.value.filter(id => actions.some(w => w.id === id && selectable(w, at)))
+    if (valid.length !== selectedBatchIds.value.length) selectedBatchIds.value = valid
+  }
+})
+const kindLabels = { leave: '请假或缓考', space: '空间与路线', eligibility: '学业与资助自检', todo: '个人待办', repair: '报修跟进' }
+const stateLabels: Record<string, string> = {
+  draft: '待确认', partially_submitted: '部分已确认', submitted: '已确认', expired: '已过期', withdrawn: '已撤回',
+  partially_withdrawn: '部分已撤回',
+}
+function stateLabel(w: Workflow) {
+  return w.state === 'draft' && w.expires <= now.value ? '已过期' : stateLabels[w.state] || w.state
+}
+function actionDetails(w: Workflow) {
+  const input = w.input
+  const details: string[] = []
+  if (w.kind === 'repair') details.push('地点 ' + input.location, '故障 ' + input.description)
+  if (w.kind === 'leave') details.push(input.course, input.reason === 'illness' ? '因病' : '其他特殊情况', input.exam ? '期末缓考' : '普通请假')
+  if (w.kind === 'space' && verifiedChoice(w)) details.push('地点 ' + w.venue)
+  if (w.kind === 'todo') details.push(input.title)
+  if (input.startsAt && input.endsAt) {
+    const format = (value: number) => new Date(value * 1000).toLocaleString('zh-CN', { hour12: false })
+    details.push('本机时间 ' + format(input.startsAt) + ' 至 ' + format(input.endsAt))
+  } else if (w.kind === 'todo' || w.kind === 'repair' || w.kind === 'eligibility') {
+    details.push('未指定时间，默认在确认后 3 天提醒')
+  }
+  return details.join(' · ')
+}
+function boundary(w: Workflow) {
+  const r = w.result
+  return r.honestBoundary || r.decisionBoundary || r.reservationBoundary || r.boundary
+}
 const fieldLabels: Record<string, string> = {
   kind: '办理类型', course: '课程名称', startsAt: '开始时间', endsAt: '结束时间',
   reason: '请假原因', exam: '是否期末考试缓考', query: '具体空间需求',
@@ -163,13 +254,19 @@ const fieldLabels: Record<string, string> = {
   grade: '当前年级', rankPercent: '学习成绩排名百分比',
   comprehensiveRankPercent: '综合考评排名百分比',
   exceptionalEvidence: '突出表现证明', basicConditions: '基本条件',
+  title: '待办标题', location: '报修地点', description: '故障描述',
 }
 function parseModeLabel(mode?: ParseMode) {
-  return mode === 'live-llm' ? '大模型解析' : '本地兜底解析'
+  return mode === 'live-llm' ? '大模型解析' : mode === 'deterministic-parser' ? '本地规则解析' : ''
 }
-function sourceModeLabel(mode?: string) {
-  return mode === 'live-ai' ? '生成时检索过我的资料' : '本地制度依据'
+function sourceModeLabel(w: Workflow) {
+  return w.sourceMode === 'live-ai' ? '生成时检索过我的资料' : localRules(w).length ? '本地制度依据' : '按填写内容核对'
 }
+const modelConfidence = computed(() => {
+  const value = parseMeta.value?.confidence
+  return parseMeta.value?.parseMode === 'live-llm' && typeof value === 'number' && value >= 0 && value <= 1
+    ? Math.round(value * 100) : undefined
+})
 function localInputFromSeconds(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value)
     ? localInput(new Date(value * 1000)) : ''
@@ -191,6 +288,19 @@ function fillSlots(nextKind: Kind, slots: Record<string, any>) {
     ends.value = localInputFromSeconds(slots.endsAt)
     return
   }
+  if (nextKind === 'todo') {
+    todoTitle.value = typeof slots.title === 'string' ? slots.title : ''
+    starts.value = localInputFromSeconds(slots.startsAt)
+    ends.value = localInputFromSeconds(slots.endsAt)
+    return
+  }
+  if (nextKind === 'repair') {
+    repairLocation.value = typeof slots.location === 'string' ? slots.location : ''
+    repairDescription.value = typeof slots.description === 'string' ? slots.description : ''
+    starts.value = localInputFromSeconds(slots.startsAt)
+    ends.value = localInputFromSeconds(slots.endsAt)
+    return
+  }
   courses.value = Array.isArray(slots.courses)
     ? slots.courses.map((item: any) => `${item?.credits ?? ''}, ${item?.score ?? ''}`).join('\n') : ''
   requiredCredits.value = typeof slots.requiredCredits === 'number' ? slots.requiredCredits : ''
@@ -202,80 +312,200 @@ function fillSlots(nextKind: Kind, slots: Record<string, any>) {
   basicConditions.value = slots.basicConditions === true
 }
 
-function changeTab(next: Kind) {
-  if (busy.value || kind.value === next) return
-  kind.value = next
+function clearResult() {
   current.value = undefined
+  batch.value = undefined
+  batchUnverified.value = false
+  selectedBatchIds.value = []
+  recognizedText.value = ''
   parseMeta.value = undefined
   parseClarification.value = ''
   parsedMissing.value = []
+  incompleteActions.value = []
+  missingKind.value = false
+  previewFailed.value = false
+  formChanged.value = false
+  failure.value = ''
+}
+function changeTab(next: Kind) {
+  if (busy.value || (kind.value === next && showForm.value)) return
+  clearResult()
+  kind.value = next
+  utterance.value = ''
+  // Optional follow-up times should never inherit an unrelated leave window.
+  if (next === 'todo' || next === 'repair') {
+    starts.value = ''
+    ends.value = ''
+  } else if ((next === 'leave' || next === 'space') && !starts.value && !ends.value) resetWindow()
 }
 function showWorkflow(item: Workflow, preserveParse = false) {
+  if (!preserveParse) {
+    clearResult()
+    utterance.value = ''
+  }
+  now.value = epoch()
   current.value = item
+  formChanged.value = false
   previewFailed.value = false
   kind.value = item.kind
-  if (!preserveParse) {
-    parseMeta.value = undefined
-    parseClarification.value = ''
-    parsedMissing.value = []
-  }
   fillSlots(item.kind, item.input || {})
-  // A history row owns its confirmed resource. Never retain the previous row's venue.
   preferredVenue.value = item.kind === 'space' ? (selected.value?.venue || '') : ''
 }
 async function refresh() {
+  if (disposed) return
   const version = ++refreshVersion
   const { data } = await http.get<{ workflows: Workflow[] }>('/api/agent-workflows')
-  if (version !== refreshVersion) return
+  if (disposed || version !== refreshVersion) return
   const active = current.value
-  workflows.value = data.workflows.filter(row => row.id !== active?.id || row.revision >= active.revision)
+  const visible = batch.value?.actions || (active ? [active] : [])
+  workflows.value = data.workflows.filter(row => !visible.some(w => w.id === row.id && row.revision < w.revision))
   const saved = workflows.value.find(row => row.id === active?.id)
   // A same-version list row deliberately omits the preview's private excerpts.
   if (active && saved && (saved.revision > active.revision || (active.state === 'draft' && saved.state === 'expired'))) {
     current.value = saved
   }
 }
+async function refreshHistory() {
+  await refresh().catch(() => { if (!disposed) ElMessage.warning('最近记录暂未刷新，请稍后重新核对') })
+}
 async function refreshAfterSave(item: Workflow, preserveParse = false) {
+  if (disposed) return
   showWorkflow(item, preserveParse)
   workflows.value = workflows.value.filter(row => row.id !== item.id)
-  await refresh().catch(() => ElMessage.warning('操作已保存，最近记录暂未刷新'))
+  await refreshHistory()
 }
-async function parseUtterance(text = utterance.value): Promise<boolean> {
-  const value = text.trim()
-  if (busy.value) return false
-  if (value.length < 2 || value.length > 300) {
-    ElMessage.warning('请用 2 至 300 字描述要办理的事务')
-    return false
+function showBatch(item: BatchWorkflow, id = item.batchId, minRevision = 1) {
+  if (!id || item.batchId !== id || !Number.isInteger(item.revision) || item.revision < minRevision ||
+      !Array.isArray(item.actions) || item.actions.length < 2 || item.actions.length > 3 ||
+      new Set(item.actions.map(w => w.id)).size !== item.actions.length ||
+      item.actions.some(w => !w.id || (w.batchId && w.batchId !== id) || !w.input || !w.result)) {
+    throw new Error('复合草稿不完整或版本已变化，请重新核对。')
   }
-  open.value = true
-  utterance.value = value
+  now.value = epoch()
+  current.value = undefined
+  batch.value = item
+  selectedBatchIds.value = []
+  batchUnverified.value = false
+}
+async function readBatch(id: string, minRevision = 1) {
+  if (disposed) return
+  const { data } = await http.get<BatchWorkflow>('/api/agent-workflows/batches/' + encodeURIComponent(id))
+  if (!disposed) showBatch(data, id, minRevision)
+}
+const historyRows = computed(() => workflows.value.filter((w, i, rows) =>
+  !w.batchId || rows.findIndex(row => row.batchId === w.batchId) === i))
+async function openHistory(item: Workflow) {
+  if (busy.value) return
+  if (!item.batchId) return showWorkflow(item)
+  clearResult()
+  utterance.value = ''
   busy.value = true
-  previewFailed.value = false
   try {
-    const { data } = await http.post<ParsedWorkflow>('/api/agent-workflows/parse', { utterance: value })
-    const next = data.kind || kind.value
-    kind.value = next
-    fillSlots(next, data.extractedSlots || {})
-    parseMeta.value = {
-      parseMode: data.parseMode,
-      sourceMode: data.sourceMode,
-      confidence: data.confidence,
-    }
-    parseClarification.value = data.clarification || ''
+    await readBatch(item.batchId)
+  } catch {
+    failure.value = '无法读取这组事项，请从最近记录重新打开。'
+  } finally {
+    busy.value = false
+  }
+}
+async function displayParsed(data: ParsedWorkflow, image: boolean) {
+  if (image) {
+    if (!data.recognizedText?.trim()) throw new Error('未收到识别原文，请重试。')
+    recognizedText.value = data.recognizedText
+  }
+  if (data.status === 'needs_clarification') {
+    parseMeta.value = { parseMode: data.parseMode }
+    incompleteActions.value = data.actions || []
+    missingKind.value = !data.kind
+    parseClarification.value = data.clarification || (data.actions?.length
+      ? '请补全整句话再解析。这组事项尚未生成草稿。' : '请补充信息后再生成草稿。')
     parsedMissing.value = data.missingFields || []
-    if (data.status === 'draft' && data.workflow) {
-      await refreshAfterSave(data.workflow, true)
-      ElMessage.success('已生成受控草稿，请核对参数、依据和工具轨迹后确认')
-    } else {
-      current.value = undefined
-      ElMessage.info('信息还不完整，已填入识别到的字段，请补充后再生成草稿')
+    if (data.kind) {
+      kind.value = data.kind
+      fillSlots(data.kind, data.extractedSlots || {})
     }
-    return true
+  } else if ('batchId' in data) {
+    showBatch(data)
+    await refreshHistory()
+  } else if (data.workflow && !data.workflow.batchId) {
+    parseMeta.value = { parseMode: data.parseMode, sourceMode: data.sourceMode, confidence: data.confidence }
+    await refreshAfterSave(data.workflow, true)
+  } else throw new Error('未收到可核对的草稿，请重试。')
+}
+async function parseInput(input: string | File): Promise<boolean> {
+  if (busy.value || disposed) return false
+  clearResult()
+  open.value = true
+  busy.value = true
+  utterance.value = typeof input === 'string' ? input.trim() : ''
+  try {
+    if (typeof input === 'string') {
+      if (utterance.value.length < 2 || utterance.value.length > 300) throw new Error('请用 2 至 300 字描述要办理的事务')
+    } else {
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(input.type)) throw new Error('仅支持 PNG、JPEG 或 WebP 图片')
+      if (input.size <= 0 || input.size > 5 * 1024 * 1024) throw new Error('图片大小须在 1 字节至 5 MiB 之间')
+    }
+    const { data } = typeof input === 'string'
+      ? await http.post<ParsedWorkflow>('/api/agent-workflows/parse', { utterance: utterance.value }, { timeout: 30000 })
+      : await http.post<ParsedWorkflow>('/api/agent-workflows/parse-image', input, { timeout: 25000, headers: { 'Content-Type': input.type } })
+    if (disposed) return false
+    await displayParsed(data, typeof input !== 'string')
+    return !disposed
   } catch (e: any) {
-    previewFailed.value = true
-    ElMessage.error(e.response?.data?.error || e.message || '自然语言解析暂不可用')
+    clearResult()
+    failure.value = e.response?.data?.error || e.message || '暂时无法解析，请稍后重试。'
     return false
   } finally {
+    busy.value = false
+    await nextTick()
+    if (!disposed) responseArea.value?.scrollIntoView({ block: 'start' })
+  }
+}
+function parseUtterance(text = utterance.value) { return parseInput(text) }
+function parseImage(file: File) { return parseInput(file) }
+
+async function updateBatch(undo?: Workflow) {
+  const item = batch.value
+  if (!item || busy.value || batchUnverified.value || disposed) return
+  now.value = epoch()
+  const ids = [...selectedBatchIds.value]
+  if (undo) {
+    if (undo.state !== 'submitted' || !item.actions.includes(undo)) return
+  } else if (!ids.length || ids.some(id => !item.actions.some(w => w.id === id && selectable(w)))) {
+    selectedBatchIds.value = []
+    return
+  }
+  busy.value = true
+  failure.value = ''
+  let minRevision = item.revision
+  try {
+    if (undo) {
+      const { data } = await http.post<Workflow>('/api/agent-workflows/undo', { id: undo.id, expectedRevision: undo.revision })
+      if (disposed) return
+      if (data.id !== undo.id || data.state !== 'withdrawn' || data.revision <= undo.revision) throw new Error('请核对撤回结果')
+      item.actions[item.actions.indexOf(undo)] = data
+      if (data.reminderReverted === false) ElMessage.warning('事项已撤回，原提醒已处理，未作更改。')
+      minRevision++
+      await readBatch(item.batchId, minRevision)
+    } else {
+      const { data } = await http.post<BatchWorkflow>(`/api/agent-workflows/batches/${item.batchId}/confirm`, {
+        expectedRevision: item.revision, selectedIds: ids,
+      })
+      if (disposed) return
+      minRevision++
+      showBatch({ ...data, parseMode: data.parseMode || item.parseMode }, item.batchId, minRevision)
+      ElMessage.success('已确认所选 ' + ids.length + ' 项')
+    }
+  } catch (e: any) {
+    if (disposed) return
+    selectedBatchIds.value = []
+    batchUnverified.value = true
+    failure.value = e.response?.data?.error || '尚未核实本次操作的结果，请核对最新记录。'
+    // A lost response can mean the write succeeded. Only read back, never retry a write.
+    try { await readBatch(item.batchId, minRevision) }
+    catch { failure.value += ' 暂时无法核对，请从最近记录重新打开。' }
+  } finally {
+    await refreshHistory()
     busy.value = false
   }
 }
@@ -283,57 +513,62 @@ function runExample(example: string) {
   void parseUtterance(example)
 }
 async function preview(candidate?: Candidate) {
-  if (busy.value) return
+  if (busy.value || disposed || !showForm.value) return
   const draft = current.value
-  if (candidate && (!draft || !editableDraft(draft) || draft.kind !== 'space' ||
+  if (candidate && (!draft || !editableDraft(draft, epoch()) || draft.kind !== 'space' ||
       !draft.result.candidates?.includes(candidate) || candidate.resourceKey === selected.value?.resourceKey)) return
+  if (!candidate) clearResult()
   busy.value = true
   try {
     const body = candidate ? { ...draft!.input, preferredVenue: candidate.venue } : payload()
     const { data } = await http.post<Workflow>('/api/agent-workflows', body)
-    parseMeta.value = undefined
-    parseClarification.value = ''
-    parsedMissing.value = []
     await refreshAfterSave(data)
-    ElMessage.success('草稿已生成，请核对依据、参数和边界后确认')
+    if (!disposed) ElMessage.success('草稿已生成，请核对内容和作用范围后确认')
   } catch (e: any) {
     previewFailed.value = true
-    ElMessage.error(e.response?.data?.error || e.message || '无法生成草稿')
+    failure.value = e.response?.data?.error || e.message || '无法生成草稿'
   } finally { busy.value = false }
 }
 async function transition(action: 'confirm' | 'undo') {
   const item = current.value
-  if (!item || busy.value || (action === 'confirm' ? !canConfirm.value || !editableDraft(item) : !canUndo.value)) return
+  now.value = epoch()
+  if (!item || item.batchId || busy.value || disposed || (action === 'confirm' ? !canConfirm.value || formChanged.value : !canUndo.value)) return
   busy.value = true
+  failure.value = ''
   try {
-    const { data } = await http.post(`/api/agent-workflows/${action}`, { id: item.id, expectedRevision: item.revision })
-    await refreshAfterSave(data)
-    ElMessage.success(action === 'confirm' ? '已确认并保存个人提醒' : '已撤回该工作流的本地副作用')
+    const { data } = await http.post<Workflow>(`/api/agent-workflows/${action}`, { id: item.id, expectedRevision: item.revision })
+    await refreshAfterSave(data, true)
+    if (disposed) return
+    if (action === 'undo' && data.reminderReverted === false) ElMessage.warning('事项已撤回，原提醒已处理，未作更改。')
+    else ElMessage.success(action === 'confirm' ? '已确认并保存个人提醒' : '已撤回这项事务及其个人提醒')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.error || e.message || '操作未完成')
-    await refresh().catch(() => {})
+    failure.value = e.response?.data?.error || '尚未核实本次操作的结果，请核对最新记录。'
+    await refreshHistory()
+    if (current.value?.revision === item.revision) current.value = undefined
   } finally { busy.value = false }
 }
-function openMap() {
-  if (!busy.value && mapPath.value) void router.push(mapPath.value)
+function openMap(item: Workflow) {
+  const path = mapPathFor(item)
+  if (!busy.value && path) void router.push(path)
 }
 onMounted(() => {
   resetWindow()
   refresh().catch(() => {})
 })
-defineExpose({ parseUtterance })
+onBeforeUnmount(() => { disposed = true; refreshVersion++ })
+defineExpose({ parseUtterance, parseImage, busy })
 </script>
 
 <template>
   <section class="agent-workflow-panel" aria-label="多工具校园事务闭环">
     <button class="workflow-toggle" type="button" :aria-expanded="open" @click="open = !open">
-      <span><b>多工具事务闭环</b><small>请假/缓考、空间路线、学业资助自检</small></span>
+      <span><b>校园办事</b><small>请假、待办、报修跟进、空间路线与学业自检</small></span>
       <span>{{ open ? '收起' : '打开' }}</span>
     </button>
     <div v-if="open" class="workflow-body">
       <form class="workflow-nlg" @submit.prevent="parseUtterance()">
         <label for="workflow-utterance"><b>一句话自然语言办事务</b></label>
-        <textarea id="workflow-utterance" v-model="utterance" maxlength="300" rows="2"
+        <textarea id="workflow-utterance" v-model="utterance" :disabled="busy" maxlength="300" rows="2" @input="clearResult()"
           placeholder="例如：明天下午两点到四点高数课发烧，请病假并核对冲突" />
         <div class="workflow-examples" aria-label="一句话示例">
           <button v-for="example in examples" :key="example" type="button" :disabled="busy" @click="runExample(example)">
@@ -341,17 +576,71 @@ defineExpose({ parseUtterance })
           </button>
         </div>
         <div class="workflow-nlg-actions">
-          <small>云端模型仅抽取槽位；完整参数还会通过白名单、时间窗和数值边界校验。缺参时先追问，不生成草稿。</small>
+          <small>每次可写 1 至 3 项，用“并”“然后”分开。缺少信息时会先请你补充。文字解析可能使用云端模型，请勿填写敏感信息。</small>
           <button class="workflow-primary" type="submit" :disabled="busy || utterance.trim().length < 2">
             {{ busy ? '正在解析并核对…' : '解析为受控草稿' }}
           </button>
         </div>
       </form>
-      <div class="workflow-tabs" role="tablist" aria-label="选择闭环">
-        <button type="button" role="tab" :disabled="busy" :aria-selected="kind === 'leave'" @click="changeTab('leave')">A 请假 / 缓考</button>
-        <button type="button" role="tab" :disabled="busy" :aria-selected="kind === 'space'" @click="changeTab('space')">B 空间与预约</button>
-        <button type="button" role="tab" :disabled="busy" :aria-selected="kind === 'eligibility'" @click="changeTab('eligibility')">C 学业 / 资助</button>
+      <div ref="responseArea" class="workflow-response">
+        <p v-if="failure" role="alert" class="workflow-warning">{{ failure }}</p>
+        <article v-if="recognizedText" class="workflow-result workflow-ocr" aria-live="polite">
+          <details open><summary>核对图片识别原文</summary><blockquote>{{ recognizedText }}</blockquote></details>
+          <small>请对照原图检查时间、地点和事项。如有误，请修改后重新生成。原文仅在本次预览中显示。</small>
+        </article>
+        <article v-if="parseClarification" class="workflow-result workflow-clarification" aria-live="polite">
+          <header><b>还需要补充信息</b><span>{{ parseModeLabel(parseMeta?.parseMode) }}</span></header>
+          <p>{{ parseClarification }}</p>
+          <ul v-if="parsedMissing.length" class="workflow-missing">
+            <li v-for="field in parsedMissing" :key="field">{{ fieldLabels[field] || field }}</li>
+          </ul>
+          <ol v-if="incompleteActions.length" class="workflow-trace">
+            <li v-for="(action, i) in incompleteActions" :key="i">
+              <b>{{ action.kind ? kindLabels[action.kind] : '待明确事项' }}</b>
+              {{ action.status === 'ready' ? '信息齐全，等待补全其他事项' : action.clarification || '请补充信息' }}
+              <ul v-if="action.missingFields?.length" class="workflow-missing">
+                <li v-for="field in action.missingFields" :key="field">{{ fieldLabels[field] || field }}</li>
+              </ul>
+            </li>
+          </ol>
+        </article>
       </div>
+      <article v-if="batch" class="workflow-result workflow-batch" aria-live="polite">
+        <header><b>{{ batch.actions.length }} 项校园事务</b><span>{{ stateLabels[batch.state] || batch.state }} · v{{ batch.revision }} {{ parseModeLabel(batch.parseMode) }}</span></header>
+        <p class="workflow-boundary">只确认本次勾选的事项。任一项冲突时，本次勾选的事项都不会保存。报修仅创建个人跟进提醒，不会向物业派单。</p>
+        <section v-for="item in batch.actions" :key="item.id" class="workflow-batch-item">
+          <label>
+            <input v-model="selectedBatchIds" type="checkbox" :value="item.id" :disabled="busy || !selectable(item)" />
+            <span><b>{{ item.title }}</b><small>{{ kindLabels[item.kind] }} · {{ stateLabel(item) }}</small></span>
+          </label>
+          <span>{{ actionDetails(item) }}</span>
+          <small v-if="item.kind === 'eligibility'">学分 {{ item.result.calculatedCredits }} · 平均绩点 {{ item.result.gpa }} · {{ item.result.eligibleForApplication ? '可准备申请材料，仍须学校审核' : '当前存在缺口' }}</small>
+          <small>{{ boundary(item) }}</small>
+          <small v-if="draftIssue(item)" class="workflow-warning">{{ draftIssue(item) }}</small>
+          <details>
+            <summary>{{ sourceModeLabel(item) }} · 查看核对依据</summary>
+            <ul><li v-for="step in item.trace" :key="step.tool">{{ step.summary }}</li></ul>
+            <ul v-if="localRules(item).length"><li v-for="rule in localRules(item)" :key="rule.clauseId"><b>{{ rule.clauseId }} · {{ rule.article }}</b> {{ rule.text }}</li></ul>
+          </details>
+          <details v-if="item.result.liveAiCitations?.length">
+            <summary>我的资料 · 本次预览摘录，仅供参考</summary>
+            <ul><li v-for="ref in item.result.liveAiCitations" :key="ref.clauseId">{{ ref.heading }} · {{ ref.text }}</li></ul>
+          </details>
+          <button v-if="mapPathFor(item)" type="button" :disabled="busy" @click="openMap(item)">在 3D 地图查看路线</button>
+          <button v-if="item.state === 'submitted'" type="button" :disabled="busy || batchUnverified" @click="updateBatch(item)">撤回此项</button>
+        </section>
+        <button v-if="batch.actions.some(item => item.state === 'draft')" class="workflow-primary" type="button"
+          :disabled="busy || batchUnverified || !selectedBatchIds.length" @click="updateBatch()">一键确认所选事项（{{ selectedBatchIds.length }}）</button>
+      </article>
+      <small v-if="!showForm">如需改为单项办理，请选择下方表单。</small>
+      <div class="workflow-tabs" role="tablist" aria-label="选择单项表单">
+        <button type="button" role="tab" :disabled="busy" :aria-selected="showForm && kind === 'leave'" @click="changeTab('leave')">A 请假 / 缓考</button>
+        <button type="button" role="tab" :disabled="busy" :aria-selected="showForm && kind === 'space'" @click="changeTab('space')">B 空间与预约</button>
+        <button type="button" role="tab" :disabled="busy" :aria-selected="showForm && kind === 'eligibility'" @click="changeTab('eligibility')">C 学业 / 资助</button>
+        <button type="button" role="tab" :disabled="busy" :aria-selected="showForm && kind === 'todo'" @click="changeTab('todo')">D 待办</button>
+        <button type="button" role="tab" :disabled="busy" :aria-selected="showForm && kind === 'repair'" @click="changeTab('repair')">E 报修跟进</button>
+      </div>
+      <fieldset v-if="showForm" :disabled="busy" @input="formChanged = !!current">
       <div v-if="kind === 'leave'" class="workflow-form">
         <label>课程<input v-model="course" maxlength="100" /></label>
         <label>原因<select v-model="reason"><option value="">请选择</option><option value="illness">病假 / 因病缓考</option><option value="other">其他特殊情况</option></select></label>
@@ -366,7 +655,7 @@ defineExpose({ parseUtterance })
         <label>开始<input v-model="starts" type="datetime-local" /></label>
         <label>结束<input v-model="ends" type="datetime-local" /></label>
       </div>
-      <div v-else class="workflow-form">
+      <div v-else-if="kind === 'eligibility'" class="workflow-form">
         <label class="wide">课程（每行“学分,成绩”）<textarea v-model="courses" rows="4" /></label>
         <label>培养方案要求学分<input v-model.number="requiredCredits" type="number" min="1" max="300" /></label>
         <label>当前年级<input v-model.number="grade" type="number" min="1" max="8" /></label>
@@ -375,24 +664,31 @@ defineExpose({ parseUtterance })
         <label class="workflow-check"><input v-model="exceptionalEvidence" type="checkbox" />已具备可审核的突出表现证明</label>
         <label class="workflow-check"><input v-model="basicConditions" type="checkbox" />本人声明满足基本条件</label>
       </div>
-      <p class="workflow-boundary">预览不会写入正式记录。确认只保存 CampusMind 内草稿、提醒或本地时段占用，不代表学校审批、正式预约或最终获奖资格。</p>
+      <div v-else-if="kind === 'todo'" class="workflow-form">
+        <label class="wide">待办标题<input v-model="todoTitle" maxlength="140" placeholder="例如：补交竞赛报销材料" /></label>
+        <label>提醒开始<input v-model="starts" type="datetime-local" /></label>
+        <label>提醒结束<input v-model="ends" type="datetime-local" /></label>
+      </div>
+      <div v-else class="workflow-form">
+        <label>报修地点<input v-model="repairLocation" maxlength="120" placeholder="例如：南教楼" /></label>
+        <label class="wide">故障描述<textarea v-model="repairDescription" maxlength="180" rows="3" placeholder="例如：空调无法启动" /></label>
+        <label>跟进开始<input v-model="starts" type="datetime-local" /></label>
+        <label>跟进结束<input v-model="ends" type="datetime-local" /></label>
+      </div>
+      <p class="workflow-boundary">生成预览会保存草稿。确认只在 CampusMind 内保存个人提醒或占用本地时段，不代表学校审批、正式预约、物业派单或最终获奖资格。</p>
       <button class="workflow-primary" type="button" :disabled="busy" @click="preview()">{{ busy ? '正在核对…' : '生成预览与工具轨迹' }}</button>
-      <article v-if="parseClarification" class="workflow-result workflow-clarification" aria-live="polite">
-        <header><b>还需要补充信息</b><span>{{ parseModeLabel(parseMeta?.parseMode) }}</span></header>
-        <p>{{ parseClarification }}</p>
-        <ul v-if="parsedMissing.length" class="workflow-missing">
-          <li v-for="field in parsedMissing" :key="field">{{ fieldLabels[field] || field }}</li>
-        </ul>
-      </article>
+      </fieldset>
       <article v-if="current" :key="current.id" class="workflow-result" aria-live="polite">
-        <header><b>{{ current.title }}</b><span>{{ current.state }} · v{{ current.revision }} · {{ current.sourceMode === 'live-ai' ? '生成时检索过我的资料' : '本地制度依据' }}</span></header>
-        <p v-if="parseMeta" class="workflow-parse-meta">
-          {{ parseModeLabel(parseMeta.parseMode) }} · {{ sourceModeLabel(parseMeta.sourceMode || current.sourceMode) }}
-          · 置信度 {{ Math.round(parseMeta.confidence * 100) }}%
+        <header><b>{{ current.title }}</b><span>{{ stateLabel(current) }} · v{{ current.revision }}</span></header>
+        <p class="workflow-parse-meta">
+          <template v-if="parseMeta">{{ parseModeLabel(parseMeta.parseMode) }} · </template>{{ sourceModeLabel(current) }}
+          <template v-if="modelConfidence !== undefined"> · 模型自报置信度 {{ modelConfidence }}%</template>
         </p>
+        <p>{{ actionDetails(current) }}</p>
         <p v-if="previewFailed" class="workflow-warning">新预览未生成，以下仍是原记录。请重试或从最近记录中重新打开草稿。</p>
+        <p v-else-if="formChanged && current.state === 'draft'" class="workflow-warning">表单已改动，请重新生成预览后再确认。</p>
         <ol class="workflow-trace"><li v-for="item in current.trace" :key="item.tool"><b>{{ item.tool }}</b> {{ item.summary }}</li></ol>
-        <p v-if="current.result?.confirmationBlocked" class="workflow-warning">发现冲突，当前草稿不可确认。请先处理已有行程或重新选择时段。</p>
+        <p v-if="draftIssue(current)" class="workflow-warning">{{ draftIssue(current) }}</p>
         <section v-if="current.kind === 'space'">
           <h4>候选地点</h4>
           <button v-for="item in current.result.candidates" :key="item.resourceKey" type="button" class="workflow-candidate"
@@ -411,22 +707,22 @@ defineExpose({ parseUtterance })
           <p>核算学分 {{ current.result.calculatedCredits }}，平均绩点 {{ current.result.gpa }}，初筛结果：{{ current.result.eligibleForApplication ? '可准备申请材料，仍须学校审核' : '当前存在缺口' }}</p>
           <ul><li v-for="item in current.result.checklist" :key="item.id"><b>{{ item.label }}：{{ item.status }}</b> {{ item.detail }}</li></ul>
         </section>
-        <details><summary>查看 {{ rules.length }} 条制度依据</summary><ul><li v-for="item in rules" :key="item.clauseId"><b>{{ item.clauseId }} · {{ item.article }}</b> {{ item.text }}</li></ul></details>
+        <details v-if="rules.length"><summary>查看 {{ rules.length }} 条制度依据</summary><ul><li v-for="item in rules" :key="item.clauseId"><b>{{ item.clauseId }} · {{ item.article }}</b> {{ item.text }}</li></ul></details>
         <details v-if="liveReferences.length">
           <summary>我的资料 · {{ liveReferences.length }} 条实时摘录，仅供参考</summary>
           <p>摘录仅在本次预览中显示，不参与规则判定。</p>
           <ul><li v-for="item in liveReferences" :key="item.clauseId"><b>{{ item.heading }} · {{ item.article }}</b> {{ item.text }}</li></ul>
         </details>
-        <p class="workflow-boundary">{{ current.result.honestBoundary || current.result.decisionBoundary || current.result.reservationBoundary }}</p>
+        <p class="workflow-boundary">{{ boundary(current) }}</p>
         <div class="workflow-actions">
-          <button v-if="canConfirm" type="button" :disabled="busy" @click="transition('confirm')">{{ selected ? '确认并保存到个人日程 · ' + selected.venue : '确认并保存个人提醒' }}</button>
+          <button v-if="canConfirm" type="button" :disabled="busy || formChanged" @click="transition('confirm')">{{ selected ? '确认并保存到个人日程 · ' + selected.venue : '确认并保存个人提醒' }}</button>
           <button v-if="canUndo" type="button" :disabled="busy" @click="transition('undo')">一键撤回</button>
-          <button v-if="mapPath" type="button" :disabled="busy" @click="openMap">在 3D 地图查看路线</button>
+          <button v-if="mapPathFor(current)" type="button" :disabled="busy" @click="openMap(current)">在 3D 地图查看路线</button>
         </div>
       </article>
-      <details v-if="workflows.length" class="workflow-history"><summary>最近 {{ workflows.length }} 条工作流</summary>
-        <button v-for="item in workflows.slice(0, 6)" :key="item.id" type="button" :disabled="busy" @click="!busy && showWorkflow(item)">
-          <b>{{ item.title }}{{ item.kind === 'space' ? ' · ' + item.venue : '' }}</b><span>{{ item.state }} · v{{ item.revision }}</span>
+      <details v-if="historyRows.length" class="workflow-history"><summary>最近 {{ historyRows.length }} 条记录</summary>
+        <button v-for="item in historyRows" :key="item.batchId || item.id" type="button" :disabled="busy" @click="openHistory(item)">
+          <b>{{ item.title }}{{ item.kind === 'space' ? ' · ' + item.venue : '' }}</b><span>{{ item.batchId ? '查看整组' : stateLabel(item) + ' · v' + item.revision }}</span>
         </button>
       </details>
     </div>
@@ -445,5 +741,20 @@ defineExpose({ parseUtterance })
 .workflow-tabs button[aria-selected=true]{border-color:var(--el-color-primary);color:var(--el-color-primary);font-weight:700}
 .workflow-body button:disabled{cursor:default}.workflow-result{overflow-wrap:anywhere}
 .workflow-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.workflow-form label{display:grid;gap:4px;font-size:13px}.workflow-form label.wide{grid-column:1/-1}.workflow-form input,.workflow-form select,.workflow-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--el-border-color);border-radius:8px;background:var(--el-fill-color-blank);color:inherit;padding:8px;font:inherit}.workflow-check{display:flex!important;align-items:center;gap:7px}.workflow-check input{width:auto}.workflow-primary{margin-top:10px;background:var(--el-color-primary);border-color:var(--el-color-primary);color:white}.workflow-boundary{font-size:12px;color:var(--el-text-color-secondary);line-height:1.55}.workflow-result{margin-top:12px;border-top:1px solid var(--el-border-color-lighter);padding-top:10px}.workflow-result header{display:flex;justify-content:space-between;gap:8px}.workflow-trace{padding-left:20px}.workflow-warning{padding:9px;border-radius:8px;background:var(--el-color-warning-light-9);color:var(--el-color-warning-dark-2)}.workflow-parse-meta{font-size:12px;color:var(--el-text-color-secondary)}.workflow-clarification{border-color:var(--el-color-primary-light-7)}.workflow-missing{display:flex;gap:6px;flex-wrap:wrap;padding:0;list-style:none}.workflow-missing li{padding:4px 8px;border-radius:999px;background:var(--el-color-warning-light-9);color:var(--el-color-warning-dark-2);font-size:12px}.workflow-candidate{display:grid;width:100%;text-align:left;margin:5px 0}.workflow-candidate[aria-pressed=true]{border-color:var(--el-color-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--el-color-primary) 18%,transparent)}.workflow-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.workflow-history{margin-top:10px}.workflow-history button{display:flex;justify-content:space-between;width:100%;min-height:44px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.workflow-body fieldset{border:0;min-width:0;margin:0;padding:0}
+.workflow-response{scroll-margin-top:48px;overflow-wrap:anywhere}
+.workflow-batch{display:grid;gap:10px}
+.workflow-batch-item{display:grid;min-width:0;gap:6px;border:1px solid var(--el-border-color);border-radius:10px;padding:10px}
+.workflow-batch-item:has(:checked){border-color:var(--el-color-primary);background:var(--el-color-primary-light-9)}
+.workflow-batch-item label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.workflow-batch-item input{flex:none;width:18px;height:18px;accent-color:var(--el-color-primary)}
+.workflow-batch-item span{display:grid;gap:3px}
+.workflow-batch-item small,.workflow-ocr small{line-height:1.55}
+.workflow-batch-item button{min-height:44px;border:1px solid var(--el-border-color);border-radius:8px;background:var(--el-fill-color-blank);color:inherit;cursor:pointer}
+.workflow-batch-item summary,.workflow-ocr summary{cursor:pointer;padding:6px 0;color:var(--el-color-primary)}
+.workflow-batch-item ul{padding-left:20px}
+.workflow-body button:disabled{opacity:.65}
+.workflow-result header,.workflow-history button{flex-wrap:wrap;overflow-wrap:anywhere}
+.workflow-ocr blockquote{margin:8px 0;padding:10px;border-radius:8px;background:var(--el-fill-color-light);white-space:pre-wrap}
 @media(max-width:640px){.workflow-form{grid-template-columns:1fr}.workflow-form label.wide{grid-column:auto}}
 </style>

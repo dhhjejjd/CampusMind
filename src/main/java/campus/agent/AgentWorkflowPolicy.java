@@ -7,14 +7,14 @@ import java.math.RoundingMode;
 import java.util.*;
 
 /**
- * Pure, fail-closed validation and planning for the three student workflows.
+ * Pure, fail-closed validation and planning for student workflows.
  * This class never writes data. The service persists only after a separate
  * confirm call and rechecks the relevant business facts under a database lock.
  */
 public final class AgentWorkflowPolicy {
     private AgentWorkflowPolicy() {}
 
-    public static final Set<String> KINDS=Set.of("leave","space","eligibility");
+    public static final Set<String> KINDS=Set.of("leave","space","eligibility","todo","repair");
     private static final int TITLE_LIMIT=160;
     private static final String TODO_PREFIX="核对并跟进：";
     private static final List<String> VENUE_PICKS=List.of(
@@ -68,11 +68,13 @@ public final class AgentWorkflowPolicy {
     public static Validated plan(JsonNode body,long now,Map<String,Object> context){
         if(body==null||!body.isObject())throw new IllegalArgumentException("请求必须是 JSON 对象");
         String kind=requiredText(body,"kind",16);
-        if(!KINDS.contains(kind))throw new IllegalArgumentException("不支持的工作流");
         return switch(kind){
             case "leave" -> leave(body,now,context);
             case "space" -> space(body,now,context);
-            default -> eligibility(body,now);
+            case "eligibility" -> eligibility(body,now);
+            case "todo" -> todo(body,now);
+            case "repair" -> repair(body,now);
+            default -> throw new IllegalArgumentException("不支持的工作流");
         };
     }
 
@@ -330,6 +332,43 @@ public final class AgentWorkflowPolicy {
             step("receipt.gate","pending","等待本人确认保存自检回执")
         );
         return new Validated("eligibility","学业与资助资格自检",input,result,citations,trace);
+    }
+
+    private static long optionalWindow(JsonNode body, long now) {
+        if (!body.has("startsAt") && !body.has("endsAt")) return 0;
+        long start = requiredLong(body, "startsAt");
+        timeWindow(start, requiredLong(body, "endsAt"), now);
+        return start;
+    }
+
+    private static Validated todo(JsonNode body,long now){
+        exactFields(body,Set.of("kind","title"),Set.of("startsAt","endsAt"));
+        String text=requiredText(body,"title",140);
+        long start = optionalWindow(body, now);
+        var input=((ObjectNode)body.deepCopy());
+        var result=new LinkedHashMap<String,Object>();
+        result.put("status","awaiting_confirmation");result.put("title",text);
+        result.put("dueAt",start);result.put("confirmationBlocked",false);
+        result.put("boundary","确认只在 CampusMind 内创建个人待办，不会替用户向第三方发送通知或提交事务。");
+        var trace=List.of(step("intent.parse","ok","识别为个人待办"),
+            step("todo.validate","ok","已校验待办标题与可选时间窗"),
+            step("confirmation.gate","pending","等待本人勾选并确认"));
+        return new Validated("todo",title("待办：",text),input,result,List.of(),trace);
+    }
+
+    private static Validated repair(JsonNode body,long now){
+        exactFields(body,Set.of("kind","location","description"),Set.of("startsAt","endsAt"));
+        String location=requiredText(body,"location",120),description=requiredText(body,"description",180);
+        long start = optionalWindow(body, now);
+        var input=((ObjectNode)body.deepCopy());
+        var result=new LinkedHashMap<String,Object>();
+        result.put("status","awaiting_confirmation");result.put("location",location);
+        result.put("description",description);result.put("dueAt",start);result.put("confirmationBlocked",false);
+        result.put("boundary","确认只创建 CampusMind 内的报修跟进待办，不会提交至物业或学校报修系统。");
+        var trace=List.of(step("intent.parse","ok","识别为报修跟进"),
+            step("repair.validate","ok","已校验地点与故障描述"),
+            step("confirmation.gate","pending","等待本人勾选并确认"));
+        return new Validated("repair",title("报修跟进：",location+" · "+description),input,result,List.of(),trace);
     }
 
     static double qualityPoint(double score){

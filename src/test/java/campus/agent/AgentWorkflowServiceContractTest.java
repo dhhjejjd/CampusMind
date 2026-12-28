@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -169,7 +168,7 @@ class AgentWorkflowServiceContractTest {
             server.createContext("/", exchange -> {
                 try (exchange) {
                     exchange.getRequestBody().readAllBytes();
-                    borrowedAtRetrieval.set(db.borrowed);
+                    borrowedAtRetrieval.set(db.borrowed.get());
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
                     exchange.sendResponseHeaders(200, reply.length);
                     exchange.getResponseBody().write(reply);
@@ -215,7 +214,7 @@ class AgentWorkflowServiceContractTest {
             llm.createContext("/", exchange -> {
                 try (exchange) {
                     exchange.getRequestBody().readAllBytes();
-                    borrowedAtLlm.set(db.borrowed);
+                    borrowedAtLlm.set(db.borrowed.get());
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
                     exchange.sendResponseHeaders(200, reply.length);
                     exchange.getResponseBody().write(reply);
@@ -227,7 +226,7 @@ class AgentWorkflowServiceContractTest {
             retrieval.createContext("/", exchange -> {
                 try (exchange) {
                     exchange.getRequestBody().readAllBytes();
-                    borrowedAtRetrieval.set(db.borrowed);
+                    borrowedAtRetrieval.set(db.borrowed.get());
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
                     exchange.sendResponseHeaders(200, retrievalReply.length);
                     exchange.getResponseBody().write(retrievalReply);
@@ -269,12 +268,12 @@ class AgentWorkflowServiceContractTest {
         final Connection observer;
         final AgentWorkflowService service;
         private final DynamicRoutingDataSource pools = new DynamicRoutingDataSource(List.of());
-        private final List<List<String>> transactions = new ArrayList<>();
+        private final List<List<String>> transactions = java.util.Collections.synchronizedList(new ArrayList<>());
         private final SQLException auditFailure = new SQLException("audit failed");
         private final SQLException rollbackFailure = new SQLException("rollback acknowledgement failed");
         private final AssertionError auditError = new AssertionError("unexpected audit error");
         private Fault fault;
-        private volatile int borrowed;
+        final AtomicInteger borrowed = new AtomicInteger();
 
         WorkflowDb() throws SQLException { this(null); }
 
@@ -288,7 +287,7 @@ class AgentWorkflowServiceContractTest {
                     return track(super.getConnection());
                 }
             });
-            service = new AgentWorkflowService(new Jdbc(pools), new AgentWorkflowAiClient(endpoint, "policy"));
+            service = new AgentWorkflowService(new Jdbc(pools), new AgentWorkflowAiClient(endpoint, "policy", Duration.ofSeconds(4), AgentWorkflowAiClient.LlmConfig.disabled()));
         }
 
         Jdbc jdbcForTest() {
@@ -316,7 +315,7 @@ class AgentWorkflowServiceContractTest {
         }
 
         private void assertTransaction(String outcome) {
-            assertEquals(0, borrowed);
+            assertEquals(0, borrowed.get());
             assertEquals(List.of(List.of("auto=false", outcome, "auto=true", "close:auto=true")), transactions);
             transactions.clear();
         }
@@ -338,7 +337,7 @@ class AgentWorkflowServiceContractTest {
         }
 
         private Connection track(Connection raw) {
-            borrowed++;
+            borrowed.incrementAndGet();
             List<String> events = new ArrayList<>();
             return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
                 (proxy, method, args) -> {
@@ -362,7 +361,7 @@ class AgentWorkflowServiceContractTest {
                         }
                         case "close" -> {
                             events.add("close:auto=" + raw.getAutoCommit());
-                            borrowed--;
+                            borrowed.decrementAndGet();
                         }
                     }
                     return invoke(raw, method, args);
@@ -392,7 +391,7 @@ class AgentWorkflowServiceContractTest {
         @Override public void close() throws SQLException {
             try (observer) {
                 pools.destroy();
-                assertEquals(0, borrowed);
+                assertEquals(0, borrowed.get());
             }
         }
     }

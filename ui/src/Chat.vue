@@ -28,7 +28,7 @@ import { useChatItinerary } from './useChatItinerary'
 import { useChatRescue } from './useChatRescue'
 import { useChatSession } from './useChatSession'
 import { ROLE_GUIDES, buildModeChoices, buildSingleEventIcsBlob } from './chatHelpers'
-import { shouldAutoRouteWorkflow, workflowEligible } from './agentWorkflowRouting'
+import { isWorkflowInquiry, shouldAutoRouteWorkflow, workflowEligible } from './agentWorkflowRouting'
 
 const props = defineProps<{ todo?: (text: string) => boolean }>()
 const alertsPanel = ref<InstanceType<typeof AssistantAlerts>>()
@@ -45,6 +45,9 @@ const messages = ref<any[]>([]), hits = ref<string[]>([]), question = ref(''), s
 const threads = ref<any[]>([]), tid = ref(''), revision = ref(0)
 const acting = ref(false), loading = ref(false), focusId = ref(0), at = ref(0), quick = ref(''), separate = ref(false)
 const stages = ref<string[]>([]), elapsed = ref(0)
+const workflowImageInput = ref<HTMLInputElement>()
+const workflowCameraInput = ref<HTMLInputElement>()
+const touchDevice = window.matchMedia('(any-pointer: coarse)').matches
 const cloud = ref<{ provider: string; model: string; configured: boolean; lastSuccess: number }>()
 const cloudConsent = ref(false), checkingCloud = ref(false), toolsOpen = ref(false), retryText = ref(''), unavailable = ref(false)
 let ctrl: AbortController | undefined, sequence = 0, clearSavedFilter = () => {}
@@ -82,10 +85,17 @@ const workflowContext = computed(() => ({
 }))
 const workflowCandidate = computed(() => workflowEligible(q.value, workflowContext.value))
 const workflowIntent = computed(() => shouldAutoRouteWorkflow(q.value, workflowContext.value))
+const workflowBusy = computed(() => busy.value || loading.value || acting.value || !!agentWorkflowPanel.value?.busy)
+// Initial history resolution supplies the first thread ID. Later switches must
+// discard transient OCR text, selections and any outstanding file picker.
+const workflowThread = ref('')
+watch(tid, (id, previous) => { if (previous) workflowThread.value = id }, { flush: 'sync' })
+const workflowOwner = computed(() => JSON.stringify([s.user, workflowThread.value]))
 async function routeWorkflow(text = q.value.trim()) {
-  if (!workflowCandidate.value || busy.value || loading.value || acting.value || !agentWorkflowPanel.value) return
-  const routed = await agentWorkflowPanel.value.parseUtterance(text)
-  if (routed) {
+  const panel = agentWorkflowPanel.value
+  if (!workflowCandidate.value || workflowBusy.value || !panel) return
+  const routed = await panel.parseUtterance(text)
+  if (routed && panel === agentWorkflowPanel.value && q.value.trim() === text) {
     q.value = ''
     retryText.value = ''
     toolsOpen.value = false
@@ -99,13 +109,32 @@ function inputKey(e: KeyboardEvent) {
   if (!e.repeat) send()
 }
 
+function openWorkflowImagePicker(input?: HTMLInputElement) {
+  if (!workflowBusy.value && agentWorkflowPanel.value) input?.click()
+}
+async function handleWorkflowImage(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  const panel = agentWorkflowPanel.value
+  if (!file || workflowBusy.value || ![workflowImageInput.value, workflowCameraInput.value].includes(input) || !panel) return
+  // The chat composer may hold an unrelated unsent message.
+  if (await panel.parseImage(file) && panel === agentWorkflowPanel.value) toolsOpen.value = false
+}
+
 const prefs = computed(() => preferences(s.user))
 const memoryOpen = ref(false)
 const memorySync = computed(() => syncState(s.user))
 function updatePreference(change: { interest?: string; gap?: number; paused?: boolean; quiet?: boolean }) {
   Object.assign(prefs.value, change); persist(s.user)
 }
-watch(() => s.user, () => (memoryOpen.value = false))
+watch(() => s.user, () => {
+  memoryOpen.value = false
+  q.value = ''
+  retryText.value = ''
+  toolsOpen.value = false
+  status.value = ''
+})
 const memoryHint = ref('')
 async function rememberPreference(input: string) {
   const chosen = themes.find((t) => input === '记住我喜欢' + t || input === '我喜欢' + t + '，帮我记住')
@@ -194,7 +223,7 @@ const {
   showScenario: (scenario) => Boolean(itineraryPanel.value?.showScenario(scenario)),
   openAlerts: (input) => void alertsPanel.value?.open(input),
   hasAlertsPanel: () => Boolean(alertsPanel.value),
-  todo: props.todo,
+  todo: input => input.includes('提醒我') && isWorkflowInquiry(input) ? false : !!props.todo?.(input),
   beginVoice: () => voice.begin(),
   getRescueRoot: () => rescuePanel.value?.rootEl,
   nextSequence: () => ++sequence,
@@ -390,7 +419,7 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           @arrange-list="arrangeList" @check-listed="checkListed" @open-event="(id) => router.push('/events?id=' + id)"
           @preview-event="preview" @ask-quick="askQuick" @open-all-events="router.push('/events')" @open-wallet="router.push('/events?wallet=1')"
         />
-        <AgentWorkflowPanel v-if="!staffMode && mode === 'regular' && !graph" :key="s.user" ref="agentWorkflowPanel" />
+        <AgentWorkflowPanel v-if="!staffMode && mode === 'regular' && !graph" :key="workflowOwner" ref="agentWorkflowPanel" />
         <small v-if="!retryText" role="status">{{ status }}</small>
       </div>
       <small v-if="memoryHint" role="status">{{ memoryHint }}</small>
@@ -419,6 +448,17 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           <Dictation :key="mode + scope + tid" v-model="q" :limit="mode === 'regular' ? 600 : 1200" :disabled="busy || loading || acting" />
         </div>
         <div v-show="toolsOpen" class="extra-tools">
+          <template v-if="!staffMode && mode === 'regular' && !graph">
+            <input :key="workflowOwner" ref="workflowImageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="handleWorkflowImage" />
+            <el-button type="primary" plain :disabled="workflowBusy" @click="openWorkflowImagePicker(workflowImageInput)">
+              上传图片转受控办事卡
+            </el-button>
+            <template v-if="touchDevice">
+              <input :key="'camera-' + workflowOwner" ref="workflowCameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden @change="handleWorkflowImage" />
+              <el-button plain :disabled="workflowBusy" @click="openWorkflowImagePicker(workflowCameraInput)">拍照办事</el-button>
+            </template>
+            <small>可选截图或照片。图片将上传到校园服务识别，限 PNG、JPEG、WebP，最大 5 MiB。请先遮挡敏感信息，核对识别原文后再确认。</small>
+          </template>
           <ImageReader v-model="q" :limit="mode === 'regular' ? 600 : 1200" />
           <el-button link @click="router.push('/knowledge')">打开资料库</el-button>
         </div>
@@ -449,13 +489,13 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           <button type="button" :disabled="busy || loading || acting" @click="transferHelp">转为私密求助草稿</button>
         </aside>
         <aside v-if="workflowCandidate" class="help-transfer">
-          <span>这句话可以进入受控事务解析，先生成确认卡和工具轨迹。</span>
-          <button type="button" :disabled="busy || loading || acting" @click="routeWorkflow()">转为确认卡</button>
+          <span>{{ workflowIntent ? '发送后先生成草稿，核对后再确认。' : '发送会继续问答。如需办理，可手动生成草稿。' }}</span>
+          <button type="button" :disabled="workflowBusy" @click="routeWorkflow()">转为确认卡</button>
         </aside>
         <form class="composer" style="scroll-margin-bottom:96px" @submit.prevent="send">
           <el-input v-model="q" :disabled="loading || acting" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" :maxlength="mode === 'regular' ? 600 : 1200" :placeholder="staffMode && mode === 'regular' ? '询问工作进度，或请小知起草建议' : '问小知，或输入「今天有哪些活动」'" aria-label="给小知发消息" @keydown="inputKey" />
           <el-button v-if="busy" @click="ctrl?.abort()">停止</el-button>
-          <el-button v-else type="primary" native-type="submit" :disabled="!q.trim() || loading || acting">发送</el-button>
+          <el-button v-else type="primary" native-type="submit" :disabled="!q.trim() || loading || acting || (workflowIntent && workflowBusy)">发送</el-button>
         </form>
       </div>
     </template>

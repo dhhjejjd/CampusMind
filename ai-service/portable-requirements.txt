@@ -6,5 +6,6 @@ pypdf==5.9.0
 python-docx==1.2.0
 openpyxl==3.1.5
 defusedxml==0.7.1
+pillow==11.3.0
 xlrd==2.0.2
 piper-tts==1.9.2

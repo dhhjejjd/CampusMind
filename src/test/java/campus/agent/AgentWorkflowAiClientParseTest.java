@@ -24,7 +24,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class AgentWorkflowAiClientParseTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Identity.User USER = new Identity.User("parse-owner", "student", "parse-owner", "", "");
-    private static final long NOW = ZonedDateTime.now(ZoneId.of("Asia/Shanghai")).withNano(0).toEpochSecond();
+    private static final ZonedDateTime CLOCK = ZonedDateTime.of(2026, 6, 15, 9, 0, 0, 0, ZoneId.of("Asia/Shanghai"));
+    private static final long NOW = CLOCK.toEpochSecond();
     private final AtomicReference<HttpServer> server = new AtomicReference<>();
 
     private URI serve(String content) throws IOException {
@@ -82,7 +83,7 @@ class AgentWorkflowAiClientParseTest {
     }
 
     @Test void normalLlmJsonPassesThePolicyAndReturnsStructuredSlots() throws Exception {
-        long start = NOW + 86400, end = start + 7200;
+        long start = CLOCK.plusDays(1).withHour(14).toEpochSecond(), end = start + 7200;
         URI endpoint = serve(live("leave",
             "{\"course\":\"高等数学\",\"startsAt\":" + start + ",\"endsAt\":" + end
                 + ",\"reason\":\"illness\",\"exam\":false}", "[]"));
@@ -95,10 +96,11 @@ class AgentWorkflowAiClientParseTest {
         assertTrue(parsed.missingFields().isEmpty());
         assertEquals("leave", parsed.candidate().path("kind").asText());
         assertEquals(start, parsed.candidate().path("startsAt").asLong());
+        assertEquals(end, parsed.candidate().path("endsAt").asLong());
     }
 
     @Test void responsesWireSendsConfiguredActorHeaderAndReadsOutputText() throws Exception {
-        long start = NOW + 86400, end = start + 7200;
+        long start = CLOCK.plusDays(1).withHour(14).toEpochSecond(), end = start + 7200;
         var actor = new AtomicReference<String>();
         URI endpoint = serve(exchange -> {
             actor.set(exchange.getRequestHeaders().getFirst("x-openai-actor-authorization"));
@@ -171,6 +173,9 @@ class AgentWorkflowAiClientParseTest {
         assertEquals("ready", parsed.status());
         assertEquals("南教楼", parsed.extractedSlots().path("preferredVenue").asText());
         assertEquals("classroom", parsed.extractedSlots().path("purpose").asText());
+        // The provider supplied 09:00–13:00, but “明天上午” has a fixed 08:00–12:00 policy.
+        assertEquals(CLOCK.plusDays(1).withHour(8).toEpochSecond(), parsed.extractedSlots().path("startsAt").asLong());
+        assertEquals(CLOCK.plusDays(1).withHour(12).toEpochSecond(), parsed.extractedSlots().path("endsAt").asLong());
         assertNotNull(parsed.candidate());
     }
 
@@ -230,7 +235,7 @@ class AgentWorkflowAiClientParseTest {
         assertEquals("space", space.kind());
         assertEquals("南教楼", space.extractedSlots().path("preferredVenue").asText());
         assertEquals(8 * 3600, space.extractedSlots().path("startsAt").asLong()
-            - java.time.LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(1)
+            - CLOCK.toLocalDate().plusDays(1)
                 .atStartOfDay(ZoneId.of("Asia/Shanghai")).toEpochSecond());
 
         var eligibility = fallback.parseUtterance(USER,

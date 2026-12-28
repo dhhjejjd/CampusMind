@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import ipaddress
 import logging
@@ -186,8 +187,8 @@ def require_internal(request:Request):
             return True
     raise HTTPException(503,"internal token not configured")
 
-def require_face_internal(request: Request):
-    """Authenticate the gateway before consuming the separate one-time login proof."""
+def require_gateway_token(request: Request):
+    """Sensitive gateway calls cannot use the metrics or loopback exceptions."""
     token = os.getenv("INTERNAL_API_TOKEN", "").strip()
     if not token:
         raise HTTPException(503, "internal token not configured")
@@ -326,6 +327,36 @@ def face_ready():
     import face
     return {"ready":face.configured()}
 
+ocr_slots = threading.BoundedSemaphore(2)
+
+
+@app.post("/internal/extract-text", dependencies=[Depends(require_gateway_token)])
+async def extract_text(request: Request):
+    """Only raw image bytes enter OCR. The transaction draft is handled by Java."""
+    import image_extract
+    types = request.headers.getlist("content-type")
+    media_type = types[0].split(";", 1)[0].strip().lower() if len(types) == 1 else ""
+    if media_type not in image_extract.IMAGE_FORMATS:
+        raise HTTPException(400, "unsupported image media type")
+    if not ocr_slots.acquire(blocking=False):
+        raise HTTPException(503, "OCR busy", headers={"Retry-After": "2"})
+    try:
+        deadline = time.monotonic() + image_extract.OCR_TIMEOUT
+        try:
+            data = await asyncio.wait_for(body(request, image_extract.MAX_BYTES), timeout=5)
+        except HTTPException:
+            raise HTTPException(400, "invalid image size") from None
+        except asyncio.TimeoutError:
+            raise HTTPException(400, "image upload timed out") from None
+        text, engine = await run_in_threadpool(image_extract.extract_text, data, media_type, deadline)
+        return {"text": text, "engine": engine}
+    except ValueError:
+        raise HTTPException(400, "expected a readable image with 2 to 300 characters") from None
+    except image_extract.OCRUnavailable:
+        raise HTTPException(503, "OCR unavailable") from None
+    finally:
+        ocr_slots.release()
+
 @app.get("/users/{uid}/face")
 def face_status(uid=Depends(owner)):
     import face
@@ -360,7 +391,7 @@ def download(doc:UUID,uid=Depends(owner),scope=Depends(scope_name)):
     return Response(bytes(row["body"]),media_type="application/octet-stream",
                     headers={"Content-Disposition":f'attachment; filename="{doc}.{row["ext"]}"'})
 
-@app.post("/internal/face-check",dependencies=[Depends(require_face_internal)])
+@app.post("/internal/face-check",dependencies=[Depends(require_gateway_token)])
 async def login_face(request:Request):
     import hashlib
     import face

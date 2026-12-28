@@ -4,13 +4,13 @@ import campus.infra.HttpSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,33 +29,57 @@ final class AgentWorkflowUtteranceParser {
         "leave", List.of("course", "startsAt", "endsAt", "reason", "exam"),
         "space", List.of("query", "startsAt", "endsAt"),
         "eligibility", List.of("courses", "requiredCredits", "grade", "rankPercent",
-            "comprehensiveRankPercent", "exceptionalEvidence", "basicConditions")
+            "comprehensiveRankPercent", "exceptionalEvidence", "basicConditions"),
+        "todo", List.of("title"),
+        "repair", List.of("location", "description")
     );
     private static final Map<String, Set<String>> ALLOWED = Map.of(
         "leave", Set.of("course", "startsAt", "endsAt", "reason", "exam"),
         "space", Set.of("query", "startsAt", "endsAt", "purpose", "preferredVenue"),
         "eligibility", Set.of("courses", "requiredCredits", "grade", "rankPercent",
-            "comprehensiveRankPercent", "exceptionalEvidence", "basicConditions")
+            "comprehensiveRankPercent", "exceptionalEvidence", "basicConditions"),
+        "todo", Set.of("title", "startsAt", "endsAt"),
+        "repair", Set.of("location", "description", "startsAt", "endsAt")
     );
-    private static final Set<String> ALL_FIELDS = Set.of(
-        "course", "startsAt", "endsAt", "reason", "exam", "query", "purpose", "preferredVenue",
-        "courses", "requiredCredits", "grade", "rankPercent", "comprehensiveRankPercent",
-        "exceptionalEvidence", "basicConditions"
-    );
+    private static final Pattern QUESTION = Pattern.compile(
+        "[?？“”「」『』\"]|请问|请教|咨询(?!窗口)|告诉我|解释|说明一下|举例|示例|假如|如果|什么|怎么|怎样|如何|为何|"
+            + "多少|多久|哪|谁|几点|几天|几次|几份|是否|能否|可否|能不能|可不可以|要不要|需不需要|有没有|吗|[呢么][。!，,]?$|"
+            + "规定|政策|制度|条款|条例|细则|办法|规则|指南|须知|条件|要求|标准|流程|步骤|手续|渠道|注意事项|依据|区别|"
+            + "限制|期限|时限|截止日期|费用|收费|电话|进度|记录|历史|状态|查询|(?:查看|列出|整理)(?:我的|所有)?(?:待办|提醒)|"
+            + "需要(?!请假|请病假|请事假|报修|创建待办)|须提供");
+    private static final Pattern NEGATED = Pattern.compile(
+        "不要|不想|不需要|不用|无需|不必|暂不|不能|不(?:再)?(?:报修|维修|请假|请病假|请事假|提醒我|创建待办)|"
+            + "别(?:再|给我|帮我|替我|提交|创建|报修|提醒|请假)|取消|撤销|撤回|关闭|删除|停止");
+    private static final Pattern SEPARATOR = Pattern.compile(
+        "(?:[，,；;。！!、\\r\\n+＋]+\\s*)?(?:同时|并且|然后|另外|此外|接着|顺便|以及|还有|还要|并|"
+            + "(?:再|和|还)(?=帮我|替我|给我|请|报修|维修|提醒|待办|创建|加一个|找|查|核对|明天|后天))"
+            + "|[，,；;。！!、\\r\\n+＋]+");
+    private static final Pattern TODO = Pattern.compile(
+        "(?:新增|创建|新建|添加|记下|记|加|安排)(?:一?[个条项份])?待办|^待办|提醒我|记得|^跟进|稍后处理");
+    private static final Pattern TODO_LEAD = Pattern.compile(
+        "^(?:请|帮我|替我|我要|给我|我想|麻烦|新增|新建|创建|添加|记下|记|加|安排|一?[个条项份]|\\s)*"
+            + "(?:待办事项|待办|提醒我|记得|跟进|稍后处理)");
+    private static final Pattern LEAVE = Pattern.compile("请假|病假|事假|缓考|缺考");
+    private static final Pattern REPAIR = Pattern.compile("报修|维修|故障|坏了|损坏");
+    private static final Pattern ELIGIBILITY = Pattern.compile("奖学金|国奖|资助|助学金|学业资格|绩点|综测|排名");
+    private static final Pattern SPACE = Pattern.compile(
+        "空闲教室|教室|自习|办事窗口|窗口|盖章|3D|路线|校园地图|体育馆|田径场|图书馆|讲堂群|南教楼",
+        Pattern.CASE_INSENSITIVE);
     private static final List<String> VENUES = List.of(
         "图书馆东馆", "图书馆总馆", "体育馆", "田径场", "讲堂群", "南教楼"
     );
     private static final Pattern DATE_ISO = Pattern.compile("(?<!\\d)(20\\d{2})-(\\d{1,2})-(\\d{1,2})(?!\\d)");
-    private static final Pattern DATE_MONTH = Pattern.compile("(?<!\\d)(\\d{1,2})月(\\d{1,2})[日号]?");
+    private static final Pattern DATE_MONTH = Pattern.compile(
+        "(?<!\\d)(?:(\\d{4})年)?(\\d{1,2})月(\\d{1,2})(?!\\d)[日号]?");
+    private static final String HOUR = "(?:\\d{1,2}|[一二]?十[一二三四五六七八九]?|[零〇一二两三四五六七八九])";
+    private static final String CLOCK = "(?:\\d{1,2}[:：]\\d{1,2}|" + HOUR + "\\s*(?:点|时)(?:半|\\d{1,2}分?)?)";
+    private static final String WHEN = "上午|早上|清晨|中午|下午|傍晚|晚上|夜里";
     private static final Pattern CLOCK_RANGE = Pattern.compile(
-        "(?<!-)(?<h1>\\d{1,2}(?::\\d{1,2})?|[零〇一二两三四五六七八九十]{1,3})"
-            + "\\s*(?:点半|点|时)?(?:\\s*(?<m1>半|\\d{1,2})\\s*分?)?"
-            + "\\s*(?:到|至|~|～|—|-)\\s*"
-            + "(?<h2>\\d{1,2}(?::\\d{1,2})?|[零〇一二两三四五六七八九十]{1,3})"
-            + "\\s*(?:点半|点|时)?(?:\\s*(?<m2>半|\\d{1,2})\\s*分?)?");
-    private static final Pattern CLOCK_SINGLE = Pattern.compile(
-        "(?<h>\\d{1,2}(?::\\d{1,2})?|[零〇一二两三四五六七八九十]{1,3})"
-            + "\\s*(?:点半|点|时)(?:\\s*(?<m>半|\\d{1,2})\\s*分?)?");
+        "(?<![\\d:：-])(" + CLOCK + "|" + HOUR + ")\\s*(?:到|至|~|～|—|-)\\s*"
+            + "(" + WHEN + ")?\\s*(" + CLOCK + "|" + HOUR + ")(?![\\d:：])");
+    private static final Pattern CLOCK_SINGLE = Pattern.compile("(?<![\\d:：])(" + CLOCK + ")(?![\\d:：])");
+    private static final Pattern RELATIVE_DATE = Pattern.compile("大后天|后天|明天|今天|明早|今早|明晚|今晚");
+    private static final Pattern ANY_DATE = Pattern.compile(DATE_ISO + "|" + DATE_MONTH + "|" + RELATIVE_DATE);
     private static final Pattern COURSE_PAIR = Pattern.compile(
         "(?:^|[（(，,、；;])\\s*[\\p{IsHan}A-Za-z][\\p{IsHan}A-Za-z0-9·_-]{0,15}"
             + "\\s*(\\d+(?:\\.\\d+)?)\\s*学分\\s*(?:成绩)?\\s*(\\d+(?:\\.\\d+)?)\\s*分");
@@ -73,68 +97,154 @@ final class AgentWorkflowUtteranceParser {
         "(?:综测|综合考评|综合素质)(?:成绩)?(?:排名)?\\s*(?:为|是)?\\s*(\\d+(?:\\.\\d+)?)\\s*[%％]");
     private static final Pattern GRADE = Pattern.compile(
         "(?:大([一二三四])|(\\d)\\s*年级|本科\\s*(\\d)\\s*年级)");
+    private static final String PROOF = "(?:可审核的?|经学校审核盖章的?)?(?:非常)?突出表现(?:的)?";
+    private static final Pattern NO_PROOF = Pattern.compile(
+        "(?:没有|没|暂无|尚无|无|不具备|不具有|缺少|未提供)" + PROOF
+            + "|" + PROOF + "(?:证明材料|证明|材料)(?:没有|暂无|无|不具备|未提供)");
+    private static final Pattern HAS_PROOF = Pattern.compile(
+        "(?:已有|有|持有|具备|具有|已提供|提供了)" + PROOF + "(?:证明|材料)"
+            + "|" + PROOF + "(?:证明材料|证明|材料)(?:齐全|已有|具备|已提供)");
 
     private AgentWorkflowUtteranceParser() {}
 
     record Parsed(String parseMode, String status, String kind, ObjectNode slots, ObjectNode body,
                   List<String> missingFields, double confidence, String clarification) {}
 
-    static Parsed deterministic(String utterance, long now) {
+    static List<Parsed> deterministicBatch(String utterance, long now) {
         String text = utterance == null ? "" : utterance.strip();
-        String kind = kind(text);
-        if (kind == null) return needs(DETERMINISTIC, null, HttpSupport.json.createObjectNode(),
-            List.of("kind"), 0.4, "请说明要办理请假/缓考、空间路线还是学业资助资格。");
-        ObjectNode slots = switch (kind) {
-            case "leave" -> parseLeave(text, now);
-            case "space" -> parseSpace(text, now, true);
-            default -> parseEligibility(text);
-        };
-        return finish(DETERMINISTIC, kind, slots, List.of(), 0.94, "", now);
+        // Distinguish facts in an eligibility check from questions about the rules.
+        String compact = Normalizer.normalize(text, Normalizer.Form.NFKC).replaceAll("[\\s\\p{Cf}]", "");
+        String intent = REQUIRED_CREDITS.matcher(compact).replaceAll("")
+            .replaceAll("(?:符合|满足|具备|达到)基本条件", "");
+        if (QUESTION.matcher(intent).find())
+            return blocked("这是制度或信息咨询，请在知识问答中查看依据。如需办理，请单独说明要执行的事务。");
+        if (NEGATED.matcher(intent).find())
+            return blocked("原文包含不办理的指令，请只列出希望办理的事务。");
+        var parts = splitActions(text);
+        if (parts.size() > 3) return blocked("一次最多办理 3 项事务，请分开描述。");
+        return parts.stream().map(part -> parsePart(part, now)).toList();
     }
 
-    static Parsed normalizeLive(JsonNode root, long now, String utterance) {
+    private static List<Parsed> blocked(String message) {
+        return List.of(needs(DETERMINISTIC, null, HttpSupport.json.createObjectNode(), List.of(), 0.4, message));
+    }
+
+    // Keep modifiers (course details, conflict checks, route planning) on their own action.
+    // Never discard a fourth request or copy an earlier action's time into a later request.
+    private static List<String> splitActions(String text) {
+        var result = new ArrayList<String>();
+        Matcher separators = SEPARATOR.matcher(text);
+        int start = 0;
+        if (separators.find()) {
+            do {
+                int left = separators.start(), right = separators.end();
+                boolean more = separators.find();
+                String previous = text.substring(start, left).strip();
+                String next = text.substring(right, more ? separators.start() : text.length()).strip();
+                if (operation(previous) && operation(next)
+                    && !("space".equals(kind(previous)) && next.matches(".*(?:规划|查找).*路线.*"))) {
+                    result.add(previous);
+                    start = right;
+                }
+                if (!more) break;
+            } while (result.size() < 3);
+        }
+        result.add(text.substring(start).strip());
+        return result;
+    }
+
+    private static boolean operation(String part) {
+        String kind = kind(part);
+        if (kind == null) return false;
+        return switch (kind) {
+            case "space" -> Pattern.compile("找|查|约|规划|自习|空闲教室|办事窗口|盖章").matcher(part).find();
+            case "eligibility" -> Pattern.compile("核对|自检|计算|核算|检查|核查").matcher(part).find();
+            case "repair" -> part.contains("报修") || part.contains("维修");
+            case "todo" -> !part.matches(".*(?:有.*活动.*提醒我|活动开始前.*提醒我|提前.*提醒我.*(?:出发|参加)|每周.*推荐).*");
+            default -> true;
+        };
+    }
+
+    private static Parsed parsePart(String text, long now) {
+        String kind = kind(text);
+        if (kind == null || !operation(text)) return needs(DETERMINISTIC, null, HttpSupport.json.createObjectNode(),
+            List.of("kind"), 0.4, "请说明要办理请假或缓考、空间路线、学业资助自检、待办还是报修跟进。");
+        ObjectNode slots = switch (kind) {
+            case "leave" -> parseLeave(text, now);
+            case "space" -> parseSpace(text, now);
+            case "eligibility" -> parseEligibility(text);
+            case "todo" -> parseTodo(text, now);
+            default -> parseRepair(text, now);
+        };
+        var missing = new ArrayList<String>();
+        if (("todo".equals(kind) || "repair".equals(kind)) && mentionsTime(text)) {
+            if (!slots.has("startsAt")) missing.add("startsAt");
+            if (!slots.has("endsAt")) missing.add("endsAt");
+        }
+        return finish(DETERMINISTIC, kind, slots, missing, 0.94, "", now);
+    }
+
+    static List<Parsed> normalizeLiveBatch(JsonNode root, long now, String utterance) {
+        return checkModel(root, now, deterministicBatch(utterance, now));
+    }
+
+    static List<Parsed> checkModel(JsonNode root, long now, List<Parsed> local) {
+        if (local.stream().anyMatch(action -> action.kind() == null)) return local;
         if (root == null || !root.isObject()) throw new IllegalArgumentException("LLM response is not an object");
+        if (!root.has("actions")) {
+            if (local.size() != 1) throw new IllegalArgumentException("LLM dropped actions");
+            return List.of(normalizeAction(root, now, local.get(0)));
+        }
+        JsonNode actions = root.get("actions");
+        if (root.size() != 1 || !actions.isArray() || actions.size() != local.size()
+            || actions.isEmpty() || actions.size() > 3)
+            throw new IllegalArgumentException("LLM action list does not match the request");
+        var result = new ArrayList<Parsed>();
+        for (int i = 0; i < actions.size(); i++)
+            result.add(normalizeAction(actions.get(i), now, local.get(i)));
+        return List.copyOf(result);
+    }
+
+    private static Parsed normalizeAction(JsonNode root, long now, Parsed local) {
+        if (!root.isObject()) throw new IllegalArgumentException("LLM action is not an object");
         var names = new HashSet<String>();
         root.fieldNames().forEachRemaining(names::add);
         if (!Set.of("kind", "slots", "missingFields", "confidence").containsAll(names))
-            throw new IllegalArgumentException("LLM response contains an unknown top-level field");
-        JsonNode kindNode = root.get("kind");
-        String kind = null;
-        if (kindNode != null && kindNode.isTextual()) kind = kindNode.asText().strip();
-        if (kind != null && !AgentWorkflowPolicy.KINDS.contains(kind)) kind = null;
+            throw new IllegalArgumentException("LLM response contains an unknown action field");
+        String kind = local.kind();
+        if (!kind.equals(root.path("kind").textValue()))
+            throw new IllegalArgumentException("LLM action kind does not match the request");
         JsonNode slotsNode = root.get("slots");
-        if (slotsNode == null || !slotsNode.isObject() || slotsNode.size() > 20)
-            throw new IllegalArgumentException("LLM slots must be a bounded object");
-        if (kind == null) return needs(LIVE, null, HttpSupport.json.createObjectNode(),
-            List.of("kind"), confidence(root), "请说明要办理的事务类型。");
-        var fields = slotsNode.fieldNames();
-        while (fields.hasNext()) {
-            if (!safeTree(slotsNode.get(fields.next()), 0)) throw new IllegalArgumentException("unsafe LLM slot value");
-        }
+        if (slotsNode == null || !slotsNode.isObject() || !allowedOnly(kind, slotsNode) || !safeTree(slotsNode, 0))
+            throw new IllegalArgumentException("LLM injected an unknown or invalid field");
         ObjectNode slots = slotsNode.deepCopy();
-        groundModelSlots(kind, slots, utterance == null ? "" : utterance);
-        // Unknown fields stay in the body so AgentWorkflowPolicy performs the authoritative rejection.
-        List<String> missing = missing(kind, slots);
+        groundModelSlots(kind, slots, local.slots());
+        var missing = new ArrayList<>(local.missingFields());
         JsonNode declaredMissing = root.get("missingFields");
         if (declaredMissing != null) {
             if (!declaredMissing.isArray() || declaredMissing.size() > 20)
                 throw new IllegalArgumentException("LLM missingFields must be an array");
             for (JsonNode value : declaredMissing) {
-                if (!value.isTextual() || !ALL_FIELDS.contains(value.asText())
-                    || !required(kind).contains(value.asText()))
+                if (!value.isTextual() || !ALLOWED.get(kind).contains(value.asText()))
                     throw new IllegalArgumentException("LLM missingFields contains an unknown field");
-                if (!missing.contains(value.asText())) missing = new ArrayList<>(missing);
                 if (!missing.contains(value.asText())) missing.add(value.asText());
             }
         }
-        double confidence = confidence(root);
-        if (!missing.isEmpty()) {
-            if (!allowedOnly(kind, slots)) throw new IllegalArgumentException("LLM injected an unknown field");
-            return needs(LIVE, kind, slots, List.copyOf(missing), confidence, clarification(kind, missing));
-        }
-        ObjectNode body = body(kind, slots);
-        AgentWorkflowPolicy.plan(body, now, Map.of());
-        return ready(LIVE, kind, slots, body, confidence);
+        boolean sameGaps = local.missingFields().containsAll(missing)
+            && local.missingFields().containsAll(missing(kind, slots));
+        return finish(LIVE, kind, slots, missing, confidence(root), sameGaps ? local.clarification() : "", now);
+    }
+
+    static Parsed deterministic(String utterance, long now) {
+        var batch = deterministicBatch(utterance, now);
+        if (batch.size() != 1) throw new IllegalArgumentException("复合事务需要使用批量解析入口");
+        return batch.get(0);
+    }
+
+    static Parsed normalizeLive(JsonNode root, long now, String utterance) {
+        var batch = normalizeLiveBatch(root, now, utterance);
+        if (batch.size() != 1) throw new IllegalArgumentException("复合事务需要使用批量解析入口");
+        return batch.get(0);
     }
 
     static Parsed fallback(String utterance, long now) {
@@ -152,7 +262,8 @@ final class AgentWorkflowUtteranceParser {
             Map.entry("rankPercent", "学习成绩排名百分比"),
             Map.entry("comprehensiveRankPercent", "综合考评排名百分比"),
             Map.entry("exceptionalEvidence", "是否具备可审核的突出表现证明"),
-            Map.entry("basicConditions", "是否满足基本条件")
+            Map.entry("basicConditions", "是否满足基本条件"), Map.entry("title", "待办标题"),
+            Map.entry("location", "报修地点"), Map.entry("description", "故障描述")
         );
         var text = new ArrayList<String>();
         for (String field : missing) text.add(labels.getOrDefault(field, field));
@@ -164,12 +275,57 @@ final class AgentWorkflowUtteranceParser {
     }
 
     private static String kind(String text) {
-        if (Pattern.compile("请假|病假|事假|缓考|缺考").matcher(text).find()) return "leave";
-        if (Pattern.compile("奖学金|国奖|资助|助学金|学业资格|绩点|综测|排名").matcher(text).find())
-            return "eligibility";
-        if (Pattern.compile("空闲教室|教室|自习|办事窗口|窗口|盖章|3D|路线|校园地图|体育馆|田径场|图书馆|讲堂群|南教楼",
-            Pattern.CASE_INSENSITIVE).matcher(text).find()) return "space";
+        // In “提醒我提交请假材料” the topic of a reminder is not an application.
+        if (TODO.matcher(text).find()) return "todo";
+        if (LEAVE.matcher(text).find()) return "leave";
+        if (REPAIR.matcher(text).find()) return "repair";
+        if (ELIGIBILITY.matcher(text).find()) return "eligibility";
+        if (SPACE.matcher(text).find()) return "space";
         return null;
+    }
+
+    private static String cleanDetail(String text) {
+        return text.replaceAll("^[\\s，,。；;：:、！!]+|[\\s，,。；;：:、！!]+$", "").strip();
+    }
+
+    private static ObjectNode parseTodo(String text, long now) {
+        ObjectNode slots = HttpSupport.json.createObjectNode();
+        String cleaned = cleanDetail(stripDateTime(text));
+        Matcher lead = TODO_LEAD.matcher(cleaned);
+        if (lead.find()) {
+            String title = cleanDetail(cleaned.substring(lead.end()));
+            if (!title.isBlank() && !title.contains("提醒我")) slots.put("title", title);
+        }
+        putWindow(slots, text, now, false);
+        return slots;
+    }
+
+    private static final Pattern REPAIR_LOCATION = Pattern.compile(
+        "(?:" + String.join("|", VENUES) + "|图书馆|(?:学生)?宿舍(?:楼)?|寝室|教学楼|实验楼|食堂|[A-Za-z0-9一二三四五六七八九十]+号楼)"
+            + "(?:\\s*[A-Za-z]?\\d{1,5}(?:号楼|号|室|教室|房间|栋|楼)?){0,2}");
+    private static final Pattern MARKED_LOCATION = Pattern.compile(
+        "(?:在|地点[是为：:]?|位置[是为：:]?)([\\p{IsHan}A-Za-z0-9·_-]{2,40}?)(?=的|空调|水龙头|灯|桌|椅|门|窗|电梯|报修|维修|[，,。\\s]|$)");
+
+    private static ObjectNode parseRepair(String text, long now) {
+        ObjectNode slots = HttpSupport.json.createObjectNode();
+        String detail = stripDateTime(text).strip()
+            .replaceFirst("^(?:请|帮我|替我|我要|给我|我想|麻烦|\\s)*(?:报修|维修)(?:一下)?", "").strip();
+        Matcher site = REPAIR_LOCATION.matcher(detail);
+        Matcher marked = MARKED_LOCATION.matcher(detail);
+        if (site.find()) {
+            slots.put("location", site.group());
+            detail = detail.substring(0, site.start()).replaceFirst("(?:在|地点[是为：:]?|位置[是为：:]?)\\s*$", "")
+                + detail.substring(site.end()).replaceFirst("^\\s*的", "");
+        } else if (marked.find()) {
+            slots.put("location", marked.group(1));
+            detail = detail.substring(0, marked.start()) + detail.substring(marked.end()).replaceFirst("^的", "");
+        }
+        detail = cleanDetail(detail).replaceFirst("^(?:请|帮我|替我|我要|给我|我想|麻烦|\\s)*(?:报修|维修)(?:一下)?", "")
+            .replaceFirst("(?:请|帮我)?(?:报修|维修)$", "");
+        detail = cleanDetail(detail);
+        if (!detail.isBlank()) slots.put("description", detail);
+        putWindow(slots, text, now, false);
+        return slots;
     }
 
     private static ObjectNode parseLeave(String text, long now) {
@@ -185,9 +341,9 @@ final class AgentWorkflowUtteranceParser {
         return slots;
     }
 
-    private static ObjectNode parseSpace(String text, long now, boolean query) {
+    private static ObjectNode parseSpace(String text, long now) {
         ObjectNode slots = HttpSupport.json.createObjectNode();
-        if (query) slots.put("query", text.length() <= 200 ? text : text.substring(0, 200));
+        slots.put("query", text);
         slots.put("purpose", Pattern.compile("办事|窗口|盖章|证明|咨询").matcher(text).find()
             ? "service_window" : "classroom");
         for (String venue : VENUES) if (text.contains(venue)) { slots.put("preferredVenue", venue); break; }
@@ -212,18 +368,17 @@ final class AgentWorkflowUtteranceParser {
         Matcher declared = DECLARED_CREDITS.matcher(text);
         Matcher grade = GRADE.matcher(text);
         if (grade.find()) slots.put("grade", chineseGrade(grade.group(1), grade.group(2), grade.group(3)));
-        Matcher rank = RANK.matcher(text);
+        Matcher rank = RANK.matcher(COMPREHENSIVE_RANK.matcher(text).replaceAll(" "));
         if (rank.find()) slots.put("rankPercent", number(rank.group(1)));
         Matcher combined = COMPREHENSIVE_RANK.matcher(text);
         if (combined.find()) slots.put("comprehensiveRankPercent", number(combined.group(1)));
-        if (Pattern.compile("具备|已有|有.{0,8}(?:证明|材料).{0,8}突出表现|突出表现.{0,8}(?:证明|材料)").matcher(text).find())
-            slots.put("exceptionalEvidence", true);
-        else if (Pattern.compile("没有|无|不具备.{0,6}突出表现").matcher(text).find())
-            slots.put("exceptionalEvidence", false);
-        if (Pattern.compile("品行端正|遵纪守法|符合基本条件|满足基本条件").matcher(text).find())
-            slots.put("basicConditions", true);
-        else if (Pattern.compile("不符合基本条件|不满足基本条件").matcher(text).find())
+        String facts = text.replaceAll("[\\s\\p{Cf}]", "");
+        if (NO_PROOF.matcher(facts).find()) slots.put("exceptionalEvidence", false);
+        else if (HAS_PROOF.matcher(facts).find()) slots.put("exceptionalEvidence", true);
+        if (Pattern.compile("(?:不|未|没有)(?:符合|满足|具备|达到)基本条件").matcher(facts).find())
             slots.put("basicConditions", false);
+        else if (Pattern.compile("(?:符合|满足|具备|达到)基本条件").matcher(facts).find())
+            slots.put("basicConditions", true);
         // A claimed credit total is not silently substituted for either the course list or its requirement.
         if (declared.find()) {
             Matcher requirement = REQUIRED_CREDITS.matcher(text);
@@ -232,46 +387,58 @@ final class AgentWorkflowUtteranceParser {
         return slots;
     }
 
+    private static boolean mentionsTime(String text) {
+        return ANY_DATE.matcher(text).find() || period(text) != 0
+            || CLOCK_SINGLE.matcher(text).find() || CLOCK_RANGE.matcher(text).find();
+    }
+
     private static void putWindow(ObjectNode slots, String text, long now, boolean wholePeriod) {
         LocalDate date = date(text, now);
         if (date == null) return;
-        int period = period(text);
-        Matcher range = CLOCK_RANGE.matcher(text);
+        String clocks = DATE_MONTH.matcher(DATE_ISO.matcher(text).replaceAll(" ")).replaceAll(" ");
+        Matcher range = CLOCK_RANGE.matcher(clocks);
         if (range.find()) {
-            int h1 = hour(range.group("h1")), h2 = hour(range.group("h2"));
-            int m1 = minute(range.group("m1")), m2 = minute(range.group("m2"));
-            if (h1 < 0 || h2 < 0) return;
-            h1 = applyPeriod(h1, period);
-            h2 = applyPeriod(h2, period);
-            LocalDateTime start = date.atTime(h1, m1), end = date.atTime(h2, m2);
-            if (!end.isAfter(start) && period > 0 && h2 <= 11) end = end.plusHours(12);
+            int p = period(clocks.substring(0, range.start()));
+            LocalDateTime start = clock(date, range.group(1), p);
+            LocalDateTime end = clock(date, range.group(3), range.group(2) == null ? p : period(range.group(2)));
+            String outside = clocks.substring(0, range.start()) + " " + clocks.substring(range.end());
+            if (start == null || end == null || !end.isAfter(start)
+                || range.find() || CLOCK_SINGLE.matcher(outside).find()) return;
             putEpoch(slots, start, end, now);
             return;
         }
-        if (wholePeriod && period > 0) {
-            int startHour = switch (period) {
+        Matcher single = CLOCK_SINGLE.matcher(clocks);
+        int p = period(text);
+        if (single.find()) {
+            LocalDateTime start = clock(date, single.group(1), p);
+            if (start != null && !single.find()) putEpoch(slots, start, null, now);
+            return;
+        }
+        if (wholePeriod && p > 0) {
+            int startHour = switch (p) {
                 case 1 -> 8;
                 case 2 -> 12;
                 case 3 -> 14;
                 default -> 19;
             };
-            int endHour = switch (period) {
+            int endHour = switch (p) {
                 case 1 -> 12;
                 case 2 -> 14;
                 case 3 -> 18;
                 default -> 22;
             };
             putEpoch(slots, date.atTime(startHour, 0), date.atTime(endHour, 0), now);
-            return;
         }
-        Matcher single = CLOCK_SINGLE.matcher(text);
-        if (single.find()) {
-            int h = hour(single.group("h"));
-            if (h < 0) return;
-            h = applyPeriod(h, period);
-            LocalDateTime start = date.atTime(h, minute(single.group("m")));
-            putEpoch(slots, start, null, now);
-        }
+    }
+
+    private static LocalDateTime clock(LocalDate date, String raw, int period) {
+        String[] parts = raw.split("[:：点时]", 2);
+        String h = parts[0].strip();
+        int hour = h.matches("\\d{1,2}") ? integer(h, 0, 23) : chineseNumber(h);
+        int minute = parts.length == 1 ? 0 : minute(parts[1].replace("分", ""));
+        if (hour < 0 || hour > 23 || minute < 0 || (period == 1 && hour > 12)) return null;
+        if ((period >= 3 && hour < 12) || (period == 2 && (hour == 1 || hour == 2))) hour += 12;
+        return date.atTime(hour, minute);
     }
 
     private static void putEpoch(ObjectNode slots, LocalDateTime start, LocalDateTime end, long now) {
@@ -285,6 +452,7 @@ final class AgentWorkflowUtteranceParser {
     }
 
     private static LocalDate date(String text, long now) {
+        if (ANY_DATE.matcher(text).results().limit(2).count() != 1) return null;
         LocalDate today = Instant.ofEpochSecond(now).atZone(CAMPUS_ZONE).toLocalDate();
         Matcher iso = DATE_ISO.matcher(text);
         if (iso.find()) try {
@@ -293,9 +461,9 @@ final class AgentWorkflowUtteranceParser {
         } catch (RuntimeException invalid) { return null; }
         Matcher month = DATE_MONTH.matcher(text);
         if (month.find()) try {
-            LocalDate value = LocalDate.of(today.getYear(), Integer.parseInt(month.group(1)),
-                Integer.parseInt(month.group(2)));
-            if (value.isBefore(today)) value = value.plusYears(1);
+            int year = month.group(1) == null ? today.getYear() : Integer.parseInt(month.group(1));
+            LocalDate value = LocalDate.of(year, Integer.parseInt(month.group(2)), Integer.parseInt(month.group(3)));
+            if (month.group(1) == null && value.isBefore(today)) value = value.plusYears(1);
             return value;
         } catch (RuntimeException invalid) { return null; }
         if (text.contains("大后天")) return today.plusDays(3);
@@ -312,24 +480,6 @@ final class AgentWorkflowUtteranceParser {
         if (Pattern.compile("下午|傍晚").matcher(text).find()) return 3;
         if (Pattern.compile("晚上|明晚|今晚|夜里").matcher(text).find()) return 4;
         return 0;
-    }
-
-    private static int applyPeriod(int hour, int period) {
-        if (hour > 23) return -1;
-        if (period == 3 && hour < 12) return hour + 12;
-        if (period == 4 && hour < 12) return hour + 12;
-        return hour;
-    }
-
-    private static int hour(String raw) {
-        if (raw == null) return -1;
-        if (raw.contains(":")) {
-            String[] parts = raw.split(":", 2);
-            int h = integer(parts[0], 0, 23);
-            return h < 0 ? -1 : h;
-        }
-        if (raw.matches("\\d{1,2}")) return integer(raw, 0, 23);
-        return chineseNumber(raw);
     }
 
     private static int minute(String raw) {
@@ -365,9 +515,7 @@ final class AgentWorkflowUtteranceParser {
     }
 
     private static String stripDateTime(String text) {
-        String cleaned = DATE_ISO.matcher(text).replaceAll(" ");
-        cleaned = DATE_MONTH.matcher(cleaned).replaceAll(" ");
-        cleaned = cleaned.replaceAll("大后天|后天|明天|今天|明早|今早|明晚|今晚|上午|下午|中午|晚上|清晨|傍晚|夜里", " ");
+        String cleaned = ANY_DATE.matcher(text).replaceAll(" ").replaceAll(WHEN, " ");
         cleaned = CLOCK_RANGE.matcher(cleaned).replaceAll(" ");
         cleaned = CLOCK_SINGLE.matcher(cleaned).replaceAll(" ");
         return cleaned;
@@ -473,7 +621,7 @@ final class AgentWorkflowUtteranceParser {
         return result;
     }
 
-    private static boolean allowedOnly(String kind, ObjectNode slots) {
+    private static boolean allowedOnly(String kind, JsonNode slots) {
         var allowed = ALLOWED.getOrDefault(kind, Set.of());
         var names = slots.fieldNames();
         while (names.hasNext()) if (!allowed.contains(names.next())) return false;
@@ -481,53 +629,35 @@ final class AgentWorkflowUtteranceParser {
     }
 
     /**
-     * Correct only fields whose value is explicit in the original utterance. In particular, a
-     * model must not turn one clock time into an invented interval, and a missing free-form
-     * detail must remain a clarification. These are semantic grounding checks; Policy remains
-     * the authority for types, allowlists, numeric bounds and time windows.
+     * Compare with evidence from this action only. The service, not the model, converts
+     * clock phrases into timestamps and decides whether an exam or venue was requested.
      */
-    private static void groundModelSlots(String kind, ObjectNode slots, String text) {
-        if ("space".equals(kind)) {
-            if (slots.hasNonNull("preferredVenue")) {
-                String venue = slots.path("preferredVenue").asText("");
-                if (!VENUES.contains(venue) || !text.contains(venue)) slots.remove("preferredVenue");
+    private static void groundModelSlots(String kind, ObjectNode slots, ObjectNode evidence) {
+        for (String key : List.of("startsAt", "endsAt", "purpose", "preferredVenue", "exam", "query")) {
+            JsonNode provided = slots.get(key);
+            if (provided != null && !provided.isNull()) {
+                boolean valid = switch (key) {
+                    case "startsAt", "endsAt" -> provided.isIntegralNumber() && provided.canConvertToLong();
+                    case "exam" -> provided.isBoolean();
+                    default -> provided.isTextual();
+                };
+                if (!valid) throw new IllegalArgumentException("LLM field has an invalid type");
             }
-            if (!slots.hasNonNull("preferredVenue"))
-                for (String venue : VENUES) if (text.contains(venue)) {
-                    slots.put("preferredVenue", venue);
-                    break;
-                }
-            if (Pattern.compile("办事|窗口|盖章|证明|咨询").matcher(text).find())
-                slots.put("purpose", "service_window");
-            else if (Pattern.compile("空闲教室|教室|自习").matcher(text).find())
-                slots.put("purpose", "classroom");
+            if (evidence.has(key)) slots.set(key, evidence.get(key));
+            else slots.remove(key);
         }
-        if ("leave".equals(kind)) {
-            if (Pattern.compile("缓考|补考").matcher(text).find()) slots.put("exam", true);
-            else if (Pattern.compile("请假|病假|事假").matcher(text).find()
-                && !Pattern.compile("期末|考试").matcher(text).find()) slots.put("exam", false);
-        }
-        boolean range = CLOCK_RANGE.matcher(text).find();
-        boolean clock = CLOCK_SINGLE.matcher(text).find();
-        boolean period = period(text) > 0;
-        if (!range && !clock && !period) {
-            slots.remove("startsAt");
-            slots.remove("endsAt");
-            return;
-        }
-        int clocks = 0;
-        Matcher single = CLOCK_SINGLE.matcher(text);
-        while (single.find()) clocks++;
-        boolean explicitEnd = Pattern.compile("结束|截止|为止|结束于").matcher(text).find();
-        if (!range && !(clocks >= 2 && explicitEnd)) {
-            if (clock) {
-                slots.remove("endsAt");
-            } else if ("leave".equals(kind)) {
-                // A vague period such as "明天上午" is not an exact leave interval.
-                slots.remove("startsAt");
-                slots.remove("endsAt");
-            }
-            // For space, an explicit period is mapped by the fixed protocol window in the prompt.
+        var names = slots.fieldNames();
+        while (names.hasNext()) {
+            String field = names.next();
+            JsonNode value = slots.get(field);
+            if (value.isNull()) continue;
+            JsonNode expected = evidence.get(field);
+            if ("leave".equals(kind) && "course".equals(field) && "高数".equals(evidence.path(field).textValue())
+                && "高等数学".equals(value.textValue())) continue;
+            // JSON 3 and 3.0 are equivalent for credit and score values. Nested keys must match.
+            if (expected == null || !expected.equals((a, b) ->
+                a.isNumber() && b.isNumber() ? a.decimalValue().compareTo(b.decimalValue()) : a.equals(b) ? 0 : 1, value))
+                throw new IllegalArgumentException("LLM slot is not grounded in this action");
         }
     }
 

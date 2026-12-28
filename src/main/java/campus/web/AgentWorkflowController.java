@@ -3,6 +3,7 @@ package campus.web;
 import campus.access.Identity;
 import campus.agent.AgentWorkflowService;
 import campus.infra.HttpSupport;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
@@ -37,25 +38,88 @@ public class AgentWorkflowController {
             throw new IllegalArgumentException("utterance 长度须为 2 至 300 字");
         return workflows.parse(user,utterance,request);
     }
-    @PostMapping("/{action:confirm|undo}")
-    public Map<String,Object> transition(@PathVariable("action") String action,@AuthenticationPrincipal Identity.User user,
-                                         HttpServletRequest request)throws Exception{
-        personal(user,request);
-        JsonNode body=body(request);
-        if(!body.isObject()||body.size()!=2||!body.path("id").isTextual()||!body.path("expectedRevision").isIntegralNumber())
-            throw new IllegalArgumentException("确认或撤回必须且只能提供 id 与 expectedRevision");
-        UUID id;
-        try{id=UUID.fromString(body.path("id").asText());}catch(IllegalArgumentException bad){throw new IllegalArgumentException("工作流标识无效");}
-        int revision=body.path("expectedRevision").asInt(-1);
-        if(revision<1)throw new IllegalArgumentException("版本号无效");
-        return action.equals("confirm")?workflows.confirm(user,id.toString(),revision,request)
-            :workflows.undo(user,id.toString(),revision,request);
+    private static final int IMAGE_LIMIT = 5 * 1024 * 1024;
+
+    @PostMapping("/parse-image")
+    public Map<String,Object> parseImage(@AuthenticationPrincipal Identity.User user,
+                                         HttpServletRequest request) throws Exception {
+        personal(user, request);
+        String mediaType = Objects.toString(request.getContentType(), "").split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+        if (!Set.of("image/png", "image/jpeg", "image/webp").contains(mediaType))
+            throw new IllegalArgumentException("仅支持 PNG、JPEG 或 WebP 图片");
+        if (request.getContentLengthLong() > IMAGE_LIMIT) throw new IllegalArgumentException("图片不能超过 5 MiB");
+        byte[] image = request.getInputStream().readNBytes(IMAGE_LIMIT + 1);
+        if (image.length == 0 || image.length > IMAGE_LIMIT) throw new IllegalArgumentException("图片为空或超过 5 MiB");
+        return workflows.parseImage(user, image, mediaType, request);
     }
+
+    @GetMapping("/batches/{batchId}")
+    public Map<String,Object> batch(@PathVariable("batchId") String batchId,
+                                    @AuthenticationPrincipal Identity.User user, HttpServletRequest request) throws Exception {
+        personal(user, request);
+        return workflows.batch(user, identifier(batchId));
+    }
+
+    @PostMapping("/batches/{batchId}/confirm")
+    public Map<String,Object> confirmBatch(@PathVariable("batchId") String batchId,
+                                           @AuthenticationPrincipal Identity.User user,
+                                           HttpServletRequest request) throws Exception {
+        personal(user, request);
+        String id = identifier(batchId);
+        JsonNode body = body(request);
+        if (!body.isObject() || body.size() != (body.has("selectedIds") ? 2 : 1))
+            throw new IllegalArgumentException("批量确认只接受 expectedRevision 与 selectedIds");
+        int revision = revision(body);
+        List<String> selected = null;
+        if (body.has("selectedIds")) {
+            JsonNode ids = body.get("selectedIds");
+            if (!ids.isArray() || ids.isEmpty() || ids.size() > 3)
+                throw new IllegalArgumentException("请勾选 1 至 3 个子动作");
+            selected = new ArrayList<>();
+            for (JsonNode child : ids) selected.add(identifier(child.textValue()));
+        }
+        return workflows.confirmBatch(user, id, revision, selected, request);
+    }
+
+    @PostMapping("/{action:confirm|undo}")
+    public Map<String,Object> transition(@PathVariable("action") String action,
+                                         @AuthenticationPrincipal Identity.User user,
+                                         HttpServletRequest request) throws Exception {
+        personal(user, request);
+        JsonNode body = body(request);
+        if (!body.isObject() || body.size() != 2 || !body.path("id").isTextual())
+            throw new IllegalArgumentException("确认或撤回必须且只能提供 id 与 expectedRevision");
+        String id = identifier(body.get("id").textValue());
+        int revision = revision(body);
+        return action.equals("confirm") ? workflows.confirm(user, id, revision, request)
+            : workflows.undo(user, id, revision, request);
+    }
+
+    private static int revision(JsonNode body) {
+        var value = body.path("expectedRevision");
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 1)
+            throw new IllegalArgumentException("必须提供有效的 expectedRevision 版本号");
+        return value.intValue();
+    }
+
+    private static String identifier(String value) {
+        if (value == null || !value.matches("(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"))
+            throw new IllegalArgumentException("工作流标识无效");
+        return value.toLowerCase(Locale.ROOT);
+    }
+
     private static JsonNode body(HttpServletRequest request)throws Exception{
         byte[] raw=request.getInputStream().readNBytes(65537);
         if(raw.length>65536)throw new IllegalArgumentException("请求体过大");
         if(raw.length==0)throw new IllegalArgumentException("缺少 JSON 请求体");
-        try{return HttpSupport.json.readTree(raw);}catch(Exception invalid){throw new IllegalArgumentException("JSON 格式无效");}
+        try {
+            var tree = HttpSupport.json.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(raw);
+            if (tree != null) return tree;
+        } catch (java.io.IOException invalid) {
+            throw new IllegalArgumentException("JSON 格式无效");
+        }
+        throw new IllegalArgumentException("缺少 JSON 请求体");
     }
     private static void personal(Identity.User user,HttpServletRequest request){
         HttpSupport.allow(user!=null&&"student".equals(user.role())&&user.scope().isEmpty()&&
@@ -67,6 +131,8 @@ public class AgentWorkflowController {
     ResponseEntity<Map<String,Object>> invalid(IllegalArgumentException ex){return error(400,ex.getMessage());}
     @ExceptionHandler(AgentWorkflowService.Conflict.class)
     ResponseEntity<Map<String,Object>> conflict(AgentWorkflowService.Conflict ex){return error(ex.status,ex.getMessage());}
+    @ExceptionHandler(AgentWorkflowService.Unavailable.class)
+    ResponseEntity<Map<String,Object>> unavailable(AgentWorkflowService.Unavailable ex){return error(ex.status,ex.getMessage());}
     private static ResponseEntity<Map<String,Object>> error(int status,String message){
         return ResponseEntity.status(status).body(Map.of("error",message,"code","AGENT_WORKFLOW_REJECTED"));
     }
