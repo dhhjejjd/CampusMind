@@ -35,6 +35,21 @@ python -B ai-service/test_policy_production.py --neo4j-lib "<Neo4j 安装目录>
 python -B competition/daily-ai/holdout368/probe_service.py --neo4j-lib "<Neo4j 安装目录>/lib"
 ```
 
+若本机已准备离线 BGE 模型和 Qdrant 可执行文件，可再运行向量链路探针。它只使用临时回环端口、临时存储和合成资料，结束时关闭自己启动的 Qdrant。
+
+```powershell
+$env:EMBED_MODEL = "<BGE-small-zh-v1.5 目录>"
+$env:RERANK_MODEL = "<BGE-reranker-base 目录>"
+$env:HF_HUB_OFFLINE = "1"
+$env:TRANSFORMERS_OFFLINE = "1"
+$env:GRAPH_DENSE_ENCODER = "1"
+python -B competition/daily-ai/holdout368/probe_vectors.py `
+  --neo4j-lib "<Neo4j 安装目录>/lib" `
+  --qdrant "<Qdrant 可执行文件>"
+```
+
+本机回执记录了 Qdrant 1.21.0、512 维编码、真实重排分数和 8 次请求。探针注入 `backends.put` 与 `graph_rag.index` 各一次异常，确认重试后 Qdrant、Neo4j、SQLite 均为 12 条，并在退出后重新绑定 HTTP 与 gRPC 端口。身份、配额、审计、问答生成和图谱抽取仍是替身，云模型未测，`accuracy` 保持为空，也不作为 holdout 对照。
+
 第一条使用临时 SQLite，在 FastAPI 测试客户端中并发检查两位合成用户的最终模型输入。第二条需要 Neo4j 运行库和兼容 JDK。在临时数据库中先执行 4 项图检索探针，再写入 321 条异常关系和 129 条异常摘要，验证限额截取前的过滤、备用查询与跨文档证据链。两项数据库测试均已在本机 Neo4j 5.26.5 和 2026.08.1 上运行。
 
 第三条还需要 `ai-service/requirements.txt` 中的 Uvicorn。它仅在本机回环地址监听随机端口，两个合成账号用相同编号各上传 6 份文档，直接执行索引作业，验证 `graph_rag.index`、`graph_rag.search` 和 `knowledge.retrieve`。服务模式为 `rag` 和 `hybrid`。归档标签 `graphrag` 或夹带 `sourceIds` 的请求应返回 422，越权访问应返回 403，旧版本写入应返回 409。测试同时检查重复上传、并发问答、跨文档引用和禁止缓存响应头。

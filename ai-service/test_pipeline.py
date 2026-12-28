@@ -89,9 +89,24 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(workflow.call_args.args[1]["graph"], {"edges": [edge], "communities": [summary]})
 
     def test_failed_extraction_stays_invisible(self):
+        removed=[]
+        discarded=[]
+        self.stub(backends,"remove",lambda name,where: (removed.append((name,where)), self.points.clear())[0])
+        self.stub(graph_rag,"discard",lambda *args: discarded.append(args))
         self.stub(graph_rag,"index",Mock(side_effect=RuntimeError("model offline")))
         with self.assertRaises(RuntimeError):self.publish("alice","course",b"pending")
         self.assertFalse(store.ready("alice","course"))
+        self.assertFalse(self.points)
+        self.assertEqual(discarded,[('alice','course','doc',1)])
+        self.assertEqual(removed[0][0],backends.DOCS)
+        self.assertIn({"key":"version","match":{"value":1}},removed[0][1]["must"])
+
+    def test_ready_duplicate_delivery_is_a_noop(self):
+        event = self.publish("alice", "course", b"already ready")
+        with patch.object(graph_rag, "index", side_effect=AssertionError("reindexed ready job")), \
+                patch.object(backends, "put", side_effect=AssertionError("rewrote ready vectors")):
+            knowledge.process(event["job"])
+        self.assertEqual(store.ready("alice", "course"), {"doc": 1})
 
     def test_malformed_graph_is_discarded_before_fusion(self):
         self.publish("alice", "course", b"second version")

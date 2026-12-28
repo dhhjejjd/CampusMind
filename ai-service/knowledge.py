@@ -1,5 +1,6 @@
 import json
 import re
+import threading
 
 import backends as be
 import graph_rag
@@ -10,6 +11,13 @@ from content import chunks, keywords, rrf
 # A reference to another article in the middle of a sentence is not a boundary.
 _ARTICLE = re.compile(r"(?m)^[ \t　]*第[ \t　]*[零〇一二三四五六七八九十百千两\d]{1,8}[ \t　]*条")
 _WIDTH, _OVERLAP = 880, 120
+_JOB_LOCKS = {}
+_JOB_LOCKS_GUARD = threading.Lock()
+
+
+def _job_lock(job):
+    with _JOB_LOCKS_GUARD:
+        return _JOB_LOCKS.setdefault(job, threading.Lock())
 
 
 def _article_windows(rows):
@@ -52,26 +60,66 @@ def _indexed_chunks(ext, body):
     yield from _article_windows(rows)
 
 
+def _rollback_index(owner, scope, doc, version, graph_started):
+    """Remove an unpublished version from each external index independently."""
+    failures = []
+    try:
+        be.remove(be.DOCS, {
+            "must": [
+                {"key": "owner_uid", "match": {"value": owner}},
+                {"key": "scope", "match": {"value": scope}},
+                {"key": "doc", "match": {"value": doc}},
+                {"key": "version", "match": {"value": version}},
+            ]
+        })
+    except Exception as exc:  # pragma: no cover - backend fault drill
+        failures.append(exc)
+    if graph_started:
+        try:
+            graph_rag.discard(owner, scope, doc, version)
+        except Exception as exc:  # pragma: no cover - backend fault drill
+            failures.append(exc)
+    if failures:
+        raise RuntimeError("index rollback failed") from failures[0]
+
+
 def process(job):
+    """Serialize duplicate delivery of one job within this worker process."""
+    with _job_lock(job):
+        return _process(job)
+
+
+def _process(job):
     with store.db() as c:
         row=c.execute("""SELECT d.*,j.version AS wanted FROM job j JOIN doc d ON
             d.owner=j.owner AND d.scope=j.scope AND d.id=j.doc WHERE j.id=?""",(job,)).fetchone()
     if not row or row["wanted"]!=row["version"]:return
+    if row["state"] == "ready":
+        return
     o,s,d,v=(row[k] for k in ("owner","scope","id","version"))
     deleted=row["body"] is None
     trashed=row["state"]=="trash"
     rows=[]
     if not deleted and not trashed:
-        for i,chunk in enumerate(_indexed_chunks(row["ext"],row["body"])):
-            if i>=2048:raise ValueError("too many chunks")
-            rows.append(dict(chunk,id=store.point_id(o,s,d,v,i),doc=d))
-        if not rows:raise ValueError("no extractable text")
-        be.collection(be.DOCS,be.encoder().get_sentence_embedding_dimension())
-        for start in range(0,len(rows),32):
-            batch=rows[start:start+32]
-            vecs=be.encode([r["heading"]+"\n"+r["text"] for r in batch])
-            be.put(be.DOCS,[{"id":r["id"],"vector":vec,"payload":{"owner_uid":o,"scope":s,"doc":d,"version":v}} for r,vec in zip(batch,vecs)])
-        graph_rag.index(o,s,d,v,rows)
+        vectors_ready = False
+        graph_started = False
+        try:
+            for i,chunk in enumerate(_indexed_chunks(row["ext"],row["body"])):
+                if i>=2048:raise ValueError("too many chunks")
+                rows.append(dict(chunk,id=store.point_id(o,s,d,v,i),doc=d))
+            if not rows:raise ValueError("no extractable text")
+            be.collection(be.DOCS,be.encoder().get_sentence_embedding_dimension())
+            vectors_ready = True
+            for start in range(0,len(rows),32):
+                batch=rows[start:start+32]
+                vecs=be.encode([r["heading"]+"\n"+r["text"] for r in batch])
+                be.put(be.DOCS,[{"id":r["id"],"vector":vec,"payload":{"owner_uid":o,"scope":s,"doc":d,"version":v}} for r,vec in zip(batch,vecs)])
+            graph_started = True
+            graph_rag.index(o,s,d,v,rows)
+        except Exception:
+            if vectors_ready or graph_started:
+                _rollback_index(o,s,d,v,graph_started)
+            raise
     # Deletion or trashing of a never-indexed document also succeeds.
     where=be.filters(o,s,doc=d)
     where["must"].append({"key":"version","range":{"lt":v}})

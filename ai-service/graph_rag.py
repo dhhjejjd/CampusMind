@@ -536,6 +536,11 @@ def prune(owner,scope,doc,before):
     run("MATCH (n:CampusKnowledge {owner_uid:$o,scope:$s,doc:$d}) WHERE n.version<$v DETACH DELETE n",
         o=owner,s=scope,d=doc,v=before)
 
+def discard(owner,scope,doc,version):
+    """Remove one unpublished graph version after a failed index attempt."""
+    run("MATCH (n:CampusKnowledge {owner_uid:$o,scope:$s,doc:$d,version:$v}) "
+        "DETACH DELETE n", o=owner,s=scope,d=doc,v=version)
+
 def _score_edges(edges,query):
     q_raw=unicodedata.normalize("NFKC",str(query or "")).strip().lower()
     q_canon=_canonicalize_text_entities(q_raw).lower()
