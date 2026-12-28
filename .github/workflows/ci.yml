@@ -119,7 +119,7 @@ jobs:
         run: python -B competition/daily-ai/multihop/verify_run.py
       - name: Check policy graph extraction offline
         run: |
-          python -B competition/daily-ai/benchmark_v2/freeze.py --verify
+          python -B competition/daily-ai/benchmark_v2/verify_frozen_baseline.py --verify
           python -B competition/daily-ai/benchmark_v2/test_build_graph_index.py
       - name: Verify policy benchmark v2 receipt offline
         run: |
