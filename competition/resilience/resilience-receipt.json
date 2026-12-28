@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2026-12-28T16:18:56Z",
+  "sourceCommit": "04835e3",
+  "evaluationType": "offline-local-fault-injection",
+  "externalNetwork": false,
+  "syntheticInputs": true,
+  "aiServiceDownOrTimeout": {
+    "command": [
+      "mvnw.cmd",
+      "-q",
+      "-Dtest=AgentWorkflowAiClientParseTest,AgentWorkflowCompositeTest",
+      "test"
+    ],
+    "exitCode": 0,
+    "durationMs": 6604.6,
+    "selectedTests": {
+      "slowLlmFallsBackToDeterministicParserBeforeProviderResponds": {
+        "passed": true,
+        "report": "target/surefire-reports/TEST-campus.agent.AgentWorkflowAiClientParseTest.xml"
+      },
+      "malformedOrUnauthorizedProviderResponseNeverPromotesRawText": {
+        "passed": true,
+        "report": "target/surefire-reports/TEST-campus.agent.AgentWorkflowAiClientParseTest.xml"
+      },
+      "batchConfirmationIsAtomicAndCreatesOneReminderPerSelectedChild": {
+        "passed": true,
+        "report": "target/surefire-reports/TEST-campus.agent.AgentWorkflowCompositeTest.xml"
+      },
+      "concurrentBatchConfirmReturnsOneSuccessAndOneConflict": {
+        "passed": true,
+        "report": "target/surefire-reports/TEST-campus.agent.AgentWorkflowCompositeTest.xml"
+      }
+    },
+    "stdoutTail": "e.DynamicRoutingDataSource\"} {\"@timestamp\":\"2026-12-28T16:18:54.878Z\",\"ecs.version\":\"1.2.0\",\"log.level\":\"INFO\",\"message\":\"dynamic-datasource start closing ....\",\"process.thread.name\":\"main\",\"log.logger\":\"com.baomidou.dynamic.datasource.DynamicRoutingDataSource\"} {\"@timestamp\":\"2026-12-28T16:18:54.878Z\",\"ecs.version\":\"1.2.0\",\"log.level\":\"INFO\",\"message\":\"dynamic-datasource all closed success,bye\",\"process.thread.name\":\"main\",\"log.logger\":\"com.baomidou.dynamic.datasource.DynamicRoutingDataSource\"}",
+    "stderrTail": "",
+    "passed": true
+  },
+  "ocrConcurrency": {
+    "parallelLimit": 2,
+    "requestsWhileFull": 3,
+    "occupiedResponses": [
+      200,
+      200
+    ],
+    "busyStatus": 503,
+    "busyRetryAfter": "2",
+    "recoveryStatus": 200,
+    "statuses": [
+      200,
+      200,
+      503
+    ],
+    "passed": true
+  },
+  "batchConfirmConcurrency": {
+    "test": "concurrentBatchConfirmReturnsOneSuccessAndOneConflict",
+    "expectedStatuses": [
+      200,
+      409
+    ],
+    "duplicateWrites": 0,
+    "passed": true
+  },
+  "limitations": [
+    "Java contract tests use isolated H2 fixtures, not production student data.",
+    "OCR uses a synthetic PNG and a blocking recognizer fixture.",
+    "No cloud provider, Docker daemon, Android device, or external network was used."
+  ]
+}

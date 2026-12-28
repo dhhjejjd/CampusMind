@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2026-12-28T16:18:58.872Z",
+  "mode": "synthetic-local-fixture",
+  "syntheticFixture": true,
+  "elapsedMs": 1439,
+  "scenes": [
+    {
+      "id": "rag-grounding-and-abstention",
+      "passed": true
+    },
+    {
+      "id": "composite-partial-and-atomic-confirm",
+      "passed": true
+    },
+    {
+      "id": "ocr-review-then-todo",
+      "passed": true
+    },
+    {
+      "id": "policy-question-no-workflow-hijack",
+      "passed": true
+    }
+  ],
+  "apiCalls": [
+    "/api/ask",
+    "/api/agent-workflows/parse",
+    "/api/agent-workflows/batches/demo-batch/confirm",
+    "/api/agent-workflows/batches/demo-batch/confirm",
+    "/api/agent-workflows/parse-image",
+    "/api/todo",
+    "/api/chat"
+  ],
+  "passed": true
+}
