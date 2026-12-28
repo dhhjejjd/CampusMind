@@ -8,6 +8,7 @@
 | :--- | :--- | :--- |
 | **日常无感副驾驶** | 「今日副驾驶」自动聚合时间窗推荐、冲突预警、待确认席位与复习续读；受控 Action Card 基于结构化工具意图与否定词约束动态推导 `requiresConfirmation` | [TodayCopilot.vue](../ui/src/TodayCopilot.vue)、[AgentActionCards.java](../src/main/java/campus/AgentActionCards.java) |
 | **多工具事务闭环** | 三条学生端状态机分别覆盖请假/缓考、空间路线与本地预约、学业/资助资格初筛；预览只计算，确认才在锁内复核并写入，撤回只释放该工作流创建的提醒或时段占用 | [AgentWorkflowPolicy.java](../src/main/java/campus/agent/AgentWorkflowPolicy.java)、[AgentWorkflowService.java](../src/main/java/campus/agent/AgentWorkflowService.java)、[AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue) |
+| **自然语言工作流入口** | 一句话先由云端模型抽取受控槽位，随后按原句做语义接地并由 `AgentWorkflowPolicy` 二次校验；缺参只追问，模型异常回退确定性解析，完整参数才进入预览、3D 路线、确认与撤回 | [AgentWorkflowAiClient.java](../src/main/java/campus/agent/AgentWorkflowAiClient.java)、[AgentWorkflowUtteranceParser.java](../src/main/java/campus/agent/AgentWorkflowUtteranceParser.java)、[AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue) |
 | **工作流检索来源标记** | AgentWorkflow 预览优先调用已配置的知识库问答端点并在响应中返回 `sourceMode=live-ai`；服务不可用或未配置时明确返回 `sourceMode=deterministic-fallback`，保留冻结制度依据。当前没有把 fallback 的检出率计作 AI 检索准确率 | [AgentWorkflowAiClient.java](../src/main/java/campus/agent/AgentWorkflowAiClient.java)、[AgentWorkflowService.java](../src/main/java/campus/agent/AgentWorkflowService.java) |
 | **可信执行与跨栈安全** | `/api/**` 与 `/compat/**` 默认认证闭锁（仅显式开放登录引导与公开只读目录）、右起 CIDR 可信代理链防 `X-Forwarded-For` 伪造、6 类动作白名单、ECDSA 设备挑战绑定、`anti-spoof-mn3` 活体与 AES-256-GCM 保险库 | [CampusSecurity.java](../src/main/java/campus/CampusSecurity.java)、[FaceDevice.java](../src/main/java/campus/FaceDevice.java)、[FIX344 审计硬化](../docs/fixes/FIX344-audit-hardening.md) |
 | **端云协同与接地 GraphRAG** | 身份接口默认首跳对齐 `http://gateway/api/auth/me` 并支持多节点有序故障转移、生命周期级异步 Redis 复用、SQLite WAL + 审计微批提交；流式问答采用分句核对来源并限制未经核验的正文输出；分布式回收站/恢复与实体归一化 GraphRAG（离线兜底使用字词特征哈希与别名匹配） | [app.py](../ai-service/app.py)、[knowledge.py](../ai-service/knowledge.py)、[graph_rag.py](../ai-service/graph_rag.py) |
@@ -105,4 +106,18 @@
 | 请求耗时 | 平均 **7.352 ms** / P95 **10 ms** | 单机回环的隔离 Tomcat + H2，不是生产网络、MySQL 主从或跨机容量 |
 
 `evaluationType` 固定为 `automated-synthetic-persona-simulation`，`humanParticipants` 固定为 0。运行器只保存脱敏状态码、耗时和规范化结果，离线验证器会从逐画像行重新计算五项指标并拒绝凭据样式字段。真实 HTTP 路径只证明接口权限、状态机、版本控制和本地副作用可运行；确认不会提交到学校审批系统，教室查询不是学校教务空教室目录，窗口目录是明确标注的项目演示数据，资格结果也不是正式获奖认定。
+
+## 自然语言工作流解析回归（2026-12-28）
+
+`POST /api/agent-workflows/parse` 已把三条手动填表入口升级为「一句话 → 模型槽位抽取 → 原句接地与策略校验 → 受控草稿或追问」。接口只接受 64 KB 内的单字段 `utterance`，要求本人学生身份和 2～300 字；模型调用发生在获取 JDBC 连接之前。模型输出只允许固定槽位，未知字段、越权字段、非法 JSON、超时和策略拒绝均不能生成草稿。
+
+| 自动化回归指标 | 结果 | 口径 |
+| --- | ---: | --- |
+| 合成语句 | **12/12 通过** | 覆盖请假/缓考、空间 3D 路线、资格初筛、缺参、数值越界和越权注入；题集由本轮构造，不是独立盲测 |
+| 真实模型解析 | **12/12 `live-llm`** | 隔离 Tomcat + H2 通过本机 Magpie 的 `group/codex-wb-project` Responses 路由完成；回执不保存地址或凭据 |
+| 受控草稿 | **7** | 完整槽位经原句接地和 `AgentWorkflowPolicy` 后进入既有预览、工具轨迹、3D 路线及确认/撤回流程 |
+| 缺参或拒绝 | **5** | 缺结束时间、缺空间时段、缺资格字段、越界数值和权限字段注入均未生成草稿 |
+| 平均端到端耗时 | **1,155 ms** | 12 次合成请求的隔离本机回环均值，包含模型、后端接地、策略和预览；不是供应商 SLA 或生产容量 |
+
+逐例哈希、状态、安全投影、耗时和复算汇总见 [脱敏回执](daily-ai/persona_sim/workflow_parse12_receipt.json)，由 [运行器](daily-ai/persona_sim/run_workflow_parse12.py) 采集、[离线验证器](daily-ai/persona_sim/verify_workflow_parse12.py) 重算。`evaluationType` 为 `automated-live-llm-workflow-parse-regression`，`humanParticipants = 0`。该结果证明给定隔离实例中模型调用、fail-closed 回退和接口状态符合契约，不代表模型语义准确率、真实学生节时或正式校务办理成功率。
 

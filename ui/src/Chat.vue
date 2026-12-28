@@ -35,6 +35,7 @@ const helpDesk = ref<InstanceType<typeof HelpDesk>>()
 const reviewTask = ref<InstanceType<typeof ReviewTask>>()
 const itineraryPanel = ref<InstanceType<typeof ChatItineraryPanel>>()
 const rescuePanel = ref<InstanceType<typeof ChatRescuePanel>>()
+const agentWorkflowPanel = ref<InstanceType<typeof AgentWorkflowPanel>>()
 
 const s = useCampus(), router = useRouter(), route = useRoute()
 const mode = ref('regular'), scope = ref('personal'), workflow = ref(false), graph = ref(false)
@@ -73,6 +74,22 @@ const staffMode = computed(() => s.role !== 'student')
 const chatApi = computed(() => (staffMode.value ? '/api/agent/chat/stream' : '/student-chat.jsp'))
 const roleGuide = computed(() => ROLE_GUIDES[s.role] || ['工作助手', '我可以查询什么？'])
 const choices = computed(() => buildModeChoices(s.role))
+const workflowIntent = computed(() => {
+  const text = q.value.trim()
+  return !staffMode.value && mode.value === 'regular' && !graph.value && text.length >= 2 &&
+    /(?:请假|病假|缓考|补考|空闲教室|自习|办事窗口|3D|3d|路线|国奖|奖学金|资助|绩点|资格)/.test(text) &&
+    /(?:帮我|请|起草|办理|查|找|规划|核对|自检|生成|申请)/.test(text)
+})
+async function routeWorkflow(text = q.value.trim()) {
+  if (!workflowIntent.value || busy.value || loading.value || acting.value || !agentWorkflowPanel.value) return
+  const routed = await agentWorkflowPanel.value.parseUtterance(text)
+  if (routed) {
+    q.value = ''
+    retryText.value = ''
+    toolsOpen.value = false
+    status.value = ''
+  }
+}
 
 function inputKey(e: KeyboardEvent) {
   if (e.isComposing || e.key !== 'Enter' || e.shiftKey) return
@@ -195,6 +212,7 @@ function transferHelp() {
 async function send() {
   if (localHelp.value?.explicit) { transferHelp(); return }
   if (busy.value || acting.value || loading.value) return
+  if (workflowIntent.value) { await routeWorkflow(); return }
   const combined = mode.value === 'regular' && !focusId.value && /候补|行程|日程|余位|余票|冲突/.test(q.value) && /再查|再看|然后|顺便|同时|另外|以及|并查|还有哪些|分别|最后/.test(q.value)
   if (await handleRescueFollowup(combined)) return
   inspected.value = undefined; rescue.value = undefined; retryText.value = ''; toolsOpen.value = false
@@ -370,7 +388,7 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           @arrange-list="arrangeList" @check-listed="checkListed" @open-event="(id) => router.push('/events?id=' + id)"
           @preview-event="preview" @ask-quick="askQuick" @open-all-events="router.push('/events')" @open-wallet="router.push('/events?wallet=1')"
         />
-        <AgentWorkflowPanel v-if="!staffMode && mode === 'regular' && !graph" :key="s.user" />
+        <AgentWorkflowPanel v-if="!staffMode && mode === 'regular' && !graph" :key="s.user" ref="agentWorkflowPanel" />
         <small v-if="!retryText" role="status">{{ status }}</small>
       </div>
       <small v-if="memoryHint" role="status">{{ memoryHint }}</small>
@@ -427,6 +445,10 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
         <aside v-if="localHelp" class="help-transfer">
           <span>{{ localHelp.explicit ? '发送只会打开求助草稿' : '想找人一起弄懂这道题？' }}</span>
           <button type="button" :disabled="busy || loading || acting" @click="transferHelp">转为私密求助草稿</button>
+        </aside>
+        <aside v-if="workflowIntent" class="help-transfer">
+          <span>这句话可以进入受控事务解析，先生成确认卡和工具轨迹。</span>
+          <button type="button" :disabled="busy || loading || acting" @click="routeWorkflow()">转为确认卡</button>
         </aside>
         <form class="composer" style="scroll-margin-bottom:96px" @submit.prevent="send">
           <el-input v-model="q" :disabled="loading || acting" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" :maxlength="mode === 'regular' ? 600 : 1200" :placeholder="staffMode && mode === 'regular' ? '询问工作进度，或请小知起草建议' : '问小知，或输入「今天有哪些活动」'" aria-label="给小知发消息" @keydown="inputKey" />

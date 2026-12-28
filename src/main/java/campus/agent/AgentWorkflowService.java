@@ -5,7 +5,6 @@ import campus.infra.HttpSupport;
 import campus.infra.Jdbc;
 import campus.infra.RuntimeSettings;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -38,133 +37,151 @@ public final class AgentWorkflowService {
         change(c,"CREATE INDEX IF NOT EXISTS ix_agent_workflow_space ON agent_workflow(kind,state,venue,starts_at,ends_at)");
     }
 
-    public Map<String,Object> preview(Identity.User u,JsonNode body,HttpServletRequest request)throws Exception{
-        long now=now();
-        AgentWorkflowPolicy.Validated deterministic;
-        try(var c=jdbc.open("primary")){
-            schema(c);
-            Map<String,Object> context=context(c,u.uid(),body,now);
-            deterministic=AgentWorkflowPolicy.plan(body,now,context);
+    @FunctionalInterface
+    private interface Write {
+        Map<String,Object> run(Connection c) throws Exception;
+    }
+
+    private Map<String,Object> transaction(Write work) throws Exception {
+        try (var c = jdbc.open("primary")) {
+            schema(c); // Local DDL may implicitly commit. Keep it outside the transaction.
+            try {
+                c.setAutoCommit(false);
+                var result = work.run(c);
+                c.commit();
+                return result;
+            } catch (Throwable failure) {
+                try { c.rollback(); }
+                catch (Throwable suppressed) { failure.addSuppressed(suppressed); }
+                throw failure;
+            } finally {
+                try { c.setAutoCommit(true); }
+                catch (Throwable ignored) { /* try-with-resources still returns the connection */ }
+            }
         }
-        // Do not hold a JDBC connection or transaction while an optional network dependency runs.
-        AgentWorkflowPolicy.Validated plan=enrich(deterministic,ai.enrich(u,body,deterministic,request));
-        try(var c=jdbc.open("primary")){
-            schema(c);
-            String id=UUID.randomUUID().toString(),task=UUID.randomUUID().toString();
-            String payload=HttpSupport.json.writeValueAsString(plan);
-            String venue="",resource="";
-            long starts=number(plan.input().get("startsAt")),ends=number(plan.input().get("endsAt"));
-            Object selected=plan.result().get("selected");
-            if(selected instanceof Map<?,?> row){venue=Objects.toString(row.get("venue"),"");resource=Objects.toString(row.get("resourceKey"),"");}
-            long expires=now+1800;
-            boolean tx=false;
-            try{
-                c.setAutoCommit(false);tx=true;
-                change(c,"INSERT INTO agent_workflow(id,owner_uid,kind,state,revision,title,payload,venue,resource_key,"+
+    }
+
+    public Map<String,Object> parse(Identity.User user, String utterance, HttpServletRequest request) throws Exception {
+        // The model call deliberately happens before preview so no JDBC connection is held.
+        var parsed = ai.parseUtterance(user, utterance, now(), request);
+        var output = new LinkedHashMap<String,Object>();
+        output.put("parseMode", parsed.parseMode());
+        output.put("status", parsed.status());
+        output.put("extractedSlots", parsed.extractedSlots());
+        output.put("missingFields", parsed.missingFields());
+        output.put("confidence", parsed.confidence());
+        if (parsed.kind() != null) output.put("kind", parsed.kind());
+        if (!parsed.clarification().isBlank()) output.put("clarification", parsed.clarification());
+        if ("ready".equals(parsed.status()) && parsed.candidate() != null) {
+            var workflow = preview(user, parsed.candidate(), request);
+            output.put("status", "draft");
+            output.put("workflow", workflow);
+            output.put("sourceMode", workflow.get("sourceMode"));
+        }
+        return output;
+    }
+
+    public Map<String,Object> preview(Identity.User user, JsonNode body, HttpServletRequest request) throws Exception {
+        // Reject malformed requests before retrieval. No connection is borrowed while the network is in use.
+        var validated = AgentWorkflowPolicy.plan(body, now(), Map.of());
+        var evidence = ai.enrich(user, body, validated, request);
+        return transaction(c -> {
+            long now = now();
+            var plan = "eligibility".equals(validated.kind()) ? validated :
+                AgentWorkflowPolicy.plan(body, now, context(c, user.uid(), body, now));
+            plan.result().put("sourceMode", evidence.sourceMode());
+            String id = UUID.randomUUID().toString();
+            String task = UUID.randomUUID().toString();
+            long starts = plan.input().path("startsAt").asLong();
+            long ends = plan.input().path("endsAt").asLong();
+            String venue = "", resource = "";
+            if (plan.result().get("selected") instanceof Map<?,?> selected) {
+                venue = Objects.toString(selected.get("venue"), "");
+                resource = Objects.toString(selected.get("resourceKey"), "");
+            }
+            // Only the mode and fixed decision inputs belong in the persisted workflow.
+            change(c, "INSERT INTO agent_workflow(id,owner_uid,kind,state,revision,title,payload,venue,resource_key,"+
                     "starts_at,ends_at,expires,task_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    id,u.uid(),plan.kind(),"draft",1,plan.title(),payload,venue,resource,starts,ends,expires,task,now,now);
-                Identity.audit(c,request,u,"agent-workflow.preview",id,"ok",plan.kind()+" 草稿生成");
-                c.commit();tx=false;
-                return view(id,u.uid(),plan.kind(),"draft",1,plan.title(),payload,venue,resource,starts,ends,expires,task,now,now,now);
-            }catch(Throwable failure){
-                rollback(c,tx,failure);
-                throwChecked(failure);
-                return null;
-            }finally{restoreAutoCommit(c);}
-        }
+                id, user.uid(), plan.kind(), "draft", 1, plan.title(), HttpSupport.json.writeValueAsString(plan),
+                venue, resource, starts, ends, now+1800, task, now, now);
+            Identity.audit(c, request, user, "agent-workflow.preview", id, "ok", plan.kind()+" 草稿生成");
+            var result = view(owned(c, user.uid(), id), now);
+            if (!evidence.citations().isEmpty()) {
+                // Private excerpts are ephemeral. Deleting the source must not leave a copy in history.
+                var citations = new ArrayList<>(plan.citations());
+                citations.addAll(evidence.citations());
+                result.put("citations", citations);
+                plan.result().put("liveAiCitations", evidence.citations());
+                result.put("result", plan.result());
+            }
+            return result;
+        });
     }
 
-    public Map<String,Object> confirm(Identity.User u,String id,int expectedRevision,HttpServletRequest request)throws Exception{
-        long now=now();
-        try(var c=jdbc.open("primary")){
-            boolean tx=false;
-            try{
-                schema(c);c.setAutoCommit(false);tx=true;scheduleLock(c);
-                Map<String,Object> row=owned(c,u.uid(),id);
-                int revision=integer(row.get("revision"));
-                String state=Objects.toString(row.get("state"));
-                if(!"draft".equals(state)||revision!=expectedRevision)
-                    throw new Conflict(409,"草稿版本已变化或已经处理，请刷新后重试");
-                if(now>number(row.get("expires")))throw new Conflict(409,"草稿已过期，请重新生成并核对");
-                AgentWorkflowPolicy.Validated plan=HttpSupport.json.readValue(Objects.toString(row.get("payload")),AgentWorkflowPolicy.Validated.class);
-                if(Boolean.TRUE.equals(plan.result().get("confirmationBlocked")))
-                    throw new Conflict(409,"预览发现未解决的冲突，不能确认");
-                String kind=Objects.toString(row.get("kind")),venue=Objects.toString(row.get("venue"),"");
-                long starts=number(row.get("starts_at")),ends=number(row.get("ends_at"));
-                if("space".equals(kind)&&venueConflict(c,venue,starts,ends,id))
-                    throw new Conflict(409,"该地点时段已被占用，请重新生成候选");
-                if("leave".equals(kind)&&scheduleConflict(c,u.uid(),starts,ends))
-                    throw new Conflict(409,"确认前出现新的票务行程冲突，请重新核对");
-                String task=Objects.toString(row.get("task_id"),"");
-                String title=Objects.toString(row.get("title"));
-                long due=starts>0?starts:now+3*86400L;
-                String reminderTitle=boundedTodoTitle(title);
-                change(c,"INSERT INTO assistant_todo(owner_uid,task_id,title,due_at,stage,revision) VALUES(?,?,?,?,?,1)",
-                    u.uid(),task,reminderTitle,due,"open");
-                updateExactlyOne(c,"UPDATE agent_workflow SET state='submitted',revision=revision+1,updated_at=? WHERE id=? AND owner_uid=? AND revision=? AND state='draft'",
-                    now,id,u.uid(),expectedRevision);
-                Identity.audit(c,request,u,"agent-workflow.confirm",id,"ok",kind+" 已确认并创建个人提醒");
-                c.commit();tx=false;
-                Map<String,Object> saved=owned(c,u.uid(),id);
-                return view(saved,u.uid(),kind,"submitted",revision+1,title,Objects.toString(saved.get("payload")),venue,
-                    Objects.toString(saved.get("resource_key"),""),starts,ends,number(saved.get("expires")),task,
-                    number(saved.get("created_at")),now,now);
-            }catch(Throwable failure){
-                rollback(c,tx,failure);
-                throwChecked(failure);
-                return null;
-            }finally{restoreAutoCommit(c);}
-        }
+    public Map<String,Object> confirm(Identity.User user, String id, int expectedRevision,
+                                      HttpServletRequest request) throws Exception {
+        return transaction(c -> {
+            scheduleLock(c);
+            var row = owned(c, user.uid(), id);
+            long now = now();
+            if (!"draft".equals(row.get("state")) || integer(row.get("revision")) != expectedRevision)
+                throw new Conflict(409, "草稿版本已变化或已经处理，请刷新后重试");
+            if (now >= number(row.get("expires"))) throw new Conflict(409, "草稿已过期，请重新生成并核对");
+            var plan = readPlan(row);
+            if (Boolean.TRUE.equals(plan.result().get("confirmationBlocked")))
+                throw new Conflict(409, "预览发现未解决的冲突，不能确认");
+            String kind = plan.kind();
+            String venue = Objects.toString(row.get("venue"), "");
+            // Rehydrate pre-fix drafts whose SQL timestamps were zero despite a valid JSON window.
+            long starts = plan.input().path("startsAt").asLong();
+            long ends = plan.input().path("endsAt").asLong();
+            if (!"eligibility".equals(kind) && (starts <= now || ends <= starts))
+                throw new Conflict(409, "原定时段已失效，请重新选择");
+            if ("space".equals(kind) && venueConflict(c, venue, starts, ends, id))
+                throw new Conflict(409, "该地点时段已被占用，请重新生成候选");
+            if ("leave".equals(kind) && scheduleConflict(c, user.uid(), starts, ends))
+                throw new Conflict(409, "确认前出现新的票务行程冲突，请重新核对");
+            String title = AgentWorkflowPolicy.reminderTitle(row.get("title").toString());
+            change(c, "INSERT INTO assistant_todo(owner_uid,task_id,title,due_at,stage,revision) VALUES(?,?,?,?,?,1)",
+                user.uid(), row.get("task_id"), title, starts > 0 ? starts : now+3*86400L, "open");
+            updateExactlyOne(c, "UPDATE agent_workflow SET state='submitted',revision=revision+1,updated_at=?,"+
+                "starts_at=?,ends_at=? WHERE id=? AND owner_uid=? AND revision=? AND state='draft'",
+                now, starts, ends, id, user.uid(), expectedRevision);
+            Identity.audit(c, request, user, "agent-workflow.confirm", id, "ok", kind+" 已确认并创建个人提醒");
+            return view(owned(c, user.uid(), id), now);
+        });
     }
 
-    public Map<String,Object> undo(Identity.User u,String id,int expectedRevision,HttpServletRequest request)throws Exception{
-        long now=now();
-        try(var c=jdbc.open("primary")){
-            boolean tx=false;
-            try{
-                schema(c);c.setAutoCommit(false);tx=true;scheduleLock(c);
-                Map<String,Object> row=owned(c,u.uid(),id);
-                int revision=integer(row.get("revision"));
-                String state=Objects.toString(row.get("state"));
-                if(!"submitted".equals(state)||revision!=expectedRevision)
-                    throw new Conflict(409,"只有当前版本已确认的工作流可以撤回");
-                String task=Objects.toString(row.get("task_id"),"");
-                boolean reminderReverted=false;
-                try(var q=Jdbc.query(c,"UPDATE assistant_todo SET stage='cancel',revision=revision+1 WHERE owner_uid=? AND task_id=? AND stage='open'",u.uid(),task)){
-                    reminderReverted=q.executeUpdate()==1;
-                }
-                updateExactlyOne(c,"UPDATE agent_workflow SET state='withdrawn',revision=revision+1,updated_at=? WHERE id=? AND owner_uid=? AND revision=? AND state='submitted'",
-                    now,id,u.uid(),expectedRevision);
-                Identity.audit(c,request,u,"agent-workflow.undo",id,"ok","撤回工作流并释放其个人提醒或本地预约");
-                c.commit();tx=false;
-                Map<String,Object> saved=owned(c,u.uid(),id);
-                Map<String,Object> view=view(saved,u.uid(),Objects.toString(saved.get("kind")),"withdrawn",revision+1,
-                    Objects.toString(saved.get("title")),Objects.toString(saved.get("payload")),Objects.toString(saved.get("venue"),""),
-                    Objects.toString(saved.get("resource_key"),""),number(saved.get("starts_at")),number(saved.get("ends_at")),
-                    number(saved.get("expires")),task,number(saved.get("created_at")),now,now);
-                view.put("reminderReverted",reminderReverted);
-                return view;
-            }catch(Throwable failure){
-                rollback(c,tx,failure);
-                throwChecked(failure);
-                return null;
-            }finally{restoreAutoCommit(c);}
-        }
+    public Map<String,Object> undo(Identity.User user, String id, int expectedRevision,
+                                   HttpServletRequest request) throws Exception {
+        return transaction(c -> {
+            scheduleLock(c);
+            var row = owned(c, user.uid(), id);
+            long now = now();
+            if (!"submitted".equals(row.get("state")) || integer(row.get("revision")) != expectedRevision)
+                throw new Conflict(409, "只有当前版本已确认的工作流可以撤回");
+            boolean reverted;
+            try (var q = Jdbc.query(c, "UPDATE assistant_todo SET stage='cancel',revision=revision+1 "+
+                    "WHERE owner_uid=? AND task_id=? AND stage='open'", user.uid(), row.get("task_id"))) {
+                reverted = q.executeUpdate() == 1;
+            }
+            updateExactlyOne(c, "UPDATE agent_workflow SET state='withdrawn',revision=revision+1,updated_at=? "+
+                "WHERE id=? AND owner_uid=? AND revision=? AND state='submitted'", now, id, user.uid(), expectedRevision);
+            Identity.audit(c, request, user, "agent-workflow.undo", id, "ok", "撤回工作流并释放其个人提醒或本地预约");
+            var result = view(owned(c, user.uid(), id), now);
+            result.put("reminderReverted", reverted);
+            return result;
+        });
     }
 
-    public List<Map<String,Object>> list(Identity.User u)throws Exception{
-        long now=now();
-        try(var c=jdbc.open("primary")){
+    public List<Map<String,Object>> list(Identity.User user) throws Exception {
+        long now = now();
+        try (var c = jdbc.open("primary")) {
             schema(c);
-            var result=new ArrayList<Map<String,Object>>();
-            for(var row:rows(c,"SELECT * FROM agent_workflow WHERE owner_uid=? ORDER BY updated_at DESC,id LIMIT 30",u.uid())){
-                String state=Objects.toString(row.get("state"));
-                if("draft".equals(state)&&now>number(row.get("expires")))state="expired";
-                result.add(view(row,u.uid(),Objects.toString(row.get("kind")),state,integer(row.get("revision")),
-                    Objects.toString(row.get("title")),Objects.toString(row.get("payload")),Objects.toString(row.get("venue"),""),
-                    Objects.toString(row.get("resource_key"),""),number(row.get("starts_at")),number(row.get("ends_at")),
-                    number(row.get("expires")),Objects.toString(row.get("task_id"),""),number(row.get("created_at")),now,
-                    number(row.get("updated_at"))));
+            var result = new ArrayList<Map<String,Object>>();
+            for (var row : rows(c, "SELECT * FROM agent_workflow WHERE owner_uid=? ORDER BY updated_at DESC,id LIMIT 30",
+                                 user.uid())) {
+                result.add(view(row, now));
             }
             return result;
         }
@@ -206,57 +223,39 @@ public final class AgentWorkflowService {
         }
         return result;
     }
-    private static AgentWorkflowPolicy.Validated enrich(AgentWorkflowPolicy.Validated plan,
-                                                        AgentWorkflowAiClient.Enrichment enrichment){
-        var result=new LinkedHashMap<String,Object>(plan.result());
-        result.put("sourceMode",enrichment.sourceMode());
-        var citations=new ArrayList<Map<String,Object>>(plan.citations());
-        var known=new HashSet<String>();
-        for(var row:citations)known.add(Objects.toString(row.get("clauseId"),""));
-        for(var row:enrichment.citations()){
-            String id=Objects.toString(row.get("clauseId"),"");
-            if(!id.isEmpty()&&known.add(id))citations.add(row);
-        }
-        if(!enrichment.citations().isEmpty())result.put("liveAiCitations",enrichment.citations());
-        return new AgentWorkflowPolicy.Validated(plan.kind(),plan.title(),plan.input(),result,citations,plan.trace());
-    }
-    private static void updateExactlyOne(Connection c,String sql,Object... args)throws SQLException{
-        try(var q=Jdbc.query(c,sql,args)){
-            if(q.executeUpdate()!=1)throw new Conflict(409,"工作流版本已变化，请刷新后重试");
+    private static void updateExactlyOne(Connection c, String sql, Object... args) throws SQLException {
+        try (var q = Jdbc.query(c, sql, args)) {
+            if (q.executeUpdate() != 1) throw new Conflict(409, "工作流版本已变化，请刷新后重试");
         }
     }
-    private static String boundedTodoTitle(String title){
-        String value="核对并跟进："+Objects.toString(title,"");
-        if(value.codePointCount(0,value.length())<=160)return value;
-        return value.codePoints().limit(160).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();
+
+    private static AgentWorkflowPolicy.Validated readPlan(Map<String,Object> row) throws java.io.IOException {
+        return HttpSupport.json.readValue(row.get("payload").toString(), AgentWorkflowPolicy.Validated.class);
     }
-    private static void rollback(Connection c,boolean tx,Throwable failure){
-        if(!tx)return;
-        try{c.rollback();}catch(Throwable suppressed){failure.addSuppressed(suppressed);}
-    }
-    private static void restoreAutoCommit(Connection c){
-        try{c.setAutoCommit(true);}catch(Throwable ignored){}
-    }
-    private static void throwChecked(Throwable failure)throws Exception{
-        if(failure instanceof RuntimeException e)throw e;
-        if(failure instanceof Error e)throw e;
-        if(failure instanceof Exception e)throw e;
-        throw new RuntimeException(failure);
-    }
-    private static Map<String,Object> view(Object rowOrId,String uid,String kind,String state,int revision,String title,String payload,
-                                            String venue,String resource,long starts,long ends,long expires,String task,
-                                            long created,long now,long updated)throws Exception{
-        AgentWorkflowPolicy.Validated plan=HttpSupport.json.readValue(payload,AgentWorkflowPolicy.Validated.class);
-        var out=new LinkedHashMap<String,Object>();
-        out.put("id",rowOrId instanceof Map<?,?> map?Objects.toString(map.get("id")):rowOrId);
-        out.put("kind",kind);out.put("state",state);out.put("revision",revision);out.put("title",title);
-        out.put("input",plan.input());out.put("result",plan.result());out.put("citations",plan.citations());out.put("trace",plan.trace());
-        out.put("sourceMode",Objects.toString(plan.result().getOrDefault("sourceMode","deterministic-fallback")));
-        out.put("venue",venue);out.put("resourceKey",resource);out.put("startsAt",starts);out.put("endsAt",ends);
-        out.put("expires",expires);out.put("taskId",task);out.put("createdAt",created);out.put("updatedAt",updated);
-        out.put("confirmationRequired",true);
+
+    private static Map<String,Object> view(Map<String,Object> row, long now) throws java.io.IOException {
+        var plan = readPlan(row);
+        String mode = Objects.toString(plan.result().get("sourceMode"), AgentWorkflowAiClient.FALLBACK);
+        plan.result().put("sourceMode", mode);
+        var out = new LinkedHashMap<String,Object>();
+        for (String key : List.of("id", "kind", "state", "revision", "title", "venue", "expires"))
+            out.put(key, row.get(key));
+        if ("draft".equals(row.get("state")) && now >= number(row.get("expires"))) out.put("state", "expired");
+        out.put("input", plan.input());
+        out.put("result", plan.result());
+        out.put("citations", plan.citations());
+        out.put("trace", plan.trace());
+        out.put("sourceMode", mode);
+        out.put("resourceKey", row.get("resource_key"));
+        out.put("startsAt", row.get("starts_at"));
+        out.put("endsAt", row.get("ends_at"));
+        out.put("taskId", row.get("task_id"));
+        out.put("createdAt", row.get("created_at"));
+        out.put("updatedAt", row.get("updated_at"));
+        out.put("confirmationRequired", true);
         return out;
     }
+
     private static long now(){return System.currentTimeMillis()/1000;}
     private static long number(Object value){return value instanceof Number n?n.longValue():0;}
     private static int integer(Object value){return value instanceof Number n?n.intValue():0;}

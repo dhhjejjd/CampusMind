@@ -71,6 +71,8 @@ def main():
     parser.add_argument("--tomcat",type=pathlib.Path,required=True)
     parser.add_argument("--h2",type=pathlib.Path,required=True)
     parser.add_argument("--java",default="java")
+    parser.add_argument("--workflow-parse-receipt",type=pathlib.Path,
+                        help="run the twelve-utterance live parse regression and archive its receipt")
     opts=parser.parse_args()
     first,second,rmi,service=ports(4)
     common=["--tomcat",opts.tomcat.resolve(),"--h2",opts.h2.resolve(),"--java",opts.java,
@@ -93,6 +95,13 @@ def main():
                 private_accounts=json.loads((root/"first/private-accounts.json").read_text("utf8"))
                 private_accounts.update(persona_accounts)
                 (root/"first/private-accounts.json").write_text(json.dumps(private_accounts),encoding="utf8")
+                if opts.workflow_parse_receipt:
+                    subprocess.run([sys.executable,str(ROOT/"competition/daily-ai/persona_sim/run_workflow_parse12.py"),
+                        "--url",a,"--accounts",str(root/"first/private-accounts.json"),
+                        "--account",next(iter(persona_accounts)),
+                        "--output",str(opts.workflow_parse_receipt.resolve()),
+                        "--model",os.environ.get("CAMPUS_AGENT_LLM_MODEL","unreported"),
+                        "--wire-api",os.environ.get("CAMPUS_AGENT_LLM_WIRE_API","chat")],check=True)
                 persona_receipt=pathlib.Path(os.getenv("CAMPUS_PERSONA_RECEIPT",str(root/"persona-receipt.json")))
                 subprocess.run([sys.executable,str(ROOT/"competition/daily-ai/persona_sim/run_persona_sim.py"),
                     "--url",a,"--accounts",str(root/"first/private-accounts.json"),

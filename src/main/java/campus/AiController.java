@@ -1,6 +1,7 @@
 package campus;
 
 import campus.access.Identity;
+import campus.agent.AgentWorkflowAiClient;
 import campus.infra.CampusTokens;
 import campus.infra.HttpSupport;
 import campus.infra.Jdbc;
@@ -33,6 +34,11 @@ class AiGateway {
     private final boolean configured=!RuntimeSettings.LOCAL||System.getenv("CAMPUS_AI_URL")!=null||
         java.nio.file.Files.isRegularFile(java.nio.file.Path.of(System.getProperty("catalina.base","."),"conf","library.port"));
     private final URI base=endpoint();
+    @org.springframework.context.annotation.Bean
+    AgentWorkflowAiClient workflowRetrieval(){
+        return new AgentWorkflowAiClient(configured ? base : null,
+            System.getenv().getOrDefault("CAMPUS_AGENT_KNOWLEDGE_SCOPE","policy"),http);
+    }
     boolean configured(){return configured;}
     static String internalToken(){return Objects.toString(System.getenv("INTERNAL_API_TOKEN"),"").strip();}
     private static URI endpoint(){

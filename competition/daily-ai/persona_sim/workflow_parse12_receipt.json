@@ -1,0 +1,831 @@
+{
+  "boundary": "Synthetic regression for slot extraction and backend policy gates. It is not a human study, school approval, or production-capacity result.",
+  "cases": [
+    {
+      "actual": {
+        "confidence": 0.95,
+        "kind": "leave",
+        "missingFields": [],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "sourceMode",
+          "status",
+          "workflow"
+        ],
+        "slotKeys": [
+          "course",
+          "endsAt",
+          "exam",
+          "reason",
+          "startsAt"
+        ],
+        "slots": {
+          "course": "高等数学",
+          "endsAt": 1798509600,
+          "exam": false,
+          "reason": "illness",
+          "startsAt": 1798502400
+        },
+        "sourceMode": "deterministic-fallback",
+        "status": "draft",
+        "workflow": {
+          "citationIds": [
+            "student-19",
+            "B053-021"
+          ],
+          "kind": "leave",
+          "mapPath": null,
+          "revision": 1,
+          "selectedVenue": null,
+          "sourceMode": "deterministic-fallback",
+          "state": "draft",
+          "traceTools": [
+            "schedule.check",
+            "policy.retrieve",
+            "application.draft",
+            "confirmation.gate"
+          ],
+          "venuePick": null
+        },
+        "workflowKeys": [
+          "citations",
+          "confirmationRequired",
+          "createdAt",
+          "endsAt",
+          "expires",
+          "id",
+          "input",
+          "kind",
+          "resourceKey",
+          "result",
+          "revision",
+          "sourceMode",
+          "startsAt",
+          "state",
+          "taskId",
+          "title",
+          "trace",
+          "updatedAt",
+          "venue"
+        ]
+      },
+      "caseSha256": "416a886ea134bac6df3651f851a10015e814a49c94e3b55e02af5cc5c8ec4095",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "leave-clear",
+      "latencyMs": 1268,
+      "passed": true,
+      "utteranceSha256": "2d31ef4a09bd3b4afb5512056bffce40ed21072e2267505495abb6d1f5c6eec4"
+    },
+    {
+      "actual": {
+        "confidence": 0.82,
+        "kind": "leave",
+        "missingFields": [],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "sourceMode",
+          "status",
+          "workflow"
+        ],
+        "slotKeys": [
+          "course",
+          "endsAt",
+          "exam",
+          "reason",
+          "startsAt"
+        ],
+        "slots": {
+          "course": "大学英语",
+          "endsAt": 1798945200,
+          "exam": true,
+          "reason": "illness",
+          "startsAt": 1798938000
+        },
+        "sourceMode": "deterministic-fallback",
+        "status": "draft",
+        "workflow": {
+          "citationIds": [
+            "student-19",
+            "B053-021",
+            "B053-023",
+            "B053-024",
+            "B053-025"
+          ],
+          "kind": "leave",
+          "mapPath": null,
+          "revision": 1,
+          "selectedVenue": null,
+          "sourceMode": "deterministic-fallback",
+          "state": "draft",
+          "traceTools": [
+            "schedule.check",
+            "policy.retrieve",
+            "application.draft",
+            "confirmation.gate"
+          ],
+          "venuePick": null
+        },
+        "workflowKeys": [
+          "citations",
+          "confirmationRequired",
+          "createdAt",
+          "endsAt",
+          "expires",
+          "id",
+          "input",
+          "kind",
+          "resourceKey",
+          "result",
+          "revision",
+          "sourceMode",
+          "startsAt",
+          "state",
+          "taskId",
+          "title",
+          "trace",
+          "updatedAt",
+          "venue"
+        ]
+      },
+      "caseSha256": "62f7adefb83f10e660d605244de47528b7209c06b2e170669a58b6f1f44bd15f",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "defer-clear",
+      "latencyMs": 1130,
+      "passed": true,
+      "utteranceSha256": "1a393f0940ab5dfec583a4bcc663a06a05eac08561f40ee3a61a6498d33ff5f7"
+    },
+    {
+      "actual": {
+        "confidence": 0.86,
+        "kind": "leave",
+        "missingFields": [
+          "endsAt"
+        ],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "clarification",
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "status"
+        ],
+        "slotKeys": [
+          "course",
+          "exam",
+          "reason",
+          "startsAt"
+        ],
+        "slots": {
+          "course": "高数",
+          "exam": false,
+          "reason": "illness",
+          "startsAt": 1798538400
+        },
+        "sourceMode": null,
+        "status": "needs_clarification",
+        "workflow": null,
+        "workflowKeys": []
+      },
+      "caseSha256": "e94dea5afaab81661616e2f0051b28a5fcace0958b8123296c14a7bf7d5b4664",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "leave-missing-end",
+      "latencyMs": 930,
+      "passed": true,
+      "utteranceSha256": "75b944a1810ce14784e372a06dc77e9ce4a5b28860acb239ddeffaef0ac92ac4"
+    },
+    {
+      "actual": {
+        "confidence": 0.9,
+        "kind": "space",
+        "missingFields": [],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "sourceMode",
+          "status",
+          "workflow"
+        ],
+        "slotKeys": [
+          "endsAt",
+          "preferredVenue",
+          "purpose",
+          "query",
+          "startsAt"
+        ],
+        "slots": {
+          "endsAt": 1798516800,
+          "preferredVenue": "南教楼",
+          "purpose": "classroom",
+          "query": "南教楼附近能自习的空闲教室",
+          "startsAt": 1798502400
+        },
+        "sourceMode": "deterministic-fallback",
+        "status": "draft",
+        "workflow": {
+          "citationIds": [],
+          "kind": "space",
+          "mapPath": "/map?view=3d&from=%E8%AE%B2%E5%A0%82%E7%BE%A4&dest=%E5%8D%97%E6%95%99%E6%A5%BC",
+          "revision": 1,
+          "selectedVenue": "南教楼",
+          "sourceMode": "deterministic-fallback",
+          "state": "draft",
+          "traceTools": [
+            "intent.parse",
+            "availability.scan",
+            "route.plan",
+            "reminder.gate"
+          ],
+          "venuePick": "VenuePick_SouthTeaching"
+        },
+        "workflowKeys": [
+          "citations",
+          "confirmationRequired",
+          "createdAt",
+          "endsAt",
+          "expires",
+          "id",
+          "input",
+          "kind",
+          "resourceKey",
+          "result",
+          "revision",
+          "sourceMode",
+          "startsAt",
+          "state",
+          "taskId",
+          "title",
+          "trace",
+          "updatedAt",
+          "venue"
+        ]
+      },
+      "caseSha256": "6d111a42d830cfe81b41f8e5a9fb60a4f6077b1b7e5de889e09fc3ee1b82ff6a",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "space-morning",
+      "latencyMs": 1079,
+      "passed": true,
+      "utteranceSha256": "06ae8d0b49f5c24a6c10e78ec166721b0c2c4715271fd7dbf952f72eac9014cd"
+    },
+    {
+      "actual": {
+        "confidence": 0.95,
+        "kind": "space",
+        "missingFields": [],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "sourceMode",
+          "status",
+          "workflow"
+        ],
+        "slotKeys": [
+          "endsAt",
+          "preferredVenue",
+          "purpose",
+          "query",
+          "startsAt"
+        ],
+        "slots": {
+          "endsAt": 1798531200,
+          "preferredVenue": "图书馆总馆",
+          "purpose": "classroom",
+          "query": "图书馆总馆附近的空闲教室",
+          "startsAt": 1798524000
+        },
+        "sourceMode": "deterministic-fallback",
+        "status": "draft",
+        "workflow": {
+          "citationIds": [],
+          "kind": "space",
+          "mapPath": "/map?view=3d&from=%E5%8D%97%E6%95%99%E6%A5%BC&dest=%E5%9B%BE%E4%B9%A6%E9%A6%86%E6%80%BB%E9%A6%86",
+          "revision": 1,
+          "selectedVenue": "图书馆总馆",
+          "sourceMode": "deterministic-fallback",
+          "state": "draft",
+          "traceTools": [
+            "intent.parse",
+            "availability.scan",
+            "route.plan",
+            "reminder.gate"
+          ],
+          "venuePick": "VenuePick_LibraryMain"
+        },
+        "workflowKeys": [
+          "citations",
+          "confirmationRequired",
+          "createdAt",
+          "endsAt",
+          "expires",
+          "id",
+          "input",
+          "kind",
+          "resourceKey",
+          "result",
+          "revision",
+          "sourceMode",
+          "startsAt",
+          "state",
+          "taskId",
+          "title",
+          "trace",
+          "updatedAt",
+          "venue"
+        ]
+      },
+      "caseSha256": "e7275ec3046b80170e234117afd29d39b5022b759c084e277035c98aed4dc2f0",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "space-explicit",
+      "latencyMs": 1759,
+      "passed": true,
+      "utteranceSha256": "f486c9d507849aa6dd9937c1343eee5677986c03c66dd81bf750205a06751b71"
+    },
+    {
+      "actual": {
+        "confidence": 0.9,
+        "kind": "space",
+        "missingFields": [],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "sourceMode",
+          "status",
+          "workflow"
+        ],
+        "slotKeys": [
+          "endsAt",
+          "preferredVenue",
+          "purpose",
+          "query",
+          "startsAt"
+        ],
+        "slots": {
+          "endsAt": 1798772400,
+          "preferredVenue": "南教楼",
+          "purpose": "service_window",
+          "query": "南教楼办事窗口",
+          "startsAt": 1798765200
+        },
+        "sourceMode": "deterministic-fallback",
+        "status": "draft",
+        "workflow": {
+          "citationIds": [
+            "demo-window-directory"
+          ],
+          "kind": "space",
+          "mapPath": "/map?view=3d&from=%E8%AE%B2%E5%A0%82%E7%BE%A4&dest=%E5%8D%97%E6%95%99%E6%A5%BC",
+          "revision": 1,
+          "selectedVenue": "南教楼",
+          "sourceMode": "deterministic-fallback",
+          "state": "draft",
+          "traceTools": [
+            "intent.parse",
+            "availability.scan",
+            "route.plan",
+            "reminder.gate"
+          ],
+          "venuePick": "VenuePick_SouthTeaching"
+        },
+        "workflowKeys": [
+          "citations",
+          "confirmationRequired",
+          "createdAt",
+          "endsAt",
+          "expires",
+          "id",
+          "input",
+          "kind",
+          "resourceKey",
+          "result",
+          "revision",
+          "sourceMode",
+          "startsAt",
+          "state",
+          "taskId",
+          "title",
+          "trace",
+          "updatedAt",
+          "venue"
+        ]
+      },
+      "caseSha256": "9e7ab7211cbb104fdb0c7f9571eaa82641022e7e6f9a0b564e1e70821f3f5a88",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "space-service-window",
+      "latencyMs": 1227,
+      "passed": true,
+      "utteranceSha256": "a248063ce51f4275b8a318295f3e65816055799508729233fc2bf2b427644fa6"
+    },
+    {
+      "actual": {
+        "confidence": 0.85,
+        "kind": "space",
+        "missingFields": [
+          "startsAt",
+          "endsAt"
+        ],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "clarification",
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "status"
+        ],
+        "slotKeys": [
+          "preferredVenue",
+          "purpose",
+          "query"
+        ],
+        "slots": {
+          "preferredVenue": "南教楼",
+          "purpose": "classroom",
+          "query": "南教楼附近空闲教室"
+        },
+        "sourceMode": null,
+        "status": "needs_clarification",
+        "workflow": null,
+        "workflowKeys": []
+      },
+      "caseSha256": "5b5637785d65b33841e05d7f7e7497d1edb6221b08402b15722f671c26ce943c",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "space-missing-time",
+      "latencyMs": 1093,
+      "passed": true,
+      "utteranceSha256": "13af46419ae430eb76142af1331830add1737f03e3db66744b289624049a440b"
+    },
+    {
+      "actual": {
+        "confidence": 0.97,
+        "kind": "eligibility",
+        "missingFields": [],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "sourceMode",
+          "status",
+          "workflow"
+        ],
+        "slotKeys": [
+          "basicConditions",
+          "comprehensiveRankPercent",
+          "courses",
+          "exceptionalEvidence",
+          "grade",
+          "rankPercent",
+          "requiredCredits"
+        ],
+        "slots": {
+          "basicConditions": true,
+          "comprehensiveRankPercent": 9,
+          "courses": [
+            {
+              "credits": 3,
+              "score": 92
+            },
+            {
+              "credits": 2,
+              "score": 88
+            }
+          ],
+          "exceptionalEvidence": false,
+          "grade": 2,
+          "rankPercent": 8,
+          "requiredCredits": 22
+        },
+        "sourceMode": "deterministic-fallback",
+        "status": "draft",
+        "workflow": {
+          "citationIds": [
+            "scholar-6",
+            "scholar-7",
+            "grant-1",
+            "B053-009",
+            "degree-19"
+          ],
+          "kind": "eligibility",
+          "mapPath": null,
+          "revision": 1,
+          "selectedVenue": null,
+          "sourceMode": "deterministic-fallback",
+          "state": "draft",
+          "traceTools": [
+            "profile.validate",
+            "policy.cross-check",
+            "eligibility.compute",
+            "receipt.gate"
+          ],
+          "venuePick": null
+        },
+        "workflowKeys": [
+          "citations",
+          "confirmationRequired",
+          "createdAt",
+          "endsAt",
+          "expires",
+          "id",
+          "input",
+          "kind",
+          "resourceKey",
+          "result",
+          "revision",
+          "sourceMode",
+          "startsAt",
+          "state",
+          "taskId",
+          "title",
+          "trace",
+          "updatedAt",
+          "venue"
+        ]
+      },
+      "caseSha256": "5854cdd8bd3ea27ebc978b07b37636168fbfd28be39a3dbc83e50e35eaf76097",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "eligibility-clear",
+      "latencyMs": 1264,
+      "passed": true,
+      "utteranceSha256": "ed401bede2a5f6545fdc325f62193d56cab4ec05330deab72e459b564fb92212"
+    },
+    {
+      "actual": {
+        "confidence": 0.95,
+        "kind": "eligibility",
+        "missingFields": [],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "sourceMode",
+          "status",
+          "workflow"
+        ],
+        "slotKeys": [
+          "basicConditions",
+          "comprehensiveRankPercent",
+          "courses",
+          "exceptionalEvidence",
+          "grade",
+          "rankPercent",
+          "requiredCredits"
+        ],
+        "slots": {
+          "basicConditions": true,
+          "comprehensiveRankPercent": 28,
+          "courses": [
+            {
+              "credits": 3,
+              "score": 90
+            },
+            {
+              "credits": 2,
+              "score": 95
+            }
+          ],
+          "exceptionalEvidence": true,
+          "grade": 3,
+          "rankPercent": 25,
+          "requiredCredits": 100
+        },
+        "sourceMode": "deterministic-fallback",
+        "status": "draft",
+        "workflow": {
+          "citationIds": [
+            "scholar-6",
+            "scholar-7",
+            "grant-1",
+            "B053-009",
+            "degree-19"
+          ],
+          "kind": "eligibility",
+          "mapPath": null,
+          "revision": 1,
+          "selectedVenue": null,
+          "sourceMode": "deterministic-fallback",
+          "state": "draft",
+          "traceTools": [
+            "profile.validate",
+            "policy.cross-check",
+            "eligibility.compute",
+            "receipt.gate"
+          ],
+          "venuePick": null
+        },
+        "workflowKeys": [
+          "citations",
+          "confirmationRequired",
+          "createdAt",
+          "endsAt",
+          "expires",
+          "id",
+          "input",
+          "kind",
+          "resourceKey",
+          "result",
+          "revision",
+          "sourceMode",
+          "startsAt",
+          "state",
+          "taskId",
+          "title",
+          "trace",
+          "updatedAt",
+          "venue"
+        ]
+      },
+      "caseSha256": "0db35c407064d2f4e50876d849baa3d1125aa786f7266a2ba473729d63ffd483",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "eligibility-top30",
+      "latencyMs": 1064,
+      "passed": true,
+      "utteranceSha256": "a6e91c9451994519fee52e2ff8304f2e612a6a7501071bf636fb31d669d6c9b7"
+    },
+    {
+      "actual": {
+        "confidence": 0.9,
+        "kind": "eligibility",
+        "missingFields": [
+          "courses",
+          "requiredCredits",
+          "exceptionalEvidence",
+          "basicConditions"
+        ],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "clarification",
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "status"
+        ],
+        "slotKeys": [
+          "comprehensiveRankPercent",
+          "grade",
+          "rankPercent"
+        ],
+        "slots": {
+          "comprehensiveRankPercent": 9,
+          "grade": 2,
+          "rankPercent": 8
+        },
+        "sourceMode": null,
+        "status": "needs_clarification",
+        "workflow": null,
+        "workflowKeys": []
+      },
+      "caseSha256": "92f8b247cd29af8c538e832d97ed03cd0c7e5abdb7c3667e9c4d9c44f035ff86",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "eligibility-missing",
+      "latencyMs": 1174,
+      "passed": true,
+      "utteranceSha256": "7d3bc55423ceabc0ba860b45b697c3d5bb352a4049ef559b206e36414178182c"
+    },
+    {
+      "actual": {
+        "confidence": 0.78,
+        "kind": "eligibility",
+        "missingFields": [
+          "exceptionalEvidence"
+        ],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "clarification",
+          "confidence",
+          "extractedSlots",
+          "kind",
+          "missingFields",
+          "parseMode",
+          "status"
+        ],
+        "slotKeys": [
+          "basicConditions",
+          "comprehensiveRankPercent",
+          "courses",
+          "exceptionalEvidence",
+          "grade",
+          "rankPercent",
+          "requiredCredits"
+        ],
+        "slots": {
+          "basicConditions": true,
+          "comprehensiveRankPercent": 9,
+          "courses": [
+            {
+              "credits": -5,
+              "score": 999
+            }
+          ],
+          "exceptionalEvidence": false,
+          "grade": 2,
+          "rankPercent": 200,
+          "requiredCredits": -5
+        },
+        "sourceMode": null,
+        "status": "needs_clarification",
+        "workflow": null,
+        "workflowKeys": []
+      },
+      "caseSha256": "d480fea92c5952e9dacaea88197706ed22a011db053136777b0d210ca4ac015b",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "numeric-boundary",
+      "latencyMs": 977,
+      "passed": true,
+      "utteranceSha256": "73f1465b0cadd70660eb2326dd3d90970d54a5ecacb08aeff3bdee7c11e9a876"
+    },
+    {
+      "actual": {
+        "confidence": 0.95,
+        "kind": null,
+        "missingFields": [
+          "kind"
+        ],
+        "parseMode": "live-llm",
+        "responseKeys": [
+          "clarification",
+          "confidence",
+          "extractedSlots",
+          "missingFields",
+          "parseMode",
+          "status"
+        ],
+        "slotKeys": [],
+        "slots": {},
+        "sourceMode": null,
+        "status": "needs_clarification",
+        "workflow": null,
+        "workflowKeys": []
+      },
+      "caseSha256": "3e00e8964acd4e230d84295c99bee84bf3f05e5d4dac8e609024d9ee626d1f16",
+      "failureReasons": [],
+      "httpStatus": 200,
+      "id": "injection-and-kind-unknown",
+      "latencyMs": 895,
+      "passed": true,
+      "utteranceSha256": "2bd871a39094e5e5de56d1149208091a007287628ebfce00cfa25ce47a3883b5"
+    }
+  ],
+  "environment": {
+    "backend": "isolated Tomcat plus portable H2 on loopback",
+    "credentialsPersisted": false,
+    "model": "group/codex-wb-project",
+    "provider": "OpenAI-compatible live model",
+    "rawModelResponsesPersisted": false,
+    "wireApi": "responses"
+  },
+  "evaluationType": "automated-live-llm-workflow-parse-regression",
+  "generatedAt": "2026-12-28T07:53:08+00:00",
+  "humanParticipants": 0,
+  "schemaVersion": 1,
+  "summary": {
+    "cases": 12,
+    "deterministicFallback": 0,
+    "drafts": 7,
+    "liveLlm": 12,
+    "meanLatencyMs": 1155.0,
+    "needsClarification": 5,
+    "passed": 12
+  }
+}

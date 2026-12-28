@@ -20,7 +20,6 @@ public final class AgentWorkflowPolicy {
     private static final List<String> VENUE_PICKS=List.of(
         "体育馆","田径场","图书馆总馆","图书馆东馆","讲堂群","南教楼"
     );
-    private static final Set<String> VENUE_PICK_SET=Set.copyOf(VENUE_PICKS);
     private static final Map<String,String> PICK_BY_VENUE=Map.of(
         "体育馆","VenuePick_Arena","田径场","VenuePick_Track","图书馆总馆","VenuePick_LibraryMain",
         "图书馆东馆","VenuePick_LibraryEast","讲堂群","VenuePick_LectureHalls","南教楼","VenuePick_SouthTeaching"
@@ -100,13 +99,16 @@ public final class AgentWorkflowPolicy {
         return value;
     }
     private static String title(String prefix,String value){
-        // The same title is copied into assistant_todo with TODO_PREFIX.
-        // Reserve that prefix here so both VARCHAR(160) writes are safe.
-        int remaining=Math.max(0,TITLE_LIMIT-TODO_PREFIX.length()-prefix.length());
-        String text=Objects.toString(value,"").strip();
-        if(text.codePointCount(0,text.length())>remaining)
-            text=text.codePoints().limit(remaining).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();
-        return prefix+text;
+        // H2 counts UTF-16 units. Reserve the reminder prefix and never split a surrogate pair.
+        String text=prefix+value.strip();
+        int end=TITLE_LIMIT-TODO_PREFIX.length();
+        if(text.length()<=end)return text;
+        if(Character.isHighSurrogate(text.charAt(end-1)))end--;
+        return text.substring(0,end);
+    }
+    static String reminderTitle(String workflowTitle){
+        // Older drafts may have been saved without the reserved space.
+        return TODO_PREFIX+title("",workflowTitle);
     }
     private static long requiredLong(JsonNode body,String name){
         JsonNode node=body.get(name);
@@ -188,7 +190,7 @@ public final class AgentWorkflowPolicy {
         if(!Set.of("classroom","service_window").contains(purpose))throw new IllegalArgumentException("空间用途不在白名单内");
         long start=requiredLong(body,"startsAt"),end=requiredLong(body,"endsAt");timeWindow(start,end,now);
         String preferred=optionalText(body,"preferredVenue",60);
-        if(!preferred.isEmpty()&&!VENUE_PICK_SET.contains(preferred))throw new IllegalArgumentException("未登记的场馆或路线锚点");
+        if(!preferred.isEmpty()&&!PICK_BY_VENUE.containsKey(preferred))throw new IllegalArgumentException("未登记的场馆或路线锚点");
         var blocked=new HashSet<String>();
         Object blockedValue=context.get("blockedVenues");
         if(blockedValue instanceof Collection<?> rows)for(Object row:rows)blocked.add(String.valueOf(row));

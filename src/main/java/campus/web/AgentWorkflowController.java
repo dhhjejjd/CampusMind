@@ -26,6 +26,17 @@ public class AgentWorkflowController {
         personal(user,request);
         return workflows.preview(user,body(request),request);
     }
+    @PostMapping("/parse")
+    public Map<String,Object> parse(@AuthenticationPrincipal Identity.User user,HttpServletRequest request)throws Exception{
+        personal(user,request);
+        JsonNode body=body(request);
+        if(!body.isObject()||body.size()!=1||!body.path("utterance").isTextual())
+            throw new IllegalArgumentException("请求必须且只能包含 utterance 字符串");
+        String utterance=body.path("utterance").asText().strip();
+        if(utterance.length()<2||utterance.length()>300)
+            throw new IllegalArgumentException("utterance 长度须为 2 至 300 字");
+        return workflows.parse(user,utterance,request);
+    }
     @PostMapping("/{action:confirm|undo}")
     public Map<String,Object> transition(@PathVariable("action") String action,@AuthenticationPrincipal Identity.User user,
                                          HttpServletRequest request)throws Exception{

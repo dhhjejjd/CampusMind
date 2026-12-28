@@ -23,3 +23,16 @@ python -B -m unittest discover -s competition/daily-ai/persona_sim -p "test_pers
 ```
 
 真实 HTTP 重跑由 `lab/run_spring_checks.py` 自动调用。该实验只验证合成画像下的接口状态机、权限隔离、参数契约和本地副作用，不测量真人效率，也不证明学校正式业务办理成功率。
+
+## 自然语言工作流解析回归
+
+`run_workflow_parse12.py` 通过真实的学生登录和隔离服务调用 `POST /api/agent-workflows/parse`，覆盖请假/缓考、空间 3D 路线和学业资助资格三类合成语句，以及缺参追问、数值越界和越权字段注入。`workflow_parse12_receipt.json` 只保存逐例哈希、状态、耗时与白名单投影，不保存原句、账号、令牌、模型原文、密钥或服务地址。
+
+当前 12 句回执全部通过，其中 12 次进入 `live-llm`，7 条生成受控草稿，5 条进入缺参追问或拒绝分支。模型只抽取槽位，完整参数仍须经过 `AgentWorkflowPolicy`；明确场馆、普通请假与空间用途会按原句做接地校正，单独一个时刻不会被扩写成臆造的结束时间。运行器不把 `live-llm` 等同于答案正确，也不把自动化合成句计作真人可用性实验。
+
+离线复核命令：
+
+```powershell
+python -B competition/daily-ai/persona_sim/verify_workflow_parse12.py
+python -B -m unittest discover -s competition/daily-ai/persona_sim -p "test_workflow_parse12.py"
+```

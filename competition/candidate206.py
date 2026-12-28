@@ -33,7 +33,7 @@ android/tools SitePoster.java HelpCropProbe.java Sign.java bootstrap.py
 lab study-help.sql
 src/main/java/campus AccountActions.java AgentActionCards.java AiController.java Api.java AssistantAlerts.java AssistantPreference.java AssistantTodo.java BoardMetrics.java BookingController.java BuildInfo.java CampusApplication.java CampusJobs.java CampusSecurity.java CatalogController.java CloudGateway.java EventQueries.java FaceDevice.java HelpDiagnosis.java JourneyIntent.java MixPlanner.java NoticeDraftController.java Preparation.java Result.java RoleAgent.java StudentChat.java StudentIntent.java StudyHelp.java StudyLab.java WishBudget.java WishChange.java WishMix.java WishPlanning.java WishSplit.java Wishes.java WorkAssistant.java
 src/main/java/campus/access Accounts.java Identity.java RequestAudit.java
-src/main/java/campus/agent AgentWorkflowAiClient.java AgentWorkflowPolicy.java AgentWorkflowService.java
+src/main/java/campus/agent AgentWorkflowAiClient.java AgentWorkflowPolicy.java AgentWorkflowService.java AgentWorkflowUtteranceParser.java
 src/main/java/campus/booking Attendance.java TicketActions.java Workflow.java
 src/main/java/campus/catalog PublicCatalog.java
 src/main/java/campus/community Buddies.java CampusForum.java Demand.java MoveAnswer.java NoticePlan.java PersonalCard.java PersonalPlan.java PlanAssistant.java PlanReview.java StudentResume.java WishFollow.java WishLinks.java
@@ -53,7 +53,7 @@ ui/src ActionCards.vue AgentWorkflowPanel.vue actionCards.ts campusProfile.ts To
 ui/src/services wishPriority233.ts AccountDesk.vue BuddyPanel.vue CampusList.vue CampusPlan.vue CanvasDesk.vue EventDeskUI.vue EventReviewPanel.vue ForumDesk.vue GuidePanel.vue HelpDesk.vue ModelDraft.vue PreparationPanel.vue SessionRoomPanel.vue ShiftManager.vue VenueDesk.vue VenueImpact.vue WishBoard.vue WishMix.vue WishPlanner.vue WishTimeCheck.vue WorkbenchDialog.vue wishTime.ts
 ui/twin engine.js landscape.js models.js network.mjs panel.js
 src/test/java/campus CatalogRecoveryTest.java
-src/test/java/campus/agent AgentWorkflowAiClientTest.java AgentWorkflowPolicyTest.java AgentWorkflowServiceContractTest.java
+src/test/java/campus/agent AgentWorkflowAiClientParseTest.java AgentWorkflowAiClientTest.java AgentWorkflowControllerParseTest.java AgentWorkflowPolicyTest.java AgentWorkflowServiceContractTest.java
 """
 BLOCKERS = ["indirect_identity_and_public_code_linkage", "manual_source_and_metadata_review",
             "third_party_licenses_and_redistribution", "team_consent_and_competition_clearance",

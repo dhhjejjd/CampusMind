@@ -29,7 +29,7 @@ jobs:
       - run: python -B lab/test_gateway207.py
       - run: python -B -m unittest lab.test_architecture_check
       - run: python -B lab/architecture_check.py --report
-      - run: python -B lab/test_athletics370.py && npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node ui/tests/inferenceBadge.mjs && node ui/tests/actionCards325.cjs && node ui/tests/httpDedup344.cjs && node lab/map327.mjs && node lab/map-glb327.mjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
+      - run: python -B lab/test_athletics370.py && npm ci && node ui/tests/planCoach.cjs && node ui/tests/blindProfile321.cjs && node ui/tests/inferenceBadge.mjs && node ui/tests/actionCards325.cjs && node ui/tests/httpDedup344.cjs && node ui/tests/agentWorkflowPanel.cjs && node lab/map327.mjs && node lab/map-glb327.mjs && node lab/twin-routing.mjs && node lab/places231.cjs && node lab/profile220.cjs && node lab/notice227.cjs && node lab/arrival230.cjs && node lab/wish233.cjs && npm run build
       - name: Package application with bounded Central retries
         shell: bash
         run: |
@@ -140,6 +140,11 @@ jobs:
           python -B -m py_compile competition/daily-ai/persona_sim/run_persona_sim.py competition/daily-ai/persona_sim/verify_receipt.py
           python -B -m unittest discover -s competition/daily-ai/persona_sim -p "test_persona_sim.py"
           python -B competition/daily-ai/persona_sim/verify_receipt.py
+      - name: Verify natural-language workflow parse receipt offline
+        run: |
+          python -B -m py_compile competition/daily-ai/persona_sim/run_workflow_parse12.py competition/daily-ai/persona_sim/verify_workflow_parse12.py
+          python -B -m unittest discover -s competition/daily-ai/persona_sim -p "test_workflow_parse12.py"
+          python -B competition/daily-ai/persona_sim/verify_workflow_parse12.py
       - name: Audit archived natural-policy control offline
         run: |
           python -B -m py_compile competition/daily-ai/archive/natural-v1/run_holdout.py competition/daily-ai/archive/natural-v1/run_service_holdout.py competition/daily-ai/archive/natural-v1/verify_holdout.py

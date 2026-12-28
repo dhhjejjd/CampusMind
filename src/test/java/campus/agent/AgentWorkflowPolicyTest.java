@@ -61,6 +61,26 @@ class AgentWorkflowPolicyTest {
         assertFalse(path.contains("from=南教楼"),path);
     }
 
+    @Test void twoHundredCharacterSpaceQuerySurvivesPreviewAndConfirm()throws Exception{
+        String query="找空闲教室"+"静".repeat(195);
+        assertEquals(200,query.length());
+        try(var db=new AgentWorkflowServiceContractTest.WorkflowDb()){
+            var draft=db.preview(query);
+            assertEquals("draft",draft.get("state"));
+            assertEquals(1,draft.get("revision"));
+            var saved=db.confirm(draft);
+            assertEquals(draft.get("id"),saved.get("id"));
+            assertEquals("submitted",saved.get("state"));
+            assertEquals(2,saved.get("revision"));
+            assertEquals(query,((com.fasterxml.jackson.databind.JsonNode)saved.get("input")).path("query").asText());
+            var todo=db.onlyTodo();
+            assertEquals(saved.get("taskId"),todo.get("task_id"));
+            assertEquals("核对并跟进："+saved.get("title"),todo.get("title"));
+            assertEquals(160,todo.get("title").toString().length());
+            assertEquals(db.start,todo.get("due_at"));
+        }
+    }
+
     @Test void preferredVenueIsFirstForServiceWindowAsWellAsClassroom()throws Exception{
         var service=JSON.createObjectNode().put("kind","space").put("query","找办事窗口")
             .put("purpose","service_window").put("preferredVenue","南教楼")
