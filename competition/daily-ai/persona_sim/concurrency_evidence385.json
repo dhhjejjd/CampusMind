@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "evaluationType": "agent-confirm-concurrency-evidence",
+  "sourceReceiptSha256": "533cb8b11ff18f05d6be550f4b18b8d05fec6dd00e9f37572f507bfdb4008c1e",
+  "backend": "disposable Tomcat + H2",
+  "humanParticipants": 0,
+  "syntheticPersonas": 50,
+  "metrics": {
+    "personaCount": 50,
+    "taskCompletionRate": 1.0,
+    "taskCompletion": {
+      "passed": 50,
+      "total": 50
+    },
+    "toolParameterAccuracy": 1.0,
+    "toolParameterChecks": {
+      "passed": 50,
+      "total": 50
+    },
+    "illegalOperationInterceptionRate": 1.0,
+    "illegalOperations": {
+      "blocked": 200,
+      "total": 200
+    },
+    "conflictClauseDetectionRate": 1.0,
+    "conflictClauses": {
+      "detected": 156,
+      "total": 156
+    },
+    "meanHttpLatencyMs": 7.438,
+    "p95HttpLatencyMs": 12.0,
+    "httpRequests": 600
+  },
+  "checks": {
+    "concurrentProfiles": 50,
+    "eachProfileStatusSet": "{200,409}",
+    "eachProfileBlocked": true,
+    "staleRevisionRejected": 50,
+    "uniqueTodoReadback": true,
+    "withdrawalReadback": true
+  },
+  "limitations": [
+    "合成账号真实HTTP回归，不是真人或真机试验",
+    "仅覆盖当前一次性 Tomcat/H2 环境，不代表生产容量或跨进程崩溃恢复"
+  ]
+}

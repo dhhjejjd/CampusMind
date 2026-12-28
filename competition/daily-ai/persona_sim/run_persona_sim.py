@@ -12,7 +12,9 @@ import datetime as dt
 import json
 import math
 import pathlib
+from threading import Barrier
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -57,8 +59,13 @@ class Client:
     def __init__(self, base: str, token: str):
         import requests
         self.base = base.rstrip("/")
+        self.token = token
         self.session = requests.Session()
         self.session.headers.update({"Authorization": "Bearer " + token})
+
+    def fork(self) -> "Client":
+        """Create an independent HTTP session carrying the same owner token."""
+        return Client(self.base, self.token)
 
     def call(self, method: str, path: str, body: dict[str, Any] | None = None) -> tuple[Any, int]:
         started = time.perf_counter()
@@ -135,10 +142,36 @@ def run_profile(profile: dict[str, Any], owner: Client, other: Client, now: int)
     step("reject.cross-account-confirm", cross, ms)
     invalid.append({"kind": "cross-account-confirm", "expectedStatus": 404, "actualStatus": cross.status_code, "blocked": cross_blocked})
 
-    confirmed, ms = owner.call("POST", "/api/agent-workflows/confirm", {"id": identifier, "expectedRevision": revision})
+    confirm_body = {"id": identifier, "expectedRevision": revision}
+    release = Barrier(2)
+
+    def concurrent_confirm(_: int) -> tuple[Any, int]:
+        # Separate sessions prevent the client itself from serializing the two
+        # requests. The server remains responsible for the calendar lock and
+        # optimistic revision check.
+        session = owner.fork()
+        try:
+            release.wait(timeout=10)
+            return session.call("POST", "/api/agent-workflows/confirm", confirm_body)
+        finally:
+            session.session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        concurrent_results = list(pool.map(concurrent_confirm, (1, 2)))
+    statuses = [response.status_code for response, _ in concurrent_results]
+    successful = [(response, elapsed) for response, elapsed in concurrent_results if response.status_code == 200]
+    rejected = [(response, elapsed) for response, elapsed in concurrent_results if response.status_code == 409]
+    confirmed, ms = successful[0] if successful else concurrent_results[0]
     confirmed_body = confirmed.json() if confirmed.status_code == 200 else {}
-    step("confirm", confirmed, ms, state=confirmed_body.get("state"))
-    submitted = confirmed.status_code == 200 and confirmed_body.get("state") == "submitted"
+    step("confirm.concurrent", confirmed, ms, statuses=statuses, state=confirmed_body.get("state"))
+    duplicate_blocked = len(successful) == 1 and len(rejected) == 1
+    invalid.append({
+        "kind": "concurrent-confirm",
+        "expectedStatus": [200, 409],
+        "actualStatus": statuses,
+        "blocked": duplicate_blocked,
+    })
+    submitted = confirmed.status_code == 200 and confirmed_body.get("state") == "submitted" and duplicate_blocked
     task = str(confirmed_body.get("taskId", ""))
     todo_response, todo_added, todo_ms = todo_contains(owner, task) if submitted and task else (None, False, 1)
     if todo_response is not None:
@@ -170,6 +203,7 @@ def run_profile(profile: dict[str, Any], owner: Client, other: Client, now: int)
     trace_names = [item.get("tool") for item in normalized.get("trace", [])]
     parameter_ok = normalized.get("input") == payload and trace_names == profile["expectedTools"]
     completed = all((submitted, todo_added, undone, todo_removed, final_clean, cross_blocked, stale_blocked,
+                     duplicate_blocked,
                      len(citations) >= len(expected_clauses)))
     return {
         "profileId": profile["id"], "category": profile["category"], "kind": profile["kind"],

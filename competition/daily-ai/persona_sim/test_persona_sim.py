@@ -53,6 +53,17 @@ class PersonaSimulationTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(target)
 
+    def test_concurrency_evidence_requires_one_success_and_one_conflict(self):
+        evidence = json.loads((HERE / "concurrency_evidence385.json").read_text("utf8"))
+        self.assertEqual(evidence["evaluationType"], "agent-confirm-concurrency-evidence")
+        self.assertEqual(evidence["checks"]["concurrentProfiles"], 50)
+        self.assertEqual(evidence["checks"]["eachProfileStatusSet"], "{200,409}")
+        self.assertEqual(evidence["checks"]["staleRevisionRejected"], 50)
+        self.assertTrue(evidence["checks"]["eachProfileBlocked"])
+        self.assertTrue(evidence["checks"]["uniqueTodoReadback"])
+        self.assertTrue(evidence["checks"]["withdrawalReadback"])
+        self.assertRegex(evidence["sourceReceiptSha256"], r"^[0-9a-f]{64}$")
+
 
 if __name__ == "__main__":
     unittest.main()
