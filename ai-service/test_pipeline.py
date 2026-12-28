@@ -429,4 +429,36 @@ class PipelineTests(unittest.TestCase):
         self.stub(backends,"generate",lambda *args:"unsupported [7]")
         with self.assertRaisesRegex(ValueError,"citations"):knowledge.answer("alice","course","a","rag",False)
 
+    def test_retrieve_endpoint_is_read_only_and_owner_scoped(self):
+        self.publish("alice", "course", b"alice policy")
+        self.publish("bob", "course", b"bob policy")
+        generated = self.stub(backends, "generate", Mock(side_effect=AssertionError("retrieve generated an answer")))
+        self.stub(app, "PORTABLE", False)
+        self.stack.enter_context(patch.dict(app.app.dependency_overrides, {app.owner: lambda uid: uid}))
+        client = TestClient(app.app)
+        self.stack.callback(client.close)
+
+        response = client.post("/users/alice/scopes/course/retrieve",
+                               json={"question": "policy", "mode": "rag"})
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertNotIn("answer", payload)
+        self.assertEqual({row["text"] for row in payload["sources"]}, {"alice policy"})
+        self.assertTrue(all(set(row) == {
+            "ref", "document", "version", "chunk", "location", "heading", "text"
+        } for row in payload["sources"]))
+        generated.assert_not_called()
+
+        response = client.post("/users/bob/scopes/course/retrieve",
+                               json={"question": "policy", "mode": "rag"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({row["text"] for row in response.json()["sources"]}, {"bob policy"})
+
+        for invalid in (
+            {"question": "policy", "mode": "graphrag"},
+            {"question": "policy", "sourceIds": ["doc"]},
+        ):
+            rejected = client.post("/users/alice/scopes/course/retrieve", json=invalid)
+            self.assertEqual(rejected.status_code, 422)
+
 if __name__=="__main__":unittest.main()

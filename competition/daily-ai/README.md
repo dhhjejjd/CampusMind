@@ -1,5 +1,7 @@
 # “AI 融入日常”评测材料
 
+校园制度 40 题请从[统一评测入口](holdout/README.md)复核。下方 30 题用于合成验收，统计口径单列。
+
 - `questions30.json`：冻结的 30 条合成题，含可回答题与必须拒答题，不含真实学生数据。
 - `eval_rag_graphrag.py`：对隐私库服务执行 RAG 与 GraphRAG（服务端 `hybrid` 模式）对照；输出准确率、引用溯源率、拒答正确率和延迟。
 - `overreach-report.md`：Agent 越权拦截负例与可复现检查。

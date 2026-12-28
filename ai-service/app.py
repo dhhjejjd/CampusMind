@@ -273,12 +273,36 @@ def documents(uid=Depends(owner)):
             coalesce(n.name,d.id || '.' || d.ext) name FROM doc d LEFT JOIN doc_meta m USING(owner,scope,id) LEFT JOIN doc_name n
             ON d.owner=n.owner AND d.scope=n.scope AND d.id=n.id WHERE d.owner=? AND d.body IS NOT NULL ORDER BY d.rowid DESC""",(uid,))]
 
-class Question(BaseModel):
+class RetrievalQuery(BaseModel):
     model_config=ConfigDict(extra="forbid")
     question:str=Field(min_length=1,max_length=1200)
     mode:Literal["rag","local","global","hybrid"]="hybrid"
+
+class Question(RetrievalQuery):
     workflow:bool=False
     document:UUID|None=None
+
+@app.post("/users/{uid}/scopes/{scope}/retrieve")
+def retrieve_sources(q:RetrievalQuery,uid=Depends(owner),scope=Depends(scope_name)):
+    """The workflow needs current evidence only, never an answer or a provider prompt."""
+    with inference_slot():
+        snapshot=store.ready(uid,scope)
+        if not snapshot:
+            return {"sources":[]}
+        if PORTABLE:
+            import portable
+            data=portable.extract(uid,scope,q.question)
+        else:
+            import knowledge
+            data=knowledge.retrieve(uid,scope,q.question,q.mode)
+        sources=data["sources"]
+        if snapshot!=store.ready(uid,scope) or any(
+            s["document"] not in snapshot or s["version"]!=snapshot[s["document"]] for s in sources
+        ):
+            raise HTTPException(409,"document changed")
+        return {"sources":[{k:s[k] for k in (
+            "ref","document","version","chunk","location","heading","text"
+        )} for s in sources]}
 
 class TtsRequest(BaseModel):
     model_config=ConfigDict(extra="forbid")

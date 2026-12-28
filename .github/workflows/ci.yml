@@ -135,12 +135,13 @@ jobs:
           fi
       - name: Audit archived public-document control and test service protocol offline
         run: |
-          python -B competition/daily-ai/holdout368/test_freeze.py
-          python -B competition/daily-ai/holdout368/freeze.py --verify
-          python -B competition/daily-ai/holdout368/verify_holdout.py
-          python -B -m unittest discover -s competition/daily-ai/holdout368 -p "test_zero_tuning.py"
+          python -B competition/daily-ai/archive/public-policy-v1/test_freeze.py
+          python -B competition/daily-ai/archive/public-policy-v1/freeze.py --verify
+          python -B competition/daily-ai/archive/public-policy-v1/verify_holdout.py
+          python -B -m unittest discover -s competition/daily-ai/archive/public-policy-v1 -p "test_zero_tuning.py"
       - name: Replay corrected natural policy controls without provider credentials
         run: |
+          python -B competition/daily-ai/holdout/test_service_client.py
           python -B competition/daily-ai/holdout/test_holdout.py
           python -B competition/daily-ai/holdout/verify_holdout.py
       - name: Verify 50-persona synthetic workflow receipt offline
@@ -303,7 +304,7 @@ jobs:
           test -n "$(find "$probe_lib" -name 'neo4j-kernel-*.jar' -print -quit)"
           python -m pip install --retries 2 --timeout 30 -r ai-service/test-requirements.txt uvicorn==0.34.2
           python -B ai-service/test_policy_production.py --neo4j-lib "$probe_lib"
-          python -B competition/daily-ai/holdout368/probe_service.py --neo4j-lib "$probe_lib"
+          python -B competition/daily-ai/holdout/probe_service.py --neo4j-lib "$probe_lib"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4

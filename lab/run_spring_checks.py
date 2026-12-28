@@ -71,9 +71,17 @@ def main():
     parser.add_argument("--tomcat",type=pathlib.Path,required=True)
     parser.add_argument("--h2",type=pathlib.Path,required=True)
     parser.add_argument("--java",default="java")
+    parser.add_argument("--exercise-retrieval",action="store_true",
+                        help="start an isolated portable library and verify owner-scoped workflow retrieval")
     parser.add_argument("--workflow-parse-receipt",type=pathlib.Path,
                         help="run the twelve-utterance live parse regression and archive its receipt")
     opts=parser.parse_args()
+    if opts.exercise_retrieval:
+        os.environ.pop("CAMPUS_AI_URL",None)
+        os.environ.pop("IDENTITY_URLS",None)
+        os.environ.setdefault("CAMPUS_LIBRARY_PYTHON",sys.executable)
+        os.environ["CAMPUS_LIBRARY_HOST"]="127.0.0.1"
+        os.environ["CAMPUS_AGENT_KNOWLEDGE_SCOPE"]="policy"
     first,second,rmi,service=ports(4)
     common=["--tomcat",opts.tomcat.resolve(),"--h2",opts.h2.resolve(),"--java",opts.java,
             "--rmi-port",rmi,"--rmi-service-port",service]
@@ -105,7 +113,8 @@ def main():
                 persona_receipt=pathlib.Path(os.getenv("CAMPUS_PERSONA_RECEIPT",str(root/"persona-receipt.json")))
                 subprocess.run([sys.executable,str(ROOT/"competition/daily-ai/persona_sim/run_persona_sim.py"),
                     "--url",a,"--accounts",str(root/"first/private-accounts.json"),
-                    "--persona-accounts",",".join(persona_accounts),"--output",str(persona_receipt)],check=True)
+                    "--persona-accounts",",".join(persona_accounts),"--output",str(persona_receipt),
+                    *(["--exercise-retrieval"] if opts.exercise_retrieval else [])],check=True)
                 subprocess.run([sys.executable,str(ROOT/"competition/daily-ai/persona_sim/verify_receipt.py"),
                     str(persona_receipt)],check=True)
                 if os.environ.get("CAMPUS_BROWSER"):

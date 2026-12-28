@@ -11,10 +11,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import run_holdout
+import freeze
 import verify_holdout
 
-ROOT=Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent
+DAILY = ROOT.parents[1]
+sys.path.append(str(DAILY / "holdout"))
+import run_holdout
 
 class ZeroTuningTest(unittest.TestCase):
     def test_legacy_runner_is_not_replayed(self):
@@ -25,11 +28,15 @@ class ZeroTuningTest(unittest.TestCase):
 
     def test_archived_module_references_are_not_a_second_active_holdout(self):
         # The corrected replication shares the immutable archive. No cloned corpus or labels.
-        rerun = ROOT.parent / "holdout"
+        rerun = DAILY / "holdout"
         for name in ("corpus", "documents", "freeze.json", "questions40.json"):
             self.assertFalse((rerun / name).exists(), "duplicate holdout data")
         self.assertTrue((rerun / "run_holdout.py").is_file())
-        current=(ROOT.parent/"archive"/"natural-v1"/"run_holdout.py").read_text(encoding="utf8")
+        self.assertEqual(sorted(p.name for p in DAILY.iterdir()
+                                if p.name.casefold().startswith("holdout") and (p.is_dir() or p.is_symlink())),
+                         ["holdout"])
+        self.assertFalse(rerun.is_symlink())
+        current=(ROOT.parent/"natural-v1"/"run_holdout.py").read_text(encoding="utf8")
         tree=ast.parse(current)
         source=ast.unparse(tree)
         self.assertNotIn('item["sourceIds"]', source)
@@ -104,9 +111,13 @@ class ServiceProtocolTests(unittest.TestCase):
         # Exercise the real client and payload builder. No network, no paid requests.
         questions = json.loads((ROOT / "questions40.json").read_bytes())["questions"]
         events = []
+        index = []
+        manifest = freeze.verify_frozen()
+        documents = {p.name: p.read_bytes() for p in (ROOT / "documents").glob("*.txt")}
 
         def fake_http(url, token, *, method="GET", payload=None, raw_body=None, timeout=1):
             if method == "PUT":
+                index.append(dict(id=url.split("?")[0].split("/")[-1], version=1, state="ready", portable=False))
                 events.append(("upload", hashlib.sha256(raw_body).hexdigest()))
                 return {}
             if method == "GET":
@@ -118,24 +129,24 @@ class ServiceProtocolTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder, \
                 patch.dict(os.environ, {"TEST_SERVICE_TOKEN": "private-fixture"}), \
-                patch.object(run_holdout, "list_documents", return_value=[]), \
+                patch.object(run_holdout, "list_documents", side_effect=lambda *args: list(index)), \
                 patch.object(run_holdout, "_request_json", side_effect=fake_http):
             args = argparse.Namespace(base_url="http://localhost", uid="demo", scope="test",
-                                      model="fixture", modes="rag,hybrid", token_env="TEST_SERVICE_TOKEN",
+                                      model="fixture", token_env="TEST_SERVICE_TOKEN",
                                       output=Path(folder) / "result.json", pace_seconds=0,
                                       timeout=1, index_timeout=1)
-            result = run_holdout.run(args)
+            result = run_holdout.collect(args, manifest, documents, questions)
             self.assertNotIn("private-fixture", json.dumps(result))
             self.assertIsNone(result["summary"]["accuracy"])
             self.assertEqual({digest for kind, digest in events[:6] if kind == "upload"},
-                             set(run_holdout.freeze.verify_frozen()["documents"].values()))
+                             set(freeze.verify_frozen()["documents"].values()))
             self.assertEqual(events[6:], [
                 ("ask", {"question": q["question"], "mode": mode})
                 for i, q in enumerate(questions)
                 for mode in (("hybrid", "rag") if i % 2 else ("rag", "hybrid"))
             ])
             with self.assertRaisesRegex(ValueError, "already exist"):
-                run_holdout.run(args)
+                run_holdout.collect(args, manifest, documents, questions)
             self.assertEqual(len(events), 86)
 
     def test_a_refusal_returning_private_excerpts_cannot_pass(self):

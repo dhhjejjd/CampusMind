@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import freeze
+
+sys.path.append(str(Path(__file__).resolve().parents[2] / "holdout"))
 import run_holdout
 
 
@@ -23,7 +26,7 @@ class FreezeTests(unittest.TestCase):
 
     def test_document_tamper_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            copy = Path(temporary) / "holdout368"
+            copy = Path(temporary) / "archive-copy"
             shutil.copytree(freeze.ROOT, copy)
             target = copy / "documents" / "d01.txt"
             target.write_text(target.read_text(encoding="utf-8") + "tamper\n", encoding="utf-8")
@@ -32,7 +35,7 @@ class FreezeTests(unittest.TestCase):
 
     def test_question_change_is_rejected_by_existing_freeze(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            copy = Path(temporary) / "holdout368"
+            copy = Path(temporary) / "archive-copy"
             shutil.copytree(freeze.ROOT, copy)
             target = copy / "questions40.json"
             payload = json.loads(target.read_text(encoding="utf-8"))

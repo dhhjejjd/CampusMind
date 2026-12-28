@@ -57,7 +57,7 @@ CampusMind 面向高校活动、学习求助、场馆变更和跨设备接续。
 
 ## 单校 2 万学生单位经济测算
 
-以下为情景预算。按 [holdout368 历史回执](daily-ai/holdout368/receipt.json) 中 80 次请求的输入 41,056 tokens、输出 3,708 tokens 和采集脚本当时假设的每百万输入 ¥2、输出 ¥8，[离线复算](daily-ai/holdout368/verify_holdout.py) 得到 (41,056 × 2 + 3,708 × 8) ÷ 1,000,000 = ¥0.111776。该回执缺少生产建图及检索，且两组证据预算不等。只取历史用量做敏感性分析，生产单价、缓存折扣、索引成本与供应商账单仍待核对。主机按 2 核 4 GB 每月预留 **¥300**，实际采购需按地域、带宽和计费档位向[腾讯云 CVM 定价页](https://buy.cloud.tencent.com/price/cvm)核价。
+以下为情景预算。按 [公开规章历史回执](daily-ai/archive/public-policy-v1/receipt.json) 中 80 次请求的输入 41,056 tokens、输出 3,708 tokens 和采集脚本当时假设的每百万输入 ¥2、输出 ¥8，[离线复算](daily-ai/archive/public-policy-v1/verify_holdout.py) 得到 (41,056 × 2 + 3,708 × 8) ÷ 1,000,000 = ¥0.111776。该回执缺少生产建图及检索，且两组证据预算不等。只取历史用量做敏感性分析，生产单价、缓存折扣、索引成本与供应商账单仍待核对。主机按 2 核 4 GB 每月预留 **¥300**，实际采购需按地域、带宽和计费档位向[腾讯云 CVM 定价页](https://buy.cloud.tencent.com/price/cvm)核价。
 
 ### 口径
 

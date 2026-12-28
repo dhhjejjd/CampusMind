@@ -11,7 +11,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import run_holdout as run
+import replay as run
 from deepseek_api import MODEL, TARIFF, URL, estimate, payload, require, sha, validate_call
 
 FROZEN = "49c665e1a3d2cf85bae95f15adcbcc981a96ef0b95a1c37aa65461be697d5fe2"
