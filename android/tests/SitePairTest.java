@@ -41,7 +41,51 @@ public final class SitePairTest {
    System.out.println("PASS A-B-A public probe and client read, 6 requests, distinct loopback ports");
   }finally{first.stop(0);second.stop(0);}
  }
+ static void reviewLogin() throws Exception {
+  require(ReviewLogin.origin(new java.io.ByteArrayInputStream("https://Demo.Example.org:443/".getBytes()))
+    .equals("https://demo.example.org"));
+  for(String bad : new String[]{"","http://127.0.0.1:80","https://example.org/path","https://a.example.org?x=1",
+    "https://"+"a".repeat(281)+".org"})
+   reject(()->ReviewLogin.origin(new java.io.ByteArrayInputStream(bad.getBytes())));
+  AtomicInteger logins=new AtomicInteger(),reads=new AtomicInteger();
+  HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+  server.createContext("/", exchange->{
+   String path=exchange.getRequestURI().getPath();
+   int status=200;
+   String body="{}";
+   if(path.equals("/api/auth/login")&&exchange.getRequestMethod().equals("POST")){
+    exchange.getRequestBody().readAllBytes();
+    if(logins.incrementAndGet()==1)status=403;
+    else body="{\"token\":\"test-session\"}";
+   }else if(!"Bearer test-session".equals(exchange.getRequestHeaders().getFirst("Authorization")))status=401;
+   else if(path.equals("/api/auth/me"))body="{\"user\":\"student\",\"role\":\"student\"}";
+   else if(path.equals("/api/state")){
+    int read=reads.incrementAndGet();
+    if(read==1)status=503;
+    else if(read==3)status=401;
+    else body="{\"updated\":1,\"events\":[]}";
+   }else status=404;
+   byte[] bytes=body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+   exchange.sendResponseHeaders(status,bytes.length);
+   try(var stream=exchange.getResponseBody()){stream.write(bytes);}
+  });
+  server.start();
+  try{
+   Api api=new Api("http://127.0.0.1:"+server.getAddress().getPort());
+   ReviewLogin login=new ReviewLogin(api,"student");
+   reject(()->login.load("wrong"));
+   require(!login.canReload()&&logins.get()==1);
+   reject(()->login.load("test"));
+   require(login.canReload()&&login.state==null&&reads.get()==1);
+   login.load("");
+   require(logins.get()==2&&login.identity!=null&&login.state!=null);
+   reject(()->login.load(""));
+   require(!login.canReload()&&api.token.isEmpty()&&logins.get()==2);
+   System.out.println("PASS review origin, denied login, session reuse after a failed schedule read, expiry");
+  }finally{server.stop(0);}
+ }
  public static void main(String[] args)throws Exception{
+  reviewLogin();
   switchPorts();
   require(SitePair.debugOrigin(" http://localhost:19088/ ").equals("http://127.0.0.1:19088"));
   require(SitePair.debugOrigin(SitePair.EMULATOR).equals(SitePair.EMULATOR));

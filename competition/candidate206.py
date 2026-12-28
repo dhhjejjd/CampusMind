@@ -27,7 +27,7 @@ INPUTS = """
 android AndroidManifest.xml Ocr200.md ZXing-LICENSE.txt build.py
 android/res/drawable campus.xml
 android/res/xml network.xml
-android/src CampusProfile.java PosterMatch.java ScheduleCheck.java ResumeTasks.java SitePair.java Api.java CameraScan.java ChatTurn.java EdgeRoute.java EntryPass.java GateProtocol.java HelpApi.java HelpCapture.java HelpCrop.java HelpCropCamera.java HelpOcr.java HelpOcrText.java HelpPage.java HomeCard.java ShareDraft.java Library.java LibraryApi.java Main.java PeerApi.java PeerOfferRows.java PeerPage.java PlanApi.java PlanPage.java QrCodec.java RoundApi.java RoundPage.java StudyRoom.java StudyRoomState.java TaskNotice.java TicketAction.java Today.java
+android/src CampusProfile.java ReviewLogin.java PosterMatch.java ScheduleCheck.java ResumeTasks.java SitePair.java Api.java CameraScan.java ChatTurn.java EdgeRoute.java EntryPass.java GateProtocol.java HelpApi.java HelpCapture.java HelpCrop.java HelpCropCamera.java HelpOcr.java HelpOcrText.java HelpPage.java HomeCard.java ShareDraft.java Library.java LibraryApi.java Main.java PeerApi.java PeerOfferRows.java PeerPage.java PlanApi.java PlanPage.java QrCodec.java RoundApi.java RoundPage.java StudyRoom.java StudyRoomState.java TaskNotice.java TicketAction.java Today.java
 android/tests Move260Test.java Resume245Test.java SitePairTest.java HelpApiTest.java Lesson255Test.java Home257Test.java HelpProbe.java PeerOfferProbe.java PeerOfferTest.java StudyRoomProbe.java StudyRoomStateTest.java
 android/tools SitePoster.java HelpCropProbe.java Sign.java bootstrap.py
 lab study-help.sql

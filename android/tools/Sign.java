@@ -13,6 +13,8 @@ class Sign {
   new ApkSigner.Builder(Collections.singletonList(cfg)).setInputApk(new File(a[1])).setOutputApk(out).setMinSdkVersion(26).setV1SigningEnabled(false).setV2SigningEnabled(true).setV3SigningEnabled(true).build().sign();
   var v=new ApkVerifier.Builder(out).setMinCheckedPlatformVersion(26).build().verify();
   if(!v.isVerified()||!v.isVerifiedUsingV2Scheme()||!v.isVerifiedUsingV3Scheme())throw new IOException(v.getAllErrors().toString());
+  byte[] certificate=v.getSignerCertificates().get(0).getEncoded();
+  System.out.println("certificate SHA-256="+java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(certificate)));
   System.out.println("verified APK v2="+v.isVerifiedUsingV2Scheme()+" v3="+v.isVerifiedUsingV3Scheme());
  }
 }

@@ -1,6 +1,8 @@
 import hashlib
 import io
 import tempfile
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -31,3 +33,19 @@ class Download(unittest.TestCase):
             with self.assertRaises(HTTPError):
                 bootstrap.fetch(path,url,expected)
             self.assertEqual(sleep.call_count,1)
+
+class ReviewBuild(unittest.TestCase):
+    def test_invalid_inputs_fail_before_build(self):
+        script = Path(__file__).resolve().parents[1] / 'android/build.py'
+        review = ['--variant', 'review']
+        cases = [review, ['--review-origin', 'https://example.org']]
+        for value in ('', 'http://a.example.org', 'https://localhost', 'https://127.0.0.1',
+                      'https://a.example.org:65536', 'https://a.example.org/path',
+                      'https://a.example.org?q', 'https://user@a.example.org',
+                      'https://a.example.org#fragment', 'https://bad..example.org'):
+            cases.append(review + ['--review-origin', value])
+        cases.append(review + ['--review-origin', 'https://review.example.org', '--release'])
+        for args in cases:
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, str(script), *args], capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 2, result.stderr)

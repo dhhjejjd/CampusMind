@@ -231,7 +231,11 @@ public class Main extends Activity {
   copilotTimeTitle=time[0];copilotTimeDetail=time[1];copilotTimeAction=b[0];
   TextView[] conflict=copilotCard("冲突预警",this::openPlan,b);
   copilotConflictTitle=conflict[0];copilotConflictDetail=conflict[1];copilotConflictAction=b[0];
-  TextView[] pending=copilotCard("待确认通知",()->{if(awaitingPeer>0)openPeers();else reminders();},b);
+  TextView[] pending=copilotCard("待确认通知",()->{
+   if(card!=null&&(card.action==HomeCard.Action.TASK||card.action==HomeCard.Action.PEER||
+     card.action==HomeCard.Action.REFRESH))primaryAction();
+   else reminders();
+  },b);
   copilotPendingTitle=pending[0];copilotPendingDetail=pending[1];copilotPendingAction=b[0];
   TextView[] review=copilotCard("复习笔记续读",this::openHelp,b);
   copilotReviewTitle=review[0];copilotReviewDetail=review[1];copilotReviewAction=b[0];
@@ -248,7 +252,16 @@ public class Main extends Activity {
   String warning=today==null?"":today.warning();
   if(warning.isEmpty()){copilotConflictTitle.setText("当前未发现已同步冲突");copilotConflictDetail.setText("仅检查已同步的报名与计划，不替代个人日历核对。");copilotConflictAction.setText("检查我的计划");}
   else{copilotConflictTitle.setText("计划需要核对");copilotConflictDetail.setText(warning);copilotConflictAction.setText("查看计划");}
-  if(awaitingPeer>0){copilotPendingTitle.setText(awaitingPeer+" 个互助预约待确认");copilotPendingDetail.setText("请在保留期内核对，确认前不会占用席位。");copilotPendingAction.setText("核对预约");}
+  if(card!=null&&card.action==HomeCard.Action.TASK){
+   int count=ResumeTasks.pending(me.optString("user"),state).size();
+   copilotPendingTitle.setText(count+" 项日程待核对"+(awaitingPeer>0?" · "+awaitingPeer+" 项互助预约":""));
+   copilotPendingDetail.setText(card.change+" · "+card.task.title);
+   copilotPendingAction.setText(card.label);
+  }else if(card==null||card.action==HomeCard.Action.REFRESH){
+   copilotPendingTitle.setText("待办有待核对");
+   copilotPendingDetail.setText("同步后查看最新的日程和预约。");
+   copilotPendingAction.setText("重新同步");
+  }else if(awaitingPeer>0){copilotPendingTitle.setText(awaitingPeer+" 个互助预约待确认");copilotPendingDetail.setText("请在保留期内核对，确认前不会占用席位。");copilotPendingAction.setText("核对预约");}
   else{copilotPendingTitle.setText("目前没有待确认事项");copilotPendingDetail.setText("任何报名、改签和删除都需要你亲自确认。");copilotPendingAction.setText("查看提醒");}
   copilotReviewTitle.setText("继续上次复习");copilotReviewDetail.setText("打开学习求助与复习本，资料不会出现在首页。");copilotReviewAction.setText("打开复习本");
  }
@@ -549,7 +562,8 @@ public class Main extends Activity {
   GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(14));bg.setColor(BRAND);
   b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x44ffffff),bg,null));
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);lp.bottomMargin=dp(4);b.setLayoutParams(lp);
-  b.setOnClickListener(v->{if(!working)f.run();});col.addView(b);return b;
+  if(f!=null)b.setOnClickListener(v->{if(!working)f.run();});
+  col.addView(b);return b;
  }
  EditText field(String label,boolean secret){
   EditText e=new EditText(this);e.setHint(label);e.setTextColor(INK);e.setHintTextColor(GRAY);e.setSingleLine();e.setMinHeight(dp(54));
@@ -676,6 +690,10 @@ public class Main extends Activity {
   awaitingPeer=0;lastPeerTime=0;today=null;syncError="";
   leavePass();if(plan!=null)plan.close();plan=null;notice.reset();chatDraft="";inLibrary=false;state=me=null;api=null;conversation.clear();thread=UUID.randomUUID().toString();revision="0";detail=false;tab=0;
   chatScroll=null;chatOffset=0;draftVersion=0;unreadReply=false;
+  if (ReviewLogin.PACKAGE.equals(getPackageName())) {
+   reviewLogin();
+   return;
+  }
   page(registration?"创建校园账号":"你好，欢迎回来");
   text("连接你信任的校园服务。仅在本次使用中保留登录状态。",15,GRAY);
   String site=getPreferences(0).getString("pairedSite","");
@@ -710,6 +728,84 @@ public class Main extends Activity {
    pass.setHint(registration?"连接校园后输入密码 · 至少 12 位":"连接校园后输入密码");
    if(invite!=null)invite.setHint("连接校园后填写邀请码（可选）");
   }
+ }
+ private void reviewLogin() {
+  page("知行校园 · 线上评审");
+  final String origin;
+  try (java.io.InputStream input = getAssets().open("review-origin.txt")) {
+   origin = ReviewLogin.origin(input);
+  } catch (Exception invalid) {
+   text("评审配置有误，请联系项目团队。", 16, GRAY);
+   return;
+  }
+  text("请使用评审说明中的体验账号登录。", 15, GRAY);
+  EditText user = field("账号", false), pass = field("密码", true);
+  TextView result = siteMessage();
+  final LinearLayout source = col;
+  final ReviewLogin[] retry = new ReviewLogin[1];
+  Button submit = button("登录", null);
+  submit.setOnClickListener(v -> {
+   if (working || col != source) return;
+   String name = user.getText().toString().trim(), input = pass.getText().toString();
+   if (retry[0] == null && (name.isEmpty() || input.isEmpty())) {
+    siteFeedback(result, "请填写体验账号和密码。");
+    return;
+   }
+   final ReviewLogin attempt;
+   try {
+    attempt = retry[0] != null ? retry[0] : new ReviewLogin(new Api(origin), name);
+   } catch (Exception invalid) {
+    siteFeedback(result, "评审配置有误，请联系项目团队。");
+    return;
+   }
+   user.setEnabled(false);
+   pass.setEnabled(false);
+   submit.setEnabled(false);
+   siteFeedback(result, attempt.canReload() ? "正在加载日程…" : "正在登录…");
+   job(() -> {
+    String problem = "";
+    boolean expired = attempt.canReload();
+    try {
+     attempt.load(input);
+    } catch (SecurityException denied) {
+     problem = expired ? "登录已过期，请重新登录。" : "请核对体验账号和密码。";
+    } catch (Api.Rejected rejected) {
+     problem = rejected.status == 429 ? "操作过于频繁，请稍后重试。" :
+       rejected.status == 400 ? "请核对体验账号和密码。" : "评审服务暂时不可用，请稍后重试。";
+    } catch (java.net.SocketTimeoutException | java.net.UnknownHostException | java.net.ConnectException offline) {
+     problem = "网络连接失败，请检查网络后重试。";
+    } catch (Exception unavailable) {
+     problem = "评审服务暂时不可用，请稍后重试。";
+    }
+    String feedback = problem;
+    return () -> {
+     if (col != source) return;
+     if (feedback.isEmpty()) {
+      pass.setText("");
+      api = attempt.api;
+      me = attempt.identity;
+      state = attempt.state;
+      notice.bind(api);
+      home();
+      return;
+     }
+     submit.setEnabled(true);
+     if (attempt.canReload()) {
+      retry[0] = attempt;
+      pass.setText("");
+      siteFeedback(result, "暂时无法加载日程，请重新加载。");
+      submit.setText("重新加载");
+     } else {
+      retry[0] = null;
+      user.setEnabled(true);
+      pass.setEnabled(true);
+      if (expired) pass.setText("");
+      siteFeedback(result, feedback);
+      submit.setText("重试");
+     }
+    };
+   });
+  });
  }
  String stamp(long seconds){
   SimpleDateFormat f=new SimpleDateFormat("M月d日 HH:mm",Locale.CHINA);f.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));return f.format(new Date(seconds*1000));

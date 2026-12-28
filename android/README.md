@@ -6,6 +6,19 @@
 
 本版从「日程」票夹或活动详情进入「工位分轮与回执」，见 [验收说明](Acceptance190.md)。需要 Web 189-cloud 或兼容服务，原票和签到流程保持不变。沿用第 177 批个人计划与票夹协议。第 180 批新增首页行程接续，见 Acceptance180.md。Android Java Views、Camera2、系统文档选择器和本地 ZXing。仅声明网络、相机、通知权限，摄像头为可选硬件。最低 API 26，目标与编译参考 API 34。使用内部签名，未进行应用商店或参赛匿名放行。
 
+## 线上评审包
+
+从仓库根目录运行以下命令。示例域名只用于离线检查构建，联调时换成团队提供的 HTTPS 根地址。
+
+~~~powershell
+python android/tools/bootstrap.py
+python android/build.py --variant review --review-origin https://review.example.org
+~~~
+
+生成的 `android/CampusMind-review.apk` 使用独立应用 ID `app.campusmind.mobile.review` 和本机测试签名。首次打开直接显示体验账号登录页。认证成功后若日程读取失败，可点「重新加载」复用本次会话。评审包固定使用匿名展示和 HTTPS 地址，标准包继续使用下方的校园配对流程。
+
+正式评审构建追加 `--release`。在受控环境中提供 `CAMPUS_REVIEW_ORIGIN`（与命令行地址一致）、`CAMPUS_REVIEW_KEY`（团队 PKCS12 文件，别名为 `demo`）及 `CM_BUILD_PASS`。构建产物为 `android/CampusMind-review-release.apk`。构建结束核对证书和 APK 的 SHA-256。用正式地址和体验账号在真机上验证登录、换场及网页回执后再提交。
+
 ## 连接与操作
 
 仅安装 CampusMind.apk 即可。客户端需要已有校园后台。现场调试时保持电脑预览服务在线，先在本人授权的测试机启用 USB 调试，确认电脑连接授权，再从解压目录运行。多设备时对每台分别使用 adb -s 选择序列号。

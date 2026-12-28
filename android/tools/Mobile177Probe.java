@@ -73,7 +73,7 @@ public final class Mobile177Probe {
     }else{
      Map<String,String> body=parse(new String(x.getRequestBody().readAllBytes(),UTF_8));
      if(writes.get()==0){
-      check(path.equals(PlanApi.PATH)&&body.equals(Map.of("revision","7","ids","1,2","versions","4,3","preserve","1")));
+      check(path.equals(PlanApi.PATH)&&body.equals(Map.of("expectedOwner","fixture","revision","7","ids","1,2","versions","4,3","preserve","1")));
       reply=plan(true);
      }else{
       boolean confirm=writes.get()==2;
