@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_graph_index as builder
@@ -102,6 +103,34 @@ class GraphExtractionTests(unittest.TestCase):
         freeze.validate(raw, docs, questions, gold)
         with self.assertRaises(ValueError):
             freeze.validate(enriched, docs, questions, gold)
+
+    def test_index_builder_cannot_read_question_or_answer_key(self):
+        original_bytes = Path.read_bytes
+        original_text = Path.read_text
+
+        def guard_bytes(path, *args, **kwargs):
+            if path.name in {"questions120.json", "gold.json"}:
+                raise AssertionError("retrieval builder opened evaluation labels")
+            return original_bytes(path, *args, **kwargs)
+
+        def guard_text(path, *args, **kwargs):
+            if path.name in {"questions120.json", "gold.json"}:
+                raise AssertionError("retrieval builder opened evaluation labels")
+            return original_text(path, *args, **kwargs)
+
+        with patch.object(Path, "read_bytes", guard_bytes), patch.object(Path, "read_text", guard_text):
+            index = builder.build()
+        self.assertGreater(len(index.clauses), 1000)
+
+    def test_ci_graph_gate_is_offline_and_does_not_launch_benchmark(self):
+        workflow = (builder.HERE.parents[2] / ".github" / "workflows" / "ci.yml").read_text(encoding="utf8")
+        section = workflow.split("Check policy graph extraction offline", 1)[1].split(
+            "Audit archived public-document control and test service protocol offline", 1
+        )[0]
+        self.assertIn("freeze.py --verify", section)
+        self.assertIn("test_build_graph_index.py", section)
+        self.assertNotIn("run_benchmark_v2.py", section)
+        self.assertNotIn("DEEPSEEK_API_KEY", section)
 
 
 if __name__ == "__main__":

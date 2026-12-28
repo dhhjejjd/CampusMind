@@ -90,6 +90,17 @@ class GraphStorageTests(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), b"previously-published")
         self.assertEqual(list(self.target.parent.iterdir()), [self.target])
 
+    def test_published_snapshot_stays_readable_when_replacement_fails(self):
+        self.index.to_sqlite(self.target)
+        before = self.target.read_bytes()
+        replacement = index_for("替换规定")
+        with self.assertRaises(FileExistsError):
+            replacement.to_sqlite(self.target)
+        self.assertEqual(self.target.read_bytes(), before)
+        with closing(sqlite3.connect(self.target)) as db:
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        self.assertEqual(list(self.target.parent.iterdir()), [self.target])
+
     def test_two_simultaneous_builders_publish_one_complete_snapshot(self):
         barrier = Barrier(2)
         original = PolicyGraphIndex._write_sqlite
