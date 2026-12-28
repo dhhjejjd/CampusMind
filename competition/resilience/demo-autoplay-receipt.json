@@ -1,35 +1,69 @@
 {
-  "schemaVersion": 1,
-  "generatedAtUtc": "2026-12-28T16:18:58.872Z",
-  "mode": "synthetic-local-fixture",
+  "schemaVersion": 2,
+  "generatedAtUtc": "2026-12-28T16:57:07.480Z",
+  "mode": "local-war-tomcat-h2-portable-ai",
   "syntheticFixture": true,
-  "elapsedMs": 1439,
+  "mockedResponses": false,
+  "cloudGeneration": false,
+  "graphSha256": "2e69c94fe86b1b458e2a967f7cff966286d3cc15e83519c397e39d0489014232",
+  "setupMs": 38187,
+  "browserMs": 7828,
+  "elapsedMs": 46015,
   "scenes": [
     {
       "id": "rag-grounding-and-abstention",
-      "passed": true
+      "passed": true,
+      "mode": "adaptive-graph-top2-then-portable-extract",
+      "clauseIds": [
+        "B053-023",
+        "B247-002"
+      ],
+      "abstentionSources": 0
+    },
+    {
+      "id": "policy-guard-leave-proof",
+      "passed": true,
+      "clauseId": "B247-002",
+      "needsProof": true,
+      "proofCreatedDraft": false
+    },
+    {
+      "id": "daily-briefing-review",
+      "passed": true,
+      "initialEmpty": true,
+      "cards": 1,
+      "readOnly": true
     },
     {
       "id": "composite-partial-and-atomic-confirm",
-      "passed": true
+      "passed": true,
+      "selections": [
+        1,
+        2
+      ],
+      "finalState": "submitted"
     },
     {
       "id": "ocr-review-then-todo",
-      "passed": true
+      "passed": true,
+      "offlineOcr": true,
+      "textMatched": true,
+      "explicitlyConfirmed": true
     },
     {
       "id": "policy-question-no-workflow-hijack",
-      "passed": true
+      "passed": true,
+      "workflowPosts": 0,
+      "checked": "routing-only"
     }
   ],
-  "apiCalls": [
-    "/api/ask",
+  "workflowPosts": [
     "/api/agent-workflows/parse",
-    "/api/agent-workflows/batches/demo-batch/confirm",
-    "/api/agent-workflows/batches/demo-batch/confirm",
+    "/api/agent-workflows/proof-text",
+    "/api/agent-workflows/batches/{id}/confirm",
+    "/api/agent-workflows/batches/{id}/confirm",
     "/api/agent-workflows/parse-image",
-    "/api/todo",
-    "/api/chat"
+    "/api/agent-workflows/confirm"
   ],
   "passed": true
 }

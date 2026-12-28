@@ -18,10 +18,17 @@ type Candidate = {
   boundary: string
 }
 type Citation = { clauseId: string; heading: string; article: string; text: string; sourceMode?: string }
+type PolicyGuard = {
+  status: 'matched' | 'no_match' | 'unavailable'
+  clauses: Array<{ clauseId: string; title: string; article: string; snippet: string }>
+  needsProof: boolean
+  proofReason?: string
+}
 type Workflow = {
   id: string
   batchId?: string
   batchIndex?: number
+  policyGuard?: PolicyGuard
   kind: Kind
   state: string
   revision: number
@@ -31,7 +38,7 @@ type Workflow = {
   resourceKey: string
   startsAt: number
   endsAt: number
-  result: Record<string, any> & { candidates?: Candidate[]; selected?: Candidate; liveAiCitations?: Citation[] }
+  result: Record<string, any> & { candidates?: Candidate[]; selected?: Candidate; liveAiCitations?: Citation[]; policyGuard?: PolicyGuard }
   citations: Citation[]
   trace: Array<Record<string, any>>
   sourceMode?: 'live-ai' | 'deterministic-fallback'
@@ -55,6 +62,7 @@ type ParsedWorkflow = { recognizedText?: string; parseMode: ParseMode } & (
 )
 
 const router = useRouter()
+const emit = defineEmits<{ changed: [] }>()
 const open = ref(false)
 const busy = ref(false)
 const kind = ref<Kind>('leave')
@@ -247,6 +255,56 @@ function boundary(w: Workflow) {
   const r = w.result
   return r.honestBoundary || r.decisionBoundary || r.reservationBoundary || r.boundary
 }
+// A proof is a transient local-service OCR preview, never a new command or a source of approval.
+const guards = computed(() => {
+  const items = batch.value?.actions || (current.value ? [current.value] : [])
+  return items.flatMap(item => {
+    const guard = item.policyGuard || item.result.policyGuard
+    if (!guard || (!['leave', 'eligibility'].includes(item.kind) && guard.status !== 'matched')) return []
+    const matched = guard.status === 'matched' && Array.isArray(guard.clauses) && guard.clauses.length > 0
+    return [{ item, guard, matched }]
+  })
+})
+const proof = ref<{ id: string; text?: string; error?: string; pending?: boolean }>()
+let proofRequest: AbortController | undefined
+function clearProof() {
+  proofRequest?.abort()
+  proofRequest = undefined
+  proof.value = undefined
+}
+function pickProof(event: Event) {
+  const picker = (event.currentTarget as HTMLButtonElement).nextElementSibling
+  if (!busy.value && picker instanceof HTMLInputElement) picker.click()
+}
+async function readProof(event: Event, item: Workflow) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || busy.value || disposed || !input.isConnected ||
+      !guards.value.some(row => row.item === item && row.matched && row.guard.needsProof)) return
+  clearProof()
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+    proof.value = { id: item.id, error: '请选择不超过 5 MiB 的 PNG、JPEG 或 WebP 证明图片。' }
+    return
+  }
+  const controller = new AbortController()
+  proofRequest = controller
+  proof.value = { id: item.id, pending: true }
+  try {
+    const { data } = await http.post<{ recognizedText: string }>('/api/agent-workflows/proof-text', file, {
+      timeout: 25000, headers: { 'Content-Type': file.type }, signal: controller.signal,
+    })
+    if (controller.signal.aborted || disposed) return
+    if (typeof data?.recognizedText !== 'string' || !data.recognizedText.trim()) throw new Error()
+    proof.value = { id: item.id, text: data.recognizedText }
+  } catch {
+    if (!controller.signal.aborted && !disposed) {
+      proof.value = { id: item.id, error: '暂时无法识别证明。请裁剪清晰图片后重试，原草稿已保留。' }
+    }
+  } finally {
+    if (proofRequest === controller) proofRequest = undefined
+  }
+}
 const fieldLabels: Record<string, string> = {
   kind: '办理类型', course: '课程名称', startsAt: '开始时间', endsAt: '结束时间',
   reason: '请假原因', exam: '是否期末考试缓考', query: '具体空间需求',
@@ -313,6 +371,7 @@ function fillSlots(nextKind: Kind, slots: Record<string, any>) {
 }
 
 function clearResult() {
+  clearProof()
   current.value = undefined
   batch.value = undefined
   batchUnverified.value = false
@@ -339,6 +398,7 @@ function changeTab(next: Kind) {
   } else if ((next === 'leave' || next === 'space') && !starts.value && !ends.value) resetWindow()
 }
 function showWorkflow(item: Workflow, preserveParse = false) {
+  clearProof()
   if (!preserveParse) {
     clearResult()
     utterance.value = ''
@@ -366,6 +426,7 @@ async function refresh() {
   }
 }
 async function refreshHistory() {
+  if (!disposed) emit('changed')
   await refresh().catch(() => { if (!disposed) ElMessage.warning('最近记录暂未刷新，请稍后重新核对') })
 }
 async function refreshAfterSave(item: Workflow, preserveParse = false) {
@@ -383,6 +444,7 @@ function showBatch(item: BatchWorkflow, id = item.batchId, minRevision = 1) {
   }
   now.value = epoch()
   current.value = undefined
+  clearProof()
   batch.value = item
   selectedBatchIds.value = []
   batchUnverified.value = false
@@ -406,6 +468,33 @@ async function openHistory(item: Workflow) {
     failure.value = '无法读取这组事项，请从最近记录重新打开。'
   } finally {
     busy.value = false
+  }
+}
+async function reviewBriefing(id: string, type: 'batch' | 'workflow') {
+  if (busy.value || disposed) return
+  if (formChanged.value) {
+    ElMessage.warning('请先处理当前表单的改动，再查看今日事项。')
+    return
+  }
+  busy.value = true
+  open.value = true
+  clearResult()
+  utterance.value = ''
+  try {
+    if (type === 'batch') await readBatch(id)
+    else {
+      await refresh()
+      if (disposed) return
+      const item = workflows.value.find(row => row.id === id && !row.batchId)
+      if (!item) throw new Error()
+      showWorkflow(item)
+    }
+  } catch {
+    if (!disposed) failure.value = '未找到这项记录，请刷新今日行动卡后再试。'
+  } finally {
+    busy.value = false
+    await nextTick()
+    if (!disposed) responseArea.value?.scrollIntoView({ block: 'start' })
   }
 }
 async function displayParsed(data: ParsedWorkflow, image: boolean) {
@@ -555,13 +644,13 @@ onMounted(() => {
   resetWindow()
   refresh().catch(() => {})
 })
-onBeforeUnmount(() => { disposed = true; refreshVersion++ })
-defineExpose({ parseUtterance, parseImage, busy })
+onBeforeUnmount(() => { disposed = true; refreshVersion++; clearProof() })
+defineExpose({ parseUtterance, parseImage, reviewBriefing, busy })
 </script>
 
 <template>
   <section class="agent-workflow-panel" aria-label="多工具校园事务闭环">
-    <button class="workflow-toggle" type="button" :aria-expanded="open" @click="open = !open">
+    <button class="workflow-toggle" type="button" :aria-expanded="open" @click="open = !open; clearProof()">
       <span><b>校园办事</b><small>请假、待办、报修跟进、空间路线与学业自检</small></span>
       <span>{{ open ? '收起' : '打开' }}</span>
     </button>
@@ -604,6 +693,34 @@ defineExpose({ parseUtterance, parseImage, busy })
             </li>
           </ol>
         </article>
+        <section v-for="{ item, guard, matched } in guards" :key="item.id" class="workflow-policy-guard"
+          :class="{ 'proof-required': matched && guard.needsProof }" aria-label="校规前置合规体检">
+          <header><b>校规前置合规体检</b><small>{{ item.title }}</small></header>
+          <template v-if="matched">
+            <p v-if="guard.needsProof" class="proof-note">{{ guard.proofReason || '请核对条款要求的证明材料。' }}</p>
+            <div v-for="clause in guard.clauses" :key="clause.clauseId" class="guard-clause">
+              <strong>{{ clause.title }} · {{ clause.article }}</strong> <code>{{ clause.clauseId }}</code>
+              <blockquote>{{ clause.snippet }}</blockquote>
+            </div>
+            <div v-if="guard.needsProof" class="proof-review">
+              <small>先遮挡个人信息。图片仅发至校内 OCR 服务核对，不保存、不自动提交。</small>
+              <button type="button" :disabled="busy" @click="pickProof">拍照上传证明</button>
+              <input type="file" capture="environment" hidden accept="image/png,image/jpeg,image/webp"
+                :disabled="busy" @change="readProof($event, item)" />
+              <button type="button" :disabled="busy" @click="pickProof">选择证明图片</button>
+              <input type="file" hidden accept="image/png,image/jpeg,image/webp"
+                :disabled="busy" @change="readProof($event, item)" />
+              <div v-if="proof?.id === item.id" role="status">
+                <p v-if="proof.pending">正在识别证明…</p>
+                <p v-else-if="proof.error">{{ proof.error }}</p>
+                <template v-else><b>核对证明原文</b><blockquote><span>{{ proof.text }}</span></blockquote></template>
+                <button type="button" @click="clearProof">{{ proof.pending ? '取消识别' : '清除预览' }}</button>
+              </div>
+            </div>
+          </template>
+          <p v-else-if="guard.status === 'no_match'">未命中适用条款。请向学校核实材料要求。</p>
+          <p v-else>条款校验暂不可用。你可以继续核对草稿，办理前请查阅最新规定。</p>
+        </section>
       </div>
       <article v-if="batch" class="workflow-result workflow-batch" aria-live="polite">
         <header><b>{{ batch.actions.length }} 项校园事务</b><span>{{ stateLabels[batch.state] || batch.state }} · v{{ batch.revision }} {{ parseModeLabel(batch.parseMode) }}</span></header>
@@ -756,5 +873,16 @@ defineExpose({ parseUtterance, parseImage, busy })
 .workflow-body button:disabled{opacity:.65}
 .workflow-result header,.workflow-history button{flex-wrap:wrap;overflow-wrap:anywhere}
 .workflow-ocr blockquote{margin:8px 0;padding:10px;border-radius:8px;background:var(--el-fill-color-light);white-space:pre-wrap}
+.workflow-policy-guard{margin-top:12px;padding:12px 14px;border:1px solid var(--el-color-primary-light-7);border-radius:12px;background:var(--el-color-primary-light-9)}
+.workflow-policy-guard.proof-required{background:var(--el-color-warning-light-9);border-color:var(--el-color-warning-light-5)}
+.workflow-policy-guard header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.workflow-policy-guard p{margin:8px 0 0}
+.workflow-policy-guard .proof-note{font-weight:600;color:var(--el-color-warning-dark-2)}
+.guard-clause{font-size:13px;margin-top:10px}
+.guard-clause strong,.guard-clause code{color:var(--el-color-primary-dark-2)}
+.workflow-policy-guard blockquote{margin:5px 0 0;border-left:3px solid var(--el-color-primary-light-5);padding-left:10px;line-height:1.65;white-space:pre-wrap}
+.proof-review{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:10px}
+.proof-review small,.proof-review div{flex-basis:100%;min-width:0;line-height:1.6}
+.proof-review button{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;font:inherit;font-size:13px;color:var(--el-color-primary-dark-2);border:1px solid var(--el-border-color);background:var(--surface,var(--el-bg-color));border-radius:8px;padding:5px 10px;cursor:pointer}
 @media(max-width:640px){.workflow-form{grid-template-columns:1fr}.workflow-form label.wide{grid-column:auto}}
 </style>

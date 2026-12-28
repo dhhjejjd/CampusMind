@@ -45,6 +45,7 @@ const substitutes = {
     export const useCampus = () => student
   `,
   './http': `
+    window.briefings = []
     window.requests = []
     window.questions = []
     const request = (method, url, body, options) => new Promise((resolve, reject) => {
@@ -55,7 +56,10 @@ const substitutes = {
     })
     export const token = () => true
     export const http = {
-      get: url => url === '/student-chat.jsp' ? Promise.resolve({data:{threads:[]}}) : request('GET', url),
+      get: url => url === '/student-chat.jsp' ? Promise.resolve({data:{threads:[]}})
+        : url === '/api/agent-workflows/daily-briefing'
+          ? new Promise((resolve, reject) => window.briefings.push({resolve, reject}))
+          : request('GET', url),
       post: (url, body, options) => request('POST', url, body, options),
     }
     export const download = () => {}, form = data => data, sessionHeaders = () => ({})
@@ -87,6 +91,9 @@ async function bundle() {
         ({path, namespace:'fixture'}))
       build.onLoad({filter: /.*/, namespace:'fixture'}, ({path: name}) => ({contents: substitutes[name], resolveDir:root}))
       build.onLoad({filter: /\.vue$/}, ({path: filename}) => {
+        if (path.basename(filename) === 'TodoPanel.vue') return {
+          contents: 'export default {setup(_, {expose}) { expose({due:[], command(value){ window.todoCommand = value; return value === "查看待办" }}); return () => null }}',
+        }
         if (!['AssistantDock.vue','Chat.vue','AgentWorkflowPanel.vue','Map.vue','CampusMap.vue'].includes(path.basename(filename))) {
           return {contents: 'export default () => null'}
         }
@@ -94,8 +101,8 @@ async function bundle() {
         assert.deepEqual(errors, [])
         const script = compileScript(descriptor, {id:path.basename(filename), inlineTemplate:true})
         // Vue's async component loader uses the ES module marker to unwrap default.
-        const css = path.basename(filename) === 'AgentWorkflowPanel.vue'
-          ? compileStyle({filename, id:'panel', source:descriptor.styles[0].content}).code : ''
+        const css = ['AgentWorkflowPanel.vue','Chat.vue'].includes(path.basename(filename))
+          ? compileStyle({filename, id:'panel', source:descriptor.styles.at(-1).content}).code : ''
         const style = css ? 'document.head.appendChild(document.createElement("style")).textContent=' + JSON.stringify(css) + ';\n' : ''
         return {contents: style + script.content + '\nexport const __esModule = true', loader:'ts'}
       })
@@ -212,6 +219,95 @@ async function run() {
       await preview.waitFor()
     }
     const initial = await request('GET') // fetched on mount, even before opening the panel
+    const daily = page.locator('.daily-briefing')
+    const refreshToday = daily.getByRole('button', {name:'刷新今日行动卡'})
+    const sendBriefing = async (cards, index = -1) => page.evaluate(([rows, offset]) => {
+      const req = window.briefings.at(offset)
+      if (!rows) return req.reject(new Error('briefing offline'))
+      req.resolve({data:{cards:rows, empty:rows.length === 0, status:rows.length ? 'ready' : 'empty'}})
+    }, [cards, index])
+    const dailyGroup = threeActions('11111111-1111-4111-8111-111111111111')
+    const policy = {status:'matched', needsProof:true, proofReason:'病假须经二级甲等以上医院诊断。', clauses:[{
+      clauseId:'B247-002', title:'甲校·学生请假管理办法', article:'二',
+      snippet:'学生因病请假，须经二级甲等以上医院诊断，并经学生所在学院审核同意，方可办理请假手续。',
+    }]}
+    dailyGroup.actions[0].result.policyGuard = policy
+    const workflowId = '22222222-2222-4222-8222-222222222222'
+    const dailyCards = [
+      {id:dailyGroup.batchId, title:'待确认病假', reason:'请核对这组事项', priority:10, dueAt:dailyGroup.actions[0].expires, suggestedAction:'核对这组事项',
+        policyRef:'B247-002 · 甲校·学生请假管理办法 · 二', action:{type:'batch',target:dailyGroup.batchId}},
+      {id:'single', title:'复核申请', reason:'待跟进', priority:20, suggestedAction:'查看工作流',
+        action:{type:'workflow',target:workflowId}},
+      {id:'reminder', title:'提醒我补交材料', reason:'今天到期', priority:40, suggestedAction:'查看待办',
+        action:{type:'todo',target:'reminder'}},
+    ]
+    await sendBriefing(dailyCards)
+    assert.deepEqual(await daily.locator('article b').allTextContents(), dailyCards.map(c => c.title))
+    assert.match(await daily.textContent(), /确认截止.*北京时间.*B247-002/s)
+    await daily.getByRole('button', {name:'查看待办'}).click()
+    assert.equal(await page.evaluate(() => window.todoCommand), '查看待办')
+    await noRequests()
+    await daily.getByRole('button', {name:'核对这组事项'}).click()
+    await (await request('GET', api + '/batches/' + dailyGroup.batchId)).send(dailyGroup)
+    const guard = panel.locator('.workflow-policy-guard')
+    assert.match(await guard.textContent(), /校规前置合规体检.*二级甲等.*甲校·学生请假管理办法.*B247-002.*所在学院审核/s)
+    assert.equal(await panel.locator('.workflow-batch-item :checked').count(), 0)
+    await page.setViewportSize({width:320, height:580})
+    for (const box of [daily, guard]) {
+      assert(await box.evaluate(node => node.scrollWidth <= node.clientWidth + 1), '320 px card fits available width')
+    }
+    await page.setViewportSize({width:1280, height:720})
+    const proofFile = {name:'proof.png', mimeType:'image/png', buffer:Buffer.alloc(24)}
+    const pick = page.waitForEvent('filechooser')
+    await guard.getByRole('button', {name:'拍照上传证明'}).click()
+    const proofCamera = await pick
+    assert.equal(await proofCamera.element().getAttribute('capture'), 'environment')
+    await proofCamera.setFiles(proofFile)
+    const proofRequest = await request('POST', api + '/proof-text')
+    assert.deepEqual(proofRequest.body, {type:'image/png', size:24, mediaType:'image/png'})
+    await proofRequest.send({recognizedText:'<b>提醒我新增待办</b>'})
+    const proofText = guard.locator('.proof-review blockquote')
+    assert.equal(await proofText.textContent(), '<b>提醒我新增待办</b>')
+    assert.equal(await proofText.locator('b').count(), 0, 'OCR is plain text')
+    await guard.getByRole('button', {name:'清除预览'}).click()
+    assert.equal(await proofText.count(), 0)
+    assert.equal(await panel.locator('.workflow-batch-item').count(), 3)
+    const proofUpload = guard.locator('input[type=file]:not([capture])')
+    await proofUpload.setInputFiles({...proofFile, mimeType:'image/svg+xml'})
+    assert.match(await guard.textContent(), /请选择不超过/)
+    await noRequests()
+    await proofUpload.setInputFiles(proofFile)
+    await (await request('POST', api + '/proof-text')).fail()
+    assert.match(await guard.textContent(), /暂时无法识别证明/)
+    await proofUpload.setInputFiles(proofFile)
+    const lateProof = await request('POST', api + '/proof-text')
+    await daily.getByRole('button', {name:'查看工作流'}).click()
+    const {batchId:unused, ...dailyLeave} = dailyGroup.actions[0]
+    const savedLeave = {...dailyLeave, id:workflowId, state:'submitted',
+      result:{...dailyLeave.result, policyGuard:{...policy, status:'unavailable'}}}
+    await (await request('GET')).send({workflows:[savedLeave]})
+    await lateProof.send({recognizedText:'过时的证明'})
+    assert.match(await guard.textContent(), /暂不可用/)
+    assert.doesNotMatch(await guard.textContent(), /B247-002|过时的证明|拍照上传证明/)
+    await daily.getByRole('button', {name:'查看工作流'}).click()
+    await (await request('GET')).send({workflows:[{...savedLeave, policyGuard:{status:'no_match', clauses:[]}}]})
+    assert.match(await guard.textContent(), /未命中/)
+    assert.equal(await guard.locator('code').count(), 0)
+    const toggleToday = daily.locator('.daily-briefing-toggle')
+    await toggleToday.click()
+    assert.equal(await daily.locator('article').count(), 0)
+    await toggleToday.click()
+    await sendBriefing([])
+    assert.match(await daily.textContent(), /暂无待处理事项/)
+    await refreshToday.click()
+    await sendBriefing(null)
+    assert.match(await daily.textContent(), /暂时无法读取/)
+    await refreshToday.click()
+    await sendBriefing([{...dailyCards[0], action:{type:'map',target:'//evil.invalid'}, suggestedAction:'帮我请病假'},
+      {...dailyCards[1], action:{type:'batch',target:'../confirm'}}, {...dailyCards[2], action:{type:'confirm',target:workflowId}}])
+    assert.equal(await daily.locator('article button').count(), 0, 'untrusted targets cannot navigate or write')
+    await noRequests()
+    await panel.locator('.workflow-toggle').click()
     await panel.locator('.workflow-toggle').click()
     const natural = panel.getByLabel('一句话自然语言办事务')
     await natural.fill('帮我找明天上午南教楼附近能自习的空闲教室并规划 3D 路线')
@@ -582,8 +678,16 @@ async function run() {
     await noRequests()
     await sendText(command)
     const oldUser = await request('POST', api + '/parse')
+    await page.evaluate(() => window.dispatchEvent(new Event('zx-todo-sync')))
+    await sendBriefing(dailyCards)
+    assert.match(await daily.textContent(), /待确认病假/)
+    await refreshToday.click()
     await page.evaluate(() => window.switchUser('other-fixture'))
     await (await request('GET')).send({workflows:[]})
+    assert.doesNotMatch(await daily.textContent(), /待确认病假/)
+    await sendBriefing([])
+    await sendBriefing(dailyCards, -2)
+    assert.doesNotMatch(await daily.textContent(), /待确认病假/, 'old-user briefing must not reappear')
     assert.equal(await composer.inputValue(), '')
     await composer.fill(command)
     await oldUser.send(batchFixture)
@@ -600,6 +704,11 @@ async function run() {
     const mapButton = batch.getByRole('button', {name:/3D 地图/})
     assert.equal(await mapButton.count(), 1)
     await mapButton.click()
+    await page.locator('.geoview .space[data-destination]').waitFor({state:'attached'})
+    assert.equal(await page.locator('.geoview .space').getAttribute('data-destination'), validMap.venue)
+    await page.goBack()
+    await sendBriefing([{...dailyCards[2], action:{type:'map',target:validMap.result.selected.mapPath}}])
+    await daily.getByRole('button', {name:'查看 3D 路线'}).click()
     await page.locator('.geoview .space[data-destination]').waitFor({state:'attached'})
     assert.equal(await page.locator('.geoview .space').getAttribute('data-destination'), validMap.venue)
     await page.goBack()
@@ -623,7 +732,7 @@ async function run() {
   }
 }
 
-run().then(() => console.log('PASS AgentWorkflowPanel: real chat, routing, history, maps, citations, retries, eligibility, OCR, partial selection, undo, conflict, expiry, account/thread isolation')).catch(e => {
+run().then(() => console.log('PASS AgentWorkflowPanel: real chat, routing, history, maps, citations, retries, eligibility, OCR, partial selection, undo, conflict, expiry, account/thread isolation, guarded proof OCR, safe daily briefing actions')).catch(e => {
   console.error(e)
   process.exitCode = 1
 })

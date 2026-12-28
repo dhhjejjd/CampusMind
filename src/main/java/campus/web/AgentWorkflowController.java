@@ -27,6 +27,12 @@ public class AgentWorkflowController {
         personal(user,request);
         return workflows.preview(user,body(request),request);
     }
+    @GetMapping("/daily-briefing")
+    public Map<String,Object> dailyBriefing(@AuthenticationPrincipal Identity.User user,
+                                            HttpServletRequest request) throws Exception {
+        personal(user, request);
+        return workflows.dailyBriefing(user);
+    }
     @PostMapping("/parse")
     public Map<String,Object> parse(@AuthenticationPrincipal Identity.User user,HttpServletRequest request)throws Exception{
         personal(user,request);
@@ -44,13 +50,35 @@ public class AgentWorkflowController {
     public Map<String,Object> parseImage(@AuthenticationPrincipal Identity.User user,
                                          HttpServletRequest request) throws Exception {
         personal(user, request);
+        var image = readImage(request);
+        return workflows.parseImage(user, image.data(), image.type(), request);
+    }
+
+    @PostMapping("/proof-text")
+    public Map<String,String> proofText(@AuthenticationPrincipal Identity.User user,
+                                         HttpServletRequest request) throws Exception {
+        personal(user, request);
+        var image = readImage(request);
+        return workflows.proofText(image.data(), image.type());
+    }
+
+    private record Image(byte[] data, String type) {}
+
+    private static Image readImage(HttpServletRequest request) throws java.io.IOException {
         String mediaType = Objects.toString(request.getContentType(), "").split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
         if (!Set.of("image/png", "image/jpeg", "image/webp").contains(mediaType))
             throw new IllegalArgumentException("仅支持 PNG、JPEG 或 WebP 图片");
         if (request.getContentLengthLong() > IMAGE_LIMIT) throw new IllegalArgumentException("图片不能超过 5 MiB");
         byte[] image = request.getInputStream().readNBytes(IMAGE_LIMIT + 1);
         if (image.length == 0 || image.length > IMAGE_LIMIT) throw new IllegalArgumentException("图片为空或超过 5 MiB");
-        return workflows.parseImage(user, image, mediaType, request);
+        return new Image(image, mediaType);
+    }
+
+    @GetMapping("/items/{id}")
+    public Map<String,Object> item(@PathVariable("id") String id,
+                                    @AuthenticationPrincipal Identity.User user, HttpServletRequest request) throws Exception {
+        personal(user, request);
+        return workflows.item(user, identifier(id));
     }
 
     @GetMapping("/batches/{batchId}")
@@ -122,7 +150,8 @@ public class AgentWorkflowController {
         throw new IllegalArgumentException("缺少 JSON 请求体");
     }
     private static void personal(Identity.User user,HttpServletRequest request){
-        HttpSupport.allow(user!=null&&"student".equals(user.role())&&user.scope().isEmpty()&&
+        HttpSupport.allow(user!=null&&"student".equals(user.role())&&"".equals(user.scope())&&
+            user.uid()!=null&&!user.uid().isBlank()&&
             user.uid().equals(user.effective())&&request.getHeader("X-Campus-Grant")==null);
     }
     @ExceptionHandler(SecurityException.class)

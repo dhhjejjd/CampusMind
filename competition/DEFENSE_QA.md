@@ -52,7 +52,7 @@ benchmark-v2 的 RAG 为 `404.036/589.034 ms`，GraphRAG 为 `453.049/668.960 ms
 
 ## 13. 一句话复合办事的演示如何证明不是静态截图？
 
-Playwright 实际点击解析、勾选一项、确认部分批次，再勾选全部动作完成确认。四个镜头全部通过，脚本耗时为 `1571 ms`，回执明确标记 `syntheticFixture=true`，所以它证明交互链路可复现，不声称真人节时。脚本和回执见[自动演示脚本](../lab/demo-autoplay.cjs)与[自动演示回执](resilience/demo-autoplay-receipt.json)。
+Playwright 实际点击解析、勾选一项、确认部分批次，再勾选全部动作完成确认。当前本地一次性回环包含六个场景，耗时为 `46015 ms`，回执明确标记 `syntheticFixture=true`，所以它证明交互链路可复现，不声称真人节时。脚本和回执见[自动演示脚本](../lab/demo-autoplay.cjs)与[自动演示回执](resilience/demo-autoplay-receipt.json)。
 
 ## 14. 截图转待办的确认边界是什么？
 
@@ -76,7 +76,7 @@ Playwright 实际点击解析、勾选一项、确认部分批次，再勾选全
 
 ## 19. 这轮收官提交包含哪些可追溯改动？
 
-第388批功能提交为 [`578d3e4`](https://github.com/dhhjejjd/CampusMind/commit/578d3e470555c295d8a1f6ef45816dc4f27c2070)，第387批评测入口收口提交为 [`04835e3`](https://github.com/dhhjejjd/CampusMind/commit/04835e3000e6e2f42b5d0e3ee0acd1887b143337)。本轮只新增故障注入脚本、演示脚本、回执和本手册，不修改核心业务代码或两个冻结 benchmark 目录。故障回执的 `sourceCommit` 字段也记录了生成时基线，见[resilience-receipt.json](resilience/resilience-receipt.json)。
+第388批功能提交为 [`578d3e4`](https://github.com/dhhjejjd/CampusMind/commit/578d3e470555c295d8a1f6ef45816dc4f27c2070)，第387批评测入口收口提交为 [`04835e3`](https://github.com/dhhjejjd/CampusMind/commit/04835e3000e6e2f42b5d0e3ee0acd1887b143337)。本轮包含规章前置校验、今日行动卡、证明 OCR 只读核对、真实本地回环演示和费用口径文档更新，两个冻结 benchmark 目录未修改。提交 SHA 与远端 CI 结果在本轮完成后补入。历史故障回执的 `sourceCommit` 字段记录生成时基线，见[resilience-receipt.json](resilience/resilience-receipt.json)。
 
 ## 20. 还有哪些事情不能在答辩中夸大？
 

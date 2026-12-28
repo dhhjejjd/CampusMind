@@ -24,6 +24,12 @@ class SubmissionTest(unittest.TestCase):
         self.assertIn("src/main/webapp/WEB-INF/study-help.sql", self.parts)
         self.assertIn("src/test/resources/study-help.sql", self.parts)
         self.assertIn("ai-service/graph_rag.py", self.parts)
+        self.assertIn("ai-service/policy_snapshot.py", self.parts)
+        # An anonymous export must still serve the exact public graph without any test labels.
+        graph = self.parts["ai-service/policy_graph.json"]
+        self.assertEqual("2e69c94fe86b1b458e2a967f7cff966286d3cc15e83519c397e39d0489014232",
+                         hashlib.sha256(graph).hexdigest())
+        self.assertEqual(50, len({row["docId"] for row in json.loads(graph)["clauses"]}))
         self.assertIn("local-llm/server.mjs", self.parts)
         self.assertIn("campus-inference/server.mjs", self.parts)
         self.assertIn("android/src/Main.java", self.parts)

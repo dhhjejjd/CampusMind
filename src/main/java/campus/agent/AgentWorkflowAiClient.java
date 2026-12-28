@@ -30,6 +30,15 @@ import java.util.UUID;
 /** Private retrieval plus bounded JSON slot extraction. Neither delegates decisions. */
 public final class AgentWorkflowAiClient {
     public record Enrichment(String sourceMode, List<Map<String, Object>> citations) {}
+    /** An empty evidence list must never be interpreted as approval. */
+    record PolicyGuard(String status, List<Map<String, String>> clauses, boolean needsProof, String proofReason) {
+        static PolicyGuard unavailable() { return new PolicyGuard("unavailable", List.of(), false, ""); }
+        static PolicyGuard noMatch() { return new PolicyGuard("no_match", List.of(), false, ""); }
+
+        Map<String,Object> asMap() {
+            return Map.of("status", status, "clauses", clauses, "needsProof", needsProof, "proofReason", proofReason);
+        }
+    }
     public record ParsedUtterance(String parseMode, String status, String kind, ObjectNode extractedSlots,
                                   List<String> missingFields, double confidence, String clarification,
                                   ObjectNode candidate) {}
@@ -132,6 +141,76 @@ public final class AgentWorkflowAiClient {
         } catch (IOException | IllegalArgumentException unavailable) {
             return OFFLINE;
         }
+    }
+
+    /**
+     * Only policy categories enter the public regulation index. No transcript, free text,
+     * identity, bearer token, private document scope, raw grades or exact dates leave Java.
+     */
+    PolicyGuard policyGuard(AgentWorkflowPolicy.Validated plan) {
+        if (!Set.of("leave", "eligibility").contains(plan.kind())) return PolicyGuard.noMatch();
+        if (endpoint == null || internalToken.isEmpty()) return PolicyGuard.unavailable();
+        try {
+            var payload = Map.of("kind", plan.kind(), "slots", policySlots(plan));
+            var request = HttpRequest.newBuilder(endpoint.resolve("/internal/policy-guard"))
+                .timeout(timeout.compareTo(Duration.ofSeconds(2)) > 0 ? Duration.ofSeconds(2) : timeout)
+                .header("X-Internal-Token", internalToken).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(HttpSupport.json.writeValueAsBytes(payload))).build();
+            var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() != 200 || response.body().length > 96 * 1024)
+                return PolicyGuard.unavailable();
+            JsonNode root = HttpSupport.json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(response.body());
+            return verifiedGuard(root);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return PolicyGuard.unavailable();
+        } catch (IOException | IllegalArgumentException unavailable) {
+            return PolicyGuard.unavailable();
+        }
+    }
+
+    private static Map<String,Object> policySlots(AgentWorkflowPolicy.Validated plan) {
+        var input = plan.input();
+        return switch (plan.kind()) {
+            case "leave" -> {
+                long seconds = input.path("endsAt").asLong() - input.path("startsAt").asLong();
+                yield Map.of("reason", input.path("reason").textValue(), "exam", input.path("exam").booleanValue(),
+                    "leaveDays", (seconds + 86399L) / 86400L);
+            }
+            case "eligibility" -> {
+                double worseRank = Math.max(input.path("rankPercent").asDouble(),
+                    input.path("comprehensiveRankPercent").asDouble());
+                yield Map.of("rankBand", worseRank <= 10 ? "top10" : worseRank <= 30 ? "top30" : "other",
+                    "exceptionalEvidence", input.path("exceptionalEvidence").booleanValue());
+            }
+            default -> Map.of();
+        };
+    }
+
+    private static PolicyGuard verifiedGuard(JsonNode root) {
+        if (root == null || !root.isObject()) return PolicyGuard.unavailable();
+        var clauses = root.path("clauses");
+        if (!clauses.isArray() || clauses.size() > 6) return PolicyGuard.unavailable();
+        String status = root.path("status").asText("");
+        if ("no_match".equals(status) && clauses.isEmpty()) return PolicyGuard.noMatch();
+        if (!"matched".equals(status) || clauses.isEmpty() || !root.path("needsProof").isBoolean())
+            return PolicyGuard.unavailable();
+        var safe = new ArrayList<Map<String,String>>();
+        var seen = new HashSet<String>();
+        for (JsonNode row : clauses) {
+            String id = row.path("clauseId").asText("");
+            String title = clean(row.path("title"), 180);
+            String article = clean(row.path("article"), 120);
+            String snippet = clean(row.path("snippet"), 800);
+            if (!row.path("clauseId").isTextual() || !id.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,119}")
+                || !seen.add(id) || title.isEmpty() || article.isEmpty() || snippet.isEmpty())
+                return PolicyGuard.unavailable();
+            safe.add(Map.of("clauseId", id, "title", title, "article", article, "snippet", snippet));
+        }
+        boolean needsProof = root.path("needsProof").booleanValue();
+        return new PolicyGuard("matched", List.copyOf(safe), needsProof,
+            needsProof ? clean(root.path("proofReason"), 240) : "");
     }
 
     /** Only the trusted internal service receives the image. No user headers or cloud prompts. */
