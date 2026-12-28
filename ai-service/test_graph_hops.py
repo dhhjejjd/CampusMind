@@ -4,6 +4,7 @@ from collections import Counter
 from unittest.mock import patch
 
 from graph_index import PolicyGraphIndex, terms
+from graph_index_v1 import PolicyGraphIndex as PolicyGraphIndexV1
 
 
 def make_index(rows):
@@ -13,6 +14,17 @@ def make_index(rows):
         facts.append(dict(subject=head, relation=relation, target=tail, docId=doc, clauseId=cid))
         clause = clauses.setdefault(cid, dict(clauseId=cid, docId=doc, text=""))
         clause["text"] += f"{head} {relation} {tail}。"
+    return PolicyGraphIndex(facts, list(clauses.values()))
+
+
+def make_policy_index(rows):
+    facts = []
+    clauses = {}
+    for cid, doc, year, text, edges in rows:
+        clauses[cid] = dict(clauseId=cid, docId=doc, effectiveYear=year, heading=text[:12], text=text)
+        for subject, relation, target in edges:
+            facts.append(dict(subject=subject, relation=relation, target=target,
+                              docId=doc, clauseId=cid, effectiveYear=year))
     return PolicyGraphIndex(facts, list(clauses.values()))
 
 
@@ -97,6 +109,102 @@ class GraphHopsTest(unittest.TestCase):
                             ("c", "d", "终点", "关联", "第三跳")])
         self.assertEqual({end for end, _ in index._walk("起点", set(terms("起点")))},
                          {"桥梁", "终点"})
+
+    def test_adaptive_v2_keeps_core_and_adds_only_cross_document_bridge(self):
+        rows = []
+        for i in range(6):
+            rows.append((f"core{i}", "core", 2025, "补考 毕业审核 补考 毕业审核 核心条款",
+                         [("补考", "核心规则", f"规则{i}")]))
+        rows += [
+            ("bridge-source", "rules", 2025, "补考合格后可以申请毕业审核",
+             [("补考", "合格后申请", "合格")]),
+            ("bridge-target", "records", 2025, "合格后办理毕业审核证明",
+             [("合格", "办理", "毕业审核")]),
+            ("same-document-noise", "rules", 2025, "补考后校内食堂充值说明",
+             [("补考", "顺便提及", "食堂")]),
+        ]
+        index = make_policy_index(rows)
+        query = "补考和毕业审核分别需要哪些材料"
+        bm25 = [row["clauseId"] for row in index.bm25_search(query, 10)]
+        adaptive = index.search_adaptive_v2(query, limit=10)
+        ids = [row["clauseId"] for row in adaptive["evidence"]]
+        self.assertEqual(ids[:6], bm25[:6])
+        self.assertIn("bridge-target", ids[6:])
+        self.assertNotIn("same-document-noise", ids)
+        chain = next(row for row in adaptive["evidenceChains"] if row["clauseId"] == "bridge-target")
+        self.assertEqual(chain["path"], ["bridge-source", "bridge-target"])
+        self.assertEqual({index.triples[i]["docId"] for i in chain["edges"]}, {"rules", "records"})
+
+    def test_adaptive_v2_adds_explicit_old_version_without_displacing_bm25(self):
+        rows = [
+            ("new-version", "rule", 2017, "病假期限为五日，病假申请须提交证明", []),
+            ("old-version", "oldrule", 2005, "病假最长三日，旧版病假手续另行规定", []),
+            ("other", "notes", 2020, "宿舍消防安全检查记录", []),
+        ]
+        index = make_policy_index(rows)
+        query = "2005版和2017版的病假期限分别是多少天？"
+        bm25 = [row["clauseId"] for row in index.bm25_search(query, 10)]
+        adaptive = index.search_adaptive_v2(query, limit=10)
+        ids = [row["clauseId"] for row in adaptive["evidence"]]
+        self.assertEqual(ids[:len(bm25[:6])], bm25[:6])
+        self.assertIn("old-version", ids)
+        self.assertIn("new-version", ids)
+
+    def test_adaptive_v2_returns_bm25_unchanged_without_missing_facets(self):
+        rows = [(f"rule{i}", "rule", 2025, f"补考成绩复查规则{i}" + "说明" * (i + 1), [])
+                for i in range(12)]
+        index = make_policy_index(rows)
+        query = "补考成绩复查规则"
+        expected = [row["clauseId"] for row in index.bm25_search(query, 10)]
+        actual = index.search_adaptive_v2(query, limit=10)
+        self.assertEqual([row["clauseId"] for row in actual["evidence"]], expected)
+        self.assertEqual(actual["evidenceChains"], [])
+
+    def test_adaptive_v2_preserves_single_document_multifacet_bm25(self):
+        rows = [(f"rule{i}", "rule", 2025,
+                 f"缓考申请和补考成绩复查规则{i}" + "说明" * (i + 1), [])
+                for i in range(12)]
+        index = make_policy_index(rows)
+        query = "缓考申请和补考成绩复查分别怎么办"
+        expected = [row["clauseId"] for row in index.bm25_search(query, 10)]
+        actual = index.search_adaptive_v2(query, limit=10)
+        self.assertEqual([row["clauseId"] for row in actual["evidence"]], expected)
+        self.assertEqual(actual["evidenceChains"], [])
+
+    def test_adaptive_v2_does_not_spend_bridge_slot_on_generic_institution_terms(self):
+        rows = []
+        for index in range(6):
+            rows.append((
+                f"core{index}", "core", 2025,
+                "补考 毕业审核 学校 规定 " * 8,
+                [("补考", "核心规则", f"规则{index}")],
+            ))
+        rows += [
+            ("bridge-source", "rules", 2025, "补考合格后可以申请毕业审核",
+             [("补考", "合格后申请", "合格")]),
+            ("bridge-target", "records", 2025, "合格后办理毕业审核证明",
+             [("合格", "办理", "毕业审核")]),
+            ("generic-source", "generic-a", 2025, "补考 学校 规定",
+             [("补考", "通用", "学校")]),
+            ("generic-target", "generic-b", 2025, "学校 规定 学生",
+             [("学校", "通用", "学生")]),
+        ]
+        index = make_policy_index(rows)
+        result = index.search_adaptive_v2(
+            "补考和毕业审核学校规定分别需要哪些材料", limit=10)
+        ids = [row["clauseId"] for row in result["evidence"]]
+        self.assertEqual(ids[:6], [f"core{index}" for index in range(6)])
+        self.assertIn("bridge-target", ids[6:])
+        self.assertNotIn("generic-target", ids[6:])
+
+    def test_legacy_search_remains_byte_for_byte_compatible(self):
+        rows = [("source", "course", "补考", "要求", "学籍"),
+                ("target", "records", "学籍", "登记", "证明")]
+        current = make_policy_index([(cid, doc, 2025, f"{a} {rel} {b}", [(a, rel, b)])
+                                     for cid, doc, a, rel, b in rows])
+        legacy = PolicyGraphIndexV1(current.triples, list(current.clauses.values()))
+        self.assertEqual(current.search("补考和学籍证明", limit=10),
+                         legacy.search("补考和学籍证明", limit=10))
 
 
 if __name__ == "__main__":

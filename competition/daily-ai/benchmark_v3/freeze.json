@@ -1,0 +1,36 @@
+{
+  "protocol": "policy-adaptive-v3",
+  "files": {
+    "questions60.json": "6b3e86fc291d65953f0ffd4d24d9bc77ee316de585e0ffc05ca2e7b43b45c728",
+    "gold.json": "4649c278d83251b6aae4ebe2225426d28e76429e2881a55cb9866354aecd0e26",
+    "scoring.py": "40d839d54fcd557fb7999a69661d776df1de65cad5dd9ae88345d57f0013d031",
+    "run_benchmark_v3.py": "46c3458913287a7f0539d172d38f4682ece8b27556f2355eca9956e6f2606cc2",
+    "verify_benchmark_v3.py": "2ad03a60ada06b9107435652bb0a84ad13993c611bd3ae9dda242f948cfd0d1a",
+    "freeze.py": "faf168048cd67cf7068f7d456cf8795841c5d1308c9bc5fafdb4ed7c0b4453a3",
+    "test_freeze.py": "dbf240dce7ff063cfd852b38b6e223d1ccc166eb445f0d96a69e025f1b27ce4d",
+    "test_verify_benchmark_v3.py": "739450834adc79985e4f8b3d0619c604010d2bad3302b8bd9cc29d4e814c87e4",
+    "README.md": "84c5f4d677d6a810d09504ad04e9d2d94e10e36ed654a1737addfc0c58cd39cd",
+    "../deepseek_api.py": "72a901478f2a5b41d4759f1ad7a953ba3d4e9a7701c4fae65fdc527839367650",
+    "../benchmark_v2/clauses.jsonl": "809070cb8b36fc504a7b7e5a6c813612f2f97a361ef50af6b0e36056531bfa3a",
+    "../benchmark_v2/sources.json": "ab353dfd947c6fb44ae1c99932e6fcca50291b5d22c6e220ad660d522bd23eb3",
+    "../benchmark_v2/questions120.json": "5f8d8264b81934e987c5e0ddcadca7bc990dafe04e098f578232f235b7235a41",
+    "../benchmark_v2/build_graph_index.py": "cdbec6d7a651d71e118e1bd273ea720075c29374b95433e43f5fa0d632397913",
+    "../benchmark_v2/freeze.json": "2a05160a6e7522dc8535e416f2d001a5dc923c8bc44b564ae801b9fa38fc9112",
+    "../benchmark_v2/runs/deepseek-benchmark-v2.json": "b58ea6d4b0f94188c547915191c10c11cbd9d4373c91429c42b349611be8250c",
+    "../../../ai-service/graph_index.py": "53ae1fa75021645d56ce9d4d8a2aad798d348d8db99fe1b84494913886e906e5",
+    "../../../ai-service/graph_index_v1.py": "e31171378ebdddf92bfdfebe0089a23d14fa5b3efe5e30fac25f254bbf33a13e"
+  },
+  "documents": 50,
+  "clauses": 1252,
+  "facts": 2429,
+  "graphSha256": "2e69c94fe86b1b458e2a967f7cff966286d3cc15e83519c397e39d0489014232",
+  "questions": 60,
+  "arms": [
+    "bm25",
+    "graph_v1",
+    "adaptive_v2"
+  ],
+  "primary": "cross",
+  "alpha": 0.05,
+  "costCapCny": 1.5
+}

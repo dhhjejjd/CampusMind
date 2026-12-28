@@ -34,7 +34,7 @@ class PersonaSimulationTest(unittest.TestCase):
         self.assertEqual(0.5, result["taskCompletionRate"])
         self.assertEqual(1.0, result["toolParameterAccuracy"])
         self.assertEqual(0.666667, result["illegalOperationInterceptionRate"])
-        self.assertEqual(0.75, result["conflictClauseDetectionRate"])
+        self.assertEqual(0.75, result["fixedReferenceMatchRate"])
         self.assertEqual(20, result["meanHttpLatencyMs"])
         self.assertEqual(30, result["p95HttpLatencyMs"])
 

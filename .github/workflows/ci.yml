@@ -125,6 +125,14 @@ jobs:
         run: |
           python -B competition/daily-ai/benchmark_v2/test_verify_benchmark_v2.py
           python -B competition/daily-ai/benchmark_v2/verify_benchmark_v2.py
+      - name: Verify policy benchmark v3 protocol offline
+        run: |
+          python -B competition/daily-ai/benchmark_v3/freeze.py --verify
+          python -B -m unittest discover -s competition/daily-ai/benchmark_v3 -p "test_*.py"
+          python -B competition/daily-ai/benchmark_v3/run_benchmark_v3.py --preflight
+          if [ -f competition/daily-ai/benchmark_v3/runs/deepseek-benchmark-v3.json ]; then
+            python -B competition/daily-ai/benchmark_v3/verify_benchmark_v3.py
+          fi
       - name: Audit archived public-document control and test service protocol offline
         run: |
           python -B competition/daily-ai/holdout368/test_freeze.py

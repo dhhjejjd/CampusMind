@@ -98,6 +98,15 @@ class PolicyGraphIndex:
     # The query can expand at most 12 * (20 + 20 ** 2) paths, regardless of hub degree.
     _MAX_ROOTS = 12
     _FANOUT = 20
+    # These are question scaffolding or institution-wide words.  They are
+    # useful to BM25, but are too common to justify spending an adaptive
+    # bridge slot on their own.
+    _ADAPTIVE_COMMON_TERMS = frozenset({
+        "学生", "学校", "高校", "国家", "规定", "办法", "制度", "按照", "是否",
+        "可以", "应当", "通常", "一般", "原则", "分别", "各自", "哪些", "多少",
+        "什么", "如何", "需要", "相关", "比较", "版本", "旧版", "新版", "现行",
+        "修订", "对照", "区别", "问题", "回答", "材料", "条款", "要求",
+    })
 
     def __init__(self, triples, clauses, aliases=None):
         self.clauses = {row["clauseId"]: dict(row) for row in clauses}
@@ -273,6 +282,164 @@ class PolicyGraphIndex:
         ordered = _rank(fused)[:limit]
         return {"evidence": [dict(self.clauses[cid], score=round(fused[cid], 9)) for cid in ordered],
                 "evidenceChains": [chains[cid] for cid in ordered if cid in chains]}
+
+    @staticmethod
+    def _adaptive_parts(query):
+        parts = re.split(r"[，,。？?；;、和]|以及|分别|同时|另外|然后|还要|(?<!参)与|(?<!涉)及(?!格|时)",
+                         normal(query))
+        return [part.strip() for part in parts if len(part.strip()) >= 2] or [normal(query)]
+
+    @staticmethod
+    def _version_root(doc_id):
+        return re.sub(r"^old(?=[a-z])", "", str(doc_id).casefold())
+
+    def _adaptive_overlap(self, query_terms, clause):
+        body = set(terms(clause.get("heading", "") + " " + clause["text"]))
+        return len(query_terms.intersection(body))
+
+    def _adaptive_signal(self, query, clause):
+        """Return topic evidence independent of generic question wording."""
+        query_terms = {
+            item for item in terms(query)
+            if item not in self._ADAPTIVE_COMMON_TERMS
+        }
+        body = normal(clause.get("heading", "") + " " + clause["text"])
+        body_terms = set(terms(body))
+        lexical = len(query_terms.intersection(body_terms))
+        entities = sum(
+            1 for entity in self._nodes(query)
+            if entity not in self._ADAPTIVE_COMMON_TERMS and entity in body
+        )
+        return lexical + 2 * entities
+
+    def _adaptive_version_candidates(self, query, parts, scored, core):
+        """Find corresponding clauses from explicitly compared regulation versions."""
+        years = {int(year) for year in re.findall(r"(?:19|20)[0-9]{2}", query)}
+        comparison = bool(years) or bool(re.search(r"新旧|旧版|现行|之前|之后|版本|修订|比较|对照|区别", query))
+        if not comparison or not years:
+            return []
+        topic = re.sub(r"(?:19|20)[0-9]{2}年?|新旧|旧版|现行|之前|之后|版本|修订|比较|对照|区别|分别", " ", query)
+        topic_terms = set(terms(topic))
+        topic_scores = self._bm25(topic)
+        families = defaultdict(list)
+        for cid, clause in self.clauses.items():
+            if clause.get("effectiveYear") is not None:
+                families[self._version_root(clause["docId"])].append((cid, clause))
+        covered = {self._version_root(self.clauses[cid]["docId"]): set()
+                   for cid in core}
+        for cid in core:
+            clause = self.clauses[cid]
+            year = clause.get("effectiveYear")
+            if year is not None:
+                covered[self._version_root(clause["docId"])].add(int(year))
+        candidates = []
+        for root, rows in families.items():
+            available = {int(clause["effectiveYear"]) for _, clause in rows}
+            targets = years.intersection(available)
+            if len(available) < 2 or not targets:
+                continue
+            for year in sorted(targets):
+                if year in covered.get(root, set()):
+                    continue
+                for _, clause in rows:
+                    if int(clause["effectiveYear"]) != year:
+                        continue
+                    overlap = self._adaptive_signal(topic, clause)
+                    cid = clause["clauseId"]
+                    candidates.append((-overlap, -topic_scores.get(cid, 0), -scored.get(cid, 0), cid))
+        candidates.sort()
+        return [cid for neg_overlap, _, _, cid in candidates[:8] if -neg_overlap >= 1]
+
+    def search_adaptive_v2(self, query, limit=10):
+        """Keep BM25 anchors fixed and spend only spare slots on graph/version evidence."""
+        if limit <= 0:
+            return {"evidence": [], "evidenceChains": []}
+        scored = self._bm25(query)
+        bm25_ordered = _rank(scored)
+        core = bm25_ordered[:min(6, limit)]
+        parts = self._adaptive_parts(query)
+        years = set(re.findall(r"(?:19|20)[0-9]{2}", query))
+        version = len(years) >= 2 or bool(re.search(r"新旧|旧版|现行|版本|修订|比较|对照", query))
+        # A single confident lexical request has no missing facet or version lane.
+        if len(parts) < 2 and not version:
+            chosen = bm25_ordered[:limit]
+            return {"evidence": [dict(self.clauses[cid], score=round(scored.get(cid, 0), 9)) for cid in chosen],
+                    "evidenceChains": []}
+
+        order = list(core)
+        core_set = set(core)
+        chain_by_id = {}
+        facet_rankings = []
+        facet_missing = False
+        for part in parts:
+            expanded = part + " " + " ".join(sorted(self._nodes(part)))
+            ranked = _rank(self._bm25(expanded))
+            facet_rankings.append(ranked)
+            if ranked and not any(cid in core_set for cid in ranked[:3]):
+                facet_missing = True
+
+        graph, all_chains = {}, {}
+        if len(parts) >= 2:
+            graph, all_chains = self._paths(query, bm25_ordered[:80], scored)
+
+        strong_bridge = any(
+            len(chain.get("path", ())) == 2
+            and len(chain["path"]) == 2
+            and self.clauses[chain["path"][0]]["docId"]
+            != self.clauses[chain["path"][-1]]["docId"]
+            and self._adaptive_signal(query, self.clauses[cid]) >= 2
+            for cid, chain in all_chains.items()
+        )
+        # If one document already covers every requested facet in the BM25
+        # anchors and no strong cross-document bridge exists, graph evidence
+        # would only consume non-anchor slots.
+        if (len(parts) >= 2 and not version and not facet_missing
+                and not strong_bridge
+                and len({self.clauses[cid]["docId"] for cid in core}) == 1):
+            chosen = bm25_ordered[:limit]
+            return {"evidence": [dict(self.clauses[cid], score=round(scored.get(cid, 0), 9))
+                                 for cid in chosen],
+                    "evidenceChains": []}
+
+        def add(cid, chain=None):
+            if cid is None or cid in order or len(order) >= limit:
+                return
+            order.append(cid)
+            if chain is not None:
+                chain_by_id[cid] = chain
+
+        missing_facet_candidates = set()
+        for part, ranked in zip(parts, facet_rankings):
+            if not ranked:
+                continue
+            if not any(cid in core_set for cid in ranked[:3]):
+                candidate = ranked[0]
+                # A facet may only consume a spare slot when its clause has
+                # topic signal beyond generic words such as “学校/规定”.
+                if self._adaptive_signal(part, self.clauses[candidate]) >= 1:
+                    missing_facet_candidates.add(candidate)
+                    add(candidate, all_chains.get(candidate))
+
+        for cid in self._adaptive_version_candidates(query, parts, scored, core):
+            add(cid)
+
+        if len(parts) >= 2:
+            graph_ranked = self._graph_rank(query, graph)[:80]
+            for cid in graph_ranked:
+                chain = all_chains.get(cid)
+                if chain is None or len(chain.get("path", ())) != 2 or cid in core_set:
+                    continue
+                path = chain["path"]
+                if self.clauses[path[0]]["docId"] == self.clauses[path[-1]]["docId"]:
+                    continue
+                overlap = self._adaptive_signal(query, self.clauses[cid])
+                if overlap >= 2 or cid in missing_facet_candidates:
+                    add(cid, chain)
+
+        return {
+            "evidence": [dict(self.clauses[cid], score=round(scored.get(cid, 0), 9)) for cid in order],
+            "evidenceChains": [chain_by_id[cid] for cid in order if cid in chain_by_id],
+        }
 
     def to_json(self, path):
         data = {"schema": 2, "clauses": list(self.clauses.values()), "facts": self.triples, "aliases": self.aliases}

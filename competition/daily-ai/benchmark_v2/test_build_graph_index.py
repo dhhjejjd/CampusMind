@@ -127,7 +127,7 @@ class GraphExtractionTests(unittest.TestCase):
         section = workflow.split("Check policy graph extraction offline", 1)[1].split(
             "Audit archived public-document control and test service protocol offline", 1
         )[0]
-        self.assertIn("freeze.py --verify", section)
+        self.assertIn("verify_frozen_baseline.py --verify", section)
         self.assertIn("test_build_graph_index.py", section)
         self.assertNotIn("run_benchmark_v2.py", section)
         self.assertNotIn("DEEPSEEK_API_KEY", section)

@@ -5,9 +5,10 @@ import json
 import unittest
 
 from build_graph_index import build
-from freeze import check_inputs, digest, manifest
+from freeze import digest
 from run_benchmark_v2 import jobs, prepare
 from scoring import mcnemar
+from verify_frozen_baseline import archived_manifest, check_archived_inputs
 from verify_benchmark_v2 import DEFAULT_RECEIPT, HERE, VerificationError, load_receipt, verify
 
 import sys
@@ -55,8 +56,8 @@ class VerifyBenchmarkV2Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.index = build()
-        cls.frozen = check_inputs()
-        cls.actual = manifest()
+        cls.frozen = check_archived_inputs()
+        cls.actual = archived_manifest()
         cls.receipt = synthetic_receipt(cls.index)
         cls.encoded = api.canon(cls.receipt) + b"\n"
 

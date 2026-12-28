@@ -9,9 +9,10 @@ from pathlib import Path
 import sys
 
 from build_graph_index import HERE, build
-from freeze import check_inputs, digest, manifest
+from freeze import digest
 from run_benchmark_v2 import jobs, prepare
 from scoring import judge, latency, mcnemar
+from verify_frozen_baseline import archived_manifest, check_archived_inputs
 
 sys.path.insert(0, str(HERE.parent))
 import deepseek_api as api
@@ -106,9 +107,9 @@ def _summary(rows, judgments, arm):
 def verify(receipt, *, encoded=None, index=None, frozen=None, actual=None):
     """Verify all receipt bytes and return a deterministic offline report."""
     if frozen is None:
-        frozen = check_inputs()
+        frozen = check_archived_inputs()
     if actual is None:
-        actual = manifest()
+        actual = archived_manifest()
     require(frozen == actual, "frozen inputs or derived graph drifted")
     if index is None:
         index = build()
