@@ -15,10 +15,12 @@ public final class AgentWorkflowPolicy {
     private AgentWorkflowPolicy() {}
 
     public static final Set<String> KINDS=Set.of("leave","space","eligibility");
-    private static final Set<String> VENUE_PICKS=Map.of(
-        "体育馆","VenuePick_Arena","田径场","VenuePick_Track","图书馆总馆","VenuePick_LibraryMain",
-        "图书馆东馆","VenuePick_LibraryEast","讲堂群","VenuePick_LectureHalls","南教楼","VenuePick_SouthTeaching"
-    ).keySet();
+    private static final int TITLE_LIMIT=160;
+    private static final String TODO_PREFIX="核对并跟进：";
+    private static final List<String> VENUE_PICKS=List.of(
+        "体育馆","田径场","图书馆总馆","图书馆东馆","讲堂群","南教楼"
+    );
+    private static final Set<String> VENUE_PICK_SET=Set.copyOf(VENUE_PICKS);
     private static final Map<String,String> PICK_BY_VENUE=Map.of(
         "体育馆","VenuePick_Arena","田径场","VenuePick_Track","图书馆总馆","VenuePick_LibraryMain",
         "图书馆东馆","VenuePick_LibraryEast","讲堂群","VenuePick_LectureHalls","南教楼","VenuePick_SouthTeaching"
@@ -97,6 +99,15 @@ public final class AgentWorkflowPolicy {
         if(value.length()>max)throw new IllegalArgumentException("字段 "+name+" 过长");
         return value;
     }
+    private static String title(String prefix,String value){
+        // The same title is copied into assistant_todo with TODO_PREFIX.
+        // Reserve that prefix here so both VARCHAR(160) writes are safe.
+        int remaining=Math.max(0,TITLE_LIMIT-TODO_PREFIX.length()-prefix.length());
+        String text=Objects.toString(value,"").strip();
+        if(text.codePointCount(0,text.length())>remaining)
+            text=text.codePoints().limit(remaining).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();
+        return prefix+text;
+    }
     private static long requiredLong(JsonNode body,String name){
         JsonNode node=body.get(name);
         if(node==null||!node.isIntegralNumber()||!node.canConvertToLong())
@@ -166,7 +177,7 @@ public final class AgentWorkflowPolicy {
             step("application.draft","ready",exam?"已生成缓考申请草稿、材料清单和审批路径提示":"已生成请假申请草稿和材料清单"),
             step("confirmation.gate","pending","等待本人核对并确认")
         );
-        return new Validated("leave",(exam?"缓考申请草稿：":"请假申请草稿：")+course,input,
+        return new Validated("leave",title(exam?"缓考申请草稿：":"请假申请草稿：",course),input,
             application,citations,trace);
     }
 
@@ -177,7 +188,7 @@ public final class AgentWorkflowPolicy {
         if(!Set.of("classroom","service_window").contains(purpose))throw new IllegalArgumentException("空间用途不在白名单内");
         long start=requiredLong(body,"startsAt"),end=requiredLong(body,"endsAt");timeWindow(start,end,now);
         String preferred=optionalText(body,"preferredVenue",60);
-        if(!preferred.isEmpty()&&!VENUE_PICKS.contains(preferred))throw new IllegalArgumentException("未登记的场馆或路线锚点");
+        if(!preferred.isEmpty()&&!VENUE_PICK_SET.contains(preferred))throw new IllegalArgumentException("未登记的场馆或路线锚点");
         var blocked=new HashSet<String>();
         Object blockedValue=context.get("blockedVenues");
         if(blockedValue instanceof Collection<?> rows)for(Object row:rows)blocked.add(String.valueOf(row));
@@ -197,6 +208,7 @@ public final class AgentWorkflowPolicy {
                 Map.entry("教务咨询演示窗口 A02","南教楼"),
                 Map.entry("图书馆咨询演示窗口 A03","图书馆总馆")
             );
+            windows=windows.stream().sorted(Comparator.comparing(window -> preferred.isEmpty() || !preferred.equals(window.getValue()))).toList();
             for(var window:windows){
                 if(blocked.contains(window.getValue()))continue;
                 candidates.add(spaceCandidate("service_window",window.getKey(),window.getValue(),
@@ -226,7 +238,7 @@ public final class AgentWorkflowPolicy {
             step("route.plan","ready","已将候选映射为 VenuePick 并生成 3D 步行路径"),
             step("reminder.gate","pending","等待本人确认预约和日程提醒")
         );
-        return new Validated("space",(purpose.equals("service_window")?"办事窗口与路线：":"空闲教室与路线：")+query,input,
+        return new Validated("space",title(purpose.equals("service_window")?"办事窗口与路线：":"空闲教室与路线：",query),input,
             result,citations,trace);
     }
 
@@ -237,10 +249,14 @@ public final class AgentWorkflowPolicy {
         row.put("type",type);row.put("label",label);row.put("venue",venue);
         row.put("venuePick",PICK_BY_VENUE.get(venue));row.put("resourceKey",resource);
         row.put("startsAt",start);row.put("endsAt",end);
-        row.put("mapPath","/map?view=3d&from="+from+"&dest="+venue);
+        row.put("mapPath","/map?view=3d&from="+encode(from)+"&dest="+encode(venue));
         row.put("route",Map.of("from",from,"to",venue,"mode","walk","renderedBy","VenuePick"));
         row.put("boundary",boundary);
         return row;
+    }
+
+    private static String encode(String value){
+        return java.net.URLEncoder.encode(value,java.nio.charset.StandardCharsets.UTF_8).replace("+","%20");
     }
 
     private static Validated eligibility(JsonNode body,long now){

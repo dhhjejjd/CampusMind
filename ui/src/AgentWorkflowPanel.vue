@@ -14,6 +14,7 @@ type Workflow = {
   result: Record<string, any>
   citations: Array<Record<string, any>>
   trace: Array<Record<string, any>>
+  sourceMode?: 'live-ai' | 'deterministic-fallback'
   expires: number
   reminderReverted?: boolean
 }
@@ -39,6 +40,7 @@ const rankPercent = ref(12)
 const comprehensiveRankPercent = ref(9)
 const exceptionalEvidence = ref(false)
 const basicConditions = ref(true)
+const selectedVenue = ref('')
 
 function localInput(date: Date) {
   const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
@@ -56,12 +58,14 @@ function seconds(value: string) {
   return Math.floor(parsed / 1000)
 }
 function payload() {
-  const startsAt = seconds(starts.value)
-  const endsAt = seconds(ends.value)
   if (kind.value === 'leave') {
+    const startsAt = seconds(starts.value)
+    const endsAt = seconds(ends.value)
     return { kind: 'leave', course: course.value.trim(), startsAt, endsAt, reason: reason.value, exam: exam.value }
   }
   if (kind.value === 'space') {
+    const startsAt = seconds(starts.value)
+    const endsAt = seconds(ends.value)
     return {
       kind: 'space', query: query.value.trim(), startsAt, endsAt,
       ...(purpose.value ? { purpose: purpose.value } : {}),
@@ -93,6 +97,7 @@ async function preview() {
   try {
     const { data } = await http.post('/api/agent-workflows', payload())
     current.value = data
+    selectedVenue.value = data.result?.selected?.venue || ''
     await refresh()
     ElMessage.success('草稿已生成，请核对依据、参数和边界后确认')
   } catch (e: any) {
@@ -119,8 +124,25 @@ function openMap() {
 }
 const canConfirm = computed(() => current.value?.state === 'draft' && !current.value?.result?.confirmationBlocked)
 const canUndo = computed(() => current.value?.state === 'submitted')
-const selected = computed(() => current.value?.result?.selected || {})
-onMounted(resetWindow)
+const selected = computed(() => {
+  const candidates = current.value?.result?.candidates
+  if (Array.isArray(candidates) && selectedVenue.value) {
+    return candidates.find((item: any) => item.venue === selectedVenue.value) || current.value?.result?.selected || {}
+  }
+  return current.value?.result?.selected || {}
+})
+async function chooseCandidate(item: any) {
+  selectedVenue.value = item.venue
+  // Re-preview so the server-side draft and the map selection stay identical.
+  if (kind.value === 'space' && !busy.value) {
+    preferredVenue.value = item.venue
+    await preview()
+  }
+}
+onMounted(() => {
+  resetWindow()
+  refresh().catch(() => {})
+})
 </script>
 
 <template>
@@ -161,12 +183,12 @@ onMounted(resetWindow)
       <p class="workflow-boundary">预览不会写入正式记录。确认只保存 CampusMind 内草稿、提醒或本地时段占用，不代表学校审批、正式预约或最终获奖资格。</p>
       <button class="workflow-primary" type="button" :disabled="busy" @click="preview">{{ busy ? '正在核对…' : '生成预览与工具轨迹' }}</button>
       <article v-if="current" class="workflow-result" aria-live="polite">
-        <header><b>{{ current.title }}</b><span>{{ current.state }} · v{{ current.revision }}</span></header>
+        <header><b>{{ current.title }}</b><span>{{ current.state }} · v{{ current.revision }} · {{ current.sourceMode === 'live-ai' ? '智能检索' : '本地制度依据' }}</span></header>
         <ol class="workflow-trace"><li v-for="item in current.trace" :key="item.tool"><b>{{ item.tool }}</b> {{ item.summary }}</li></ol>
         <p v-if="current.result?.confirmationBlocked" class="workflow-warning">发现冲突，当前草稿不可确认。请先处理已有行程或重新选择时段。</p>
         <section v-if="current.kind === 'space' && current.result?.candidates">
           <h4>候选地点</h4>
-          <button v-for="item in current.result.candidates" :key="item.resourceKey" type="button" class="workflow-candidate">
+          <button v-for="item in current.result.candidates" :key="item.resourceKey" type="button" class="workflow-candidate" :aria-pressed="selected.venue === item.venue" @click="chooseCandidate(item)">
             <b>{{ item.label }}</b><small>{{ item.venuePick }} · {{ item.route.from }} → {{ item.route.to }}</small>
           </button>
           <p>{{ selected.boundary }}</p>
@@ -195,6 +217,6 @@ onMounted(resetWindow)
 .workflow-body{padding:4px 14px 14px;border-top:1px solid var(--el-border-color-lighter)}
 .workflow-tabs{display:flex;gap:6px;overflow:auto;padding:9px 0}.workflow-tabs button,.workflow-actions button,.workflow-primary,.workflow-candidate{min-height:44px;border:1px solid var(--el-border-color);border-radius:9px;background:var(--el-fill-color-blank);color:inherit;padding:8px 12px;cursor:pointer}
 .workflow-tabs button[aria-selected=true]{border-color:var(--el-color-primary);color:var(--el-color-primary);font-weight:700}
-.workflow-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.workflow-form label{display:grid;gap:4px;font-size:13px}.workflow-form label.wide{grid-column:1/-1}.workflow-form input,.workflow-form select,.workflow-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--el-border-color);border-radius:8px;background:var(--el-fill-color-blank);color:inherit;padding:8px;font:inherit}.workflow-check{display:flex!important;align-items:center;gap:7px}.workflow-check input{width:auto}.workflow-primary{margin-top:10px;background:var(--el-color-primary);border-color:var(--el-color-primary);color:white}.workflow-boundary{font-size:12px;color:var(--el-text-color-secondary);line-height:1.55}.workflow-result{margin-top:12px;border-top:1px solid var(--el-border-color-lighter);padding-top:10px}.workflow-result header{display:flex;justify-content:space-between;gap:8px}.workflow-trace{padding-left:20px}.workflow-warning{padding:9px;border-radius:8px;background:var(--el-color-warning-light-9);color:var(--el-color-warning-dark-2)}.workflow-candidate{display:grid;width:100%;text-align:left;margin:5px 0}.workflow-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.workflow-history{margin-top:10px}.workflow-history button{display:flex;justify-content:space-between;width:100%;min-height:44px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.workflow-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.workflow-form label{display:grid;gap:4px;font-size:13px}.workflow-form label.wide{grid-column:1/-1}.workflow-form input,.workflow-form select,.workflow-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--el-border-color);border-radius:8px;background:var(--el-fill-color-blank);color:inherit;padding:8px;font:inherit}.workflow-check{display:flex!important;align-items:center;gap:7px}.workflow-check input{width:auto}.workflow-primary{margin-top:10px;background:var(--el-color-primary);border-color:var(--el-color-primary);color:white}.workflow-boundary{font-size:12px;color:var(--el-text-color-secondary);line-height:1.55}.workflow-result{margin-top:12px;border-top:1px solid var(--el-border-color-lighter);padding-top:10px}.workflow-result header{display:flex;justify-content:space-between;gap:8px}.workflow-trace{padding-left:20px}.workflow-warning{padding:9px;border-radius:8px;background:var(--el-color-warning-light-9);color:var(--el-color-warning-dark-2)}.workflow-candidate{display:grid;width:100%;text-align:left;margin:5px 0}.workflow-candidate[aria-pressed=true]{border-color:var(--el-color-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--el-color-primary) 18%,transparent)}.workflow-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.workflow-history{margin-top:10px}.workflow-history button{display:flex;justify-content:space-between;width:100%;min-height:44px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
 @media(max-width:640px){.workflow-form{grid-template-columns:1fr}.workflow-form label.wide{grid-column:auto}}
 </style>

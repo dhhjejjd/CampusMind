@@ -49,6 +49,30 @@ class AgentWorkflowPolicyTest {
         assertEquals("demo-window-directory",((List<Map<String,Object>>)window.citations()).get(0).get("clauseId"));
     }
 
+    @Test void longSpaceQueryKeepsDraftTitleWithinJdbcLimitAndEncodesMapPath()throws Exception{
+        String query="找空闲教室"+"x".repeat(195);
+        var body=JSON.createObjectNode().put("kind","space").put("query",query)
+            .put("startsAt",NOW+86400).put("endsAt",NOW+90000);
+        var plan=plan(body.toString(),Map.of());
+        assertTrue(plan.title().length()<=160);
+        var selected=(Map<?,?>)plan.result().get("selected");
+        String path=selected.get("mapPath").toString();
+        assertTrue(path.contains("%E5"),path);
+        assertFalse(path.contains("from=南教楼"),path);
+    }
+
+    @Test void preferredVenueIsFirstForServiceWindowAsWellAsClassroom()throws Exception{
+        var service=JSON.createObjectNode().put("kind","space").put("query","找办事窗口")
+            .put("purpose","service_window").put("preferredVenue","南教楼")
+            .put("startsAt",NOW+86400).put("endsAt",NOW+90000);
+        var servicePlan=plan(service.toString(),Map.of());
+        assertEquals("南教楼",((Map<?,?>)((List<?>)servicePlan.result().get("candidates")).get(0)).get("venue"));
+        var classroom=JSON.createObjectNode().put("kind","space").put("query","找空闲教室")
+            .put("preferredVenue","图书馆东馆").put("startsAt",NOW+86400).put("endsAt",NOW+90000);
+        var classroomPlan=plan(classroom.toString(),Map.of());
+        assertEquals("图书馆东馆",((Map<?,?>)((List<?>)classroomPlan.result().get("candidates")).get(0)).get("venue"));
+    }
+
     @Test void blockedPreferredVenueIsFilteredRatherThanIgnored()throws Exception{
         var body=JSON.createObjectNode().put("kind","space").put("query","图书馆东馆空教室")
             .put("preferredVenue","图书馆东馆").put("startsAt",NOW+86400).put("endsAt",NOW+90000);
