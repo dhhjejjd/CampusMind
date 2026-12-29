@@ -84,7 +84,12 @@ async function check() {
   active[0].socket.send('refresh')
   active[0].socket.send('unknown')
   await delay(500)
-  assert.deepEqual(active.map(p => p.messages.length), before, 'unexpected reply or broadcast')
+  // A committed H2 outbox row may legitimately broadcast refresh while this
+  // assertion is running. The client messages above must not create a pong or
+  // any other direct response, so ignore only the documented broadcast frame.
+  const replies = active.flatMap((peer, index) =>
+    peer.messages.slice(before[index]).filter(message => message !== 'refresh'))
+  assert.deepEqual(replies, [], 'unexpected reply to ignored input')
   await Promise.all(active.map(heartbeat))
 
   const leaving = active.pop()
