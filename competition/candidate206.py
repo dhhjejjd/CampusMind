@@ -53,6 +53,9 @@ ui/src ActionCards.vue AgentWorkflowDraftView.vue AgentWorkflowPanel.vue actionC
 ui/src/services wishPriority.ts AccountDesk.vue BuddyPanel.vue CampusList.vue CampusPlan.vue CanvasDesk.vue EventDeskUI.vue EventReviewPanel.vue ForumDesk.vue GuidePanel.vue HelpDesk.vue ModelDraft.vue PreparationPanel.vue SessionRoomPanel.vue ShiftManager.vue VenueDesk.vue VenueImpact.vue WishBoard.vue WishMix.vue WishPlanner.vue WishTimeCheck.vue WorkbenchDialog.vue wishTime.ts
 ui/twin engine.js landscape.js models.js network.mjs panel.js
 src/test/java/campus CatalogRecoveryTest.java
+src/test/java/campus CampusSecurityChainTest.java CampusSecurityEdgeTest.java BookingFixture.java BookingAttendanceTest.java BookingAccountActionsTest.java BookingEventJourneyTest.java EventJourneyDocumentsTest.java
+src/test/java/campus/community CommunityFixture.java CommunityJourneyTest.java PeerStudyJourneyTest.java StudentPrivacyTest.java StudyAssessmentTest.java
+src/test/java/campus/web WebSession.java WebDatabase.java CampusControllerTest.java EventControllerTest.java PhaseControllerTest.java
 src/test/java/campus/agent AgentWorkflowAiClientParseTest.java AgentWorkflowAiClientTest.java AgentWorkflowControllerParseTest.java AgentWorkflowPolicyTest.java AgentWorkflowServiceContractTest.java
 """
 BLOCKERS = ["indirect_identity_and_public_code_linkage", "manual_source_and_metadata_review",
@@ -141,6 +144,8 @@ def safe_path(root, relative, create=False):
 def redact(path, text):
     if path == "init.sql":
         # No database selection, seed users, tickets, venue anchors or data mutations.
+        # A standalone comment before a CREATE belongs to the same semicolon-delimited block.
+        text = re.sub(r"(?m)^[ \t]*--[ \t]+[^\r\n]*", "", text)
         text = "\n".join(stmt.strip()+";" for stmt in text.split(";")
                          if re.match(r"(?is)^\s*CREATE\s+TABLE\s+", stmt)) + "\n"
         require("CREATE TABLE" in text and "study_probe" in text)

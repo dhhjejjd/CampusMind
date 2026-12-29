@@ -60,7 +60,7 @@ python --version
 
 没有 Git 元数据的增量压缩包无法独立执行版本对比。向维护人索取对应的完整授权副本和版本标识。若有未提交变更，先保全原副本，再用单独目录复核。
 
-推荐与 CI 对齐的环境为 JDK 17、Maven 3.9、Node 22、Python 3.11。浏览器专项需要已安装的 Edge。Java 编译目标 17，Spring Boot 依赖管理 3.3.13，前端 Vue 3.5.13、TypeScript、Vite，具体依赖看 [pom.xml](../pom.xml) 与 [package-lock.json](../package-lock.json)。Android 另需 Windows 工具目录。Linux 集成才需 Docker Engine 和 Compose v2。
+推荐与 CI 对齐的环境为 JDK 21、Maven 3.9、Node 22、Python 3.11。浏览器专项需要已安装的 Edge。Java 字节码目标仍为 17，外置 Tomcat 的虚拟请求线程需要 JDK 21 和连接器配置。Spring Boot 依赖管理 3.3.13，前端 Vue 3.5.13、TypeScript、Vite，具体依赖看 [pom.xml](../pom.xml) 与 [package-lock.json](../package-lock.json)。Android 另需 Windows 工具目录。Linux 集成才需 Docker Engine 和 Compose v2。
 
 ## 2　首日上手路线
 

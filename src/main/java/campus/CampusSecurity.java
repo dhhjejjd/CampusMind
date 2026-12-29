@@ -6,6 +6,7 @@ import campus.infra.HttpSupport;
 import campus.infra.RequestMetrics;
 import campus.infra.RuntimeSettings;
 import com.google.common.cache.*;
+import com.google.common.net.InetAddresses;
 import io.github.bucket4j.*;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
@@ -67,7 +68,15 @@ public class CampusSecurity {
     }
 }
 class ApiFilter extends OncePerRequestFilter {
-    private static final java.util.regex.Pattern SAFE_IP=java.util.regex.Pattern.compile("^[0-9a-fA-F:.]{2,64}$");
+    // Only IP literals, without DNS. Equivalent IPv6 spellings and mapped IPv4 share a rate key.
+    private static String canonicalIp(String value) {
+        if (value.length() > 45 || value.indexOf('%') >= 0) return null;
+        try {
+            return InetAddresses.toAddrString(InetAddresses.forString(value));
+        } catch (IllegalArgumentException malformed) {
+            return null;
+        }
+    }
     private static final String RATE_LIMIT_LUA=
         "local cap = tonumber(ARGV[1])\n"+
         "local window_ms = tonumber(ARGV[2])\n"+
@@ -118,7 +127,7 @@ class ApiFilter extends OncePerRequestFilter {
         for(String entry:allow.split(",")){
             String rule=entry.trim();
             if(rule.isEmpty())continue;
-            if(rule.equals(ip))return true;
+            if(rule.equals(ip) || (rule.contains(":") && ip.equals(canonicalIp(rule))))return true;
             if(rule.contains("/")&&ipv4InCidr(ip,rule))return true;
         }
         return false;
@@ -146,27 +155,34 @@ class ApiFilter extends OncePerRequestFilter {
         }
         return result;
     }
-    private static boolean trustedProxy(HttpServletRequest req){
-        return isTrustedProxyIp(Objects.toString(req.getRemoteAddr(),""));
-    }
     public static String clientIp(HttpServletRequest req){
-        String remote=Objects.toString(req.getRemoteAddr(),"unknown");
-        if(!trustedProxy(req))return remote;
-        String xff=req.getHeader("X-Forwarded-For");
-        if(xff!=null && !xff.isBlank()){
-            String[] hops=xff.split(",");
+        String peer=Objects.toString(req.getRemoteAddr(),"unknown");
+        String remote=canonicalIp(peer);
+        if(remote==null)return peer;
+        if(!isTrustedProxyIp(remote))return remote;
+        // A proxy may append another field line instead of extending the first one.
+        String xff=String.join(",", Collections.list(req.getHeaders("X-Forwarded-For")));
+        if(!xff.isBlank()){
+            String[] hops=xff.split(",",-1);
             for(int i=hops.length-1;i>=0;i--){
-                String candidate=hops[i].trim();
-                if(!SAFE_IP.matcher(candidate).matches())continue;
+                String candidate=canonicalIp(hops[i].trim());
+                // A malformed hop breaks trust in all the hops to its left.
+                if(candidate==null)break;
                 if(!isTrustedProxyIp(candidate))return candidate;
             }
         }
         String realIp=req.getHeader("X-Real-IP");
-        if(realIp!=null){
-            String trimmed=realIp.trim();
-            if(SAFE_IP.matcher(trimmed).matches() && !isTrustedProxyIp(trimmed))return trimmed;
+        if(realIp!=null && !ambiguous(req, "X-Real-IP")){
+            String candidate=canonicalIp(realIp.trim());
+            if(candidate!=null && !isTrustedProxyIp(candidate))return candidate;
         }
         return remote;
+    }
+    private static boolean ambiguous(HttpServletRequest request, String name) {
+        Enumeration<String> values = request.getHeaders(name);
+        if (!values.hasMoreElements()) return false;
+        // Intermediaries can fold duplicate fields into a single comma-separated value.
+        return values.nextElement().contains(",") || values.hasMoreElements();
     }
     private static Identity.User authenticate(HttpServletRequest r,boolean readOnly)throws Exception{
         if(readOnly && !RuntimeSettings.LOCAL){
@@ -217,6 +233,7 @@ class ApiFilter extends OncePerRequestFilter {
         RLock lock=null;
         try {
             var actor=Identity.PUBLIC;
+            if(ambiguous(r,"Authorization") || ambiguous(r,"X-Campus-Grant"))throw new SecurityException();
             if(r.getHeader("Authorization")!=null){
                 boolean readOnly="GET".equalsIgnoreCase(r.getMethod()) || "HEAD".equalsIgnoreCase(r.getMethod());
                 actor=authenticate(r,readOnly);

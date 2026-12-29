@@ -18,7 +18,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     set -eu; log=/tmp/campus-maven.log; ok=0; \
     for delay in 0 5 15; do \
       sleep "$delay"; : > "$log"; \
-      if timeout --signal=TERM 900s mvn -B -s /tmp/central205.xml -DskipTests package 2>&1 | tee "$log"; then ok=1; break; fi; \
+      if timeout --signal=TERM 900s mvn -B -s /tmp/central205.xml -DskipTests package >"$log" 2>&1; then cat "$log"; ok=1; break; fi; \
       if ! grep -Eiq 'HTTP Status: (429|5[0-9][0-9])|status code: (429|5[0-9][0-9])|timed out|Connection reset|Could not transfer artifact' "$log"; then \
         echo 'Maven build failed for a non-transient reason'; tail -n 80 "$log"; exit 1; \
       fi; \
@@ -27,6 +27,8 @@ RUN --mount=type=cache,target=/root/.m2 \
     test "$ok" = 1 || { echo 'Maven dependency/build retries exhausted'; tail -n 80 "$log"; exit 1; }; \
     test -s target/ROOT.war || { echo 'Build reported success but target/ROOT.war is missing'; exit 1; }
 FROM tomcat:10.1.34-jdk21
+COPY ops/ConfigureTomcat.java /tmp/ConfigureTomcat.java
+RUN java /tmp/ConfigureTomcat.java /usr/local/tomcat/conf/server.xml && rm /tmp/ConfigureTomcat.java
 ENV JAVA_TOOL_OPTIONS="-Dsun.rmi.transport.tcp.responseTimeout=3000 -Dsun.rmi.transport.connectionTimeout=3000 -Dsun.rmi.transport.tcp.handshakeTimeout=3000 -XX:MaxRAMPercentage=65.0 -XX:InitialRAMPercentage=40.0 -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
 COPY --from=build /build/target/ROOT.war /tmp/app.war
 RUN mkdir -p /usr/local/tomcat/webapps/ROOT && cd /usr/local/tomcat/webapps/ROOT && jar xf /tmp/app.war

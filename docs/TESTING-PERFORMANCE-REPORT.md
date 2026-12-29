@@ -21,14 +21,27 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 
 ### 1.1 覆盖率实测摘要
 
-以下数字来自本轮实际命令输出，未设置人为达标阈值。Java 先由 `lab/graph198.py` 启动一次性空 Neo4j，再执行 `mvnw.cmd -B test`，因此 290 项测试为 `0` 失败、`0` 错误、`0` 跳过；JaCoCo 文件位于 `target/site/jacoco/jacoco.xml`。Python 由 `lab/coverage_report.py` 在当前依赖环境中执行 150 项 `unittest`，遇到跳过会直接失败，报告位于 `target/site/ai-coverage.json`。
+本机用 JDK 21 编译并打包 WAR。设置 `CM_NEO_LIB` 为 Neo4j 5.26.5 的 `lib` 目录、`CM_MVN` 为 Maven 包装器绝对路径后，`python -B lab/graph198.py` 启动独立空图库并执行 `mvnw.cmd -o -B test`。全部 369 项通过，失败、错误、跳过均为 0，包括实际连接临时图库的 `VenueGraphTest`。Java 统计取自 `target/site/jacoco/jacoco.xml`。AI 服务在隔离的 Python 3.12.10 环境中执行 150 项测试，全部通过且零跳过，结果见 `target/site/ai-coverage.json`。
 
-| 运行范围 | 行覆盖 | 分支覆盖 | 实测来源 |
+| 运行范围 | 行或语句覆盖 | 分支覆盖 | 复算入口 |
 | :--- | ---: | ---: | :--- |
-| Java 全部生产类 | `3697/8777 (42.12%)` | `3352/9917 (33.80%)` | `python -B lab/coverage_report.py java` |
-| Java `campus.agent` | `1387/1506 (92.10%)` | `973/1348 (72.18%)` | 同上，JaCoCo package counter |
-| Java `CampusSecurity.java` | `60/139 (43.17%)` | `62/162 (38.27%)` | 同上，JaCoCo sourcefile counter |
+| Java 全部生产类 | `5998/8827 (67.95%)` | `5536/9981 (55.47%)` | `python -B lab/coverage_report.py java` |
+| Java `campus.agent` | `1387/1506 (92.10%)` | `973/1348 (72.18%)` | 同上，JaCoCo package |
+| Java `campus.access` | `92/97 (94.85%)` | `88/136 (64.71%)` | 同上，JaCoCo package |
+| Java `campus.web` | `313/500 (62.60%)` | `243/403 (60.30%)` | 同上，JaCoCo package |
+| Java `campus.infra` | `209/402 (51.99%)` | `152/337 (45.10%)` | 同上，JaCoCo package |
+| Java `CampusSecurity.java` | `143/147 (97.28%)` | `176/182 (96.70%)` | 同上，JaCoCo sourcefile |
 | AI 服务（排除测试文件） | `2681/3296 (81.34%)` | `889/1212 (73.35%)` | `python -I -B lab/coverage_report.py ai` |
+
+上一版记录的后端行覆盖率为 42.12%。本轮修改前在 `eee3cab` 重新测得 3713/8819（42.10%），当次未提供临时图库，291 项中 1 项跳过。安全文件基线为 60/139 行（43.17%）、62/162 分支（38.27%）。本轮新增 78 项测试，覆盖真实 Spring 安全过滤链、H2 事务、报名和考勤、社区隐私及控制器边界。Redis 断连和恢复使用可控客户端替身。安全文件尚未执行的 4 行负责初始化真实 Redisson 客户端。
+
+修改前，多行转发头会误取首行，IPv4 与其映射地址会使用不同的限流键。现在按完整代理链从右向左验证并规范化地址，重复和逗号合并的凭据均在访问数据库前拒绝。匿名导出副本曾漏掉注释后的 `assistant_preference` 建表语句，现已逐表比对。该副本在独立目录配合临时 Neo4j 执行了包内全部 303 项 Java 测试，零失败、零错误、零跳过。
+
+### 1.2 外置 Tomcat 请求线程
+
+`checks` 和 `integration` 使用 JDK 21，编译目标保留 Java 17。Spring Boot 线程配置不能替外置容器设置 HTTP 连接器。Docker 构建调用 `ops/ConfigureTomcat.java`，在唯一的 8080 连接器上启用 `useVirtualThreads`。CI 在打包后设置 `CM_TOMCAT` 并执行 `python -B lab/virtual_threads.py`。脚本给临时 WAR 安装测试过滤器，读取实际收到 `/actuator/health` 的线程类型，生产包不包含该探针。
+
+本机外置 Tomcat 10.1.34 两次请求均返回 HTTP 200，`Thread.currentThread().isVirtual()` 在关闭时为 `false`，启用时为 `true`。该观察限于独立临时容器进程，未测 Docker 镜像、便携启动器或吞吐增益。
 
 ---
 
@@ -139,6 +152,22 @@ python -B competition/dualnode/verify_docker_cluster_bench.py
 ```
 
 脚本默认压测 `/api/board`、`/api/state` 和 `/api/agent-workflows/daily-briefing`，并以“预览 → 确认 → 撤回”的受控待办事务作为写路径。登录请求遵循现有 `/api/auth/login` 的表单参数契约，避免把 JSON 请求误判为真实账号失败。若本机未安装 Docker、账号不足、主从未确认或服务未启动，运行器会输出 `pending_external` 并返回非 `--require-measured` 的成功退出码；离线验签器会拒绝任何带有假性能数字的待实跑回执。当前仓库中的 [docker-cluster-receipt.json](../competition/dualnode/docker-cluster-receipt.json) 就是这种明确待实跑状态，不与共享 H2 的 `577.98 RPS` 混用。
+
+### 4.5.1 `web2` 故障切换（待实跑）
+
+仅在本地隔离的演示环境中执行。先按上节准备私有配置，确保回环端口及子网空闲。使用专用 Compose 项目，禁止连接生产栈。运行器检查本机 Docker 套接字、网关回环端口与三个容器的身份。两台 Web 必须通过镜像健康检查，网关必须实际返回分布式看板 JSON。公开读取 `/api/state` 使用匿名看板投影，未验证登录会话迁移。该脚本不接收令牌。
+
+```powershell
+docker compose -p campusmind-failover --env-file .private/compose.env -f compose.yaml up -d --build web1 web2 gateway
+python -B competition/dualnode/run_docker_failover_check.py --env-file .private/compose.env --require-measured
+python -B competition/dualnode/verify_docker_failover_check.py --require-measured
+```
+
+确认 `/api/board` 与 `/api/state` 均命中 `web1` 和 `web2` 后，按已核验的容器 ID 停止 `web2`。采样持续到恢复完成。必须实际观察到 `exited`，停机稳定期两路均由 `web1` 承接，采样异常时也会尝试重启。`duringStop` 按请求开始时刻统计停机指令至启动指令之间的状态码分布和最大单次延迟。`recoveryMs` 从发出启动指令算到两条路由在两台节点各自首次返回有效响应的最晚完成时刻。健康检查耗时 `startToHealthyMs` 独立计量。健康检查恢复后还要重新观测四组有效响应。
+
+每个窗口的 `invalidOrFailed` 包含非 200、未知节点及无效响应。超出 4 MiB、长度不符或出现公开投影之外的字段均不计有效。容器退出后最后一次健康探针可能过时，停机依据是明确的 `exited` 状态及稳定期单节点流量。实测回执允许记录请求失败，不能凭节点复归推断全程无中断。
+
+当前 [docker-failover-receipt.json](../competition/dualnode/docker-failover-receipt.json) 仅含 `status="pending_external"` 和 `metrics=null`。本机缺少 Docker，未采集故障切换数字。CI 运行 `test_docker_failover_check.py` 和默认离线校验，允许明确的待实跑状态。上面的 `--require-measured` 要求实测证据。校验器重算逐样本时序、节点、路由、窗口和汇总，拒绝重复字段、压缩时间和单节点假恢复。SHA-256 用于发现记录漂移，不能单独证明采集来源。
 
 ---
 

@@ -104,6 +104,11 @@ def _setup_java_versions(node):
 
 ci_workflow = yaml.safe_load(text(".github/workflows/ci.yml"))
 assert _setup_java_versions(ci_workflow) == ["21", "21"]
+for job in ("checks", "integration"):
+    assert _setup_java_versions(ci_workflow["jobs"][job]["steps"]) == ["21"], job
+assert any("python -B lab/virtual_threads.py" in step.get("run", "")
+           for step in ci_workflow["jobs"]["checks"]["steps"])
+assert "RUN java /tmp/ConfigureTomcat.java /usr/local/tomcat/conf/server.xml" in web_dockerfile
 
 launcher_cmd = text("CampusMind-一键启动.cmd")
 assert "\nset CAMPUS_ENABLE_FACE=1\n" not in launcher_cmd.replace("\r\n", "\n")

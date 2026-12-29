@@ -47,6 +47,9 @@ class ArchitectureHardening344Test {
             new Class<?>[]{HttpServletRequest.class},
             (p, m, args) -> switch (m.getName()) {
                 case "getRemoteAddr" -> remoteAddr;
+                case "getHeaders" -> java.util.Collections.enumeration(headerSource.entrySet().stream()
+                    .filter(e -> e.getKey().equalsIgnoreCase(String.valueOf(args[0])))
+                    .map(Map.Entry::getValue).toList());
                 case "getHeader" -> headerSource.entrySet().stream()
                     .filter(e -> e.getKey().equalsIgnoreCase(String.valueOf(args[0])))
                     .map(Map.Entry::getValue).findFirst().orElse(null);

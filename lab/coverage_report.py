@@ -19,6 +19,9 @@ def java():
     scopes = {
         "backend": report.getroot(),
         "campus.agent": report.find("./package[@name='campus/agent']"),
+        "campus.access": report.find("./package[@name='campus/access']"),
+        "campus.web": report.find("./package[@name='campus/web']"),
+        "campus.infra": report.find("./package[@name='campus/infra']"),
         "CampusSecurity.java": report.find("./package[@name='campus']/sourcefile[@name='CampusSecurity.java']"),
     }
     for label, scope in scopes.items():

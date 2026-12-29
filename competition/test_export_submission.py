@@ -20,11 +20,23 @@ class SubmissionTest(unittest.TestCase):
     def setUpClass(cls):
         cls.parts = review.collect(review.ROOT)
 
+    def test_empty_schema_keeps_tables_after_standalone_comments(self):
+        create = re.compile(r"(?im)^[ \t]*CREATE TABLE (?:IF NOT EXISTS )?(\w+)")
+        original = (review.ROOT / "init.sql").read_text(encoding="utf-8")
+        exported = self.parts["init.sql"].decode()
+        self.assertIn("assistant_preference", create.findall(exported))
+        self.assertCountEqual(create.findall(original), create.findall(exported))
+        self.assertNotRegex(exported, r"(?im)^\s*(?:--|INSERT|UPDATE|DELETE|USE)\b")
+
     def test_no_development_worktree_or_credentials(self):
         self.assertIn("src/main/java/campus/Api.java", self.parts)
         self.assertIn("LICENSE", self.parts)
         self.assertIn("src/main/webapp/WEB-INF/study-help.sql", self.parts)
         self.assertIn("src/test/resources/study-help.sql", self.parts)
+        for source in ("CampusSecurityChainTest", "CampusSecurityEdgeTest", "BookingFixture",
+                       "BookingAttendanceTest", "community/CommunityFixture", "community/StudentPrivacyTest",
+                       "web/WebDatabase", "web/WebSession", "web/EventControllerTest"):
+            self.assertIn(f"src/test/java/campus/{source}.java", self.parts)
         self.assertIn("ai-service/graph_rag.py", self.parts)
         self.assertIn("ai-service/policy_snapshot.py", self.parts)
         # An anonymous export must still serve the exact public graph without any test labels.
