@@ -19,7 +19,7 @@ from plan_save175 import require
 from rounds188 import Campus, FIRST, OTHER_STAFF, UI_PAIR
 
 
-PATH = "/study-help.jsp"
+PATH = "/compat/study-help"
 A, B = FIRST
 MARKER = "合成私题" + uuid4().hex
 DIAGNOSIS = dict(action="diagnose", text="课程结束后立即值班，时间冲突吗？" + MARKER, consent=1)
@@ -146,7 +146,7 @@ def check_lifecycle(site):
 
 def unrelated(site):
     state = site.call(A, "/api/state")
-    wishes = site.call(A, "/wishes.jsp")
+    wishes = site.call(A, "/compat/wishes")
     return (sorted((t["ticket_id"], t["event_id"], t["state"], t["expires"]) for t in state["mine"]),
             sorted(w["id"] for w in wishes))
 
@@ -179,18 +179,18 @@ def check_continuation(site):
     # Exercise both adapters with the current revision. A stale request alone
     # could hide a missing validation check behind an unrelated 409.
     rev = latest["revision"]
-    for endpoint in (fixture.PLAN, "/personal-plan.jsp"):
+    for endpoint in (fixture.PLAN, "/api/personal-plan"):
         for payload in ({"revision": rev, "gap": 8}, {"revision": rev, "ids": " "},
                         [("revision", rev), ("ids", ""), ("ids", event["id"])]):
             fixture.call(site.port, endpoint, second, payload, (400,))
             for check in (site.call(A, fixture.PLAN),
-                          fixture.call(site.port, "/personal-plan.jsp", second)[1]):
+                          fixture.call(site.port, "/api/personal-plan", second)[1]):
                 for field in ("saved", "journey", "revision", "owner", "gap", "avoidSteps", "lockedIds"):
                     require(check[field] == receipt[field], "rejected save changed " + field)
     print("PASS web and mobile endpoints: six rejected writes retained saved state", flush=True)
     cleared = fixture.call(site.port, fixture.PLAN, second, dict(ids="",revision=latest["revision"]))[1]
     for result in (cleared, site.call(A, fixture.PLAN),
-                   fixture.call(site.port, "/personal-plan.jsp", second)[1]):
+                   fixture.call(site.port, "/api/personal-plan", second)[1]):
         require("journey" not in result and not result["saved"] and not result["lockedIds"]
                 and result["revision"] == rev + 1 and result["owner"] == A, "clear not synchronized")
     print("PASS two logins: journey round-trip, stale version, switched account, clear", flush=True)

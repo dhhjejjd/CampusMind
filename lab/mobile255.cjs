@@ -40,7 +40,7 @@ async function run(){
       let pending, calls=0
       window.fetch=async (path,args)=>{
         const body=Object.fromEntries(args.body)
-        if(path!=='/study-help.jsp'||args.method!=='POST'||body.action!=='contrast'||
+        if(path!=='/compat/study-help'||args.method!=='POST'||body.action!=='contrast'||
            body.text!==pending.text||body.consent!=='0'||Object.keys(body).length!==3)throw Error('request')
         calls++
         return {ok:true,json:async()=>structuredClone(pending.response)}

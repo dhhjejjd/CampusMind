@@ -17,6 +17,7 @@ import static campus.infra.RuntimeSettings.log;
 import static campus.infra.RuntimeSettings.setting;
 
 @org.springframework.stereotype.Service
+@org.springframework.context.annotation.Lazy(false)
 public class CampusRelay {
   public final EventCache hot;
   private final Jdbc database;

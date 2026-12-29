@@ -364,7 +364,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
             const card=org.locator('.kanban button').filter({hasText:'浏览器验收 · 场馆引导'}).first()
             const columns=org.locator('.kanban section')
             const target=columns.nth(await columns.nth(1).locator('button').filter({hasText:'浏览器验收 · 场馆引导'}).count()?0:1)
-            const saved=org.waitForResponse(r=>r.url().includes('/canvas.jsp')&&r.request().method()==='POST',{timeout:7000})
+            const saved=org.waitForResponse(r=>r.url().includes('/compat/canvas')&&r.request().method()==='POST',{timeout:7000})
             await card.dragTo(target.locator('div').first())
             assert((await saved).ok())
             await org.reload()
@@ -384,7 +384,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       await page.getByRole('button',{name:'发送',exact:true}).click()
       const btn=name=>page.getByRole('button',{name,exact:true})
       const saved=page.waitForResponse(async r=>{
-        if(!r.url().includes('/student-chat.jsp?thread=')||!r.ok())return false
+        if(!r.url().includes('/compat/student-chat?thread=')||!r.ok())return false
         const data=await r.json()
         return data.turns?.length===2
       })
@@ -409,7 +409,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       await btn('核对报名').last().click()
       await btn('确认报名').waitFor()
       const pending=page.waitForResponse(async r=>{
-        if(!r.url().includes('/student-chat.jsp?thread=')||!r.ok())return false
+        if(!r.url().includes('/compat/student-chat?thread=')||!r.ok())return false
         return (await r.json()).turns?.length===5
       })
       await btn('核对报名').last().click()

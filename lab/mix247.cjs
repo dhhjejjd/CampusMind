@@ -12,7 +12,7 @@ async function check(){
     const actions=[]
     await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
     p.on('request',r=>{
-      if(r.url()===origin+'/wishes.jsp'&&r.method()==='POST')actions.push(new URLSearchParams(r.postData()).get('action'))
+      if(r.url()===origin+'/compat/wishes'&&r.method()==='POST')actions.push(new URLSearchParams(r.postData()).get('action'))
     })
     await p.goto(origin+'/#/login')
     await p.getByPlaceholder('输入校园账号').fill('club')

@@ -15,7 +15,7 @@ async function main(){
     p.setDefaultTimeout(11000)
     p.on('pageerror',e=>errors.push(e.name))
     p.on('request',req=>{
-      if(req.url()!==origin+'/demand.jsp')return
+      if(req.url()!==origin+'/compat/demand')return
       const f=new URLSearchParams(req.postData())
       if(f.get('action')!=='read')writes.push(f.get('action'))
       if(['text','answer','student','uid'].some(k=>f.has(k)))errors.push('private field')
@@ -81,7 +81,7 @@ async function main(){
     await click(club,'review')
     await shot(club,'review')
     assert.deepEqual(writes,['optin','optout','optin'])
-    const pending=club.waitForResponse(r=>r.url()===origin+'/demand.jsp'&&new URLSearchParams(r.request().postData()).get('action')==='draft')
+    const pending=club.waitForResponse(r=>r.url()===origin+'/compat/demand'&&new URLSearchParams(r.request().postData()).get('action')==='draft')
     await click(club,'confirm')
     const response=await pending
     assert.equal(response.status(),200)

@@ -55,7 +55,7 @@ def guided(wish, uid, action, **fields):
 
 
 def submit(node, uid, data, expected=(200,)):
-    status, body = mix.fixture.call(node.port, "/wishes.jsp", node.tokens[uid], data, expected)
+    status, body = mix.fixture.call(node.port, "/compat/wishes", node.tokens[uid], data, expected)
     if status == 200:
         require(body == dict(id=data["id"], operation=data["operation"]), "unexpected guided response")
     return status

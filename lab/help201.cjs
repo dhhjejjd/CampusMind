@@ -30,7 +30,7 @@ async function main(){
     await p.waitForURL('**/#/home')
     p.on('request',r=>{
       const payload=r.postData()||''
-      const analysis=r.url()===origin+'/study-help.jsp'&&r.method()==='POST'
+      const analysis=r.url()===origin+'/compat/study-help'&&r.method()==='POST'
       const body=new URLSearchParams(payload)
       if(analysis&&body.get('action')==='memory'){
         assert.equal(body.toString(),'action=memory')

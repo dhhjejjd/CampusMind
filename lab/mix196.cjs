@@ -9,7 +9,7 @@ async function main(){
   const accounts=JSON.parse(fs.readFileSync(vault)),errors=[],actions=[]
   fs.mkdirSync(out,{recursive:true})
   const b=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
-  const endpoint=origin+'/wishes.jsp'
+  const endpoint=origin+'/compat/wishes'
   const wait=(p,method)=>p.waitForResponse(r=>r.url()===endpoint&&r.request().method()===method)
   async function load(user,width){
     const p=await b.newPage({serviceWorkers:'block',viewport:{width,height:1140},timezoneId:'America/New_York'})

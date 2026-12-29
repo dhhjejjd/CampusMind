@@ -102,7 +102,7 @@ async function main(){
   await p.waitForTimeout(350)
   await shot('final')
   console.log('PASS consent, unavailable cloud, text preserved, 8 pairs vs 6 computers, review')
-  assert.ok(!writes.some(w=>/\/(create|edit|submit|approve|canvas.jsp)$/.test(w)))
+  assert.ok(!writes.some(w=>/\/(create|edit|submit|approve|compat\/canvas)$/.test(w)))
   const created=p.waitForResponse(r=>r.url().endsWith('/api/create'))
   await click('保存草稿')
   const response=await created

@@ -58,7 +58,7 @@ async function main(){
   console.log('PASS seed 24 then 0, 10 places through authenticated state, deep links, activity descriptions and sample labels')
   await p.goto(origin+'/#/home')
   let writes=0
-  p.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/wishes.jsp')writes++})
+  p.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/compat/wishes')writes++})
   await p.setViewportSize({width:390,height:860})
   await p.locator('.learn-entry').click()
   const panel=p.locator('.lesson')

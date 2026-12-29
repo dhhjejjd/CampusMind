@@ -187,9 +187,9 @@ const url=process.env.CAMPUS_UI_URL,accounts=JSON.parse(fs.readFileSync(process.
  const pupil=await headers('s002'),school=await headers('admin')
  const thread=require('node:crypto').randomUUID()
  const prepare=async revision=>{
-   const r=await gate.request.post(url+'/student-chat.jsp',{headers:pupil,form:{q:'帮我报名 #'+id,thread,revision,requestId:require('node:crypto').randomUUID()}})
+   const r=await gate.request.post(url+'/compat/student-chat',{headers:pupil,form:{q:'帮我报名 #'+id,thread,revision,requestId:require('node:crypto').randomUUID()}})
    assert.equal(r.status(),200)
-   const saved=await gate.request.get(url+'/student-chat.jsp?thread='+thread,{headers:pupil})
+   const saved=await gate.request.get(url+'/compat/student-chat?thread='+thread,{headers:pupil})
    const t=(await saved.json()).turns.at(-1)
    assert.equal(t.booking?.status,'pending',t.reply)
    return t.seq

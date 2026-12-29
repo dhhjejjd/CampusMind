@@ -15,7 +15,7 @@ async function main(){
     p.setDefaultTimeout(13000)
     p.on('pageerror',e=>errors.push(e.name))
     p.on('request',r=>{
-      if(r.url()!==origin+'/study-lab.jsp')return
+      if(r.url()!==origin+'/compat/study-lab')return
       const form=new URLSearchParams(r.postData()||'')
       if(!['read','hints','review'].includes(form.get('action')))writes.push(Object.fromEntries(form))
       if(['learner','student','uid','text','speaker','solved'].some(k=>form.has(k)))errors.push('unexpected private field')
