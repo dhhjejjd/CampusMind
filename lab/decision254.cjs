@@ -134,7 +134,7 @@ async function browserTest(){
     .component('ElCheckbox',ElCheckbox).mount('main')`},
   bundle:true,write:false,platform:'browser',define:{'process.env.NODE_ENV':'"production"','import.meta.env.BASE_URL':'"/"'}})).outputFiles[0].text
  const browser=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
- const calls=[],errors=[],origin='https://example.invalid/'
+ const calls=[],errors=[],origin='https://example.invalid/',peerPath='compat/peer-study'
  let fault='',resume
  try{
   const p=await browser.newPage({viewport:{width:320,height:760},reducedMotion:'reduce'})
@@ -146,7 +146,7 @@ async function browserTest(){
    if(req.url()===origin)return r.fulfill({contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><style>'+css+style.code+'</style><main></main>'})
    if(!['xhr','fetch'].includes(req.resourceType()))return r.abort()
    calls.push([req.method(),req.url(),req.postData()])
-   if(req.url()!==origin+'peer-study.jsp'||req.method()!=='GET'||req.postData()!==null)return r.abort()
+   if(req.url()!==origin+peerPath||req.method()!=='GET'||req.postData()!==null)return r.abort()
    if(fault==='offline')return r.abort()
    if(fault==='delay')await new Promise(resolve=>{resume=resolve;setTimeout(resolve,2500)})
    await r.fulfill({json:snapshot}).catch(()=>{})
@@ -209,7 +209,7 @@ async function browserTest(){
   await p.evaluate(()=>fixture.tickets=[])
   await input.fill('不能到场')
   fault='delay'
-  const got=p.waitForRequest(origin+'peer-study.jsp')
+  const got=p.waitForRequest(origin+peerPath)
   await action('查同主题线上互助')
   await got
   await p.evaluate(()=>fixture.events[0].revision++)
@@ -257,7 +257,7 @@ async function browserTest(){
   await p.evaluate(()=>fixture.role='club')
   await p.locator('aside').waitFor({state:'hidden'})
   assert.deepEqual(errors,[])
-  assert.deepEqual(calls,Array(5).fill(['GET',origin+'peer-study.jsp',null]))
+  assert.deepEqual(calls,Array(5).fill(['GET',origin+peerPath,null]))
   return {engine:browser.version(),width:320,requests:calls.length,errors}
  }finally{resume?.();await browser.close()}
 }
