@@ -109,10 +109,8 @@ function Import-LocalCloudKeys {
     if ($env:AI_PROVIDER -eq 'disabled') { return }
     $secretDir = if (![string]::IsNullOrWhiteSpace($env:CAMPUS_SECRET_DIR)) {
         $env:CAMPUS_SECRET_DIR.Trim()
-    } elseif (Test-Path -LiteralPath (Join-Path $HOME '.campusmind') -PathType Container) {
-        Join-Path $HOME '.campusmind'
     } else {
-        Join-Path $HOME '.zhixing-campus'
+        Join-Path $HOME '.campusmind'
     }
     if (!(Test-Path -LiteralPath $secretDir -PathType Container)) { return }
     foreach ($pair in @(

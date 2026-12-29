@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -46,8 +47,89 @@ class SubmissionTest(unittest.TestCase):
             if key.startswith(("android/", "src/test/")):
                 self.assertNotRegex(key, r"\d{3}")
                 self.assertNotRegex(data.decode(), review.TEST_BATCH)
-        for name in ("package.json", "package-lock.json"):
-            self.assertEqual((review.ROOT/name).read_text("utf-8"), self.parts[name].decode())
+        self.assertEqual((review.ROOT / "package.json").read_text("utf-8"), self.parts["package.json"].decode())
+        original = json.loads((review.ROOT / "package-lock.json").read_bytes())
+        exported = json.loads(self.parts["package-lock.json"])
+        for package in original["packages"].values():
+            if "github.com" in str(package.get("funding", "")):
+                del package["funding"]
+        self.assertEqual(original, exported)
+        self.assertIn(b"Copyright ZXing authors", self.parts["android/ZXing-LICENSE.txt"])
+
+    def test_workflow_db_resources_are_ddl_only_and_shipped(self):
+        source = self.parts["src/test/java/campus/agent/AgentWorkflowServiceContractTest.java"].decode()
+        paths = re.findall(r"RUNSCRIPT FROM '([^']+)'", source)
+        self.assertEqual(2, len(paths))
+        self.assertNotIn("lab/", source)
+        for path in paths:
+            self.assertTrue(path.startswith("src/test/resources/"))
+            sql = self.parts[path].decode()
+            self.assertIn("CREATE TABLE", sql)
+            self.assertNotRegex(sql, r"(?im)^\s*(?:INSERT|MERGE|UPDATE|DELETE|RUNSCRIPT)\b")
+            self.assertTrue(all(re.match(r"^CREATE (TABLE|INDEX) ", q.strip())
+                                for q in sql.split(";") if q.strip()))
+
+    def test_data_creating_schema_or_unknown_zip_cannot_pass(self):
+        for origin in review.WORKFLOW_DDL:
+            extra = review.read(review.ROOT, origin) + "\nCREATE TABLE sample(id INT) AS VALUES (1);"
+            with mock.patch.object(review, "read", return_value=extra):
+                with self.assertRaisesRegex(ValueError, "unreviewed workflow test DDL"):
+                    review.test_schema(review.ROOT, origin)
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp)/"source.zip"
+            for modification in ({"LICENSE": b"different"}, {"unlisted.txt": b"extra"}):
+                archive.write_bytes(review.source.pack({**self.parts, **modification}))
+                with self.assertRaises(ValueError):
+                    review.check_archive(archive, self.parts)
+
+    def test_profile_or_entrance_drift_blocks_export(self):
+        profile = "ui/src/campusProfile.ts"
+        changed = (review.ROOT/profile).read_text("utf8").replace("fallback.standard", "fallback['standard']")
+        with self.assertRaisesRegex(ValueError, "unknown profile defaults"):
+            review.transform(profile, changed)
+        for mutation in ("swap", "duplicate", "truncate", "swap-anchor", "string-anchor"):
+            geo = json.loads((review.ROOT/review.NEUTRAL_MAP).read_bytes())
+            pois = geo["pois"]
+            if mutation == "swap":
+                pois[0], pois[1] = pois[1], pois[0]
+            elif mutation == "swap-anchor":
+                pois[0]["anchor"], pois[1]["anchor"] = pois[1]["anchor"], pois[0]["anchor"]
+            elif mutation == "string-anchor":
+                pois[0]["anchor"] = str(pois[0]["anchor"])
+            elif mutation == "duplicate":
+                pois[1]["anchor"] = pois[0]["anchor"]
+            else:
+                del pois[4:]
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                review.neutral_network((review.ROOT/"ui/twin/network.mjs").read_text("utf8"), geo)
+
+    def test_neutral_assets_and_coordinates_are_consistent(self):
+        for name, data in self.parts.items():
+            self.assertFalse(name.startswith("competition/"))
+            self.assertNotRegex(name.encode(), review.REVERSE_FORBIDDEN)
+            self.assertNotRegex(data, review.REVERSE_FORBIDDEN, name)
+        for name in ("ui/src/shore.css", "ui/src/style.css", "ui/src/Home.vue",
+                     review.ASSETS+"campus-layout.css", review.ASSETS+"twin.css", review.ASSETS+"workbench.css"):
+            self.assertIn(b"placeholder.svg", self.parts[name], name)
+        for name in ("ui/src/Login.vue", "ui/src/services/AccountDesk.vue", "ui/src/DeviceKey.vue",
+                     "ui/src/FaceLogin.vue", review.ASSETS+"account.js"):
+            self.assertFalse(review.blind.scan_text(self.parts[name].decode(), name), name)
+        self.assertTrue(all(v["id"].startswith("sample-") for v in json.loads(self.parts["ui/src/venueExtensions.json"])))
+        self.assertNotIn(b"/api/maps/", self.parts["ui/twin/panel.js"])
+        self.assertNotIn(b"Google", self.parts["ui/twin/panel.js"])
+        guide = self.parts[review.ASSETS+"place-guide.js"].decode().splitlines()[0]
+        venues = json.loads(self.parts[review.ASSETS+"campus-config.json"])["venues"]
+        self.assertEqual(venues, json.loads(guide.removeprefix("const CampusPlaces=").removesuffix(";")))
+        landmarks = json.loads(self.parts[review.ASSETS+"campus-landmarks.json"])["buildings"]
+        network = self.parts["ui/twin/network.mjs"].decode()
+        points = json.loads(re.search(r"const points = (.+)", network)[1])
+        geo = json.loads(self.parts[review.NEUTRAL_MAP])
+        self.assertEqual(6, len(landmarks))
+        for building, venue, poi in zip(landmarks, venues, geo["pois"][:6], strict=True):
+            self.assertEqual(venue["id"], building["id"])
+            self.assertEqual(venue["name"], building["name"])
+            x, y = geo["points"][str(poi["anchor"])]
+            self.assertEqual([(x-720)/20, (y-780)/20], points[building["id"]])
 
     def test_review_profile_and_demo_layout(self):
         android = json.loads(self.parts[review.ANDROID_PROFILE])
@@ -175,6 +257,58 @@ class SubmissionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     review.export(root, "outputs/link/out", {"a": b"bytes"}, False)
                 self.assertFalse((root/"private/out").exists())
+
+    def test_external_output_and_both_gates_on_full_default_export(self):
+        self.assertEqual("outputs/blind-submission", review.OUT)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "repo"
+            root.mkdir()
+            external = root.parent / "external"
+            sample = {"ui/index.html": b"review"}
+            review.export(root, str(external), sample, False)
+            review.export(root, str(external), sample, True)
+            with self.assertRaises(ValueError):
+                review.export(root, str(root/"src"/"private"), sample, False)
+            self.assertFalse((root/"src").exists())
+            report = review.export(root, review.OUT, self.parts, False, archive=True)
+            count = len(self.parts)
+            self.assertIn(f"BLIND_REVIEW_CLEAN={count}\nREVERSE_SCAN_FILES={count} HITS=0", report)
+            self.assertIn(f"ZIP_BLIND_REVIEW_CLEAN={count}", report)
+            self.assertIn(f"ZIP_REVERSE_SCAN_FILES={count} HITS=0", report)
+            self.assertEqual(report, review.export(root, review.OUT, self.parts, True, archive=True))
+            self.assertEqual(self.parts["SHA256.txt"], (root/review.OUT/"SHA256.txt").read_bytes())
+
+    def test_failed_directory_publication_does_not_leave_a_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            with mock.patch.object(Path, "rename", side_effect=OSError("simulated publication failure")):
+                with self.assertRaises(OSError):
+                    review.export(root, review.OUT, {"LICENSE": b"review"}, False, archive=True)
+            self.assertFalse((root/review.OUT).exists())
+            self.assertFalse((root/(review.OUT + ".zip")).exists())
+
+    def test_both_gates_fail_before_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for leak, error in [(b"password=not-for-review", "blind review scan"),
+                                (b"github.com", "reverse blind scan")]:
+                with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                    review.export(root, review.OUT, {"LICENSE": leak}, False, archive=True)
+                self.assertFalse((root/review.OUT).exists())
+                self.assertFalse((root/(review.OUT + ".zip")).exists())
+
+    def test_reverse_scan_rejects_each_identity_path_asset_and_binary_leak(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp)
+            for token in ("github.com", "DHHJEJJD", "codex@localhost", ".zhixing-campus",
+                          "Q:/private/data", r"z:\temp\test", "/home/local/repo", '"/home/local"', *review.PRIVATE_ASSETS):
+                with self.subTest(token=token), self.assertRaisesRegex(ValueError, "reverse blind scan"):
+                    (tree/"file.bin").write_bytes(b"\xff " + token.encode())
+                    review.reverse_scan(tree)
+            (tree/"file.bin").rename(tree/"github.com.txt")
+            (tree/"github.com.txt").write_bytes(b"neutral")
+            with self.assertRaisesRegex(ValueError, "reverse blind scan"):
+                review.reverse_scan(tree)
 
 
 if __name__ == "__main__":

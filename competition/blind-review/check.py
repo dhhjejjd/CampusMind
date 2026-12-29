@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import os
 import pathlib
 import re
@@ -65,19 +66,46 @@ TEXT_SUFFIXES = {
     ".sql", ".jsonl", ".svg", ".toml", ".ts", ".tsv", ".tsx", ".txt", ".vue", ".xml", ".yaml",
     ".yml",
 }
-TEXT_NAMES = {"dockerfile", "makefile"}
+TEXT_NAMES = {"dockerfile", "makefile", "license"}
+# Recheck the actual images and geometry before accepting new generator outputs.
+BINARY_ASSETS = {
+    "src/main/webapp/assets/campus-world-neutral.glb": "275350c71414fa5f82dc891f6c4c2f133193acf8b2d09952c2b5de2705771681",
+    "src/main/webapp/assets/pbr/facade-neutral.webp": "b643df95363cda83a2ebf53318c114d0e00064aeb1496fc45ac4666658e80f88",
+    "src/main/webapp/assets/pbr/landscape-neutral.webp": "bc12ffa4c5f5e2de7fc7c0e3172726520a99431c7d4f92cdb231eb719a3cc219",
+    "src/main/webapp/assets/pbr/paving-neutral.webp": "09449d8afed1d29ada63a5a271f50d84cc628c200945f67ce42a96ce6273c366",
+    "src/main/webapp/assets/pbr/road-neutral.webp": "868ec055adf251300ad5e3f610ae6bd1a8724fcf44142fd511b4f71f8ee7bcae",
+    "src/main/webapp/assets/pbr/roof-neutral.webp": "e9faed9895343a46fb8cb9ca7d94c5fd2fdd017a24e923f42057daeba931a67c",
+}
+# These are exactly the Vue bindings, form references and TS type in the reviewed source.
+# The scanner also flags expressions such as password: pass.value as literal secrets.
+RUNTIME_BINDINGS = {
+    "ui/src/DeviceKey.vue": ("password=res.value",),
+    "ui/src/FaceLogin.vue": ("password:[]}>",),
+    "ui/src/Login.vue": ("password: replacement.value,", "password: newPass.value,",
+                         "password: pass.value }", """@password="switchTo('login')"/"""),
+    "ui/src/services/AccountDesk.vue": ("password:f.password}", "password:this.pw}"),
+    "src/main/webapp/assets/account.js": ("password:f.password}",),
+}
 MAX_MEMBER = 2_000_000
 MAX_ARCHIVE = 8_000_000
 MAX_FILE = 2_000_000
 MAX_ARCHIVE_FILE = 8_000_000
 
 
-def scan_text(text: str, label: str, *, school_pattern: re.Pattern[str] = SCHOOL) -> list[str]:
+def scan_text(text: str, label: str, *, school_pattern: re.Pattern[str] = SCHOOL,
+              member: str | None = None) -> list[str]:
     findings = []
     for number, line in enumerate(text.splitlines(), 1):
         if school_pattern.search(line):
             findings.append(f"{label}:{number}: school-specific term")
-        if CREDENTIAL.search(line):
+        # Do not exempt arbitrary expressions or whole lines. A second assignment
+        # on the same line must still be scanned.
+        credential_line = line
+        for binding in RUNTIME_BINDINGS.get(member or label, ()):
+            if binding == "password=res.value" and line.strip() != binding:
+                continue
+            credential_line = credential_line.replace(binding, "")
+        if CREDENTIAL.search(credential_line):
             findings.append(f"{label}:{number}: credential-like value")
         if DEV_PATH.search(line):
             findings.append(f"{label}:{number}: developer-local disk path")
@@ -93,7 +121,21 @@ def is_text_name(name: str) -> bool:
     return path.suffix.lower() in TEXT_SUFFIXES or path.name.lower() in TEXT_NAMES
 
 
-def scan(path: pathlib.Path) -> list[str]:
+def scan_content(data: bytes, label: str, member: str) -> list[str]:
+    # Pin opaque assets to the audited bytes, independently of the submitted
+    # manifest. The exporter additionally validates the GLB structure and UVs.
+    if member in BINARY_ASSETS:
+        if hashlib.sha256(data).hexdigest() != BINARY_ASSETS[member]:
+            return [f"{label}: unreviewed binary content"]
+        return []
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return [f"{label}: file is not valid UTF-8"]
+    return scan_text(text, label, member=member)
+
+
+def scan(path: pathlib.Path, member: str | None = None) -> list[str]:
     try:
         info = path.lstat()
     except OSError:
@@ -108,11 +150,7 @@ def scan(path: pathlib.Path) -> list[str]:
         data = path.read_bytes()
     except OSError:
         return [f"{path}: file is unreadable"]
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        return [f"{path}: file is not valid UTF-8"]
-    return scan_text(text, str(path))
+    return scan_content(data, str(path), member or path.as_posix())
 
 
 def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
@@ -154,16 +192,16 @@ def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
             if info.file_size > MAX_MEMBER or total > MAX_ARCHIVE:
                 findings.append(f"{path}!{name}: archive member exceeds scan limit")
                 continue
-            if not is_text_name(name):
+            if not is_text_name(name) and name not in BINARY_ASSETS:
                 findings.append(f"{path}!{name}: unsupported archive member type")
                 continue
             try:
-                text = bundle.read(info).decode("utf-8")
+                data = bundle.read(info)
             except (UnicodeDecodeError, OSError, RuntimeError, zipfile.BadZipFile):
-                findings.append(f"{path}!{name}: unreadable text member")
+                findings.append(f"{path}!{name}: unreadable archive member")
                 continue
             count += 1
-            findings.extend(scan_text(text, f"{path}!{name}"))
+            findings.extend(scan_content(data, f"{path}!{name}", name))
     return findings, count
 
 
@@ -188,8 +226,8 @@ def scan_directory(path: pathlib.Path) -> tuple[list[str], int]:
                 archive_findings, count = scan_archive(candidate)
                 findings.extend(archive_findings)
                 scanned += count
-            elif is_text_name(name):
-                findings.extend(scan(candidate))
+            elif is_text_name(name) or candidate.relative_to(path).as_posix() in BINARY_ASSETS:
+                findings.extend(scan(candidate, candidate.relative_to(path).as_posix()))
                 scanned += 1
             else:
                 findings.append(f"{candidate}: unsupported file type")

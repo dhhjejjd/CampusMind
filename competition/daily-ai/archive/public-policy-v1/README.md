@@ -6,8 +6,8 @@
 
 | 版本 | 实际检索路径 | 可核对的范围 |
 | --- | --- | --- |
-| [首版 ad406fa](https://github.com/dhhjejjd/CampusMind/blob/ad406fa118b850703c45d7033cdbca73e371736d/competition/daily-ai/holdout368/run_deepseek_zero_tuning.py) | 用题单中的 `sourceIds` 限制可答题的候选文档，用相邻行扩展模拟图检索，分词表达式还会丢失数字。 | 结果受答案来源泄漏影响，旧回执仅留在 Git 历史。 |
-| [替换版 adb525a](https://github.com/dhhjejjd/CampusMind/blob/adb525a4f5426297331ece700eb543902a8f795d/competition/daily-ai/holdout368/run_deepseek_zero_tuning.py) | 移除了来源过滤，按词面遍历六份文档。交给 `rank_edges` 的关系和目标是行号，未走生产入库、关系抽取和图查询。先跑完普通组再跑图组。 | [现有回执](receipt.json) 的 40 对前六条证据全部相同，图组每题额外两条。差异混有证据预算和请求顺序影响。 |
+| 首版 `ad406fa` | 用题单中的 `sourceIds` 限制可答题的候选文档，用相邻行扩展模拟图检索，分词表达式还会丢失数字。 | 结果受答案来源泄漏影响，旧回执仅留在 Git 历史。 |
+| 替换版 `adb525a` | 移除了来源过滤，按词面遍历六份文档。交给 `rank_edges` 的关系和目标是行号，未走生产入库、关系抽取和图查询。先跑完普通组再跑图组。 | [现有回执](receipt.json) 的 40 对前六条证据全部相同，图组每题额外两条。差异混有证据预算和请求顺序影响。 |
 
 `sources.json` 记录原文出处及脱敏文件哈希。`freeze.json` 绑定六份文本、出处和题集。归档回执的 LF 规范化 SHA-256 固定在 [verify_holdout.py](verify_holdout.py) 中。哈希可以识别内容变化，无法证明远程模型身份或实际计费。
 

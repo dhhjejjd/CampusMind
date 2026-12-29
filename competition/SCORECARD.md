@@ -134,7 +134,7 @@
 | Policy Guard 命中、无命中、超时、恶意字段 | **本地回归通过** | [ai-service/test_policy_guard.py](../ai-service/test_policy_guard.py)、[AgentWorkflowGuardTest.java](../src/test/java/campus/agent/AgentWorkflowGuardTest.java)。覆盖严格网关令牌、重复字段、未知槽位、过期/伪造条款和超时降级。它是服务契约与隔离索引测试，不是校规适用性的人工法律意见。 |
 | Daily Briefing 本人隔离与确定性排序 | **本地回归通过** | [AgentWorkflowBriefingTest.java](../src/test/java/campus/agent/AgentWorkflowBriefingTest.java)。覆盖空态、未来 24 小时窗口、同批次去重、跨账号读取拒绝和优先级排序。没有真实校园日历或真人账户数据。 |
 | 证明 OCR 只读核对 | **本地回归通过** | [AgentWorkflowImageClientTest.java](../src/test/java/campus/agent/AgentWorkflowImageClientTest.java) 与 [AgentWorkflowPanel.vue](../ui/src/AgentWorkflowPanel.vue)。覆盖格式/大小边界、内部 OCR 失败和纯文本展示，证明图片不会因预览而自动落库。该结果不构成真实证件识别率。 |
-| 六场景浏览器演示 | **本地合成回环** | [demo-autoplay-receipt.json](resilience/demo-autoplay-receipt.json) 记录 `scenes=6`、`elapsedMs=36248`、`syntheticFixture=true`、`mockedResponses=false`、`cloudGeneration=false`。它验证本地 WAR + H2 + portable AI 的交互链路，不代表真人、实体手机、生产容量或云端 SLA。 |
+| 六场景浏览器演示 | **本地合成回环** | [demo-autoplay-receipt.json](resilience/demo-autoplay-receipt.json) 记录 `scenes=6`、`elapsedMs=37256`、`syntheticFixture=true`、`mockedResponses=false`、`cloudGeneration=false`。它验证本地 WAR + H2 + portable AI 的交互链路，不代表真人、实体手机、生产容量或云端 SLA。 |
 
 本批没有修改 `daily-ai/benchmark_v2/` 或 `daily-ai/benchmark_v3/`。两套历史结果仍按原冻结协议复算，不能把本地副驾驶回环或条款命中测试写成独立盲测、真人效果或生产部署证据。
 
@@ -147,7 +147,10 @@
 | Java 前后耗时 | **单次隔离 JVM/H2 探针** | [perf392-receipt.json](resilience/perf392-receipt.json) 记录预热平均 `3.347 → 2.560 ms`（`-23.514%`），首次 `130.629 → 130.095 ms`（`-0.409%`），每次 40 个样本。该结果只反映本机单次运行，不是生产 SLA 或容量结论。 |
 | OCR 并发、超时、worker 重建 | **本地回归通过** | [test_image_extract.py](../ai-service/test_image_extract.py) 覆盖 503 + `Retry-After: 2`、原生优先、零凭据环境、worker 复用和超时重建；没有宣称 OCR 识别率。 |
 | 规章索引启动预热 | **本地回归通过** | [test_policy_guard.py](../ai-service/test_policy_guard.py) 验证 lifespan 调用 `policy_snapshot.policy_index()`，预热异常仍保持服务可启动并由 Policy Guard 返回 `unavailable`。 |
-| 六场景演示回执 | **本地合成回环** | [demo-autoplay-receipt.json](resilience/demo-autoplay-receipt.json) 为 `scenes=6`、`elapsedMs=36248`、`passed=true`，不代表真人、真机或生产容量。 |
+| 六场景演示回执 | **本地合成回环** | [demo-autoplay-receipt.json](resilience/demo-autoplay-receipt.json) 为 `scenes=6`、`elapsedMs=37256`、`passed=true`，不代表真人、真机或生产容量。 |
+| OCR 故障注入与并发确认 | **本地合成回环** | [resilience-receipt.json](resilience/resilience-receipt.json) 记录 OCR 状态序列 `[200,200,503]`、忙响应 `Retry-After: 2`、恢复状态 `200`，并发确认状态 `{200,409}`、重复写入 `0`。仅验证合成夹具下的并发契约。 |
+
+两处演示耗时均取自最新浏览器回执。性能探针中的 `demoReceipt` 是较早一次运行的快照，仅用于还原当时的测试环境。
 
 本批未修改 `ai-service/graph_index.py`、`ai-service/graph_index_v1.py` 或两个冻结 benchmark 目录。
 

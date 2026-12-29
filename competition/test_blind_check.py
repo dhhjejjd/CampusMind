@@ -78,6 +78,32 @@ class BlindCheckTest(unittest.TestCase):
                 findings = checker.scan_text(sample, "sample")
                 self.assertTrue(any("credential-like value" in item for item in findings), findings)
 
+    def test_bindings_are_scoped_and_do_not_hide_other_credentials(self):
+        login = "ui/src/Login.vue"
+        binding = "password: pass.value }"
+        self.assertEqual([], checker.scan_text(binding, login))
+        self.assertTrue(checker.scan_text(binding, "other.vue"))
+        for line in ("password: other.value", "password=plain.text", '@password="literal-value"',
+                     binding + ", password=exposed", "password=res.value+secret"):
+            with self.subTest(line=line):
+                self.assertTrue(checker.scan_text(line, login))
+        self.assertTrue(checker.scan_text("password=res.value+secret", "ui/src/DeviceKey.vue"))
+
+    def test_exact_asset_paths_and_hashes_are_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root/"LICENSE").write_text("password=example", encoding="utf-8")
+            for key in checker.BINARY_ASSETS:
+                path = root/key
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes((ROOT/key).read_bytes() + b"extra")
+            (root/"copy.webp").write_bytes(next(root.rglob("*.webp")).read_bytes())
+            findings, count = checker.scan_directory(root)
+            self.assertEqual(len(checker.BINARY_ASSETS)+1, count)
+            self.assertEqual(len(checker.BINARY_ASSETS), sum("unreviewed binary" in f for f in findings))
+            self.assertTrue(any("unsupported file type" in f for f in findings))
+            self.assertTrue(any("LICENSE" in f and "credential-like" in f for f in findings))
+
     def test_invalid_utf8_and_oversized_files_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             invalid = pathlib.Path(tmp) / "invalid.py"

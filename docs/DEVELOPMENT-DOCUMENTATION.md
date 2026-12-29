@@ -191,7 +191,9 @@ flowchart LR
 
 1. **双端多 Profile 展示解耦**：Web（`campus-profile.json`）与 Android（`android/assets/profiles/blind-review.json`）共用同一套切换协议，`?profile=blind-review` 即可切换为中性示范场馆文案。
 2. **确定性无历史源码导出器（`competition/export_submission.py`）**：
-   - 在不访问网络、不修改 Git 历史的前提下，生成完全独立的审阅源码树（`outputs/submission-source/`）；
+   - 运行 `python -B competition/export_submission.py --zip`，生成 `outputs/blind-submission/` 与同名 ZIP。也可以用 `--out` 指定一个尚不存在的仓外绝对目录。导出过程不访问网络，不改动 Git 历史或已有交付件。
+   - 在安装依赖前运行 `python -B competition/export_submission.py --verify --zip` 复核整个交付件。扫描器逐文件核对文本和已审阅资源，反向检查文件名及原始字节中的仓库标识、旧目录、开发路径和真实底图引用。任意命中都会中止导出。
+   - 将 ZIP 解压到独立目录，在该目录依次执行 `npm ci --ignore-scripts --no-audit --no-fund`、`npm run typecheck`、`npm run build`。依赖和编译产物只写入解压副本。
    - 自动清洗开发期批次号类名/文件名、锁定 Web 与 Android 默认 `blind-review` 模式、禁用外部地图服务跳转、交叉核验全部前端与 Android `/api/*` 及 `/compat/*` 路由均存在对应的后端 `@RestController` 映射；
    - 随包绑定经结构与 SHA-256 双重校验的 **`833,556 B`（约 `833 KB`）中性三维场景 `campus-world-neutral.glb`**（6 个 `VenuePick_*` 根节点与合成路网坐标精确一致，配 5 张 `256×256` 无 EXIF WebP 贴图）并输出整包 `SHA256.txt`。
 3. **Android HTTPS 专属评审构建与 CI API 34 实测（`android-verification`）**：

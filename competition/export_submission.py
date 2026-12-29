@@ -10,8 +10,10 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
+import zipfile
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -21,10 +23,22 @@ from competition import candidate206 as source
 display = importlib.import_module("competition.blind-review.export")
 blind = importlib.import_module("competition.blind-review.check")
 ROOT = source.ROOT
-OUT = "outputs/submission-source"
+# This is deliberately a review-only artifact location.  It is ignored by Git
+# and can be replaced with an absolute, outside-the-repository directory by
+# callers that need a hand-off bundle.
+OUT = "outputs/blind-submission"
 WEB = "src/main/webapp/"
 ASSETS = WEB + "assets/"
 DDL = "src/test/resources/study-help.sql"
+WORKFLOW_DDL = {
+    "local-schema.sql": "src/test/resources/workflow-schema.sql",
+    "lab/20261129-identity.sql": "src/test/resources/workflow-identity.sql",
+}
+# Pin the reviewed DDL only, not the source databases or their sample records.
+DDL_SHA256 = {
+    "local-schema.sql": "a9c4dfa4260f7c6f7f9549341879f93c2a9193985c290492d5c94d56462007ab",
+    "lab/20261129-identity.sql": "5cd96e1734842a944fbc3b7a972f2a3b0a3fe10c7c15219b7f2d0ab8ffd69b15",
+}
 ANDROID_PROFILE = "android/assets/profiles/blind-review.json"
 # Production inference modules only. No experiments, accounts, caches, models, or generated builds.
 EXTRAS = """LICENSE
@@ -46,15 +60,7 @@ src/test/java/campus/HelpDiagnosis271Test.java src/test/java/campus/Routing283Te
 WORLD = ASSETS + "campus-world-neutral.glb"
 NEUTRAL_MAP = ASSETS + "campus-geo-neutral.json"
 VENUE_NODES = ("Arena", "Track", "LibraryMain", "LibraryEast", "LectureHalls", "SouthTeaching")
-# Recheck the actual images and geometry before accepting new generator outputs.
-BINARY_ASSETS = {
-    WORLD: "275350c71414fa5f82dc891f6c4c2f133193acf8b2d09952c2b5de2705771681",
-    "src/main/webapp/assets/pbr/facade-neutral.webp": "b643df95363cda83a2ebf53318c114d0e00064aeb1496fc45ac4666658e80f88",
-    "src/main/webapp/assets/pbr/landscape-neutral.webp": "bc12ffa4c5f5e2de7fc7c0e3172726520a99431c7d4f92cdb231eb719a3cc219",
-    "src/main/webapp/assets/pbr/paving-neutral.webp": "09449d8afed1d29ada63a5a271f50d84cc628c200945f67ce42a96ce6273c366",
-    "src/main/webapp/assets/pbr/road-neutral.webp": "868ec055adf251300ad5e3f610ae6bd1a8724fcf44142fd511b4f71f8ee7bcae",
-    "src/main/webapp/assets/pbr/roof-neutral.webp": "e9faed9895343a46fb8cb9ca7d94c5fd2fdd017a24e923f42057daeba931a67c",
-}
+BINARY_ASSETS = blind.BINARY_ASSETS
 MODULES = {
     "Arrival230": "ArrivalCheck", "DevicePrivacy220": "DevicePrivacy", "Learning185": "LearningHub",
     "Practice248": "PracticeSession", "Review229": "ReviewSchedule", "StudyCard261": "StudyCard",
@@ -82,6 +88,26 @@ TEST_RENAMES = {
     "WishShort256Test": "WishShortTest",
 }
 TEST_BATCH = re.compile(r"(?:" + "|".join(map(re.escape, TEST_RENAMES)) + r")")
+# Match file names and raw bytes (including binary metadata). A drive path
+# must start a token: https:// and the JS time regex \d:\d are not paths.
+PRIVATE_ASSETS = {
+    "campus-world-v3.glb", "campus-overview-source.jpg", "campus-overview-map.webp",
+    "campus-panorama.webp", "campus-plan-map.webp", "library-east.webp", "library-main.webp",
+}
+BLOCKED_DIRS = {".git", ".github", "lab", "blender-project", "docs", "work", "outputs",
+                "target", "competition", "node_modules", "__pycache__"}
+REVERSE_RULES = {
+    "owner": rb"dhhjejjd",
+    "email": rb"codex@localhost",
+    "host": rb"github\.com",
+    "legacy": rb"\.zhixing-campus",
+    "local_path": rb"(?<![a-z0-9_\\])[a-z]:[\\/]|/(?:home|users)/[a-z0-9_.-]+(?=[\\/\s\"'\x60]|$)",
+    "private_asset": b"|".join(re.escape(asset.encode()) for asset in sorted(PRIVATE_ASSETS)),
+}
+REVERSE_FORBIDDEN = re.compile(
+    b"|".join(b"(?P<" + key.encode() + b">" + rule + b")" for key, rule in REVERSE_RULES.items()),
+    re.IGNORECASE,
+)
 NAMES = {
     "知行校园": "CampusMind", "ZHIXING CAMPUS": "CampusMind",
     "zhixing-campus": "campusmind-review", "zx-": "cm-review-",
@@ -94,22 +120,13 @@ CLIENT_PREFIXES = ("ui/", "android/", WEB)
 ROUTE_ANNOTATION = re.compile(r"@(Get|Post|Put|Delete|Patch|Request)Mapping\s*\(([^)]*)\)", re.S)
 ROUTE_LITERAL = re.compile(r'"((?:/)[^"]*)"')
 CLIENT_ROUTE_LITERAL = re.compile(r'"(/(?:api|compat)/[^"]*)"')
-# These are exactly the Vue bindings, form references and TS type in the reviewed source.
-# The scanner also flags expressions such as password: pass.value as literal secrets.
-EXPRESSIONS = {
-    "ui/src/DeviceKey.vue": ("password=res.value",),
-    "ui/src/FaceLogin.vue": ("password:[]}>",),
-    "ui/src/Login.vue": ("password: replacement.value,", "password: newPass.value,",
-                         "password: pass.value }", """@password="switchTo('login')"/"""),
-    "ui/src/services/AccountDesk.vue": ("password:f.password}", "password:this.pw}"),
-    ASSETS+"account.js": ("password:f.password}",),
-}
 README = """# CampusMind · 匿名源码审阅版
 
-本快照独立于开发仓库和历史提交，供源码构建与审查。不是安装包。未经许可不得直接提交。
+本包提供独立构建所需的项目源码和匿名演示资源，不含开发仓库及历史提交。
 在全新目录使用 Node.js 24、JDK 21（目标 Java 17）和 Maven 3.9 以上版本。
 
     npm ci --ignore-scripts --no-audit --no-fund
+    npm run typecheck
     npm run build
     mvn -B package
 
@@ -148,8 +165,6 @@ def scan(name: str, text: str) -> None:
     # FastAPI route templates are not home-directory paths. Scope the exception to the literal pattern.
     inspected = text.replace('"/users/{uid}/', '"/route/{uid}/') if name == "ai-service/app.py" else text
     source.inspect(name, inspected)
-    for value in EXPRESSIONS.get(name, ()):
-        inspected = inspected.replace(value, "")
     require(not blind.scan_text(name + "\n" + inspected, name), "blind review scan failed for " + name)
 
 
@@ -158,22 +173,90 @@ def rename(text: str) -> str:
     return TEST_BATCH.sub(lambda m: TEST_RENAMES[m[0]], text)
 
 
+def neutral_metadata(name: str, text: str) -> str:
+    """Keep dependency resolutions, integrity values, licences and attribution intact."""
+    if name == "package-lock.json":
+        lock = json.loads(text)
+        for package in lock["packages"].values():
+            # Only sponsorship links are optional. An unexpected new Git
+            # dependency must fail the reverse scan, not become a broken URL.
+            if "github.com" in str(package.get("funding", "")).lower():
+                del package["funding"]
+        return json.dumps(lock, ensure_ascii=False, indent=2) + "\n"
+    if name == "android/Ocr200.md":
+        return re.sub(r"\[([^\]]+)\]\(https://github\.com/[^)]+\)", r"\1", text)
+    if name == "android/ZXing-LICENSE.txt":
+        return text.replace("https://github.com/zxing/zxing/tree/zxing-3.5.3",
+                            "Source: ZXing project, tag zxing-3.5.3")
+    return text
+
+
+def neutral_network(text: str, geo: dict) -> str:
+    """Project the very same synthetic roads and entrances as the review GLB."""
+    venues = display.SYNTHETIC_CONFIG["venues"]
+    entrances = {}
+    for poi, venue in zip(geo["pois"][:len(venues)], venues, strict=True):
+        anchor = poi["anchor"]
+        # In the reviewed synthetic map each venue ID is its road entry ID.
+        require(poi["name"] == venue["name"] and type(anchor) is int and anchor == poi["id"]
+                and str(anchor) in geo["points"] and anchor not in entrances, "unmatched synthetic entrance")
+        entrances[anchor] = venue["id"]
+
+    def node(i):
+        return entrances.get(int(i), f"junction-{i}")
+
+    points = {node(i): [(x-720)/20, (y-780)/20] for i, (x, y) in geo["points"].items()}
+    roads = [[node(a), node(b)] for a, b, _ in geo["roads"]]
+    begin = text.index("  // Hand-traced")
+    end = text.index("  return { nodes, edges }", begin)
+    return text[:begin] + f"""  // Synthetic entrances in the same coordinate system as the model.
+  const points = {json.dumps(points)}
+  for (const [id, [x, z]] of Object.entries(points)) add(id, x, z)
+  for (const [a, b] of {json.dumps(roads)}) link(a, b)
+  for (const b of buildings) if (!nodes.has(b.id)) throw Error('Missing demo entrance')
+""" + text[end:]
+
+
+def test_schema(root: Path, name: str) -> str:
+    """Carry only H2 table and index definitions, never demo events, users or tickets."""
+    statements = re.sub(r"(?m)^\s*--[^\n]*", "", read(root, name)).split(";")
+    ddl = [sql.strip() for sql in statements if re.match(r"(?i)^\s*CREATE\s+(TABLE|INDEX)\s+", sql)]
+    schema = ";\n".join(ddl) + ";\n"
+    require(hashlib.sha256(schema.encode()).hexdigest() == DDL_SHA256[name],
+            "unreviewed workflow test DDL")
+    return schema
+
+
 def transform(name: str, text: str) -> str:
+    text = neutral_metadata(name, text)
+    if name == ASSETS + "place-guide.js":
+        require(text.startswith("const CampusPlaces="), "unknown place guide")
+        venues = json.dumps(display.SYNTHETIC_CONFIG["venues"], ensure_ascii=False)
+        text = "const CampusPlaces=" + venues + ";\n" + text.split("\n", 1)[1]
     if name.startswith(("ui/", "android/", "src/test/")):
         text = rename(text)
     if name.startswith(("ui/", "src/", "android/")):
         for old, new in NAMES.items():
             text = text.replace(old, new)
     text = text.replace("lab/study-help.sql", DDL)
+    if name.endswith("/AgentWorkflowServiceContractTest.java"):
+        for original, destination in WORKFLOW_DDL.items():
+            command = f"RUNSCRIPT FROM '{original}'"
+            require(text.count(command) == 1, "unknown H2 workflow fixture")
+            text = text.replace(command, f"RUNSCRIPT FROM '{destination}'")
     if name == "ui/src/GeoScene.ts":
-        require(text.count("campus-world-v3.glb") == 1, "unknown world selection")
-        text = text.replace("campus-world-v3.glb", "campus-world-neutral.glb")
+        selector = "isBlindReview() ? '/assets/campus-world-neutral.glb' : '/assets/campus-world-v3.glb'"
+        require(text.count(selector) == 1, "unknown world selection")
+        text = text.replace(selector, "'/assets/campus-world-neutral.glb'")
+        text = text.replace("import { isBlindReview } from './campusProfile'\n", "")
     if name == "android/build.py":
         text = text.replace("profile=os.environ.get('CAMPUS_PROFILE','standard')", "profile='blind-review'")
         require("profile='blind-review'" in text, "unknown Android profile selection")
     if name == "ui/src/campusProfile.ts":
         # Lock fallback and selection as well as the profile JSON. Search parameters, local storage
         # and a missing config response must not switch the review snapshot into standard mode.
+        require(text.count("fallback.standard") == 1 and
+                text.count("activeName: CampusProfileName = 'standard'") == 1, "unknown profile defaults")
         text = text.replace("fallback.standard", "fallback['blind-review']")
         text = text.replace("activeName: CampusProfileName = 'standard'", "activeName: CampusProfileName = 'blind-review'")
         text, n = re.subn(r"function explicitName\(\): CampusProfileName \| undefined \{.*?\n\}",
@@ -181,20 +264,35 @@ def transform(name: str, text: str) -> str:
                           text, flags=re.S)
         require(n == 1, "unknown web profile selection")
     if name == "ui/twin/panel.js":
-        # Never pass route names to a map provider from this isolated review build.
-        text, n = re.subn(r"  function updateGoogle\(\) \{.*?\n  \}", """  function updateGoogle() {
+        # Remove the external map controls and requests as one unit.
+        text = text.replace("Crop of the university illustration", "Synthetic demo layout")
+        for start, end, replacement in (
+            ("  const bg = button(", "  const expand =", """  modes.append(b3, b2)
+  function updatePlan() {
     flat.hidden = mode === '3d'
     zoomBar.hidden = flat.hidden
-    google.hidden = maps.hidden = directions.hidden = true
-  }""", text, flags=re.S)
-        require(n == 1, "unknown external map integration")
-        text = text.replace("mode = next\n", "mode = next === 'google' ? 'flat' : next\n")
-        text, n = re.subn(r"    if \(next === 'google'\) \{.*?\n    \}", "", text, flags=re.S)
-        require(n == 1, "unknown external map configuration")
-    if name == ASSETS + "place-guide.js":
-        text = re.sub(r', "photo": "library-(?:main|east)\.webp"', "", text)
-    text = text.replace("/assets/campus-overview-map.webp", "/assets/placeholder.svg")
+  }
+"""),
+            ("  const directions =", "  host.replaceChildren(root)", """  routeInfo.setAttribute('aria-live', 'polite')
+  nav.append(summary, form)
+  tools.append(field('楼层示意', floor))
+  root.append(bar, stage, nav, tools, info, activity)
+"""),
+            ("    if (next === 'google') {", "    if (next === 'flat')", ""),
+        ):
+            begin = text.index(start)
+            text = text[:begin] + replacement + text[text.index(end, begin):]
+        text = text.replace("stage.append(view, flat, google,", "stage.append(view, flat,")
+        text = text.replace("updateGoogle()", "updatePlan()")
+        text = text.replace("      [bg, mode === 'google'],\n", "")
+        text = text.replace("    if (mode === 'google' && embedKey) switchMode('flat')\n", "")
+        text = text.replace("        target.add(opt(b.name, b.name))\n", "")
+        text = text.replace("外部地图按名称搜索，请核对目的地。", "路线使用示范路网。")
+        require("google" not in text.lower() and "/api/maps/" not in text, "external map reference")
+    text = re.sub(r"/assets/(?:campus-overview-map|campus-plan-map)\.webp", "/assets/placeholder.svg", text)
     text = re.sub(r"/assets/twin-materials/(?:plaza|athletics)\.webp", "/assets/placeholder.svg", text)
+    if PurePosixPath(name).parent == PurePosixPath("ui/src"):
+        text = text.replace("url('/assets/placeholder.svg')", "url('./placeholder.svg')")
     if name.startswith(CLIENT_PREFIXES):
         # The review export omits legacy JSP forwarding shells. Clients therefore use the
         # equivalent Spring compatibility routes that remain part of the buildable source.
@@ -370,11 +468,16 @@ def collect(root: Path) -> dict[str, bytes]:
               if name not in {"SHA256.txt", "README.md"} and not name.lower().endswith(".jsp")}
     inputs.update({name: read(root, name) for name in EXTRAS})
     inputs.update(synthetic_assets(root))
+    inputs["ui/twin/network.mjs"] = neutral_network(inputs["ui/twin/network.mjs"], json.loads(inputs[NEUTRAL_MAP]))
     inputs[DDL] = inputs.pop("lab/study-help.sql")
+    for origin, target in WORKFLOW_DDL.items():
+        inputs[target] = test_schema(root, origin)
     parts = {}
     seen = set()
     for path, text in sorted(inputs.items()):
         key = rename(path) if path.startswith(("ui/", "android/", "src/test/")) else path
+        require(not BLOCKED_DIRS.intersection(PurePosixPath(key.casefold()).parts),
+                "blocked source directory: " + key)
         require(key.casefold() not in seen, "output path collision")
         seen.add(key.casefold())
         require(PurePosixPath(key).parts[0] in {"src", "ui", "ai-service", "android",
@@ -392,9 +495,55 @@ def collect(root: Path) -> dict[str, bytes]:
     return parts
 
 
-def verify(tree: Path, parts: dict[str, bytes]) -> None:
-    def inaccessible(error):
-        raise error
+def linked(path: Path) -> bool:
+    return path.is_symlink() or bool(getattr(path.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def inaccessible(error: OSError) -> None:
+    raise error
+
+
+def reverse_scan(tree: Path) -> str:
+    """Search names and raw content, independently of the export manifest."""
+    require(tree.is_dir() and not linked(tree), "invalid reverse scan root")
+
+    def entries():
+        for current, directories, files in os.walk(tree, followlinks=False, onerror=inaccessible):
+            for name in directories + files:
+                path = Path(current) / name
+                rel = path.relative_to(tree).as_posix()
+                require(not linked(path), "reverse blind scan: linked entry")
+                if name in directories:
+                    yield rel, None
+                else:
+                    require(path.is_file() and path.stat().st_nlink == 1, "reverse blind scan: irregular file")
+                    yield rel, path.read_bytes()
+
+    return scan_entries(entries())
+
+
+def scan_entries(entries) -> str:
+    files_checked = 0
+    counts = dict.fromkeys(REVERSE_RULES, 0)
+    for name, data in entries:
+        require(not BLOCKED_DIRS.intersection(PurePosixPath(name.casefold()).parts),
+                "reverse blind scan: blocked entry")
+        for value in (name.encode("utf-8"), data):
+            if value is not None:
+                for match in REVERSE_FORBIDDEN.finditer(value):
+                    counts[match.lastgroup] += 1
+        if data is not None:
+            files_checked += 1
+    require(files_checked > 0, "empty reverse scan")
+    report = f"REVERSE_SCAN_FILES={files_checked} HITS={sum(counts.values())} " + " ".join(
+        f"{key}={value}" for key, value in counts.items())
+    require(not any(counts.values()), "reverse blind scan failed: " + report)
+    return report
+
+
+def verify(tree: Path, parts: dict[str, bytes]) -> str:
+    require(tree.is_dir() and not linked(tree), "missing or linked review tree")
+    tree = tree.resolve()
     observed = set()
     expected_dirs = {p.as_posix() for name in parts for p in PurePosixPath(name).parents}
     for path, dirs, files in os.walk(tree, followlinks=False, onerror=inaccessible):
@@ -410,18 +559,60 @@ def verify(tree: Path, parts: dict[str, bytes]) -> None:
                     and p.read_bytes() == parts[key], "output content changed")
             observed.add(key)
     require(observed == parts.keys(), "incomplete output")
+    return run_blind_check(tree, len(parts)) + "\n" + reverse_scan(tree)
 
 
-def export(root: Path, out: str, parts: dict[str, bytes], verify_only: bool) -> None:
-    source.member(out)
-    require(out.startswith("outputs/"), "choose a new subdirectory of outputs/")
-    parent = source.safe_path(root, PurePosixPath(out).parent.as_posix(), not verify_only)
-    target = root / out
+def output_target(root: Path, out: str, create_parent: bool) -> Path:
+    """Only the top-level outputs mount may be a Windows junction."""
+    root = root.resolve()
+    raw = Path(out)
+    require(".." not in raw.parts and raw.name and not raw.name.startswith("."), "unsafe output path")
+    if raw.is_absolute():
+        require(not raw.is_relative_to(root) and not raw.resolve().is_relative_to(root),
+                "absolute paths must be outside the repository")
+        target = raw
+    else:
+        require(PurePosixPath(out).as_posix() == out and out.startswith("outputs/")
+                and "\\" not in out and ":" not in out and not any(p.startswith(".") for p in raw.parts),
+                "choose outputs/blind-submission or an absolute external directory")
+        mount = root / "outputs"
+        require(not mount.is_symlink(), "symlink output mount")
+        base = mount.resolve()
+        require(base == mount or not base.is_relative_to(root), "output mount points into sources")
+        target = base.joinpath(*raw.parts[1:])
+    require(target.parent.resolve() == target.parent, "linked output parent")
+    if os.path.lexists(target):
+        require(not linked(target), "refusing a linked output")
+    if create_parent:
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    require(target.parent.is_dir(), "output parent is unavailable")
+    return target
+
+
+def run_blind_check(tree: Path, expected: int) -> str:
+    checker = ROOT / "competition/blind-review/check.py"
+    result = subprocess.run(
+        [sys.executable, "-B", "-X", "utf8", str(checker), str(tree)],
+        cwd=ROOT, text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    output = result.stdout.strip()
+    require(result.returncode == 0 and output == f"BLIND_REVIEW_CLEAN={expected}",
+            "blind review scan failed or skipped files: " + output)
+    return output
+
+
+def export(root: Path, out: str, parts: dict[str, bytes], verify_only: bool, *, archive: bool = False) -> str:
+    target = output_target(root, out, not verify_only)
+    bundle = target.with_name(target.name + ".zip")
     if verify_only:
-        verify(source.safe_path(root, out), parts)
-        return
-    require(not os.path.lexists(target), "refusing to replace an existing directory")
-    with tempfile.TemporaryDirectory(dir=parent, prefix="source-review-") as tmp:
+        report = verify(target, parts)
+        if archive:
+            report += "\n" + check_archive(bundle, parts)
+        return report
+    require(not os.path.lexists(target) and not (archive and os.path.lexists(bundle)),
+            "refusing to replace existing output, use --verify or a new --out")
+    # Both gates run on a complete, same-volume staging tree before publication.
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix="source-review-") as tmp:
         tree = Path(tmp) / "tree"
         tree.mkdir()
         for name, data in parts.items():
@@ -429,25 +620,48 @@ def export(root: Path, out: str, parts: dict[str, bytes], verify_only: bool) -> 
             path = tree / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        verify(tree, parts)
-        tree.rename(target)
+        report = verify(tree, parts)
+        if archive:
+            staged = Path(tmp) / "source.zip"
+            staged.write_bytes(source.pack(parts))
+            report += "\n" + check_archive(staged, parts)
+            # Publish the verified ZIP without overwriting a concurrent output.
+            os.link(staged, bundle)
+        try:
+            tree.rename(target)
+        except OSError:
+            if archive and staged.samefile(bundle):
+                bundle.unlink()
+            raise
+    return report
+
+
+def check_archive(bundle: Path, parts: dict[str, bytes]) -> str:
+    require(bundle.is_file() and not linked(bundle) and bundle.stat().st_nlink == 1
+            and bundle.stat().st_size <= blind.MAX_ARCHIVE_FILE, "missing or invalid archive")
+    data = bundle.read_bytes()
+    source.verify(data, parts)
+    with zipfile.ZipFile(bundle) as checked:
+        reverse = scan_entries((item.filename, checked.read(item)) for item in checked.infolist())
+    return (f"ZIP_{run_blind_check(bundle, len(parts))} SHA256={hashlib.sha256(data).hexdigest()}"
+            f"\nZIP_{reverse}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", default=OUT, help="new directory under outputs/")
+    parser.add_argument("--out", default=OUT, help="new directory under outputs/ or absolute external path")
     parser.add_argument("--verify", action="store_true", help="check the exact source tree before building")
+    parser.add_argument("--zip", action="store_true", help="also create or verify a sibling ZIP")
     args = parser.parse_args()
     parts = collect(ROOT)
-    export(ROOT, args.out, parts, args.verify)
+    print(export(ROOT, args.out, parts, args.verify, archive=args.zip))
     print("VERIFIED" if args.verify else "EXPORTED", len(parts), "files",
-          "sha256(manifest)=" + hashlib.sha256(parts["SHA256.txt"]).hexdigest(),
-          "submissionReady=false")
+          "sha256(manifest)=" + hashlib.sha256(parts["SHA256.txt"]).hexdigest())
 
 
 if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, UnicodeError) as error:
-        print("Source export blocked:", type(error).__name__, file=sys.stderr)
+        print("Source export blocked:", error, file=sys.stderr)
         raise SystemExit(2)

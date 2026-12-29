@@ -76,7 +76,7 @@ Playwright 实际点击解析、勾选一项、确认部分批次，再勾选全
 
 ## 19. 这轮收官提交包含哪些可追溯改动？
 
-第392批性能与离线 OCR 提交为 [`4f19b68`](https://github.com/dhhjejjd/CampusMind/commit/4f19b684ad370206dd0d3ca95a1a8bb9623fd476)，随后修复 CI 测试隔离的提交为 [`ccaba45`](https://github.com/dhhjejjd/CampusMind/commit/ccaba45ad97dc4b8af088c5c7e01e9a2ef9a822a)。本轮包含工作流热路径优化、规章索引预热、原生 Tesseract 优先与本地 OCR worker 复用，两个冻结 benchmark 目录未修改。远端 `campus-delivery` 已在 [`52415892648`](https://github.com/dhhjejjd/CampusMind/actions/runs/52415892648) 以 `success` 完成，Android 验证在 [`52414720885`](https://github.com/dhhjejjd/CampusMind/actions/runs/52414720885) 以 `success` 完成。历史故障回执的 `sourceCommit` 字段记录生成时基线，见[resilience-receipt.json](resilience/resilience-receipt.json)。
+第392批性能与离线 OCR 提交为 `4f19b68`，随后修复 CI 测试隔离的提交为 `ccaba45`。本轮包含工作流热路径优化、规章索引预热、原生 Tesseract 优先与本地 OCR worker 复用，两个冻结 benchmark 目录未修改。远端 `campus-delivery` 运行 `52415892648` 与 Android 验证运行 `52414720885` 均以 `success` 完成。历史故障回执的 `sourceCommit` 字段记录生成时基线，见[resilience-receipt.json](resilience/resilience-receipt.json)。
 
 ## 20. 还有哪些事情不能在答辩中夸大？
 

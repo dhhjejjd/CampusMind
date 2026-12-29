@@ -27,7 +27,7 @@ Windows 用户双击 `CampusMind-一键启动.cmd`，停止服务双击 `CampusM
 匿名评审或竞赛演示可在地址后追加 `?profile=blind-review`，切换为“示范校园”中性文案。该开关只改变展示层，不修改数据库、账号、权限和 AI 服务。
 
 - **中性展示资产包**：运行 `python -B competition/blind-review/export.py` 生成到 `outputs/blind-review/`，追加 `--verify` 逐字节核对。
-- **无历史中性源码审阅快照**：运行 `python -B competition/export_submission.py --verify` 校验确定性源码树与 `833,556 B`（约 `833 KB`）中性三维模型 `campus-world-neutral.glb`（含 6 个 `VenuePick_*` 拾取根节点与 5 张无 EXIF 轻量平铺贴图）。
+- **无历史中性源码审阅快照**：运行 `python -B competition/export_submission.py --zip` 生成 `outputs/blind-submission/` 和同名 ZIP。在安装依赖前运行 `python -B competition/export_submission.py --verify --zip` 复核源码树、压缩包与 `833,556 B`（约 `833 KB`）中性三维模型 `campus-world-neutral.glb`（含 6 个 `VenuePick_*` 拾取根节点与 5 张无 EXIF 轻量平铺贴图）。
 - **全仓盲审门禁**：运行 `python -B competition/blind-review/check.py` 与 `python -B competition/blind-review/check.py --repo` 执行全代码后缀、Git 跟踪路径及 `.glb` JSON 块的匿名与凭据扫描（不替代提交前人工视觉、元数据与许可复查）。
 
 源码开发环境可使用：

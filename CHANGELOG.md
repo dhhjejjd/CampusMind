@@ -170,7 +170,7 @@ Web 173-cloud，Android 0.2。首次建立 Git 历史时以现有 Web 源码和�
 ## 获取与复验
 
 ~~~powershell
-git clone https://github.com/dhhjejjd/CampusMind.git
+git clone $env:CAMPUS_REPOSITORY_URL CampusMind
 Set-Location CampusMind
 git log --oneline --decorate -10
 git diff --stat batch-173..batch-174
