@@ -9,6 +9,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Service;
 import static campus.infra.Jdbc.change;
 import static campus.infra.Jdbc.rows;
@@ -29,13 +36,31 @@ public final class AgentWorkflowService {
         Unavailable(String message){super(message);}
     }
 
-    private boolean schemaReady;
+    /** Local schema is immutable after the first successful DDL pass. */
+    private volatile boolean schemaReady;
 
-    private synchronized void schema(Connection c) throws SQLException {
+    private void schema(Connection c) throws SQLException {
         if (!RuntimeSettings.LOCAL || schemaReady) return;
-        ensureLocalSchema(c);
-        schemaReady = true;
+        synchronized (this) {
+            if (!RuntimeSettings.LOCAL || schemaReady) return;
+            ensureLocalSchema(c);
+            schemaReady = true;
+        }
     }
+
+    private static final long PREPARE_TIMEOUT_MS = 5_000L;
+    private static final ThreadFactory AGENT_THREAD_FACTORY = runnable -> {
+        var thread = new Thread(runnable, "campus-agent-prepare");
+        thread.setDaemon(true);
+        return thread;
+    };
+    /** Separate bounded pools avoid nested composite tasks waiting on their own I/O queue. */
+    private static final ThreadPoolExecutor PREPARE_IO = new ThreadPoolExecutor(
+        6, 6, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(12), AGENT_THREAD_FACTORY,
+        new ThreadPoolExecutor.CallerRunsPolicy());
+    private static final ThreadPoolExecutor COMPOSITE_PREPARE = new ThreadPoolExecutor(
+        3, 3, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(6), AGENT_THREAD_FACTORY,
+        new ThreadPoolExecutor.CallerRunsPolicy());
 
     static void ensureLocalSchema(Connection c) throws SQLException {
         change(c,"CREATE TABLE IF NOT EXISTS agent_workflow("+
@@ -143,8 +168,7 @@ public final class AgentWorkflowService {
             output.put("confirmationRequired", true);
             return output;
         }
-        var prepared = new ArrayList<Prepared>();
-        for (var action : actions) prepared.add(prepare(user, action.candidate(), request, localOnly));
+        var prepared = prepareComposite(user, actions, request, localOnly);
         return transaction(c -> {
             long now = now();
             String batchId = UUID.randomUUID().toString();
@@ -167,13 +191,57 @@ public final class AgentWorkflowService {
 
     private Prepared prepare(Identity.User user, JsonNode body, HttpServletRequest request, boolean localOnly) {
         var validated = AgentWorkflowPolicy.plan(body, now(), Map.of());
-        var evidence = localOnly || Set.of("todo", "repair").contains(validated.kind())
-            ? new AgentWorkflowAiClient.Enrichment(AgentWorkflowAiClient.FALLBACK, List.of())
-            : ai.enrich(user, body, validated, request);
+        Future<AgentWorkflowAiClient.Enrichment> evidenceTask = PREPARE_IO.submit(() ->
+            localOnly || Set.of("todo", "repair").contains(validated.kind())
+                ? new AgentWorkflowAiClient.Enrichment(AgentWorkflowAiClient.FALLBACK, List.of())
+                : ai.enrich(user, body, validated, request));
         // Policy guard is independent of private-document enrichment and is always attached,
         // including OCR previews. The client returns an explicit unavailable/no_match status.
-        var guard = ai.policyGuard(validated);
+        Future<AgentWorkflowAiClient.PolicyGuard> guardTask = PREPARE_IO.submit(() -> ai.policyGuard(validated));
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PREPARE_TIMEOUT_MS);
+        var evidence = await(evidenceTask, new AgentWorkflowAiClient.Enrichment(
+            AgentWorkflowAiClient.FALLBACK, List.of()), deadline);
+        var guard = await(guardTask, AgentWorkflowAiClient.PolicyGuard.unavailable(), deadline);
         return new Prepared(body, evidence, guard);
+    }
+
+    private List<Prepared> prepareComposite(Identity.User user,
+                                            List<AgentWorkflowAiClient.ParsedUtterance> actions,
+                                            HttpServletRequest request, boolean localOnly) {
+        var tasks = new ArrayList<Future<Prepared>>(actions.size());
+        for (var action : actions) {
+            tasks.add(COMPOSITE_PREPARE.submit(() -> prepare(user, action.candidate(), request, localOnly)));
+        }
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PREPARE_TIMEOUT_MS);
+        var prepared = new ArrayList<Prepared>(actions.size());
+        // Futures are collected in source order even though their network calls run concurrently.
+        for (var task : tasks) {
+            prepared.add(await(task, null, deadline));
+        }
+        return prepared;
+    }
+
+    private static <T> T await(Future<T> task, T fallback, long deadline) {
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0) {
+            task.cancel(true);
+            if (fallback != null) return fallback;
+            throw new Unavailable("工作流准备超时，请稍后重试");
+        }
+        try {
+            return task.get(remaining, TimeUnit.NANOSECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            task.cancel(true);
+            if (fallback != null) return fallback;
+            throw new Unavailable("工作流准备被中断，请稍后重试");
+        } catch (TimeoutException | ExecutionException failure) {
+            task.cancel(true);
+            if (fallback != null) return fallback;
+            if (failure instanceof ExecutionException execution
+                && execution.getCause() instanceof RuntimeException runtime) throw runtime;
+            throw new Unavailable("工作流准备暂不可用，请稍后重试");
+        }
     }
 
     public Map<String,Object> preview(Identity.User user, JsonNode body, HttpServletRequest request) throws Exception {

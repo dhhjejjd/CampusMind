@@ -124,6 +124,25 @@ class AgentWorkflowGuardTest {
         }
     }
 
+    @Test void policyGuardCachesOnlyDeterministicResultsWithNormalizedSlots() throws Exception {
+        try (var db = new AgentWorkflowServiceContractTest.WorkflowDb(); var guard = new GuardEndpoint(db)) {
+            var client = guard.client(2000, "test-internal");
+            var body = leave(db.start, 3600);
+            var plan = AgentWorkflowPolicy.plan(body, Instant.now().getEpochSecond(), Map.of());
+            assertEquals("matched", client.policyGuard(plan).status());
+            assertEquals("matched", client.policyGuard(plan).status());
+            assertEquals(1, guard.requests.size(), "same normalized guard key should hit the bounded cache");
+
+            guard.status = 503;
+            var different = leave(db.start, 2 * 86400L);
+            different.put("exam", false);
+            var differentPlan = AgentWorkflowPolicy.plan(different, Instant.now().getEpochSecond(), Map.of());
+            assertEquals("unavailable", client.policyGuard(differentPlan).status());
+            assertEquals("unavailable", client.policyGuard(differentPlan).status());
+            assertEquals(3, guard.requests.size(), "unavailable responses must never be cached");
+        }
+    }
+
     @Test void denialMalformedEvidenceAndTimeoutNeverInventClausesOrPreventPreview() throws Exception {
         try (var db = new AgentWorkflowServiceContractTest.WorkflowDb(); var guard = new GuardEndpoint(db)) {
             var client = guard.client(2000, "test-internal");

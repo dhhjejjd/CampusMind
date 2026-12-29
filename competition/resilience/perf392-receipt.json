@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "measurementType": "single isolated JVM/H2 comparison",
+  "generatedAtUtc": "2026-12-29T00:07:05Z",
+  "harness": "AgentWorkflowPerformance392Test",
+  "command": "./mvnw.cmd -q -Dtest=AgentWorkflowPerformance392Test test",
+  "environment": "Windows local JDK 21, H2 in-memory, one fresh Maven test JVM per run",
+  "before": {
+    "commit": "988efda6dee1db975188e2d5dcf8a971fd8a1606",
+    "label": "pre-392",
+    "coldMs": 130.629,
+    "warmAverageMs": 3.347,
+    "warmSamples": 40
+  },
+  "after": {
+    "commit": "working-tree-after-392-before-commit",
+    "label": "post-392",
+    "coldMs": 130.095,
+    "warmAverageMs": 2.560,
+    "warmSamples": 40
+  },
+  "delta": {
+    "coldMsPercent": -0.409,
+    "warmAverageMsPercent": -23.514
+  },
+  "demoReceipt": {
+    "scenes": 6,
+    "elapsedMs": 36248,
+    "passed": true,
+    "syntheticFixture": true,
+    "cloudGeneration": false
+  },
+  "boundary": "This is a single local synthetic timing probe, not a production SLA, capacity result, or real-student outcome."
+}

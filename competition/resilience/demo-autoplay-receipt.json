@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
-  "generatedAtUtc": "2026-12-28T16:57:07.480Z",
+  "generatedAtUtc": "2026-12-29T00:07:05.914Z",
   "mode": "local-war-tomcat-h2-portable-ai",
   "syntheticFixture": true,
   "mockedResponses": false,
   "cloudGeneration": false,
   "graphSha256": "2e69c94fe86b1b458e2a967f7cff966286d3cc15e83519c397e39d0489014232",
-  "setupMs": 38187,
-  "browserMs": 7828,
-  "elapsedMs": 46015,
+  "setupMs": 30319,
+  "browserMs": 5929,
+  "elapsedMs": 36248,
   "scenes": [
     {
       "id": "rag-grounding-and-abstention",

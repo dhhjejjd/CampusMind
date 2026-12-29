@@ -1,11 +1,15 @@
-"""Decode a single screenshot and run a short-lived, offline OCR process."""
+"""Decode one screenshot and run bounded, offline OCR with a warm local fallback."""
 
 from io import BytesIO
+import base64
+import json
 import os
 from pathlib import Path
+import queue
 import re
 import shutil
 import subprocess
+import threading
 import time
 
 from PIL import Image, ImageOps
@@ -21,6 +25,132 @@ MAX_SIDE = 8192
 IMAGE_FORMATS = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}
 OCR_TIMEOUT = 15  # Leave headroom within Java's 20 s limit, including the fallback.
 NODE_SCRIPT = Path(__file__).resolve().with_name("ocr.cjs")
+
+
+def _ocr_environment() -> dict[str, str]:
+    # Do not inherit gateway credentials, proxy variables or arbitrary user
+    # environment into an OCR child process. The models are local only.
+    env = {k: os.environ[k] for k in ("SYSTEMROOT", "TESSDATA_PREFIX") if k in os.environ}
+    env["OMP_THREAD_LIMIT"] = "1"
+    return env
+
+
+class _NodeWorker:
+    """One local tesseract.js worker kept warm between OCR requests.
+
+    The process speaks a newline-delimited JSON protocol over stdin/stdout. A
+    failed or timed-out exchange kills the process, so the next request builds a
+    clean worker instead of reusing a possibly corrupted WASM heap.
+    """
+
+    def __init__(self, executable: str):
+        self.executable = executable
+        self.process: subprocess.Popen[str] | None = None
+        self.lock = threading.RLock()
+
+    def _start(self) -> subprocess.Popen[str]:
+        self.process = subprocess.Popen(
+            [self.executable, str(NODE_SCRIPT), "--persistent"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, encoding="utf-8", bufsize=1, env=_ocr_environment(),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return self.process
+
+    def close(self) -> None:
+        with self.lock:
+            process = self.process
+            self.process = None
+            if process is None:
+                return
+            try:
+                if process.stdin is not None:
+                    process.stdin.close()
+            except OSError:
+                pass
+            try:
+                process.terminate()
+                process.wait(timeout=0.5)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    process.kill()
+                    process.wait(timeout=0.5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+
+    def request(self, png: bytes, deadline: float) -> str:
+        with self.lock:
+            process = self.process
+            if process is None or process.poll() is not None:
+                self.close()
+                process = self._start()
+            if process.stdin is None or process.stdout is None:
+                raise OCRUnavailable("node OCR pipes unavailable")
+            message = json.dumps({"png": base64.b64encode(png).decode("ascii")}, separators=(",", ":"))
+            result: queue.Queue[tuple[str, object]] = queue.Queue(1)
+
+            def exchange() -> None:
+                try:
+                    process.stdin.write(message + "\n")
+                    process.stdin.flush()
+                    result.put(("line", process.stdout.readline()))
+                except BaseException as error:  # the caller converts this to a private 503
+                    result.put(("error", error))
+
+            threading.Thread(target=exchange, name="campus-ocr-node-io", daemon=True).start()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self.close()
+                raise subprocess.TimeoutExpired(self.executable, 0)
+            try:
+                kind, value = result.get(timeout=remaining)
+            except queue.Empty:
+                self.close()
+                raise subprocess.TimeoutExpired(self.executable, remaining) from None
+            if kind == "error":
+                self.close()
+                if isinstance(value, BaseException):
+                    raise value
+                raise OCRUnavailable("node OCR exchange failed")
+            line = str(value or "").strip()
+            try:
+                response = json.loads(line)
+            except (TypeError, ValueError):
+                self.close()
+                raise OCRUnavailable("node OCR returned invalid JSON") from None
+            if not isinstance(response, dict) or response.get("ok") is not True:
+                self.close()
+                raise OCRUnavailable("node OCR failed")
+            text = response.get("text")
+            if not isinstance(text, str):
+                self.close()
+                raise OCRUnavailable("node OCR returned invalid text")
+            return text
+
+
+_NODE_WORKER: _NodeWorker | None = None
+_NODE_WORKER_STATE = threading.Lock()
+
+
+def _node_recognize(png: bytes, deadline: float) -> tuple[str, str]:
+    global _NODE_WORKER
+    executable = shutil.which("node")
+    if not executable:
+        raise OCRUnavailable("node OCR unavailable")
+    with _NODE_WORKER_STATE:
+        if _NODE_WORKER is None or _NODE_WORKER.executable != executable:
+            if _NODE_WORKER is not None:
+                _NODE_WORKER.close()
+            _NODE_WORKER = _NodeWorker(executable)
+        worker = _NODE_WORKER
+    try:
+        return worker.request(png, deadline), "tesseract.js"
+    except (OSError, subprocess.TimeoutExpired, OCRUnavailable, ValueError, TypeError):
+        with _NODE_WORKER_STATE:
+            if _NODE_WORKER is worker:
+                _NODE_WORKER = None
+        worker.close()
+        raise
 
 
 def _decode(data: bytes, media_type: str) -> bytes:
@@ -58,31 +188,26 @@ def _decode(data: bytes, media_type: str) -> bytes:
 def _recognize(png: bytes, deadline: float) -> tuple[str, str]:
     # Pipe pixels and text, never filenames or original metadata. The subprocess
     # needs no credentials from the parent service and must never fetch models.
-    env = {k: os.environ[k] for k in ("SYSTEMROOT", "TESSDATA_PREFIX") if k in os.environ}
-    env["OMP_THREAD_LIMIT"] = "1"
-    for command, engine, args in (
-        ("tesseract", "tesseract", ["stdin", "stdout", "-l", "chi_sim", "--psm", "6"]),
-        ("node", "tesseract.js", [str(NODE_SCRIPT)]),
-    ):
-        executable = shutil.which(command)
-        if not executable:
-            continue
+    executable = shutil.which("tesseract")
+    if executable:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            break
+            raise OCRUnavailable("OCR deadline exceeded")
         try:
             result = subprocess.run(
-                [executable, *args], input=png, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                check=True, timeout=remaining, env=env,
+                [executable, "stdin", "stdout", "-l", "chi_sim", "--psm", "6"],
+                input=png, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                check=True, timeout=remaining, env=_ocr_environment(),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
-            return result.stdout.decode("utf-8"), engine
+            return result.stdout.decode("utf-8"), "tesseract"
         except subprocess.TimeoutExpired:
-            break
+            raise OCRUnavailable("native OCR deadline exceeded") from None
         except (OSError, subprocess.CalledProcessError, UnicodeDecodeError):
-            # e.g. a native install without Chinese data. Try the bundled Node model.
-            continue
-    raise OCRUnavailable("no local OCR result")
+            # A native install without Chinese data falls back to the warm local
+            # tesseract.js worker. No network-backed engine is attempted.
+            pass
+    return _node_recognize(png, deadline)
 
 
 def extract_text(data: bytes, media_type: str, deadline: float | None = None) -> tuple[str, str]:

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -133,7 +134,8 @@ class ImageWorkflowRouteTest(unittest.TestCase):
 
     @patch("image_extract.shutil.which", side_effect=lambda name: name)
     @patch("image_extract.subprocess.run")
-    def test_native_and_fallback_share_deadline_and_do_not_inherit_secrets(self, run, which):
+    @patch("image_extract._node_recognize", return_value=("报修宿舍空调", "tesseract.js"))
+    def test_native_and_fallback_share_deadline_and_do_not_inherit_secrets(self, node, run, which):
         native = subprocess.CompletedProcess([], 0, "报修宿舍空调".encode())
         run.return_value = native
         response = self.post(encode())
@@ -144,27 +146,58 @@ class ImageWorkflowRouteTest(unittest.TestCase):
         self.assertNotIn("INTERNAL_API_TOKEN", call.kwargs["env"])
         self.assertEqual(call.kwargs["stderr"], subprocess.DEVNULL)
         run.reset_mock()
-        run.side_effect = [subprocess.CalledProcessError(1, "private-path"), native]
+        run.side_effect = subprocess.CalledProcessError(1, "private-path")
         self.assertEqual(self.post(encode()).json()["engine"], "tesseract.js")
-        first, second = run.call_args_list
-        self.assertEqual(second.args[0], ["node", str(ocr.NODE_SCRIPT)])
-        self.assertTrue(0 < second.kwargs["timeout"] <= first.kwargs["timeout"] <= ocr.OCR_TIMEOUT)
+        first = run.call_args
+        node_remaining = node.call_args.args[1] - time.monotonic()
+        self.assertTrue(0 < node_remaining <= first.kwargs["timeout"] <= ocr.OCR_TIMEOUT)
+        self.assertTrue(node.call_args.args[0].startswith(b"\x89PNG"))
 
     @patch("image_extract.shutil.which")
     @patch("image_extract.subprocess.run")
-    def test_no_engine_failed_engine_or_timeout_is_private_503_and_releases_slot(self, run, which):
+    @patch("image_extract._node_recognize", side_effect=ocr.OCRUnavailable("fixture"))
+    def test_no_engine_failed_engine_or_timeout_is_private_503_and_releases_slot(self, node, run, which):
         which.return_value = None
         self.assertEqual(self.post(encode()).status_code, 503)
         run.assert_not_called()
         which.return_value = "fixture"
         for error, attempts in ((subprocess.TimeoutExpired("private-path", 1), 1),
-                                (OSError("private-path"), 2)):
+                                (OSError("private-path"), 1)):
             run.reset_mock()
             run.side_effect = error
             response = self.post(encode())
             self.assertEqual(response.status_code, 503)
             self.assertEqual(response.json(), {"detail": "OCR unavailable"})
             self.assertEqual(run.call_count, attempts)
+
+    def test_node_worker_is_reused_and_timeout_rebuilds_it(self):
+        class FakeWorker:
+            instances = []
+
+            def __init__(self, executable):
+                self.executable = executable
+                self.calls = 0
+                FakeWorker.instances.append(self)
+
+            def request(self, _png, _deadline):
+                self.calls += 1
+                if self.calls == 1 and len(FakeWorker.instances) == 1:
+                    return "首次"
+                if self.calls == 2 and len(FakeWorker.instances) == 1:
+                    raise subprocess.TimeoutExpired("node", 1)
+                return "重建后"
+
+            def close(self):
+                pass
+
+        with patch.object(ocr, "_NODE_WORKER", None), \
+                patch.object(ocr, "_NodeWorker", FakeWorker), \
+                patch.object(ocr.shutil, "which", return_value="node"):
+            self.assertEqual(ocr._node_recognize(b"png", time.monotonic() + 1)[0], "首次")
+            with self.assertRaises(subprocess.TimeoutExpired):
+                ocr._node_recognize(b"png", time.monotonic() + 1)
+            self.assertEqual(ocr._node_recognize(b"png", time.monotonic() + 1)[0], "重建后")
+            self.assertEqual(len(FakeWorker.instances), 2)
 
     def test_busy_is_rejected_before_decode_then_recovers(self):
         started, release = threading.Event(), threading.Event()

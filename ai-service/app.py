@@ -23,6 +23,15 @@ import store
 @asynccontextmanager
 async def lifespan(app):
     store.init()
+    # Build the verified, read-only regulation index before accepting traffic so
+    # the first Policy Guard request does not pay the JSON/graph cold-load cost.
+    try:
+        from policy_snapshot import policy_index
+        await run_in_threadpool(policy_index)
+    except Exception as error:
+        # A failed warm-up must not prevent the service from starting. Policy
+        # Guard will return its existing fail-safe `unavailable` result later.
+        LOGGER.warning("policy index warmup unavailable: %s", type(error).__name__)
     client=httpx.AsyncClient(timeout=4.0,trust_env=False)
     app.state.identity_client=client
     app.state.redis_client=None

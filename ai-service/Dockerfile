@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2
 WORKDIR /app
-COPY app.py portable.py backends.py content.py face.py graph_rag.py graph_index.py image_extract.py knowledge.py preflight.py store.py tts.py worker.py ./
+COPY app.py portable.py backends.py content.py face.py graph_rag.py graph_index.py image_extract.py ocr.cjs knowledge.py preflight.py store.py tts.py worker.py ./
 COPY policy_snapshot.py policy_graph.json ./
 USER 10001
 HEALTHCHECK --interval=30s --timeout=4s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"

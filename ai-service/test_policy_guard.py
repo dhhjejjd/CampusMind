@@ -15,6 +15,14 @@ from policy_snapshot import policy_index
 import store
 
 
+class PolicyIndexWarmupTests(unittest.TestCase):
+    def test_lifespan_warms_verified_index_before_accepting_requests(self):
+        with patch("policy_snapshot.policy_index", return_value=object()) as warm:
+            with TestClient(app.app):
+                pass
+        warm.assert_called_once_with()
+
+
 class PolicyGuardRouteTests(unittest.TestCase):
     path = "/internal/policy-guard"
     token = "gateway-fixture"
