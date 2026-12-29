@@ -15,6 +15,7 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 | **AI 服务、规章与离线 OCR 单测** | 21 个测试模块覆盖 `PolicyGraphIndex` V1/V2 检索、SHA-256 规章快照验签与启动预热、2 槽有界去 EXIF 离线 OCR 与 Worker 超时重建、分句增量流式接地、诚实拒答、SQLite WAL 微批审计与 Redis 连接池复用。 | `python -B -m unittest discover -s ai-service -p "test_*.py"` | **21 模块全通过** |
 | **前端契约与六场景浏览器回环** | TypeScript 类型检查、`WeakMap` 同尺寸文件并发防误杀、工作流面板与防劫持路由守卫、3D `VenuePick_*` 射线拾取、以及 Playwright 六场景端到端自动演示（复合批次部分/全量确认、防劫持、OCR 核对转待办）。 | `npm run build` / `node ui/tests/agentWorkflowPanel.cjs` / `node ui/tests/agentWorkflowRouting.cjs` / `node lab/map-glb327.mjs` / `node lab/demo-autoplay.cjs` | **通过** |
 | **50 角色仿真与冻结基准离线验签** | 50 角色 600 次真实 HTTP 工具闭环回执复算、12 例 live-LLM 解析回执复算、`benchmark-v2`（240 次请求）与 `benchmark-v3`（180 次请求）逐行哈希重建与精确 McNemar 复算、120 题转派与 30 题多跳复算。 | `python -B competition/daily-ai/persona_sim/verify_receipt.py` / `python -B competition/daily-ai/benchmark_v2/verify_benchmark_v2.py` / `python -B competition/daily-ai/benchmark_v3/verify_benchmark_v3.py` | **通过** |
+| **真实 Docker 多节点压测工具链** | 只读 `/api/board`、`/api/state`、`/api/agent-workflows/daily-briefing`，以及受控工作流预览/确认/撤回；验签真实 MySQL 主从、容器拓扑和 `docker stats` 峰值。缺少 Docker、主从或运行时账号时只生成 `pending_external`，不填入性能数字。 | `python -B competition/dualnode/run_docker_cluster_bench.py --env-file .private/compose.env --accounts-file .private/accounts.json`（需先 `docker compose --profile ai up -d`）；离线验签：`python -B competition/dualnode/verify_docker_cluster_bench.py` | **待实跑** |
 | **Android v0.13 与 API 34 模拟器门禁** | Manifest v0.13、`ReentrantReadWriteLock` 并发网络层、HTTPS 评审包 `cleartextTrafficPermitted="false"` 签名配对，以及 CI Android API 34 AVD 冷启动、飞行模式离线登录与大字号软键盘插桩巡检。 | `python -B lab/mobile_gate292.py`（远端工作流：`android-verification`） | **通过** |
 | **交付前总检、文档边界与盲审导出** | 阅读导航死链与禁用夸大词校验、无历史中性源码快照与 `833 KB` 中性 GLB 逐块校验、全 Git 跟踪树校名/凭据/私有路径扫描。 | `python -B lab/docs326.py` / `python -B lab/competition_gate.py` / `python -B competition/test_export_submission.py` / `python -B competition/blind-review/check.py --repo` | **通过** |
 
@@ -74,7 +75,7 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
    - **任务完成率（TCR）`50/50 (100%)`**、**工具参数准确率 `50/50 (100%)`**、**非法操作拦截率 `150/150 (100%)`**、**期望条款检出率 `156/156 (100%)`**；
    - 请求平均耗时 **`7.352 ms`**，**P95 `10 ms`**（`evaluationType = automated-synthetic-persona-simulation`，`humanParticipants = 0`）。
 2. **自然语言工作流解析回归（`workflow_parse12_receipt.json`）**：12 条覆盖三类主工作流、缺参追问、越界数值与权限字段注入的合成语句经真实模型（`live-llm`）解析 **`12/12` 全部符合契约**（生成 `7` 笔受控草稿、精准拦截/追问 `5` 笔异常输入，隔离回环端到端均值 `1,155 ms`）。
-3. **第 392 批 Java 热路径优化与六场景 Playwright 回环**：采用 `volatile` 双重检查建表缓存、双有界准备池与 256 条 / 5 分钟 Policy Guard 命中缓存后，单次隔离 JVM/H2 探针（[perf392-receipt.json](../competition/resilience/perf392-receipt.json)，40 样本）预热平均延迟由 `3.347 ms` 降至 **`2.560 ms`（`-23.514%`）**；Playwright 自动演示（[demo-autoplay-receipt.json](../competition/resilience/demo-autoplay-receipt.json)）完整跑通 6 个真实浏览器交互场景（`passed=true`，`mockedResponses=false`，`syntheticFixture=true`）。
+3. **第 392 批 Java 热路径优化与六场景 Playwright 回环**：采用 `volatile` 双重检查建表缓存、双有界准备池与 256 条 / 5 分钟 Policy Guard 命中缓存后，单次隔离 JVM/H2 探针（[perf392-receipt.json](../competition/resilience/perf392-receipt.json)，40 样本）预热平均延迟由 `3.347 ms` 降至 **`2.560 ms`（`-23.514%`）**；Playwright 自动演示（[demo-autoplay-receipt.json](../competition/resilience/demo-autoplay-receipt.json)）完整跑通 6 个本地浏览器交互场景（`passed=true`，`mockedResponses=false`，`syntheticFixture=true`）。
 
 ### 4.3 真实规章双臂/三臂云端实测与合成转派/多跳评测（含负向消融）
 
@@ -89,6 +90,30 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 
 - **求解器微基准（`lab/bench179.cjs`）**：96 组 Top-3 方案与 300 组三策略+封路/延时场景 **100% 与穷举基准一致**；候选数 $n=100, 500, 1000$ 中位耗时分别为 **`1.4 ms`、`9.7 ms`、`24.1 ms`**。
 - **便携模式启动耗时**：全新数据目录冷初始化约 `74–85.7 s`；命中 `.schema.stamp` 与 `webapp-cache` 暖启动约 `33–41.3 s`。
+
+
+### 4.5 真实 Docker 多节点压测入口（当前待实跑）
+
+`compose.yaml` 已定义 Nginx `gateway`、双 Web `web1/web2`、MySQL `primary/replica`、Redis、RabbitMQ、FastAPI `ai-service` 和其余图谱/向量服务。新增 `competition/dualnode/run_docker_cluster_bench.py` 只在以下条件同时满足时写入 `status="measured"`：
+
+1. `docker compose config` 成功且必需服务正在运行；
+2. `SHOW REPLICA STATUS` 明确报告 MySQL 主从同步，主库 `read_only=0`、从库 IO/SQL 线程均为 `Yes`；
+3. 运行时提供至少两个真实学生账号，脚本只在内存中登录，回执不保存账号、密码、令牌或本机路径；
+4. 读接口与受控工作流写接口完成真实 HTTP 请求，同时采到 `docker stats` 的 CPU/内存峰值。
+
+一键复现命令如下。`.private/compose.env` 与 `.private/accounts.json` 必须由运行者在本机准备，绝不提交仓库：
+
+```powershell
+docker compose --env-file .private/compose.env --profile ai up -d --build
+python -B competition/dualnode/run_docker_cluster_bench.py `
+  --env-file .private/compose.env `
+  --accounts-file .private/accounts.json `
+  --out competition/dualnode/docker-cluster-receipt.json `
+  --require-measured
+python -B competition/dualnode/verify_docker_cluster_bench.py
+```
+
+脚本默认压测 `/api/board`、`/api/state` 和 `/api/agent-workflows/daily-briefing`，并以“预览 → 确认 → 撤回”的受控待办事务作为写路径。登录请求遵循现有 `/api/auth/login` 的表单参数契约，避免把 JSON 请求误判为真实账号失败。若本机未安装 Docker、账号不足、主从未确认或服务未启动，运行器会输出 `pending_external` 并返回非 `--require-measured` 的成功退出码；离线验签器会拒绝任何带有假性能数字的待实跑回执。当前仓库中的 [docker-cluster-receipt.json](../competition/dualnode/docker-cluster-receipt.json) 就是这种明确待实跑状态，不与共享 H2 的 `577.98 RPS` 混用。
 
 ---
 
@@ -114,4 +139,4 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 1. **获准真人学生配对可用性实验（当前 `humanParticipants = 0`）**：50 角色 600 次 HTTP 事务仿真、4 任务交互点击缩减（`-66.7%`）与 Playwright 六场景自动演示均为合成画像与脚本夹具测量，尚无经知情同意的 15+ 名真实学生 BA 配对耗时与主观负荷问卷数据（采集协议见 `docs/PILOT204.md`）。
 2. **Android 实体手机真机全链路实录**：虽然远端 CI `android-verification` 已在干净的 Android API 34 x86_64 模拟器上完成标准版与 HTTPS 评审版 APK 的签名、冷启动、飞行模式离线任务及多宽度软键盘巡检，但仍须在实体 Android 手机上补齐真实摄像头扫码、拍照与移动弱网切换实录。
 3. **独立外部留出盲测（Independent External Holdout）**：`benchmark-v2`（240 次请求）与 `benchmark-v3`（180 次请求）虽使用 50 份真实规章与官方 DeepSeek 接口，但题集与金标由项目内部构造冻结，且运行在本地冻结检索模块上；经过完整 FastAPI + Qdrant + Neo4j 容器链路的独立第三方人工盲测仍待开展。
-4. **跨主机 Docker 生产集群容量压测**：`dualnode/balanced.json`（`577.98 RPS`、P95 `53.90 ms`）验证的是单机双 Tomcat + 共享 H2 回环下的多账号均衡读与内容校验，尚未在多主机 Docker（Nginx + 双 Web + MySQL 主从复制 + Redis + RabbitMQ + FastAPI）真实网络环境完成跨机高并发写竞争与故障演练测量。
+4. **跨主机 Docker 生产集群容量压测**：`dualnode/balanced.json`（`577.98 RPS`、P95 `53.90 ms`）验证的是单机双 Tomcat + 共享 H2 回环下的多账号均衡读与内容校验。新的 Docker/MySQL 集群脚本与验签器已经就绪，但当前回执仍为 `pending_external`，尚未在真实 Docker 网络环境完成跨机高并发写竞争与故障演练测量。

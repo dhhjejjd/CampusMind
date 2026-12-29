@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "kind": "docker-cluster-live-benchmark",
+  "generatedAtUtc": "2026-12-29T05:22:40Z",
+  "status": "pending_external",
+  "statusReason": "docker_unavailable; runtime_accounts_file_missing",
+  "sourceCommit": "9383d0649533",
+  "topology": {
+    "composeFile": "compose.yaml",
+    "requiredServices": [
+      "ai-service",
+      "frontend",
+      "gateway",
+      "mq",
+      "primary",
+      "redis",
+      "replica",
+      "web1",
+      "web2"
+    ],
+    "observedServices": [],
+    "dockerAvailable": false,
+    "composeConfigOk": false,
+    "requiredServicesPresent": false,
+    "host": {
+      "os": "Windows",
+      "python": "3.13.10",
+      "cpuCount": 16,
+      "memoryBytes": 29867585536
+    }
+  },
+  "database": {
+    "engine": "mysql",
+    "replicationConfirmed": false
+  },
+  "workload": {
+    "readRoutes": [
+      "/api/board",
+      "/api/state",
+      "/api/agent-workflows/daily-briefing"
+    ],
+    "concurrency": 8,
+    "requestsPerRoute": 20,
+    "writeMode": "confirm-undo"
+  },
+  "metrics": null,
+  "dockerStats": null,
+  "errors": [
+    {
+      "code": "docker_unavailable"
+    },
+    {
+      "code": "runtime_accounts_file_missing"
+    }
+  ],
+  "reproduction": {
+    "requiresRuntimeCredentials": true,
+    "credentialsPersisted": false,
+    "realDockerOnly": true
+  }
+}

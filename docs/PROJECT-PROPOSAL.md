@@ -12,8 +12,18 @@
 1. **一句话 / 截图多工具事务闭环（`campus.agent`）**：学生输入一句自然语言或上传通知/证明截图，系统在离线去 EXIF OCR 提取后，完成受控槽位抽取、原句语义接地与策略复核，覆盖**请假/缓考（`leave`）、空间 3D 路线与教室/办事窗口预约（`space`）、学业/资助绩点与排名资格初筛（`eligibility`）、待办（`todo`）与报修（`repair`）**五类工作流，并支持 **1–3 项复合动作批次（Composite Batch）部分勾选确认（`partially_submitted`）、乐观锁推进与可逆撤回（`undo`）**。
 2. **规章前置合规体检（Policy Guard）与每日简报（Daily Briefing）**：草稿预览阶段自动查询经 SHA-256 验签的 **50 份公开规章快照（`1,252` 条款、`2,429` 事实）**，返回适用条款依据与证明材料提示（异常安全降级为 `unavailable`/`no_match`，绝不替代人工审批）；每日简报只读聚合本人未来 24 小时真实待办、未确认批次与跟进提醒（确定性排序最多 3 张）。
 3. **受控日常行程副驾驶与严格契约 Action Card**：结合实时活动目录、已锁定票夹、岗位排班与本机忙碌时段，自动给出时间窗推荐、冲突预警与保留锁定项的局部增量重排；服务端 6 类动作白名单与否定词抑制规则动态推导 `requiresConfirmation`，决不采信模型自由文本中的 URL 或越权指令。
-4. **分句接地流式 RAG 与 V2 非挤出锚点检索**：按用户与知识域（`scope`）物理隔离多格式资料，采用分句增量证据接地门控流式输出（兼顾首句响应与零未校验引用泄露）；`PolicyGraphIndex` V2 在固定保护高置信 BM25 锚点的前提下，仅用剩余槽位补充跨文档桥接与新旧版本对照。
+4. **分句接地流式 RAG 与规章前置体检**：按用户与知识域（`scope`）物理隔离多格式资料，采用分句增量证据接地门控流式输出；Policy Guard 在动作预览前核对 SHA-256 验签规章。GraphRAG/V2 的锚点保护只作为冻结消融中的工程反思，不承诺超过 BM25。
 5. **交互式 3D 校园数字孪生与零裸照跨端协同**：基于 Three.js + Draco 压缩全景模型（`2.29 MB`）及盲审 `833 KB` 中性 `.glb` 模型（6 个稳定 `VenuePick_*` 拾取根节点）与真 A* 步行路网（含避台阶约束），实现对话与空间工作流一键飞入 3D 路线；配套 Web、原生 Android v0.13 客户端（读写锁并发网络层与 HTTPS 评审版构建）及现场大屏，采用 ECDSA 设备挑战、`anti-spoof-mn3` 活体检测与 AES-256-GCM 加密特征库。
+
+### 三大实测主轴与宣传边界
+
+本计划书将技术叙事收束到三条可以由仓库回执复核的主轴，避免把单个算法名当成产品价值：
+
+1. **自然语言槽位接地、复合事务乐观锁和可撤回状态机**。连接外只产生候选槽位，`AgentWorkflowPolicy`、短事务和 `expectedRevision` 负责确定性校验；复合批次支持部分勾选，重复确认返回 `409`，确认后可以 `undo`。
+2. **分句闭合词法接地流式 RAG、Policy Guard 前置体检和 2 槽去 EXIF 离线 OCR**。每个分句在发送前核对引用，规章索引先做 SHA-256 验签，图片在本地剥离 EXIF 后才进入 OCR。该主轴强调可信和隐私控制，不把任何未实跑的真人或生产指标写成结论。
+3. **确定性时空局部重排和 833 KB 中性 3D 数字孪生管线**。A* 只在受约束的局部路网中重排并保留锁定项，盲审导出使用 833 KB 中性模型与 `VenuePick_*` 稳定节点，路线和事务卡片互相联动。
+
+GraphRAG/V2 仅作为**冻结消融与工程反思案例**。`benchmark-v2` 和 `benchmark-v3` 的题集、回执、SHA-256 及 McNemar 精确检验完整保留，现有数字没有证明图谱检索总体优于 BM25，因此本项目不以“图谱胜出”作为宣传承诺。
 
 ---
 
@@ -37,7 +47,7 @@
 | 规章前置合规体检（Policy Guard） | 需人工翻阅几十份制度汇编 | 易编造条款或张冠李戴 | 不支持 | **SHA-256 验签 50 份规章快照只读预检 + 证明提示** |
 | 截图/证明材料隐私识别 | 手工抄录日期与事项 | 原图连同 EXIF 上传公有云 | 不支持 | **2 槽有界离线去 EXIF OCR + 本人勾选核对后才落库** |
 | 实时席位、票夹与增量重排 | 支持席位，不支持重排 | 仅文本建议，无求解器保证 | 不支持 | **读写分离 + 确定性路网求解器 + 保留锁定项补丁** |
-| 资料问答流式体验与检索严谨性 | 无 | 裸流式易泄幻觉，盲信图检索 | 无 | **分句增量接地门控流式 + V2 非挤出锚点保护检索** |
+| 资料问答流式体验与检索严谨性 | 无 | 裸流式易泄幻觉，盲信图检索 | 无 | **分句增量接地门控流式 + Policy Guard；GraphRAG 仅保留冻结消融** |
 | 3D 场馆漫游与 A* 无障碍步行折算 | 无 | 无 | 仅观赏，无业务联动 | **2.29 MB Draco / 833 KB 中性 GLB + `VenuePick_*` 直达** |
 | 跨端离线兜底与零裸照设备核验 | 弱 | 无 | 无 | **Web + Android v0.13 + ECDSA / AES-256-GCM** |
 
@@ -62,7 +72,7 @@
 ### 4.2 技术方案创新
 - **多工具事务状态机与复合批次部分确认架构（`campus.agent`）**：大模型仅在获取数据库连接前负责受控槽位抽取（超时或非法 JSON 自动 fail-closed 回退至确定性解析器 `AgentWorkflowUtteranceParser`）；后端核对原句接地、票务冲突与分段绩点（`B053-009` / `scholar-7`）后生成单笔或 1–3 项复合草稿批次，支持用户勾选部分子动作先行确认（`partially_submitted`）、版本号原子递增及单笔精确撤回。
 - **Policy Guard SHA-256 固化规章前置体检与离线去 EXIF OCR**：AI 服务在启动期预热并强校验 50 份公开规章图谱快照摘要，仅根据白名单类别与槽位返回制度条款与证明提示，不触碰学生私库；截图与证明核对接口（`parse-image` / `proof-text`）剥离全部 EXIF 元数据并实施 2 槽位有界并发保护，识别文本须经用户显式勾选核对后方可触发后续工作流。
-- **分句增量接地流式 RAG 与 V2 非挤出锚点保护检索**：流式输出在分句闭合点即时核验实词重合率，违规立即发送 `retract: true`；针对 V1 GraphRAG 图扩展边挤出高置信 BM25 条款的缺陷，设计 `PolicyGraphIndex.search_adaptive_v2` 固定保护前序 BM25 锚点，仅用空余槽位补齐缺失子问、跨文档二跳桥接与新旧规章年份版本对照。
+- **分句增量接地流式 RAG 与 Policy Guard 规章体检**：流式输出在分句闭合点即时核验实词重合率，违规立即发送 `retract: true`；GraphRAG/V2 的锚点保护只用于冻结消融中解释挤出根因和验证工程修复，不把它写成超过 BM25 的效果承诺。
 - **12 包零环架构与零裸照设备核验**：Java 后端按 `campus`、`campus.agent`、`campus.booking`、`campus.infra`、`campus.web` 等 12 个显式职责包严格隔离，由 `jdeps` 字节码门禁保证 `0` 通配符导入、`0` 基础设施反向引用与 `0` 循环强连通分量（SCC）；人脸核验采用 ECDSA 设备密钥挑战、`anti-spoof-mn3` 活体与 AES-256-GCM 绑定加密。
 
 ### 4.3 交互与体验设计创新
@@ -97,7 +107,7 @@ flowchart TB
   subgraph AISvc["独立 AI 与知识服务层 (FastAPI)"]
     PG["Policy Guard 规章前置体检<br/>SHA-256 验签 50 份规章快照只读索引"]
     OCR["2 槽有界离线去 EXIF OCR<br/>原生 Tesseract 优先 + 常驻 tesseract.js 兜底"]
-    RAG["多格式解析 + 分句增量接地流式 RAG<br/>V2 非挤出锚点保护检索 & 容错 GraphRAG"]
+    RAG["多格式解析 + 分句增量接地流式 RAG<br/>Policy Guard 规章体检 & 冻结消融反思"]
     FACE["anti-spoof-mn3 活体检测<br/>AES-256-GCM 绑定加密特征库"]
   end
 
@@ -136,7 +146,7 @@ flowchart TB
 | **多工具事务工作流面板** | 承载一句话/截图输入、证明 OCR 纯文本只读核对、请假/空间/资格/待办/报修预览、Policy Guard 条款提示、1–3 项复合批次勾选确认与一键撤回。 | `src/main/java/campus/web/AgentWorkflowController.java`、`src/main/java/campus/agent/AgentWorkflowPolicy.java`、`ui/src/AgentWorkflowPanel.vue` |
 | **规章前置体检与离线 OCR** | 校验 SHA-256 固化的 50 份公开规章图谱并返回匹配条款；剥离图片 EXIF 元数据后通过本地双槽位受控 OCR 提取文本。 | `ai-service/policy_snapshot.py`、`ai-service/image_extract.py`、`ai-service/app.py` |
 | **受控对话、行程规划与 Action Card** | 支持防劫持路由守卫、本机日历忙碌导入、三策略（兴趣/少走路/转场从容）多方案比选、封路模拟及 6 类服务端白名单动作卡片。 | `ui/src/Chat.vue`、`ui/src/agentWorkflowRouting.ts`、`src/main/java/campus/AgentActionCards.java` |
-| **隐私知识库与 V2 接地检索** | 支持多格式文档按作用域隔离上传、分布式回收站恢复、分句增量接地流式问答、V2 非挤出锚点检索与容错知识图谱可视化。 | `ai-service/knowledge.py`、`ai-service/graph_index.py`、`ai-service/graph_rag.py` |
+| **隐私知识库与分句接地检索** | 支持多格式文档按作用域隔离上传、分布式回收站恢复、分句增量接地流式问答与 Policy Guard 只读体检；GraphRAG/V2 作为可复核的冻结消融与工程反思模块保留。 | `ai-service/knowledge.py`、`ai-service/policy_snapshot.py`、`ai-service/graph_index.py` |
 | **3D 数字孪生与跨端协同** | 加载 `2.29 MB` Draco 模型（盲审版 `833 KB` 中性 GLB），支持 6 大 `VenuePick_*` 实体点击聚焦、真 A* 路网漫游；Android v0.13 支持读写锁并发与离线票夹。 | `ui/src/GeoScene.ts`、`android/src/Api.java`、`competition/export_submission.py` |
 
 ---
@@ -149,11 +159,11 @@ flowchart TB
 | :--- | :---: | :--- |
 | **12 包零环架构与跨栈安全硬化** | **实测（门禁+单测）** | `lab/architecture_check.py --classes` 验证 `114` 个 Java 文件、`12` 个包、`0` 通配符导入、`0` `campus.infra` 反向引用与 `0` 循环 SCC；Java 单测、Python AI 服务 21 个测试模块、前端回归与 `audit344.py` 全部通过。 |
 | **50 角色多轮事务闭环与故障注入** | **自动化仿真（真实隔离 HTTP）** | 50 个合成学生画像在隔离 Tomcat + H2 上完成 **600 次真实 HTTP 请求**（含跨账号/旧版本攻击）：TCR、工具参数准确率、非法操作拦截率、期望条款检出率均 **`100%`**，平均 `7.352 ms` / P95 `10 ms`（`humanParticipants=0`）；故障回执验证 OCR 并发 `[200,200,503]` 与批次并发确认 `200/409` `0` 重复写入；Playwright 六场景端到端自动演示通过。 |
-| **真实规章双臂/三臂云端基准（`v2`/`v3`）** | **实测（官方 DeepSeek 接口）** | 基于 50 份真实编号规章（`1,252` 条款、`2,429` 事实）：`benchmark-v2`（120×2=240 次请求）RAG `96/120 (80.00%)` vs V1 GraphRAG `92/120 (76.67%)`，`cross` 主终点精确 McNemar `p=0.179565`；`benchmark-v3`（60×3=180 次请求）BM25 `54/60 (90.00%)`、V1 `49/60`、V2 adaptive `52/60 (86.67%)`，`cross` `p=1.0`。**完整保留负向消融回执，不声称图谱检索已总体优于 BM25**；题集由内部预先冻结，非外部独立人工盲测。 |
+| **真实规章双臂/三臂云端消融（`v2`/`v3`）** | **实测（官方 DeepSeek 接口）** | 基于 50 份真实编号规章（`1,252` 条款、`2,429` 事实）：`benchmark-v2`（120×2=240 次请求）RAG `96/120 (80.00%)` vs V1 GraphRAG `92/120 (76.67%)`，`cross` 主终点精确 McNemar `p=0.179565`；`benchmark-v3`（60×3=180 次请求）BM25 `54/60 (90.00%)`、V1 `49/60`、V2 adaptive `52/60 (86.67%)`，`cross` `p=1.0`。**这是冻结的负向消融与方法论证据，不是图谱优于 BM25 的宣传结论**；题集由内部预先冻结，非外部独立人工盲测。 |
 | **120 题求助转派与 30 题多跳回执** | **云端回执 + 离线复算** | 120 题求助转派融合契约达 **`79` 正确 / `0` 误派 / `41` 人工兜底**（满足 `<=2/120` 误派上限，P95 `958.36 ms`，模型原始首标签仍有 `6` 误派）；30 题合成关系链多跳图扩展 **`30/30`** vs 普通 RAG `12/30`（P95 `579 ms` / `609 ms`）；均限定于合成开发/模板题集。 |
 | **双 Tomcat 均衡读、3D 压缩与交互成本** | **实测（本机回环）** | 10 个合成账号在双 Tomcat + 共享 H2 下 12 并发均衡读并校验响应内容，`1,200/1,200` 有效、**`577.98 RPS`**、P95 `53.90 ms`；Draco 3D 模型压缩至 `2.29 MB`（`-91.6%`），盲审中性 GLB `833 KB`；Playwright 4 任务点击减少 `66.7%`（仅代表脚本步数，非真人节时）。 |
 | **盲审全仓扫描、中性快照与 Android CI** | **实测（本地+CI）** | `check.py --repo` 与 `export_submission.py --verify` 逐字节校验通过；GitHub Actions `android-verification` 在 Android API 34 模拟器上完成标准版与 HTTPS 评审版 APK 签名、冷启动与飞行模式离线验证。 |
-| **外部独立盲测 / 跨机生产集群压测** | **待验证** | 待在完整 FastAPI + Qdrant + Neo4j 容器链路开展外部独立人工盲测，并在多主机 Docker（MySQL 主从 + Redis + 双 Web）拓扑下采集跨机写竞争容量报告。 |
+| **外部独立盲测 / 跨机生产集群压测** | **待验证** | 待在完整 FastAPI + Qdrant + Neo4j 容器链路开展外部独立人工盲测，并在多主机 Docker（MySQL 主从 + Redis + 双 Web）拓扑下采集跨机写竞争容量报告。复现入口为 `competition/dualnode/run_docker_cluster_bench.py`，无 Docker 或无真实账号时只生成 `pending_external` 回执。 |
 | **真人配对实验 / Android 实体真机** | **阻断（待采集）** | 尚未开展经知情同意的 15+ 名真实学生 BA 配对实验（`humanParticipants=0`）、实体 Android 手机摄像头全链路录屏与机构试用成本账本，当前严格保持 `NO_DATA` / 待验证边界（详见 [SCORECARD.md](../competition/SCORECARD.md) 与 [DEFENSE_QA.md](../competition/DEFENSE_QA.md)）。 |
 
 ---

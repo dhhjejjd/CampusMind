@@ -18,3 +18,19 @@ python -B lab/dualnode_reads.py
 |均衡回放|614.14 RPS，P95 65.29 ms|577.98 RPS，P95 53.90 ms|各接口在每个节点执行 150 次，前三项覆盖全部 10 个账号，计划覆盖全部 3 个学生账号|
 
 重测每轮均先验证 10 个身份可以在两个节点查询自身，匿名身份、历史、计划请求被拒绝，匿名大屏可读。另有 40 次大屏预热。两轮计时请求均 3600/3600 通过。大屏是允许匿名访问的公开接口，本次请求附带令牌。状态接口存在公开回退，校验器要求身份态才有的个人字段。大屏、历史与状态实际返回 gzip，身份和计划未压缩。吞吐量由通过校验的样本数除以整轮秒数计算。分位数对通过校验的请求取最近秩。仓库按 LF 存储代码，两份新回执的 runner_sha256 对应实跑 Windows CRLF 字节。历史原件摘要可用 original 对象以缩进 2 序列化，附末尾换行，再转为 CRLF 后复算。
+
+## 真实 Docker/MySQL 集群压测
+
+`run_docker_cluster_bench.py` 是与上面 H2 回环回执分开的真实容器压测入口。它要求 `compose.yaml` 的 Nginx、双 Web、MySQL 主从、Redis、RabbitMQ 和 FastAPI 服务实际运行，使用运行者在本机准备的至少两个学生账号，压测三个只读接口以及受控的“预览 → 确认 → 撤回”待办写路径。脚本通过 `SHOW REPLICA STATUS` 和 `docker stats` 采集主从状态、CPU 峰值与内存峰值，回执不保存账号、令牌、密码或本机路径。
+
+```powershell
+docker compose --env-file .private/compose.env --profile ai up -d --build
+python -B competition/dualnode/run_docker_cluster_bench.py `
+  --env-file .private/compose.env `
+  --accounts-file .private/accounts.json `
+  --out competition/dualnode/docker-cluster-receipt.json `
+  --require-measured
+python -B competition/dualnode/verify_docker_cluster_bench.py
+```
+
+如果 Docker 守护进程、MySQL 主从、FastAPI 或真实账号未就绪，运行器会生成 `status=pending_external`，不填入任何吞吐或延迟数字；离线验签器会拒绝把待实跑回执伪装成实测结果。该脚本不能把 `balanced.json` 的共享 H2 结果冒充 Docker 集群容量。

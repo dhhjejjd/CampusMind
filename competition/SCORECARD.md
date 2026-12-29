@@ -44,7 +44,7 @@
 | 求助转派，60 组共 120 题 | **历史合成题回放** | [脱敏逐题回执](daily-ai/frozen_history_20261226.json) · [Java 离线复算](daily-ai/replay_frozen_history.py) | 正确转派 / 误派 / 兜底分别为增强规则 12 / 0 / 108、模型首标签 87 / 14 / 19、契约校验后 70 / 12 / 38、融合 70 / 10 / 40。融合比规则多正确转派 58 题，也多误派 10 题，**未通过误派不得增加的目标**。 |
 | 30 题检索与拒答 | **历史合成题，两组配对** | [逐题判定](daily-ai/rag_deepseek_20261226.json) · [离线复算](daily-ai/replay_rag.py) | RAG 与图混合分别 28/30、29/30，引用命中均为 23/24，拒答 5/6、6/6，请求 P95 分别 2718.66、3044.78 ms。差异仅来自 RAG 在 Q29 的 HTTP 错误。共同返回的 29 对判定相同，均错 Q20，未证明图检索增益。 |
 | 10 个合成账号的双 Tomcat 混合读 | **本机回环实测** | [历史汇总](dualnode/bench347-dualnode-authenticated.json) · [调度复核及复跑](dualnode/README.md) · [均衡回执](dualnode/balanced.json) | 旧结果 705.7 RPS 只统计 HTTP 200，每个接口仅走一个节点。新增均衡分配到两节点、校验响应内容的 12 并发重测，1200/1200 有效，577.98 RPS，P95 53.90 ms。两次口径不同，不能直接比较快慢。使用共享 H2，无法外推到跨机生产环境。 |
-| 独立云模型盲测与生产拓扑 | **待验证** | [复核说明](daily-ai/history.md) | 新旧实验均无逐次供应商签章。新实验使用合成开发题，独立留出、完整 Qdrant / Neo4j 链路和 Docker 双节点压测仍待验证。 |
+| 独立云模型盲测与生产拓扑 | **待验证** | [复核说明](daily-ai/history.md) · [Docker 集群压测入口](dualnode/run_docker_cluster_bench.py) · [当前回执](dualnode/docker-cluster-receipt.json) | 新旧实验均无逐次供应商签章。新实验使用合成开发题，独立留出、完整 Qdrant / Neo4j 链路和 Docker 双节点压测仍待验证；当前 Docker 回执明确为 `pending_external`，不填入共享 H2 数字。 |
 | 真实学生效率对照 / 机构成本 / 真机 | **阻断（无真人数据）** | 见 [BUSINESS_VALUE.md](BUSINESS_VALUE.md) | 尚无获准真人配对实验、Android 实体手机全链路录屏与机构账本，严格保持待验证/阻断状态，绝不伪造问卷数据 |
 
 > 匿名盲审打包边界：盲审演示与提交仅使用 `?profile=blind-review` 及 `competition/blind-review/export.py --verify` 校验通过的中性展示资产包，不包含 `blender-project/`、`.agents/` 等内部开发目录。
