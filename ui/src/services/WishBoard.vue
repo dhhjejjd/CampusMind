@@ -1,6 +1,6 @@
 <script>
-import {lessons} from '../learning185'
-import {proposalWindow, priorities} from './wishPriority233'
+import {lessons} from '../learning'
+import {proposalWindow, priorities} from './wishPriority'
 import {ElMessageBox,ElMessage} from 'element-plus'
 import {roundRequestId,campusSeconds} from '../rounds'
 import WishTimeCheck from './WishTimeCheck.vue'
@@ -51,11 +51,11 @@ components:{WbDialog,WishTimeCheck,WishPlanner,WishMix,DemandDesk},
  sessions(w){return [w.event_id,w.second_event_id].map((id,i)=>({id,slot:i?'B':'A',event:this.events.find(e=>e.id===Number(id)),phase:i?w.second_phase:w.phase})).filter(row=>row.id)},
  savePlan(w,action,fields){return this.send(action,w.id,fields)},
  async reload(){if(this.busy)return;this.busy=true;this.error='';try{await this.load()}catch{this.error='读取失败，请重新连接'}finally{this.busy=false}},
- async load(){const r=await fetch('/wishes.jsp',{headers:this.auth});const data=await r.json();if(!r.ok)throw Error(data.error);this.clock=this.syncPoint=performance.now();this.items=data;this.loaded=true;const lr=await fetch("/wish-links.jsp",{headers:this.auth});if(lr.ok)this.links=await lr.json();if(this.role==='student'){const fr=await fetch('/wish-follow.jsp',{headers:this.auth});const v=await fr.json();if(!fr.ok)throw Error(v.error);this.following=v.map(row=>row.wish_id)}},
- async follow(id){if(this.busy)return;this.busy=true;try{const r=await fetch('/wish-follow.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({id,op:this.following.includes(id)?'unfollow':'follow'})});const v=await r.json();if(!r.ok)throw Error(v.error);await this.load()}catch(e){this.error=e.message}finally{this.busy=false}},
- async pair(source,match){this.busy=true;this.error='';try{const r=await fetch('/wish-links.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams(match?{action:'merge',source,target:match.id,reason:match.reason}:{action:'suggest',source})});const v=await r.json();if(!r.ok)throw Error(v.error);if(match){delete this.candidates[source];await this.load()}else this.candidates[source]=v.items}catch(e){this.error=e.message}finally{this.busy=false}},
+ async load(){const r=await fetch('/compat/wishes',{headers:this.auth});const data=await r.json();if(!r.ok)throw Error(data.error);this.clock=this.syncPoint=performance.now();this.items=data;this.loaded=true;const lr=await fetch("/compat/wish-links",{headers:this.auth});if(lr.ok)this.links=await lr.json();if(this.role==='student'){const fr=await fetch('/compat/wish-follow',{headers:this.auth});const v=await fr.json();if(!fr.ok)throw Error(v.error);this.following=v.map(row=>row.wish_id)}},
+ async follow(id){if(this.busy)return;this.busy=true;try{const r=await fetch('/compat/wish-follow',{method:'POST',headers:this.auth,body:new URLSearchParams({id,op:this.following.includes(id)?'unfollow':'follow'})});const v=await r.json();if(!r.ok)throw Error(v.error);await this.load()}catch(e){this.error=e.message}finally{this.busy=false}},
+ async pair(source,match){this.busy=true;this.error='';try{const r=await fetch('/compat/wish-links',{method:'POST',headers:this.auth,body:new URLSearchParams(match?{action:'merge',source,target:match.id,reason:match.reason}:{action:'suggest',source})});const v=await r.json();if(!r.ok)throw Error(v.error);if(match){delete this.candidates[source];await this.load()}else this.candidates[source]=v.items}catch(e){this.error=e.message}finally{this.busy=false}},
  async send(action,id,fields={}){if(this.busy)return;this.busy=true;this.error='';try{
- const r=await fetch('/wishes.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({action,id,...fields})});const data=await r.json();if(!r.ok){if(r.status===409||(r.status===400&&['vote','draft','split','claim','short'].includes(action)))await this.load();throw Error(data.error)}
+ const r=await fetch('/compat/wishes',{method:'POST',headers:this.auth,body:new URLSearchParams({action,id,...fields})});const data=await r.json();if(!r.ok){if(r.status===409||(r.status===400&&['vote','draft','split','claim','short'].includes(action)))await this.load();throw Error(data.error)}
  if(action==='claim')ElMessage.success('已认领，可在「我认领的」继续筹备')
  if(action==='split'||action==='draft')ElMessage.success(action==='split'?'已创建两场草稿，请分别提交审批':'已创建活动草稿')
  if(action==='propose'){this.form.title='';this.composing=false;this.filter='me'}if(action==='comment')this.notes[id]='';if(action==='report')this.reportNotes[id]='';this.$emit('refresh');await this.load().catch(e=>{this.error='已保存，列表刷新失败：'+e.message});

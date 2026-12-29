@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {createHash}=require('node:crypto')
 const {build,buildSync}=require('esbuild'),{chromium}=require('playwright-core')
 const box={exports:{}}
-const source=buildSync({stdin:{contents:"export * from './decision254';export * from './arrival230'",loader:'ts',resolveDir:path.resolve('ui/src')},platform:'node',format:'cjs',bundle:true,write:false})
+const source=buildSync({stdin:{contents:"export * from './decision';export * from './arrival'",loader:'ts',resolveDir:path.resolve('ui/src')},platform:'node',format:'cjs',bundle:true,write:false})
 new Function('module',source.outputFiles[0].text)(box)
 const {readFacts,decide,availablePeer,arrival}=box.exports
 const starts=Date.parse('2027-01-08T14:00:00+08:00')/1000,now=starts-480
@@ -126,7 +126,7 @@ async function browserTest(){
   stdin:{resolveDir:path.resolve('ui/src'),loader:'ts',contents:`
    import {createApp,h,reactive} from 'vue'
    import {ElDialog,ElInput,ElButton,ElCheckbox} from 'element-plus'
-   import Card from './Arrival230.vue'
+   import Card from './ArrivalView.vue'
    const s=window.fixture=reactive({user:'fixture',role:'student',updated:window.time*1000,synced:1,events:[window.record],tickets:[],now:window.time})
    createApp({render(){return h(Card,{event:s.events[0],now:s.now,gap:2,meters:()=>864})}})
     .component('RouterLink',{props:['to'],render(){return h('a',{href:this.to},this.$slots.default())}})

@@ -10,7 +10,7 @@ window.BoardMetricsPanel={
  if(!q||/删除|执行|密码|名单|学生账号| SQL |预测|在场人数/i.test(q)||(!metric&&!period&&!place&&!q.includes('全校'))){this.hint='支持已发布场次的报名、候补和累计签到统计。可直接选取下方条件。';return}
  if(period)this.period=period;if(metric)this.metric=metric;if(place||q.includes('全校'))this.place=place||'';this.hint='';this.read()},
  async read(){this.controller?.abort();const seq=++this.seq;this.controller=new AbortController();this.busy=true;this.error='';this.result=null;
- try{const r=await fetch('/board-metrics.jsp?'+new URLSearchParams({period:this.period,metric:this.metric,place:this.place}),{signal:this.controller.signal});if(!r.ok)throw Error();const result=await r.json();if(seq===this.seq)this.result=result}
+ try{const r=await fetch('/compat/board-metrics?'+new URLSearchParams({period:this.period,metric:this.metric,place:this.place}),{signal:this.controller.signal});if(!r.ok)throw Error();const result=await r.json();if(seq===this.seq)this.result=result}
  catch(e){if(seq===this.seq)this.error='统计暂时无法读取。'}finally{if(seq===this.seq)this.busy=false}} },
  template:`<section class="panel metrics-desk"><h2>活动数据查询</h2><form class="actions" @submit.prevent="ask"><input aria-label="统计问题" v-model="query"><button>查询</button></form><p v-if="hint">{{hint}}</p>
  <div class="actions"><label>时段 <select v-model="period" @change="read"><option value="today">今天</option><option value="week">本周</option><option value="nextWeek">下周</option></select></label><label>指标 <select v-model="metric" @change="read"><option v-for="(n,k) in names" :value="k">{{n}}</option></select></label><label>场馆 <select v-model="place" @change="read"><option value="">全校</option><option v-for="p in places">{{p.name}}</option></select></label></div>

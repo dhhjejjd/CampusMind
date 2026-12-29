@@ -10,8 +10,8 @@
 |每次要点朗读，旧回答容易重播|[语音](fixes/FIX183-voice.md)|ui/src/speech.ts|lab/voice_live183.py|
 |地图选中场地后无法带入活动，标记相互遮挡|[场地](fixes/FIX183-venues.md)|ui/src/venueExtensions.json|lab/venue_map183.mjs|
 |可体验的活动太少，部分主题配图不符|[活动](fixes/FIX183-samples.md)|lab/Demo183.java|lab/entry183.py|
-|换场后要自己算提前量|[出发时间](fixes/FIX184-departure.md)|ui/src/today180.ts|lab/today180.cjs|
-|练习后要重新搜索校内活动|[学习](fixes/FIX185-learning.md)|ui/src/Learning185.vue|lab/entry183.py|
+|换场后要自己算提前量|[出发时间](fixes/FIX184-departure.md)|ui/src/today.ts|lab/today180.cjs|
+|练习后要重新搜索校内活动|[学习](fixes/FIX185-learning.md)|ui/src/LearningView.vue|lab/entry183.py|
 |通知不完整仍自动填人数和时段|[通知导入](fixes/FIX186-notice.md)|ui/src/NoticeDraft.vue|lab/notice_ui186.py|
 |工位减少时无法判断应征求哪些组的同意|[工位预演](fixes/FIX187-rehearsal.md)|ui/src/Rehearsal.vue|lab/rehearsal187.py|
 |候补进出后旧征询可能恢复，队伍也可能被再次邀请|[逐人征询](fixes/FIX188-consent.md)|src/main/java/campus/venue/RoundService.java|lab/rounds188.py|

@@ -12,8 +12,8 @@ export default {
    this.loadingRequest?.abort();
    const request=new AbortController();this.loadingRequest=request;
    const read=async(path)=>{const r=await fetch(path+'?event='+this.event.id,{headers:this.auth,signal:request.signal});const data=await r.json();if(!r.ok)throw Error(data.error||'读取失败');return data};
-   try{const state=await read('/room.jsp');if(request.signal.aborted)return;this.state=state;
-     const minutes=await read('/room-minutes.jsp');if(request.signal.aborted)return;this.minutes=minutes;this.error='';
+   try{const state=await read('/compat/room');if(request.signal.aborted)return;this.state=state;
+     const minutes=await read('/compat/room-minutes');if(request.signal.aborted)return;this.minutes=minutes;this.error='';
    }catch(e){if(!request.signal.aborted)this.error='现场数据同步未完成：'+e.message}
  },
  async toggle(){
@@ -25,8 +25,8 @@ export default {
    const image=await ticketQR.toDataURL(location.origin+'/#/events?id='+this.event.id,{width:140});
    if(current())this.qr=image;
  },
- async note(action){if(this.busy)return;this.busy=true;this.error='';try{const r=await fetch('/room-minutes.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,action,body:this.draft,revision:this.editRevision??(this.minutes[0]?.revision||0)})});const v=await r.json();if(!r.ok)throw Error(v.error);if(action==='suggest'){this.draft=v.draft;this.model=v.model;this.editRevision=this.minutes[0]?.revision||0}else{this.draft='';this.editRevision=null;await this.load()}}catch(e){this.error=e.message}finally{this.busy=false}},
- async send(action,fields={}){if(this.busy)return;this.busy=true;this.error='';try{let r=await fetch('/room.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({action,event:this.event.id,...fields})});let v=await r.json();if(!r.ok)throw Error(v.error);if(action==='ask'&&this.body===fields.body)this.body='';await this.load()}catch(e){this.error=e.message}finally{this.busy=false}}},
+ async note(action){if(this.busy)return;this.busy=true;this.error='';try{const r=await fetch('/compat/room-minutes',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,action,body:this.draft,revision:this.editRevision??(this.minutes[0]?.revision||0)})});const v=await r.json();if(!r.ok)throw Error(v.error);if(action==='suggest'){this.draft=v.draft;this.model=v.model;this.editRevision=this.minutes[0]?.revision||0}else{this.draft='';this.editRevision=null;await this.load()}}catch(e){this.error=e.message}finally{this.busy=false}},
+ async send(action,fields={}){if(this.busy)return;this.busy=true;this.error='';try{let r=await fetch('/compat/room',{method:'POST',headers:this.auth,body:new URLSearchParams({action,event:this.event.id,...fields})});let v=await r.json();if(!r.ok)throw Error(v.error);if(action==='ask'&&this.body===fields.body)this.body='';await this.load()}catch(e){this.error=e.message}finally{this.busy=false}}},
  
 }
 </script>

@@ -54,7 +54,7 @@ async function send(action:Action=admin.value?'review':'hints',fields:Record<str
   try{
     const headers=await sessionHeaders()
     if(controller!==task||headers['X-Campus-Grant'])throw 403
-    const reply=await fetch('/study-lab.jsp',{method:'POST',cache:'no-store',headers,signal:task.signal,
+    const reply=await fetch('/compat/study-lab',{method:'POST',cache:'no-store',headers,signal:task.signal,
       body:form({action,topic:props.topic,...fields})})
     if(!reply.ok)throw reply.status
     const result=await reply.json()

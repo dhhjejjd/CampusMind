@@ -78,7 +78,7 @@ async function checkWindow(signal:AbortSignal,command?:WindowCommand){
   const w=props.wish
   const headers=await sessionHeaders()
   if(!student.value||!accepted.value||headers['X-Campus-Grant']||props.wish!==w)throw 403
-  const request=new Request('/wishes.jsp',{method:'POST',headers,signal,cache:'no-store',redirect:'error',
+  const request=new Request('/compat/wishes',{method:'POST',headers,signal,cache:'no-store',redirect:'error',
     body:form({id:w.id,...hint.value,revision:w.mixVersion,...(command??{action:'shortPreview'})})})
   // Keep session lookups, request construction, HTTP errors and JSON validation outside recovery.
   const failed=(error:unknown):never=>{
@@ -110,7 +110,7 @@ async function preview(confirmGoal=false){
     const headers=await sessionHeaders()
     if(controller!==task)return
     if(!club.value||headers['X-Campus-Grant'])throw 403
-    const r=await fetch('/wishes.jsp',{method:'POST',headers,cache:'no-store',signal:task.signal,
+    const r=await fetch('/compat/wishes',{method:'POST',headers,cache:'no-store',signal:task.signal,
       body:form({action:'mix',id:props.wish.id,place:place.value,snapshot,
         ...(confirmGoal?{sameGoal:1,...hint.value,slotA:props.wish.slot_a}:{})})})
     if(!r.ok)throw r.status

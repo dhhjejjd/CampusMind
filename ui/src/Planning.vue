@@ -65,7 +65,7 @@ async function load() {
   error.value = ''
   try {
     const r = await http.get(
-      view.value === 'canvas' ? '/canvas.jsp' : '/forum.jsp',
+      view.value === 'canvas' ? '/compat/canvas' : '/compat/forum',
       { params: { event: id.value } },
     )
     if (n !== seq) return
@@ -137,7 +137,7 @@ function edit(x?: any) {
 async function save(x: any) {
   if(x.stage==='完成'&&blocked(x)){ElMessage.warning('请先完成前置任务');return}
   await http.post(
-    '/canvas.jsp',
+    '/compat/canvas',
     form({
       ...x,
       event: id.value,
@@ -217,7 +217,7 @@ async function persist() {
     if (clash(p, slot.value)) return
     if(!await ElMessageBox.confirm('保存后将更新此议题的场馆和时间。', '确认排期').catch(()=>false))return
     await http.post(
-      '/forum.jsp',
+      '/compat/forum',
       form({
         event: id.value,
         action: 'schedule',

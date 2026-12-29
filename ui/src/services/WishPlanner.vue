@@ -54,7 +54,7 @@ function submit(){
 }
 </script>
 <template>
-<section class="split191" aria-label="共学拼场">
+<section class="wish-split" aria-label="共学拼场">
   <header><b><CalendarRange :size="18"/>共学拼场</b><button type="button" @click="emit('refresh')" :disabled="busy"><RefreshCw :size="14"/>更新票数</button></header>
   <h3>{{headline}}</h3>
   <p>共 {{p.unique}} 人明确可以参加，其中 {{p.flexible}} 人两个时段都可以。待定票不计入。</p>
@@ -89,16 +89,16 @@ function submit(){
 </section>
 </template>
 <style scoped>
-.split191{padding:16px 20px 20px;margin:16px 0;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--el-color-primary) 4%,var(--surface));font-size:15px;line-height:1.6}
-.split191 header b,.split191 header button,.assemble{display:flex;gap:7px;align-items:center}
-.split191 header b{color:var(--el-color-primary)}
-.split191 h3{font-size:20px;margin:8px 0 4px}.split191 p{margin:6px 0 14px}
-.split191 small{display:block;color:var(--muted);font-size:13px;line-height:1.6}
+.wish-split{padding:16px 20px 20px;margin:16px 0;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--el-color-primary) 4%,var(--surface));font-size:15px;line-height:1.6}
+.wish-split header b,.wish-split header button,.assemble{display:flex;gap:7px;align-items:center}
+.wish-split header b{color:var(--el-color-primary)}
+.wish-split h3{font-size:20px;margin:8px 0 4px}.wish-split p{margin:6px 0 14px}
+.wish-split small{display:block;color:var(--muted);font-size:13px;line-height:1.6}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:10px}
-.split191 label{background:var(--surface);padding:12px;display:flex;align-items:center;gap:11px;cursor:pointer;margin:0;border:1px solid var(--line);border-radius:11px}
-.split191 label input[type=radio]{margin:0;width:16px;height:16px;flex:none;accent-color:var(--el-color-primary)}
-.split191 label.selected{border-color:var(--el-color-primary);box-shadow:inset 0 0 0 1px var(--el-color-primary)}
-.split191 label.pair{margin:10px 0}.pair svg{margin-left:auto;color:var(--el-color-primary)}
+.wish-split label{background:var(--surface);padding:12px;display:flex;align-items:center;gap:11px;cursor:pointer;margin:0;border:1px solid var(--line);border-radius:11px}
+.wish-split label input[type=radio]{margin:0;width:16px;height:16px;flex:none;accent-color:var(--el-color-primary)}
+.wish-split label.selected{border-color:var(--el-color-primary);box-shadow:inset 0 0 0 1px var(--el-color-primary)}
+.wish-split label.pair{margin:10px 0}.pair svg{margin-left:auto;color:var(--el-color-primary)}
 .assemble{flex-wrap:wrap;margin:12px 0 6px}.assemble select{flex:1 1 170px}.assemble .el-button{height:44px;margin:0}
-@media(max-width:520px){.split191{padding:12px}.assemble .el-button{width:100%}.split191 h3{font-size:18px}}
+@media(max-width:520px){.wish-split{padding:12px}.assemble .el-button{width:100%}.wish-split h3{font-size:18px}}
 </style>

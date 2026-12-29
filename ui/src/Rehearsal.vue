@@ -124,7 +124,7 @@ onDeactivated(close);onUnmounted(close)
 </script>
 
 <template>
- <button v-if="personal()" class="entry187" type="button" @click="open">
+ <button v-if="personal()" class="rehearsal-entry" type="button" @click="open">
   <Rows3 :size="20"/><span><b>预演工位变动</b><small>按实际报名估算怎样安排两轮</small></span><ArrowRight :size="18"/>
  </button>
  <el-dialog :model-value="opened" @update:model-value="close" title="预演工位变动" append-to-body destroy-on-close
@@ -169,16 +169,16 @@ onDeactivated(close);onUnmounted(close)
     <div class="sync"><span>名单核对于 {{checked}}</span><button type="button" :disabled="busy" @click="retry"><RefreshCw :size="14"/>刷新名单</button></div>
    </template>
   </article>
-  <template #footer><div class="guard187"><LockKeyhole :size="15"/>预演不改原票，不自动征询<el-button @click="close">结束预演</el-button></div></template>
+  <template #footer><div class="rehearsal-guard"><LockKeyhole :size="15"/>预演不改原票，不自动征询<el-button @click="close">结束预演</el-button></div></template>
  </el-dialog>
 </template>
 <style scoped>
-.entry187,.guard187,.sync,.sync button,.headline,.ends,.recheck{display:flex;align-items:center;gap:9px}
-.entry187{cursor:pointer;text-align:left;background:var(--el-color-primary-light-9);border:1px solid var(--el-color-primary-light-7);border-radius:12px;color:var(--el-color-primary);padding:12px 14px;margin:14px 0;width:100%;font:inherit}
-.entry187 span{display:grid;gap:3px;flex:1}.entry187 small{font-size:13px;color:var(--muted)}
+.rehearsal-entry,.rehearsal-guard,.sync,.sync button,.headline,.ends,.recheck{display:flex;align-items:center;gap:9px}
+.rehearsal-entry{cursor:pointer;text-align:left;background:var(--el-color-primary-light-9);border:1px solid var(--el-color-primary-light-7);border-radius:12px;color:var(--el-color-primary);padding:12px 14px;margin:14px 0;width:100%;font:inherit}
+.rehearsal-entry span{display:grid;gap:3px;flex:1}.rehearsal-entry small{font-size:13px;color:var(--muted)}
 .rehearse{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);color:var(--el-text-color-primary);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 .rehearse p,.rehearse h3,.rehearse h4{margin:0}
-.rehearse p,.guard187,.sync,.ends{font-size:13px;color:var(--muted)}
+.rehearse p,.rehearsal-guard,.sync,.ends{font-size:13px;color:var(--muted)}
 .headline,.sync,.ends{justify-content:space-between}
 .headline b{font-size:17px}.headline span,.chips span{flex:none;font-size:13px;padding:3px 9px;background:var(--el-fill-color-light);border-radius:7px}
 .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -194,8 +194,8 @@ onDeactivated(close);onUnmounted(close)
 .options button,.sync button{cursor:pointer;border:1px solid var(--line);border-radius:8px;color:var(--el-color-primary);background:var(--surface);padding:7px 10px;font:inherit}
 .chips{margin:6px 0}.proposals{display:grid;gap:4px}
 summary{cursor:pointer;color:var(--el-color-primary)}
-.guard187{border-top:1px solid var(--line);padding-top:12px;text-align:left}
-.guard187 .el-button,.recheck .el-button{margin-left:auto}
-.guard187 svg,.recheck svg{flex:none}
-@media(max-width:480px){.controls{grid-template-columns:1fr;gap:8px}.rehearse{gap:10px}.guard187{font-size:12px}.guard187 .el-button{padding:0 10px}.ends{flex-wrap:wrap}}
+.rehearsal-guard{border-top:1px solid var(--line);padding-top:12px;text-align:left}
+.rehearsal-guard .el-button,.recheck .el-button{margin-left:auto}
+.rehearsal-guard svg,.recheck svg{flex:none}
+@media(max-width:480px){.controls{grid-template-columns:1fr;gap:8px}.rehearse{gap:10px}.rehearsal-guard{font-size:12px}.rehearsal-guard .el-button{padding:0 10px}.ends{flex-wrap:wrap}}
 </style>

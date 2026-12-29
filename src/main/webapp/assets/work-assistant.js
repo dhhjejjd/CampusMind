@@ -9,7 +9,7 @@ window.WorkAssistant={
    this.busy=true;this.error='';this.controller=new AbortController();
    try{
     const refs=(this.turns.at(-1)?.rows||[]).map(r=>r.id).join(',');
-    const r=await fetch('/work-assistant.jsp',{method:'POST',headers:this.auth,signal:this.controller.signal,body:new URLSearchParams({q,refs})});const x=await r.json();
+    const r=await fetch('/compat/work-assistant',{method:'POST',headers:this.auth,signal:this.controller.signal,body:new URLSearchParams({q,refs})});const x=await r.json();
     if(!r.ok){if(r.status===403)this.turns=[];throw Error(x.error)}
     this.turns.push({...x,q});this.q='';this.$nextTick(()=>this.$refs.end?.scrollIntoView({block:'nearest'}));
    }catch(e){if(e.name!=='AbortError')this.error=e.message}finally{this.busy=false}

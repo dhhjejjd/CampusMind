@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import NoticeDraft from './NoticeDraft.vue'
-import {planPayload,requirements,type Needs,type NoticeForm} from './noticePlan186'
+import {planPayload,requirements,type Needs,type NoticeForm} from './noticePlan'
 import { ref, computed, nextTick } from 'vue'
 import {useRoute} from 'vue-router'
 import {watch} from 'vue'

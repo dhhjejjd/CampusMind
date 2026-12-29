@@ -172,7 +172,7 @@ async function update(command?:Command|Apply,key?:string){
           if(!(error instanceof HoldReceiptUnknown)||guided.action!=='shortHold'||
              task.signal.aborted||controller!==task)throw error
           // Never repeat a write automatically. Look up this exact hold in the student's own snapshot.
-          const response=await fetch('/peer-study.jsp',options)
+          const response=await fetch('/compat/peer-study',options)
           if(!response.ok)throw response.status
           const current:Snapshot=await response.json()
           if(controller!==task||task.signal.aborted)return
@@ -187,7 +187,7 @@ async function update(command?:Command|Apply,key?:string){
           recovered=current
         }
       }else{
-        const r=await fetch('/peer-study.jsp',{...options,method:'POST',body:form(command)})
+        const r=await fetch('/compat/peer-study',{...options,method:'POST',body:form(command)})
         if(r.status===409){
           const body=await r.json().catch(()=>null)
           if(typeof body?.error==='string')conflict=body.error
@@ -206,12 +206,12 @@ async function update(command?:Command|Apply,key?:string){
     let snapshot:Snapshot
     if(recovered)snapshot=recovered
     else{
-      const r=await fetch('/peer-study.jsp',options)
+      const r=await fetch('/compat/peer-study',options)
       if(!r.ok)throw r.status
       snapshot=await r.json()
     }
     if(!admin.value&&(props.windowHint||snapshot.slots.some(x=>!x.mine))){
-      const demand=await fetch('/study-help.jsp',options)
+      const demand=await fetch('/compat/study-help',options)
       if(!demand.ok)throw demand.status
       const requests:Demand[]=(await demand.json()).items
       if(controller!==task)return

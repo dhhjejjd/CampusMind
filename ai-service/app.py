@@ -1,13 +1,8 @@
 import asyncio
-import hmac
-import ipaddress
-import logging
 import os
 import re
 import threading
 import time
-import traceback
-from contextlib import asynccontextmanager, contextmanager
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -19,77 +14,59 @@ from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_
 from starlette.concurrency import run_in_threadpool
 
 import store
+import face_handlers
+from app_runtime import (
+    LOGGER, body, fetch_identity, identity_urls, inference_slot, lifespan, log_failure,
+    require_gateway_token, require_internal, scope_name,
+)
+from policy_guard import (
+    LeaveSlots, PolicyGuardRequest, ScholarshipSlots, _check_policy,
+    _guard_result, _unique_fields,
+)
 
-@asynccontextmanager
-async def lifespan(app):
-    store.init()
-    # Build the verified, read-only regulation index before accepting traffic so
-    # the first Policy Guard request does not pay the JSON/graph cold-load cost.
-    try:
-        from policy_snapshot import policy_index
-        await run_in_threadpool(policy_index)
-    except Exception as error:
-        # A failed warm-up must not prevent the service from starting. Policy
-        # Guard will return its existing fail-safe `unavailable` result later.
-        LOGGER.warning("policy index warmup unavailable: %s", type(error).__name__)
-    client=httpx.AsyncClient(timeout=4.0,trust_env=False)
-    app.state.identity_client=client
-    app.state.redis_client=None
-    try:
-        if PORTABLE:
-            import portable
-            stop=threading.Event()
-            thread=threading.Thread(target=portable.worker,args=(stop,),daemon=True)
-            thread.start()
-            try:yield
-            finally:
-                stop.set()
-                await run_in_threadpool(thread.join,3)
-        else:yield
-    finally:
-        redis_client=getattr(app.state,"redis_client",None)
-        app.state.redis_client=None
-        if redis_client is not None:
-            aclose=getattr(redis_client,"aclose",None)
-            if callable(aclose):
-                try:await aclose()
-                except Exception:pass
-        await client.aclose()
-
-PORTABLE=os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
 app=FastAPI(title="CampusMind AI Service",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 latency=Histogram("campus_ai_request_seconds","HTTP service latency",["operation"])
 calls=Counter("campus_ai_requests","HTTP results",["operation","status"])
-LOGGER=logging.getLogger("campus.ai")
-_HTTP_METHODS={"GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"}
+PORTABLE=os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
 
-inference_slots=threading.BoundedSemaphore(int(os.getenv("AI_CONCURRENCY","2")))
 
-@contextmanager
-def inference_slot():
-    if not inference_slots.acquire(blocking=False):
-        raise HTTPException(429,"inference capacity busy",headers={"Retry-After":"2"})
-    try:yield
-    finally:inference_slots.release()
+async def get_redis(request: Request):
+    state = request.app.state
+    if state.redis_client is None:
+        from redis.asyncio import Redis
+        state.redis_client = Redis.from_url(
+            os.getenv("CAMPUS_REDIS", "redis://redis:6379"), socket_timeout=3
+        )
+    return state.redis_client
 
-def log_failure(request,stage,error):
-    def safe(value,limit):
-        text="".join(ch if ch.isprintable() and ch not in "\r\n\t" else "?" for ch in str(value))
-        return text[:limit]
-    frames=[
-        f"{os.path.basename(frame.filename) or '<unknown>'}:{frame.lineno}:{frame.name}"
-        for frame in traceback.extract_tb(error.__traceback__)[-12:]
-    ]
-    route=request.scope.get("route")
-    LOGGER.error(
-        "request failed request_id=%s method=%s route=%s stage=%s exception=%s frames=%s",
-        safe(getattr(request.state,"trace_id","unknown"),64),
-        safe(request.method if request.method in _HTTP_METHODS else "OTHER",16),
-        safe(getattr(route,"path",None) or "unmatched",256),
-        safe(stage,32),
-        safe(type(error).__name__,128),
-        safe(",".join(frames) or "none",2048),
-    )
+
+async def owner(request: Request, uid: str):
+    token = request.headers.get("Authorization", "")
+    if not token.startswith("Bearer ") or len(token) > 4096:
+        raise HTTPException(401)
+    response = await fetch_identity(request.app.state.identity_client, token)
+    if response.status_code in (401, 403):
+        raise HTTPException(401)
+    response.raise_for_status()
+    actual = response.json()["user"]
+    request.state.uid = actual
+    if actual != uid:
+        raise HTTPException(403)
+    if request.method not in ("GET", "HEAD"):
+        if PORTABLE:
+            import portable
+            portable.limit(actual)
+            return actual
+        import hashlib
+        bucket = "ai-budget:" + hashlib.sha256(actual.encode()).hexdigest()
+        redis = await get_redis(request)
+        count = await redis.eval(
+            "local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('expire',KEYS[1],60) end; return n",
+            1, bucket,
+        )
+        if count > 30:
+            raise HTTPException(429, "request budget exceeded")
+    return actual
 
 @app.middleware("http")
 async def observe(request,call_next):
@@ -119,130 +96,8 @@ def health():
     with store.db() as c:c.execute("SELECT 1").fetchone()
     return {"status":"ok"}
 
-_DEFAULT_IDENTITY_URLS="http://gateway/api/auth/me,http://web1:8080/api/auth/me,http://web2:8080/api/auth/me"
-_PRIVATE_NETS=(
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-)
-
-def identity_urls():
-    raw=os.getenv("IDENTITY_URLS")
-    if raw is None or not raw.strip():
-        raw=os.getenv("IDENTITY_URL")
-    if raw is None or not raw.strip():
-        raw=_DEFAULT_IDENTITY_URLS
-    urls=[item.strip() for item in raw.split(",") if item.strip()]
-    return urls or [u.strip() for u in _DEFAULT_IDENTITY_URLS.split(",")]
-
-async def fetch_identity(client,token):
-    urls=identity_urls()
-    last_error=None
-    last_response=None
-    for url in urls:
-        try:
-            r=await client.get(url,headers={"Authorization":token})
-        except (httpx.TransportError,httpx.TimeoutException) as error:
-            last_error=error
-            continue
-        if r.status_code in (401,403):
-            return r
-        if r.status_code>=500:
-            last_response=r
-            continue
-        return r
-    if last_response is not None:
-        return last_response
-    raise last_error
-
-async def get_redis(request:Request):
-    # One ASGI lifespan owns one client. Construction has no await point,
-    # so tasks on the serving loop cannot race during first use.
-    state=request.app.state
-    if state.redis_client is None:
-        from redis.asyncio import Redis
-        state.redis_client=Redis.from_url(
-            os.getenv("CAMPUS_REDIS","redis://redis:6379"), socket_timeout=3
-        )
-    return state.redis_client
-
-def require_internal(request:Request):
-    token=(os.getenv("INTERNAL_API_TOKEN") or os.getenv("METRICS_TOKEN") or "").strip()
-    if token:
-        auth=request.headers.get("Authorization","")
-        internal=request.headers.get("X-Internal-Token","")
-        supplied=internal if internal else auth[7:] if auth.startswith("Bearer ") else ""
-        if not supplied:
-            raise HTTPException(401,"internal token required")
-        if not hmac.compare_digest(supplied.encode("utf-8"),token.encode("utf-8")):
-            raise HTTPException(403,"invalid internal token")
-        return True
-    # Internal endpoints fail closed when operators forget to configure a token.
-    # A loopback-only escape hatch is available for disposable local development
-    # and tests, but it must be explicitly enabled and never trusts a private
-    # Docker/LAN address by default.
-    allow_loopback = os.getenv("INTERNAL_API_ALLOW_LOOPBACK", "").strip().lower() in {"1", "true", "yes", "on"}
-    if allow_loopback:
-        host=(request.client.host if request.client else "") or ""
-        if host.lower() in {"localhost", "testclient"}:
-            return True
-        try:
-            ip=ipaddress.ip_address(host)
-        except ValueError:
-            raise HTTPException(403,"internal endpoint restricted")
-        if isinstance(ip,ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-            ip=ip.ipv4_mapped
-        if ip.is_loopback:
-            return True
-    raise HTTPException(503,"internal token not configured")
-
-def require_gateway_token(request: Request):
-    """Sensitive gateway calls cannot use the metrics or loopback exceptions."""
-    token = os.getenv("INTERNAL_API_TOKEN", "").strip()
-    if not token:
-        raise HTTPException(503, "internal token not configured")
-    supplied = request.headers.getlist("X-Internal-Token")
-    if not supplied:
-        raise HTTPException(401, "internal token required")
-    if len(supplied) != 1 or not hmac.compare_digest(supplied[0].encode(), token.encode()):
-        raise HTTPException(403, "invalid internal token")
-
-
 @app.get("/metrics",dependencies=[Depends(require_internal)])
 def metrics():return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)
-
-async def owner(request:Request,uid:str):
-    token=request.headers.get("Authorization","")
-    if not token.startswith("Bearer ") or len(token)>4096:raise HTTPException(401)
-    r=await fetch_identity(request.app.state.identity_client,token)
-    if r.status_code in (401,403):raise HTTPException(401)
-    r.raise_for_status()
-    actual=r.json()["user"]
-    request.state.uid=actual
-    if actual!=uid:raise HTTPException(403)
-    if request.method not in ("GET","HEAD"):
-        if PORTABLE:
-            import portable
-            portable.limit(actual)
-            return actual
-        import hashlib
-        bucket="ai-budget:"+hashlib.sha256(actual.encode()).hexdigest()
-        redis=await get_redis(request)
-        count=await redis.eval("local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('expire',KEYS[1],60) end; return n",1,bucket)
-        if count>30:raise HTTPException(429,"request budget exceeded")
-    return actual
-
-def scope_name(scope:str):
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}",scope):raise HTTPException(422,"invalid scope")
-    return scope
-
-async def body(request,limit):
-    data=bytearray()
-    async for piece in request.stream():
-        if len(data)+len(piece)>limit:raise HTTPException(413)
-        data.extend(piece)
-    if not data:raise HTTPException(422,"empty body")
-    return bytes(data)
 
 @app.exception_handler(store.VersionConflict)
 async def conflict(request,exc):
@@ -286,107 +141,6 @@ class RetrievalQuery(BaseModel):
     model_config=ConfigDict(extra="forbid")
     question:str=Field(min_length=1,max_length=1200)
     mode:Literal["rag","local","global","hybrid"]="hybrid"
-
-
-class PolicyGuardRequest(BaseModel):
-    """These are categories computed by Java, never raw OCR or student records."""
-    model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["leave", "eligibility", "space", "todo", "repair"]
-    slots: dict[str, object]
-
-
-class LeaveSlots(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    reason: Literal["illness", "other"]
-    exam: bool
-    leaveDays: int = Field(ge=1, le=7)
-
-
-class ScholarshipSlots(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    rankBand: Literal["top10", "top30", "other"]
-    exceptionalEvidence: bool
-
-
-def _unique_fields(pairs):
-    data = dict(pairs)
-    if len(data) != len(pairs):
-        raise ValueError("duplicate fields")
-    return data
-
-
-def _guard_result(status, clauses=(), proof=""):
-    return {"status": status, "clauses": list(clauses), "needsProof": bool(proof), "proofReason": proof}
-
-
-def _find_clause(index, query, title, *conditions):
-    """Ranking selects candidates. Only the original text can establish applicability."""
-    from datetime import date
-    today = date.today()
-    for hit in index.search_adaptive_v2(query, limit=8)["evidence"]:
-        row = index.clauses.get(hit["clauseId"])
-        if not row or any(row.get(k) != hit.get(k) for k in ("docId", "heading", "article", "text")):
-            continue
-        until = str(row.get("until") or "")
-        if until and len(until) == 4:
-            until += "-01-01"
-        if (row.get("effectiveYear") or 0) > today.year or (until and date.fromisoformat(until) <= today):
-            continue
-        # Do not infer a proof requirement from an unrelated top-ranked passage.
-        snippet = row["text"][:480]
-        if len(snippet) < len(row["text"]) and "。" in snippet:
-            snippet = snippet[:snippet.rindex("。") + 1]
-        if (row["heading"].endswith(title) and row["article"] and
-                all(part in snippet for part in conditions)):
-            return {"clauseId": row["clauseId"], "title": row["heading"],
-                    "article": row["article"], "snippet": snippet}
-    return None
-
-
-def _check_policy(slots):
-    # The index contains only the verified public policy snapshot. Never consult
-    # personal documents, a user-selected scope, a cloud model or a private graph.
-    from policy_snapshot import policy_index
-    index = policy_index()
-    if isinstance(slots, ScholarshipSlots):
-        rule = _find_clause(index, "本专科生国家奖学金申请 学习成绩排名 综合考评成绩排名 证明材料",
-                            "本专科生国家奖学金评审办法", "前10%", "前30%", "证明材料须经学校审核盖章确认")
-        if not rule:
-            return _guard_result("no_match")
-        proof = ""
-        if slots.rankBand == "top30":
-            proof = ("已声明有突出表现材料，请核对学校审核盖章。" if slots.exceptionalEvidence else
-                     "前 30% 例外申请须有特别突出的表现，并提交经学校审核盖章的详细证明材料。")
-        return _guard_result("matched", [rule], proof)
-
-    if slots.reason == "illness":
-        rule = _find_clause(index, "学生因病请假 病假 医院诊断 审批", "学生请假管理办法",
-                            "因病请假", "二级甲等以上医院诊断", "病假三天以内，由所在学院辅导员审批",
-                            "病假在三天以上至二周以内，经辅导员同意后报学院主管领导审批")
-        proof = "病假须经二级甲等以上医院诊断，并经学院审核同意。"
-    else:
-        rule = _find_clause(index, "学生因事请假 事假 书面申请 证明材料", "学生请假管理办法",
-                            "因事请假", "书面申请", "能证明请假理由的材料", "事假三天以内，由所在学院辅导员批准",
-                            "事假在三天以上至二周以内，经辅导员同意后报学院主管领导审批")
-        proof = "如按事假办理，须提交书面申请并附能证明请假理由的材料。"
-    clauses = []
-    reasons = []
-    if rule:
-        clauses.append(rule)
-        if slots.leaveDays > 3:
-            proof += "超过三天，请经辅导员同意后报学院主管领导审批。"
-        else:
-            proof += "三天以内请向所在学院辅导员办理。"
-        reasons.append(proof)
-    if slots.exam:
-        defer = _find_clause(index, "学生因病等特殊情况不能参加正常的期末考试 缓考 书面申请 证明材料",
-                             "本科生学籍管理规定", "须在考试前提出书面申请并提交相应的证明材料", "方可缓考")
-        if defer:
-            clauses.append(defer)
-            reasons.append("缓考还须在考试前提出书面申请并提交相应证明材料。")
-    if not clauses:
-        return _guard_result("no_match")
-    return _guard_result("matched", clauses, "甲校示例，实际以本校规定为准。" + "".join(reasons))
 
 
 _POLICY_GUARD_TIMEOUT = 2.0
@@ -496,30 +250,7 @@ ocr_slots = threading.BoundedSemaphore(2)
 
 @app.post("/internal/extract-text", dependencies=[Depends(require_gateway_token)])
 async def extract_text(request: Request):
-    """Only raw image bytes enter OCR. The transaction draft is handled by Java."""
-    import image_extract
-    types = request.headers.getlist("content-type")
-    media_type = types[0].split(";", 1)[0].strip().lower() if len(types) == 1 else ""
-    if media_type not in image_extract.IMAGE_FORMATS:
-        raise HTTPException(400, "unsupported image media type")
-    if not ocr_slots.acquire(blocking=False):
-        raise HTTPException(503, "OCR busy", headers={"Retry-After": "2"})
-    try:
-        deadline = time.monotonic() + image_extract.OCR_TIMEOUT
-        try:
-            data = await asyncio.wait_for(body(request, image_extract.MAX_BYTES), timeout=5)
-        except HTTPException:
-            raise HTTPException(400, "invalid image size") from None
-        except asyncio.TimeoutError:
-            raise HTTPException(400, "image upload timed out") from None
-        text, engine = await run_in_threadpool(image_extract.extract_text, data, media_type, deadline)
-        return {"text": text, "engine": engine}
-    except ValueError:
-        raise HTTPException(400, "expected a readable image with 2 to 300 characters") from None
-    except image_extract.OCRUnavailable:
-        raise HTTPException(503, "OCR unavailable") from None
-    finally:
-        ocr_slots.release()
+    return await face_handlers.extract_text(request, ocr_slots, body, run_in_threadpool)
 
 @app.get("/users/{uid}/face")
 def face_status(uid=Depends(owner)):
@@ -533,19 +264,9 @@ def face_delete(uid=Depends(owner)):
 
 @app.post("/users/{uid}/face/{action}")
 async def face_action(action:Literal["enroll","verify"],request:Request,uid=Depends(owner)):
-    import face
-    from PIL import UnidentifiedImageError
-    if action=="enroll" and request.headers.get("X-Consent")!="face-enrollment-v1":
-        raise HTTPException(422,"explicit enrollment consent required")
-    data=await body(request,3*1024*1024)
-    try:
-        with inference_slot():
-            result=await run_in_threadpool(face.enroll if action=="enroll" else face.verify,uid,data)
-        request.state.outcome=("consent-v1" if action=="enroll" else "matched" if result["matched"] else "not-matched")
-        return result
-    except (face.Rejected,UnidentifiedImageError):
-        request.state.outcome="rejected"
-        raise HTTPException(422,"capture or enrollment rejected")
+    return await face_handlers.action(
+        action, request, uid, body, inference_slot, run_in_threadpool
+    )
 
 @app.get(DOC+"/content")
 def download(doc:UUID,uid=Depends(owner),scope=Depends(scope_name)):
@@ -557,29 +278,9 @@ def download(doc:UUID,uid=Depends(owner),scope=Depends(scope_name)):
 
 @app.post("/internal/face-check",dependencies=[Depends(require_gateway_token)])
 async def login_face(request:Request):
-    import hashlib
-    import face
-    from PIL import UnidentifiedImageError
-    local_ticket=request.headers.get("X-Campus-Face-Ticket")
-    if local_ticket is not None:
-        import face_ticket
-        uid=request.headers.get("X-Campus-Face-User","")
-        if not face_ticket.consume_local(uid,local_ticket):raise HTTPException(401)
-    else:
-        token=request.headers.get("Authorization","")
-        if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}",token):raise HTTPException(401)
-        redis=await get_redis(request)
-        uid=await redis.getdel("campus:face-login:"+hashlib.sha256(token[7:].encode()).hexdigest())
-        if not uid:raise HTTPException(401)
-        uid=uid.decode()
-    request.state.uid=uid
-    photo=await body(request,3*1024*1024)
-    try:
-        with inference_slot():result=await run_in_threadpool(face.verify,request.state.uid,photo)
-    except (face.Rejected,UnidentifiedImageError):raise HTTPException(422)
-    matched=bool(result["matched"])
-    request.state.outcome="matched" if matched else "not-matched"
-    return {"matched":matched}
+    return await face_handlers.login_check(
+        request, body, get_redis, inference_slot, run_in_threadpool
+    )
 
 @app.post("/users/{uid}/scopes/{scope}/ask/stream")
 def stream_answer(q:Question,request:Request,uid=Depends(owner),scope=Depends(scope_name)):

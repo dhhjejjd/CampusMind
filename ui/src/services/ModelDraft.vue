@@ -6,9 +6,9 @@ components:{WbDialog},
  data:()=>({theme:'阅读交流',run:'',busy:false,message:'',answer:null,source:null}),
  beforeUnmount(){if(this.busy)this.cancel()},
  methods:{
- async cancel(){if(!this.run)return;const id=this.run;try{const r=await fetch('/plan-ai.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,op:'cancel',run:id})});if(!r.ok)throw Error();if(this.run===id){this.run='';this.busy=false;this.message='已取消本次生成。'}}catch{this.message='取消请求未确认，请等待结果。'}},
+ async cancel(){if(!this.run)return;const id=this.run;try{const r=await fetch('/compat/plan-ai',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,op:'cancel',run:id})});if(!r.ok)throw Error();if(this.run===id){this.run='';this.busy=false;this.message='已取消本次生成。'}}catch{this.message='取消请求未确认，请等待结果。'}},
  async generate(){if(this.busy)return;this.answer=null;this.source={theme:this.theme,people:this.people};const id=crypto.randomUUID();this.run=id;this.busy=true;this.message='正在本机生成方案…';
- try{const r=await fetch('/plan-ai.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,run:id,...this.source})});const v=await r.json();if(this.run!==id)return;if(!r.ok)throw Error(v.error||'生成失败');this.answer=v;this.message='建议已生成。请检查后再采用。'}catch(e){if(this.run===id)this.message=e.message}finally{if(this.run===id)this.busy=false}},
+ try{const r=await fetch('/compat/plan-ai',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,run:id,...this.source})});const v=await r.json();if(this.run!==id)return;if(!r.ok)throw Error(v.error||'生成失败');this.answer=v;this.message='建议已生成。请检查后再采用。'}catch(e){if(this.run===id)this.message=e.message}finally{if(this.run===id)this.busy=false}},
  apply(){if(!this.answer)return;if(this.source.people!==this.people||this.source.theme!==this.theme){this.message='主题或人数已改变，请重新生成。';return}this.$emit('apply',this.answer.draft);this.answer=null;this.message='建议已填入待编辑草稿，保存后生效。'}
  },
  

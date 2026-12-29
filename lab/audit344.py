@@ -13,16 +13,18 @@ assert "eligibility.check(u.uid())" in booking
 assert booking.index("eligibility.check(u.uid())") < booking.index("tx.execute(")
 
 security = text("src/main/java/campus/CampusSecurity.java")
-assert '.requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()' in security
+assert '.requestMatchers("/api/**","/compat/**").authenticated()' in security
+assert ".jsp" not in security
 assert '"/api/rounds","/compat/room"' not in security
 assert "ipv4InCidr" in security and "i == hops.length" not in security
 
 ai = text("ai-service/app.py")
-assert '"http://gateway/api/auth/me,' in ai
+ai_runtime = text("ai-service/app_runtime.py")
+assert '"http://gateway/api/auth/me,' in ai_runtime
 stream = ai[ai.index("def stream():"):ai.index("return StreamingResponse(stream()")]
 assert stream.index("knowledge.verify_streaming_segment") < stream.index('yield event("delta"')
 assert stream.index("verified=knowledge.verify_answer") < stream.index('yield event("done",verified)')
-assert "supplied=internal if internal else" in ai
+assert "supplied=internal if internal else" in ai_runtime
 
 gateway = text("src/main/java/campus/AiController.java")
 assert 'request.header("X-Internal-Token",internal)' in gateway

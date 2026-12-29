@@ -1,14 +1,14 @@
 // No browser, accounts, location or live backend. Server times are synthetic epoch seconds.
 const {buildSync}=require('esbuild'),assert=require('node:assert/strict'),path=require('node:path')
 const m={exports:{}}
-new Function('module',buildSync({entryPoints:[path.join(__dirname,'../ui/src/today180.ts')],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
-const {today180,dueAt,dayAt,outdated}=m.exports
+new Function('module',buildSync({entryPoints:[path.join(__dirname,'../ui/src/today.ts')],platform:'node',bundle:true,write:false}).outputFiles[0].text)(m)
+const {todaySummary,dueAt,dayAt,outdated}=m.exports
 const now=Date.UTC(2026,11,15,1)/1000
 const event=(id,place,starts,ends)=>({id,title:'场次'+id,place,starts:now+starts,ends:now+ends,deadline:now+starts-1,revision:2,phase:'live'})
 const a=event(1,'田径场',-1800,0),b=event(2,'南教楼',1200,3600),c=event(3,'体育馆',250,900),d=event(4,'讲堂群',180,600)
 const plan={revision:3,eligible:true,gap:15,saved:[{...b,revision:1,place:'讲堂群'},c],liveVersions:{2:2,3:2},risks:{2:['地点已调整'],3:[]}}
 const tickets=[{event_id:1,state:'in'},{event_id:2,state:'booked'},{event_id:4,state:'offered',expires:now+35}]
-const run=(changes={})=>today180(...Object.values({plan,events:[a,b,c,d],tickets,moves:[],now,distance:()=>360,...changes}))
+const run=(changes={})=>todaySummary(...Object.values({plan,events:[a,b,c,d],tickets,moves:[],now,distance:()=>360,...changes}))
 assert.equal(dueAt(now),'12/15 09:00:00')
 assert.equal(dayAt(now-32401)+1,dayAt(now))
 assert.equal(outdated(now,now-90,now*1000),false)

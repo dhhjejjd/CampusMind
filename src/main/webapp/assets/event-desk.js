@@ -12,7 +12,7 @@ window.EventDeskUI={
  async load(page){
   this.controller?.abort();this.controller=new AbortController();const serial=++this.serial;this.busy=true;this.error='';
   try{const query=new URLSearchParams({op:'report',id:this.event.id,page,student:this.student,state:this.state});
-   const r=await fetch('/event-desk.jsp?'+query,{headers:this.auth,signal:this.controller.signal,cache:'no-store'});
+   const r=await fetch('/compat/event-desk?'+query,{headers:this.auth,signal:this.controller.signal,cache:'no-store'});
    if(!r.ok)throw Error(r.status===403?'当前身份没有查看这份名单的权限。':'名单暂时无法读取，请重试。');
    const d=await r.json();if(serial!==this.serial)return;
    this.rows=d.rows;this.total=d.total;this.overall=Object.fromEntries(d.overall.map(x=>[x.state,Number(x.n)]));this.page=d.page;
@@ -53,7 +53,7 @@ window.CoverStudio={
   try{const body=remove?undefined:await new Promise(resolve=>this.$refs.canvas.toBlob(resolve,'image/jpeg',.83));
    if(!remove&&(!body||body.size>900000))throw Error('图片压缩后仍过大，请选择更小的图片。');
    const params=new URLSearchParams({op:remove?'remove':'upload',id:this.event.id,version:this.originalVersion});
-   const r=await fetch('/event-desk.jsp?'+params,{method:'POST',headers:remove?this.auth:{...this.auth,'Content-Type':'image/jpeg'},body});
+   const r=await fetch('/compat/event-desk?'+params,{method:'POST',headers:remove?this.auth:{...this.auth,'Content-Type':'image/jpeg'},body});
    if(r.status===409)throw Error('封面已被其他人更新。请关闭编辑器并刷新页面，核对最新封面后再修改。');
    if(!r.ok)throw Error('封面未保存，请检查权限和网络。');this.$emit('saved',await r.json())
   }catch(e){this.error=e.message}finally{this.busy=false}

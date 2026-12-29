@@ -8,7 +8,7 @@ export default {
  mounted(){this.$refs.box.showModal();this.load()},
  methods:{
  async call(path,opts={}){const r=await fetch(path,{...opts,headers:{...this.auth,...opts.headers}});const d=await r.json();if(!r.ok){this.conflict=r.status===409;throw Error(d.error||'操作失败')}return d},
- async load(keep=false){this.busy=true;this.error='';try{const r=await this.call('/preparation.jsp?id='+this.event.id);this.rev=r.revision;this.versions=r.versions;this.editable=r.editable;this.loaded=true;this.conflict=false;
+ async load(keep=false){this.busy=true;this.error='';try{const r=await this.call('/compat/preparation?id='+this.event.id);this.rev=r.revision;this.versions=r.versions;this.editable=r.editable;this.loaded=true;this.conflict=false;
  const current=r.versions.length?JSON.parse(r.versions[0].payload):null;
  if(keep&&current){this.diff=this.compare(this.doc,current);this.message='已载入最新版本号，保留你的编辑。请核对差异再保存。'}
  else if(current){this.doc=current;this.diff=[]}
@@ -22,7 +22,7 @@ export default {
  this.message='已生成可编辑建议。责任人及日期待分配，尚未预约任何资源。'},
  adopt(draft){const tasks=draft.tasks.filter(n=>!this.doc.tasks.some(t=>t.name===n));if(this.doc.tasks.length+tasks.length>40){this.error='请先整理任务，最多保存 40 项。';return}this.doc.agenda=draft.agenda.join('\n');this.doc.materials=draft.materials.join('\n');this.doc.tasks.push(...tasks.map(name=>({name,owner:'',due:'',priority:'常规',done:false})));this.error='';this.message='已填入建议，负责人及实际资源仍待确认。'},
  async save(){this.busy=true;this.error='';const body=JSON.stringify(this.doc),fingerprint=this.rev+'|'+body;if(this.fingerprint!==fingerprint){this.key=crypto.randomUUID();this.fingerprint=fingerprint}
- try{await this.call('/preparation.jsp?id='+this.event.id+'&revision='+this.rev,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':this.key},body});await this.load();this.message='已保存筹备草稿。'}catch(e){this.error=e.message}finally{this.busy=false}}
+ try{await this.call('/compat/preparation?id='+this.event.id+'&revision='+this.rev,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':this.key},body});await this.load();this.message='已保存筹备草稿。'}catch(e){this.error=e.message}finally{this.busy=false}}
  },
  
 }

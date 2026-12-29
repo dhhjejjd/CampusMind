@@ -169,7 +169,7 @@ class SubmissionTest(unittest.TestCase):
 
     def test_exported_clients_use_declared_rest_routes(self):
         review.verify_client_routes(self.parts)
-        self.assertIn(b"/api/todo", self.parts["android/src/Main.java"])
+        self.assertIn(b"/api/todo", self.parts["android/src/MainTicketUi.java"])
         self.assertIn(b"/api/study-help", self.parts["android/src/HelpApi.java"])
         self.assertIn(b"/compat/student-chat", self.parts["ui/src/Chat.vue"])
         self.assertIn(b"/compat/alerts", self.parts["ui/src/AssistantAlerts.vue"])
@@ -182,11 +182,11 @@ class SubmissionTest(unittest.TestCase):
                 self.assertNotRegex(data.decode(), review.LEGACY_ROUTE, name)
 
         unresolved = dict(self.parts)
-        unresolved["android/src/Main.java"] = b'api.get("/todo.jsp");'
+        unresolved["android/src/MainTicketUi.java"] = b'api.get("/todo.jsp");'
         with self.assertRaisesRegex(ValueError, "unresolved JSP route"):
             review.verify_client_routes(unresolved)
         missing = dict(self.parts)
-        missing["android/src/Main.java"] = b'api.get("/compat/missing-route");'
+        missing["android/src/MainTicketUi.java"] = b'api.get("/compat/missing-route");'
         with self.assertRaisesRegex(ValueError, "no backend mapping"):
             review.verify_client_routes(missing)
 
@@ -198,7 +198,7 @@ class SubmissionTest(unittest.TestCase):
             ("CampusController.java", '@RequestMapping(value = {"/compat/todo"', '// @RequestMapping(value = {"/compat/todo"'),
             ("RoundController.java", '@PostMapping(value="/api/rounds"', '@GetMapping(value="/api/rounds"'),
             ("AiController.java", '/{id}/preview"', '/{id}/removed"'),
-            ("Main.java", '"/api/auth/register"', '"/api/auth/unknown"'),
+            ("MainLoginUi.java", '"/api/auth/register"', '"/api/auth/unknown"'),
             ("LibraryApi.java", '"/personal/"', '"/personalx/"'),
         ):
             with self.subTest(source=tail):

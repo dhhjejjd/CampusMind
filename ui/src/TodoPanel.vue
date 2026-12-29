@@ -102,7 +102,7 @@ async function load(){
  if(busy.value||(document.hidden&&(props.home||!enabled.value)))return
  const seq=++n
  try{
- const {data}=await http.get('/todo.jsp')
+ const {data}=await http.get('/compat/todo')
  if(seq!==n)return
  ready.value=true;tasks.value=data.tasks;now.value=data.now;void notify(seq)
  }catch{if(seq===n)ready.value=false}
@@ -133,7 +133,7 @@ async function update(op:string,t?:any){
  try{
  if(op==='cancel'&&!await ElMessageBox.confirm('取消“'+t.title+'”的提醒？','取消待办').catch(()=>false))return
  n++
- const {data}=await http.post('/todo.jsp',form({op,id:t?.task_id||id.value,revision:t?.revision||0,title:title.value,due:Date.parse(date.value+'+08:00')/1000}))
+ const {data}=await http.post('/compat/todo',form({op,id:t?.task_id||id.value,revision:t?.revision||0,title:title.value,due:Date.parse(date.value+'+08:00')/1000}))
  ready.value=true;tasks.value=data.tasks;now.value=data.now
  window.dispatchEvent(new Event('zx-todo-sync'))
  if(op==='create')draft.value=false

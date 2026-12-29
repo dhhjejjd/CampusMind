@@ -1,1 +1,0 @@
-<%@ page trimDirectiveWhitespaces="true" session="false" %><% campus.AssistantTodo.serve(request,response); %>

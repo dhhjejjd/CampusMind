@@ -2,7 +2,7 @@
 import { displayCopy } from "./campusProfile"
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { preferences } from './preferences'
-import { exercises, isConcept } from './practice248'
+import { exercises, isConcept } from './practice'
 import { useRouter } from 'vue-router'
 import { useCampus } from './store'
 import { form, sessionHeaders } from './http'
@@ -151,10 +151,10 @@ async function loadMemory() {
     const headers = { ...(await sessionHeaders()), 'X-Study-Account': encodeURIComponent(s.user) }
     if (gen !== generation || owner !== s.user) return
     const pref = preferences(owner)
-    void fetch('/student-chat.jsp?view=today&paused='+(pref.paused?'1':'0')+'&gap='+Number(pref.gap),{headers,cache:'no-store'})
+    void fetch('/compat/student-chat?view=today&paused='+(pref.paused?'1':'0')+'&gap='+Number(pref.gap),{headers,cache:'no-store'})
       .then(r=>r.ok?r.json():null).then(data=>{if(gen===generation && owner===s.user)pick.value=data?.picks?.[0]})
       .catch(()=>{if(gen===generation)pick.value=undefined})
-    const response = await fetch('/study-help.jsp', {
+    const response = await fetch('/compat/study-help', {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: form({ action: 'memory' }),

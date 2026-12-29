@@ -19,7 +19,7 @@ public final class StudentResume {
             if(auth!=null){
                 if(!Identity.identify(c,req).role().equals("student")){res.setStatus(403);return;}
                 var cookie=new Cookie(name,auth.substring(7));cookie.setHttpOnly(true);cookie.setSecure(req.isSecure());
-                cookie.setPath(req.getContextPath()+"/student-resume.jsp");cookie.setAttribute("SameSite","Strict");res.addCookie(cookie);
+                cookie.setPath(req.getContextPath()+"/compat/student-resume");cookie.setAttribute("SameSite","Strict");res.addCookie(cookie);
                 HttpSupport.output(res,Map.of("ok",true));return;
             }
             var cookies=req.getCookies();

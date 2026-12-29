@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { Download } from '@element-plus/icons-vue'
 import { Bookmark, CalendarRange, MapPin, MessagesSquare } from 'lucide-vue-next'
 import { displayCopy } from './campusProfile'
-import Arrival230 from './Arrival230.vue'
+import ArrivalView from './ArrivalView.vue'
 import { preferences } from './preferences'
 import EventServices from './EventServices.vue'
 import EventCover from './EventCover.vue'
@@ -126,7 +126,7 @@ defineExpose({ refreshCollaboration })
       <p v-if="mine && terminal(current)" class="timing">
         我的记录 · {{ mine.state === 'in' ? '已签到' : mine.state === 'waiting' ? '曾加入候补' : mine.state === 'offered' ? '曾收到候补邀请' : '已报名' }}
       </p>
-      <Arrival230
+      <ArrivalView
         v-if="drawer && role === 'student' && current.phase === 'live' && current.starts > now"
         :key="[user, current.id, current.revision].join('/')"
         :event="current"

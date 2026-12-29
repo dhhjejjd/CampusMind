@@ -2,8 +2,8 @@
 export default {
 
  props:['event','auth'],data:()=>({record:null,error:'',proposal:'',outcome:'',editRevision:0}),
- methods:{async load(){try{const r=await fetch('/event-review.jsp?event='+this.event.id,{headers:this.auth}),v=await r.json();if(!r.ok)throw Error(v.error);this.record=v;this.editRevision=v.revision;this.error=''}catch(e){this.error=e.message}},
- async save(){try{const r=await fetch('/event-review.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,revision:this.editRevision,proposal:this.proposal,outcome:this.outcome})}),v=await r.json();if(!r.ok)throw Error(v.error);this.proposal='';this.outcome='';await this.load()}catch(e){this.error=e.message}}},
+ methods:{async load(){try{const r=await fetch('/compat/event-review?event='+this.event.id,{headers:this.auth}),v=await r.json();if(!r.ok)throw Error(v.error);this.record=v;this.editRevision=v.revision;this.error=''}catch(e){this.error=e.message}},
+ async save(){try{const r=await fetch('/compat/event-review',{method:'POST',headers:this.auth,body:new URLSearchParams({event:this.event.id,revision:this.editRevision,proposal:this.proposal,outcome:this.outcome})}),v=await r.json();if(!r.ok)throw Error(v.error);this.proposal='';this.outcome='';await this.load()}catch(e){this.error=e.message}}},
  
 }
 </script>

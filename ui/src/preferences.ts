@@ -50,7 +50,7 @@ export async function pull(uid:string,manual=false){
  if(st.busy||(!manual&&(!st.enabled||st.pending)))return
  st.busy=true
  try{
-  const {data}=await http.get('/preference.jsp',{params:{account:uid}})
+  const {data}=await http.get('/compat/preference',{params:{account:uid}})
   if(!Number.isInteger(data.revision)||(!manual&&st.pending))return
   if(manual&&!await ElMessageBox.confirm(data.revision?'用账号中的兴趣、间隔、暂停和免打扰设置覆盖本机，并开启同步？':'将本机兴趣、间隔、暂停和免打扰设置保存到账户，并开启同步？','行程偏好同步').catch(()=>false))return
   st.revision=data.revision
@@ -77,7 +77,7 @@ export async function push(uid:string){
  try{
   do{
    const before=payload()
-   const {data}=await http.post('/preference.jsp',form({...before,revision:st.revision}))
+   const {data}=await http.post('/compat/preference',form({...before,revision:st.revision}))
    if(data.revision!==st.revision+1)throw Error()
    st.revision=data.revision
    mark(uid,JSON.stringify(before)!==JSON.stringify(payload()))

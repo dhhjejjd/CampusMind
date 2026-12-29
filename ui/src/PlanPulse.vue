@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import {computed,ref,shallowRef,onActivated,onDeactivated,onMounted,onBeforeUnmount,watch} from 'vue'
 import {RefreshCw,MapPin,ChevronRight,Ticket,AlertTriangle,Clock3,Route,ChevronDown} from 'lucide-vue-next'
-import Arrival230 from './Arrival230.vue'
+import ArrivalView from './ArrivalView.vue'
 import {useRoute,useRouter} from 'vue-router'
 import {useCampus} from './store'
 import {http} from './http'
 import {meterLookup} from './agentJourney'
 import type {Geo} from './geo'
-import {dayAt,dueAt,outdated,today180,type Reviewed} from './today180'
+import {dayAt,dueAt,outdated,todaySummary,type Reviewed} from './today'
 import {shanghai} from './places'
 import { campusLabel, displayVenue } from './campusProfile'
 const s=useCampus(),route=useRoute(),router=useRouter()
@@ -18,7 +18,7 @@ const busy=ref(false),error=ref(false),expanded=ref(false),clock=ref(0)
 const now=computed(()=>s.synced?(s.synced+clock.value)/1000:props.now)
 const stale=computed(()=>error.value||!s.synced||outdated(now.value,plan.value?.reviewedAt,s.updated))
 const measured=computed(()=>geo.value&&meterLookup(geo.value,plan.value?.avoidSteps))
-const today=computed(()=>today180(plan.value??{revision:0,eligible:false,saved:[]},s.events,s.tickets,s.moves,now.value,measured.value))
+const today=computed(()=>todaySummary(plan.value??{revision:0,eligible:false,saved:[]},s.events,s.tickets,s.moves,now.value,measured.value))
 const first=computed(()=>today.value.focus)
 const warning=computed(()=>first.value?.reasons.find(note=>!first.value?.departureChange || note!=='地点已调整'))
 const hour=computed(()=>new Date((now.value+28800)*1000).getUTCHours())
@@ -144,7 +144,7 @@ onBeforeUnmount(stop)
    <button v-if="priority==='review'" class="primary" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起':'看计划'}}<ChevronDown :size="15"/></button>
    <router-link v-if="priority==='discover'" class="primary" to="/events">浏览活动 <ChevronRight :size="16"/></router-link>
   </div>
-  <Arrival230 v-if="valid&&first?.held&&first.event.starts>now" :key="s.user+':'+first.id" :event="first.event" :now="now" :meters="measured" :gap="plan?.gap??15"/>
+  <ArrivalView v-if="valid&&first?.held&&first.event.starts>now" :key="s.user+':'+first.id" :event="first.event" :now="now" :meters="measured" :gap="plan?.gap??15"/>
   <div v-if="!stale&&today.invitations.length" class="seat-invite">
    <button v-for="row in today.invitations" :key="row.id" :class="{primary:priority==='offer'&&urgent?.id===row.id}" :disabled="row.inconsistent" @click="router.push(detail(row.id,true))">
     <Clock3 :size="16"/>候补邀请 · <b>{{row.event.title}}</b><span>{{row.inconsistent?'需重新同步':row.hint}}</span><ChevronRight :size="16"/>

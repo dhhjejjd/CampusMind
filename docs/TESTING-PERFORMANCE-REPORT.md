@@ -90,7 +90,7 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 ### 4.4 行程规划求解器微基准与启动基线
 
 - **求解器微基准（`lab/bench179.cjs`）**：96 组 Top-3 方案与 300 组三策略+封路/延时场景 **100% 与穷举基准一致**；候选数 $n=100, 500, 1000$ 中位耗时分别为 **`1.4 ms`、`9.7 ms`、`24.1 ms`**。
-- **便携模式启动耗时**：全新数据目录冷初始化约 `74–85.7 s`；命中 `.schema.stamp` 与 `webapp-cache` 暖启动约 `33–41.3 s`。
+- **便携模式启动耗时**：在 Windows 11 / Java 21 的全新隔离目录实测，旧基线回执为 `51.074 s`。启用完整模板库校验、预计算演示账号夹具、已构建 WAR 树复用和嵌入式 Spring 启动后，本轮实测为 `6.405 s`（`status=pass`，达到 `≤15 s` 目标）。这是实际测量值，脚本在 WAR 树不可用时会安全回退到隔离解包。复现命令为 `python -B lab/measure_coldstart.py --out competition/resilience/perf-coldstart-receipt.json`，回执包含 WAR、H2 与模式签名，便于在不同主机复测。
 
 
 ### 4.5 真实 Docker 多节点压测入口（当前待实跑）

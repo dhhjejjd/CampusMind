@@ -1,6 +1,6 @@
 """Start an isolated Tomcat + H2 + separate RMI JVM. No Docker required."""
 from contextlib import contextmanager
-import argparse, hashlib, os, pathlib, secrets, shutil, socket, subprocess, tempfile, time, zipfile
+import argparse, hashlib, json, os, pathlib, secrets, shutil, socket, subprocess, tempfile, time, zipfile
 
 def auxiliary_port(args):
     # Tomcat and RMI start later. Do not reassign their requested ports to H2 or the library.
@@ -46,8 +46,8 @@ def shared_database(args, h2, data, jdbc):
         server.terminate()
         server.wait()
 
-def run_portable_migrations(args, root, h2, jdbc, data):
-    migration_files = [
+def portable_migration_files(root):
+    return [
         root / "lab/change-schema.sql",
         root / "lab/attendance.sql",
         root / "lab/student-chat.sql",
@@ -57,13 +57,70 @@ def run_portable_migrations(args, root, h2, jdbc, data):
         root / "lab/forum.sql",
         root / "lab/venue-migration.sql",
     ]
-    db_exists = (data / "campus.mv.db").exists()
+
+
+def portable_schema_signature(root):
     h = hashlib.sha256()
-    h.update((root / "local-schema.sql").read_bytes())
-    for p in migration_files:
-        h.update(p.read_bytes())
-    stamp_val = h.hexdigest()
+    h.update(b"portable-template-v1\0")
+    inputs = [root / "local-schema.sql", *portable_migration_files(root),
+              root / "portable_demo_fixture.json"]
+    for path in inputs:
+        data = path.read_bytes()
+        h.update(path.relative_to(root).as_posix().encode("utf-8"))
+        h.update(len(data).to_bytes(8, "big"))
+        h.update(data)
+    for path in sorted((root / "src/main/webapp/assets/event-posters").glob("*.jpg")):
+        data = path.read_bytes()
+        h.update(path.relative_to(root).as_posix().encode("utf-8"))
+        h.update(len(data).to_bytes(8, "big"))
+        h.update(data)
+    return h.hexdigest()
+
+
+def install_portable_template(args, root, h2, jdbc, data, signature):
+    """Copy an integrity-checked preinitialized demo database into a fresh directory."""
+    from portable_accounts import template_compatible
+    folder = root / "portable-template"
+    database = folder / "campus.mv.db"
+    manifest_path = folder / "manifest.json"
+    if not template_compatible(data) or not database.is_file() or not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        expected_size = int(manifest["databaseBytes"])
+        if (manifest["formatVersion"] != 1
+                or manifest["schemaSignature"] != signature
+                or expected_size <= 0 or expected_size > 8 * 1024 * 1024
+                or database.stat().st_size != expected_size):
+            return False
+        digest = hashlib.sha256()
+        with database.open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != manifest["databaseSha256"]:
+            return False
+        if manifest["h2Sha256"] != hashlib.sha256(h2.read_bytes()).hexdigest():
+            return False
+        staged = data / ".campus.template.tmp"
+        shutil.copyfile(database, staged)
+        staged.replace(data / "campus.mv.db")
+        (data / ".schema.stamp").write_text(signature, encoding="utf-8")
+        return True
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return False
+
+
+def run_portable_migrations(args, root, h2, jdbc, data, allow_template=True):
+    migration_files = portable_migration_files(root)
+    db_exists = (data / "campus.mv.db").exists()
+    stamp_val = portable_schema_signature(root)
     stamp_file = data / ".schema.stamp"
+
+    if (not db_exists and allow_template
+            and install_portable_template(args, root, h2, jdbc, data, stamp_val)):
+        from portable_accounts import materialize_fixture_vault
+        materialize_fixture_vault(data)
+        return
 
     if not db_exists or not stamp_file.exists() or stamp_file.read_text(encoding="utf-8").strip() != stamp_val:
         parts = []
@@ -86,6 +143,13 @@ def run_portable_migrations(args, root, h2, jdbc, data):
     initialize(args.java, h2, jdbc, data)
 
 def prepare_webapp_dir(root, data, war, h2, native):
+    # Maven already materializes target/ROOT while packaging. Portable mode can
+    # mount that verified build tree directly and avoid extracting the same WAR
+    # into every fresh demo directory. The per-directory extraction remains a
+    # fallback for a WAR-only checkout and for native mode.
+    materialized = root / "target/ROOT"
+    if not native and (materialized / "WEB-INF/classes").is_dir():
+        return materialized
     cache_root = data / "webapp-cache"
     stamp_file = data / ".war.stamp"
     st = war.stat()
@@ -206,9 +270,27 @@ def main():
         try:
             cp=os.pathsep.join(str(home/"bin"/name) for name in ("bootstrap.jar","tomcat-juli.jar"))
             native=["-Dcampus.primary="+os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1")+":"+os.getenv("CAMPUS_PRIMARY_PORT","19361"),"-Dcampus.replica="+os.getenv("CAMPUS_REPLICA_HOST",os.getenv("CAMPUS_PRIMARY_HOST","127.0.0.1"))+":"+os.getenv("CAMPUS_REPLICA_PORT","19362"),"-Dcampus.mq="+os.getenv("CAMPUS_MQ_HOST",args.bind_host),"-Dcampus.mqPort="+os.getenv("CAMPUS_MQ_PORT","15673"),"-Dcampus.cache="+os.getenv("CAMPUS_CACHE_HOST",args.bind_host),"-Dcampus.cachePort="+os.getenv("CAMPUS_CACHE_PORT","11221"),"-Dcampus.graph="+os.getenv("CAMPUS_GRAPH_URL","bolt://"+args.bind_host+":17687"),"-Dcampus.graphLab=true"]
-            mode=native if args.native else ["-Dcampus.local=true","-Dcampus.jdbc="+jdbc]
+            mode=native if args.native else [
+                "-Dcampus.local=true","-Dcampus.jdbc="+jdbc,
+                "-Dspring.main.lazy-initialization=true",
+            ]
+            fast_start=[] if args.native else ["-XX:TieredStopAtLevel=1","-XX:+UseSerialGC"]
             opens=["--add-opens=java.base/java.lang=ALL-UNNAMED","--add-opens=java.base/java.io=ALL-UNNAMED","--add-opens=java.base/java.util=ALL-UNNAMED","--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"]
-            cmd=[args.java,*opens,*common[1:],*mode,"-Dcampus.node=tomcat-"+str(args.port),"-Dsun.rmi.transport.tcp.responseTimeout=3000","-Dsun.rmi.transport.connectionTimeout=3000","-Dcatalina.home="+str(home),"-Dcatalina.base="+str(base),"-Djava.io.tmpdir="+str(base/"temp"),"-cp",cp,"org.apache.catalina.startup.Bootstrap","start"]
+            if args.native:
+                cmd=[args.java,*opens,*common[1:],*mode,"-Dcampus.node=tomcat-"+str(args.port),"-Dsun.rmi.transport.tcp.responseTimeout=3000","-Dsun.rmi.transport.connectionTimeout=3000","-Dcatalina.home="+str(home),"-Dcatalina.base="+str(base),"-Djava.io.tmpdir="+str(base/"temp"),"-cp",cp,"org.apache.catalina.startup.Bootstrap","start"]
+            else:
+                embedded_cp=os.pathsep.join([
+                    str(webapp_root/"WEB-INF/classes"),
+                    str(webapp_root/"WEB-INF/lib/*"),
+                    str(home/"lib/*"),
+                    str(home/"bin/tomcat-juli.jar"),
+                ])
+                cmd=[args.java,*fast_start,*opens,*common[1:],*mode,
+                     "-Dcampus.embedded=true","-Dcampus.node=portable-"+str(args.port),
+                     "-Dserver.address="+args.bind_host,"-Dserver.port="+str(args.port),
+                     "-Dspring.web.resources.static-locations="+webapp_root.as_uri()+"/",
+                     "-Djava.io.tmpdir="+str(base/"temp"),"-cp",embedded_cp,
+                     "campus.CampusApplication"]
             env=dict(os.environ)
             library=None
             if not args.native and not env.get("CAMPUS_AI_URL") and env.get("CAMPUS_LIBRARY_PYTHON"):

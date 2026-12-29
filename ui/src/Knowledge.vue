@@ -6,7 +6,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { BookOpen, FolderLock } from 'lucide-vue-next'
 import { download, http } from './http'
 import { useCampus } from './store'
-import Review229 from './Review229.vue'
+import ReviewView from './ReviewView.vue'
 import KnowledgeDialogs from './KnowledgeDialogs.vue'
 import { roundRequestId } from './rounds'
 import { isOnline, pendingNotes, queueNote, removePendingNote } from './edgeRoute'
@@ -420,7 +420,7 @@ async function get(row: any) {
         <el-button @click="read">刷新列表</el-button>
         <el-button :disabled="previewing" @click="preview(detail)">重试预览</el-button>
       </div>
-      <Review229 v-if="detailOpen && detail.state === 'ready'" :key="detail.id" />
+      <ReviewView v-if="detailOpen && detail.state === 'ready'" :key="detail.id" />
       <pre v-if="previewText" class="reader">{{ previewText }}</pre>
     </template>
   </el-drawer>

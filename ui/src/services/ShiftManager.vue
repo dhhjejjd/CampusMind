@@ -19,7 +19,7 @@ components:{CampusList},
   available(s){return (this.event?.phase||s.phase)==='live'&&(s.stage==='pending'?s.starts:s.ends)*1000>this.clock},
   status(s){if(!this.available(s)&&['pending','accepted'].includes(s.stage))return (this.event?.phase||s.phase)==='cancelled'?'场次已取消':s.stage==='pending'?'邀请已截止':'岗位已结束';return shiftStages[s.stage]},
   time:shiftTime,
-  async request(form){const path='/shifts.jsp'+(this.owner?'?event='+this.event.id:'');const res=await fetch(path,{headers:this.auth,...(form?{method:'POST',body:new URLSearchParams(form)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||'暂时无法读取岗位');return data},
+  async request(form){const path='/compat/shifts'+(this.owner?'?event='+this.event.id:'');const res=await fetch(path,{headers:this.auth,...(form?{method:'POST',body:new URLSearchParams(form)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||'暂时无法读取岗位');return data},
   async load(){const seq=++this.serial;try{const rows=await this.request();if(seq===this.serial){this.rows=rows;this.loaded=true;this.clock=Date.now();this.readError=''}}catch(e){if(seq===this.serial)this.readError=e.message}},
   async submit(action,s){if(this.busy)return;this.busy=true;this.error='';this.message='';try{
    const f=action==='invite'?{event:this.event.id,id:crypto.randomUUID(),student:this.person.trim(),duty:this.duty.trim(),starts:this.event.starts,ends:this.event.ends}:{event:s.event_id,id:s.id,revision:s.revision};

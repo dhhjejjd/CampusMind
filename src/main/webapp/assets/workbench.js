@@ -19,8 +19,8 @@ window.WorkbenchSearch = {
       this.timer=setTimeout(async()=>{
         const read=async(url,options)=>{const r=await fetch(url,{...options,headers:this.auth,signal:ctl.signal,cache:'no-store'});if(!r.ok)throw Error();return r.json()};
         const jobs=[];
-        if(this.wishes)jobs.push(['提案',read('/wishes.jsp',{}).then(rows=>rows.filter(w=>w.title.includes(q)).map(w=>({type:'提案',id:w.id,title:w.title,sub:w.kind})))]);
-        if(this.guides)jobs.push(['指南',read('/guides.jsp',{method:'POST',body:new URLSearchParams({q})}).then(d=>d.results.map(r=>({...r,type:'指南',sub:r.source})))]);
+        if(this.wishes)jobs.push(['提案',read('/compat/wishes',{}).then(rows=>rows.filter(w=>w.title.includes(q)).map(w=>({type:'提案',id:w.id,title:w.title,sub:w.kind})))]);
+        if(this.guides)jobs.push(['指南',read('/compat/guides',{method:'POST',body:new URLSearchParams({q})}).then(d=>d.results.map(r=>({...r,type:'指南',sub:r.source})))]);
         const res=await Promise.allSettled(jobs.map(j=>j[1]));if(ctl.signal.aborted)return;
         this.remote=res.flatMap(r=>r.status==='fulfilled'?r.value:[]);this.errors=jobs.filter((_,i)=>res[i].status==='rejected').map(j=>j[0]);this.loading=false;
       },220)},

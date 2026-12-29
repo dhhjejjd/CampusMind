@@ -5,7 +5,7 @@ window.StudentChatPanel={
    try{
      let tab=sessionStorage.getItem('campus-chat-tab')||crypto.randomUUID();
      sessionStorage.setItem('campus-chat-tab',tab);
-     const bound=await fetch('/student-resume.jsp',{method:'POST',headers:{...this.auth,'X-Campus-Tab':tab}});
+     const bound=await fetch('/compat/student-resume',{method:'POST',headers:{...this.auth,'X-Campus-Tab':tab}});
      if(!bound.ok)throw Error('未能启用刷新恢复，请重新登录');
      await this.list();
      if(this.threads.length)await this.select(this.threads.find(t=>t.id===sessionStorage.getItem('campus-chat-thread'))?.id||this.threads[0].id);
@@ -15,7 +15,7 @@ window.StudentChatPanel={
  },
  beforeUnmount(){this.alive=false;this.controller?.abort()},
  methods:{
-   async read(path){const r=await fetch('/student-chat.jsp'+path,{headers:this.auth,cache:'no-store'});const x=await r.json();if(!r.ok)throw Error(x.error);return x},
+   async read(path){const r=await fetch('/compat/student-chat'+path,{headers:this.auth,cache:'no-store'});const x=await r.json();if(!r.ok)throw Error(x.error);return x},
    async list(){this.threads=(await this.read('')).threads},
    fresh(){if(this.busy||this.bookingBusy)return;this.id=crypto.randomUUID();this.turns=[];this.q='';this.retry=null;this.error='';sessionStorage.setItem('campus-chat-thread',this.id)},
    async select(id){if(this.busy||this.bookingBusy)return;this.id=id;this.error='';this.retry=null;this.q='';try{const x=await this.read('?thread='+id);if(this.id===id){this.turns=x.turns;this.$nextTick(()=>{if(this.$refs.timeline)this.$refs.timeline.scrollTop=this.$refs.timeline.scrollHeight});sessionStorage.setItem('campus-chat-thread',id)}}catch(e){this.error=e.message}},
@@ -35,7 +35,7 @@ window.StudentChatPanel={
      this.busy=true;this.error='';this.partial='';this.status='正在理解问题';this.controller=new AbortController();
      const requestId=this.retry?.q===q?this.retry.id:crypto.randomUUID();this.retry={q,id:requestId};
      try{
-       const r=await fetch('/student-chat.jsp',{method:'POST',headers:this.auth,signal:this.controller.signal,body:new URLSearchParams({q,thread:this.id,requestId,revision:this.turns.length})});
+       const r=await fetch('/compat/student-chat',{method:'POST',headers:this.auth,signal:this.controller.signal,body:new URLSearchParams({q,thread:this.id,requestId,revision:this.turns.length})});
        if(!r.ok)throw Error((await r.json()).error);
        const reader=r.body.getReader(), decoder=new TextDecoder();let buffer='',complete=false;
        for(;;){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});

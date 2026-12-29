@@ -45,8 +45,8 @@ window.CampusPlan={
  methods:{
   tags(e){return this.topics.filter(t=>studentTopics[t].some(k=>e.title.includes(k)))},
   free(e){return e.capacity-Number(e.booked||0)-Number(e.offered||0)},
-  async call(fields){let r=await fetch('/personal-plan.jsp',{method:fields?'POST':'GET',headers:this.auth,body:fields?new URLSearchParams(fields):undefined});let v=await r.json();if(!r.ok)throw Error(v.error);return v},
-  async load(background=false){const serial=++this.serial;try{let v=await this.call();const r=await fetch('/shifts.jsp',{headers:this.auth});const shifts=await r.json();if(!r.ok)throw Error(shifts.error);if(serial!==this.serial)return;this.shifts=shifts;if(background&&this.editing&&this.ready)return;Object.assign(this,{revision:v.revision,eligible:v.eligible,saved:v.saved,ready:true});if(!this.saved.length)this.editing=true}catch(e){if(serial===this.serial)this.error=e.message}},
+  async call(fields){let r=await fetch('/compat/personal-plan',{method:fields?'POST':'GET',headers:this.auth,body:fields?new URLSearchParams(fields):undefined});let v=await r.json();if(!r.ok)throw Error(v.error);return v},
+  async load(background=false){const serial=++this.serial;try{let v=await this.call();const r=await fetch('/compat/shifts',{headers:this.auth});const shifts=await r.json();if(!r.ok)throw Error(shifts.error);if(serial!==this.serial)return;this.shifts=shifts;if(background&&this.editing&&this.ready)return;Object.assign(this,{revision:v.revision,eligible:v.eligible,saved:v.saved,ready:true});if(!this.saved.length)this.editing=true}catch(e){if(serial===this.serial)this.error=e.message}},
 
  async save(items){if(this.saving)return;this.message='';this.saving=true;++this.serial;try{let v=await this.call({revision:this.revision,ids:items.map(e=>e.id).join(','),versions:items.map(e=>e.revision).join(',')});this.saved=v.saved;this.revision=v.revision;this.clearPrompt=false;this.editing=!items.length;this.message=items.length?'计划已保存，可逐场查看报名条件。':'个人计划已清空。';this.error=''}catch(e){this.error=e.message}finally{this.saving=false}},
   current(e){return this.events.find(v=>v.id===e.id)},

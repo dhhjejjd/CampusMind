@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { displayCopy } from "./campusProfile"
-import Learning185 from './Learning185.vue'
+import LearningView from './LearningView.vue'
 import TodoPanel from './TodoPanel.vue'
 import TodayCopilot from './TodayCopilot.vue'
 import { campusLabel } from './campusProfile'
@@ -245,7 +245,7 @@ function deskRoute(id: number) {
    <el-button v-else-if="s.role!=='student'" link type="primary" @click="launch">打开小知</el-button>
   </form>
   <p v-if="homeHint">{{homeHint}}</p>
-  <Learning185 v-if="personalDesk&&s.role==='student'" :key="s.user" :now="now" :draft-busy="sending||!!homeText.trim()" @draft="prepareQuestion"/>
+  <LearningView v-if="personalDesk&&s.role==='student'" :key="s.user" :now="now" :draft-busy="sending||!!homeText.trim()" @draft="prepareQuestion"/>
 
   <div :class="{ homegrid: !staff }">
     <section v-if="!staff" class="panel">

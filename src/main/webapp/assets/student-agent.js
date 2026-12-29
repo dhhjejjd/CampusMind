@@ -91,7 +91,7 @@ window.PersonalEventAgent={
    if(/^(算了|不用了|取消操作)$/.test(q)){await this.discard();this.action='';this.message='已取消本次操作。';return}
    this.busy=true;this.receipt=null;this.recommendQuery='';this.rows=[];this.action='';this.latest=q;this.question='';this.message='正在查询…';
    try{await this.discard();let tool=studentPlan(q),word='';
-    if(model){this.controller=new AbortController();const r=await fetch('/student-intent.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({q}),signal:this.controller.signal});const x=await r.json();if(!r.ok){
+    if(model){this.controller=new AbortController();const r=await fetch('/compat/student-intent',{method:'POST',headers:this.auth,body:new URLSearchParams({q}),signal:this.controller.signal});const x=await r.json();if(!r.ok){
        if(r.status!==503||studentOps[tool]||tool==='unknown')throw Error(x.error);
        this.lastAsk='模型不可用 · 快捷查询';
      }else{tool=x.tool;word=x.keyword;this.lastAsk=x.model}}else this.lastAsk='快捷解析';

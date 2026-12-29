@@ -5,7 +5,7 @@ components:{CampusList},
  props:['auth'],data:()=>({q:'',busy:false,hits:null,error:'',asOf:''}),
  beforeUnmount(){this.abort?.abort()},
  methods:{async search(){this.abort?.abort();const controller=new AbortController();this.abort=controller;this.busy=true;this.hits=null;this.error='';
- try{const r=await fetch('/guides.jsp',{method:'POST',headers:this.auth,body:new URLSearchParams({q:this.q}),signal:controller.signal});const out=await r.json();if(!r.ok)throw Error(out.error);if(controller===this.abort){this.hits=out.results;this.asOf=out.asOf}}catch(e){if(!controller.signal.aborted)this.error=e.message}finally{if(this.abort===controller)this.busy=false}}},
+ try{const r=await fetch('/compat/guides',{method:'POST',headers:this.auth,body:new URLSearchParams({q:this.q}),signal:controller.signal});const out=await r.json();if(!r.ok)throw Error(out.error);if(controller===this.abort){this.hits=out.results;this.asOf=out.asOf}}catch(e){if(!controller.signal.aborted)this.error=e.message}finally{if(this.abort===controller)this.busy=false}}},
 }
 </script>
 <template>

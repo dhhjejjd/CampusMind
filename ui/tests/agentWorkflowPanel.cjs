@@ -56,7 +56,7 @@ const substitutes = {
     })
     export const token = () => true
     export const http = {
-      get: url => url === '/student-chat.jsp' ? Promise.resolve({data:{threads:[]}})
+      get: url => url === '/api/student-chat' ? Promise.resolve({data:{threads:[]}})
         : url === '/api/agent-workflows/daily-briefing'
           ? new Promise((resolve, reject) => window.briefings.push({resolve, reject}))
           : request('GET', url),

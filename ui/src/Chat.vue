@@ -9,7 +9,7 @@ import { normalizedCards, type ActionCard, type AgentAction } from './actionCard
 import CalendarImport from './CalendarImport.vue'
 import ImageReader from './ImageReader.vue'
 import HelpDesk from './HelpDesk.vue'
-import { helpHandoff } from './helpHandoff216'
+import { helpHandoff } from './helpHandoff'
 import Dictation from './Dictation.vue'
 import { useSpeech } from './speech'
 import { useCampus } from './store'
@@ -75,7 +75,7 @@ function toggleGuide() {
 }
 
 const staffMode = computed(() => s.role !== 'student')
-const chatApi = computed(() => (staffMode.value ? '/api/agent/chat/stream' : '/student-chat.jsp'))
+const chatApi = computed(() => (staffMode.value ? '/api/agent/chat/stream' : '/compat/student-chat'))
 const roleGuide = computed(() => ROLE_GUIDES[s.role] || ['工作助手', '我可以查询什么？'])
 const choices = computed(() => buildModeChoices(s.role))
 const workflowContext = computed(() => ({

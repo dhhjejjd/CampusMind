@@ -94,4 +94,27 @@ class AndroidRoutesTest {
         }
         assertEquals(expected, actual, "review every new mobile endpoint and verb");
     }
+
+    @Test void webClientsUseCanonicalRestRoutesWithoutJspForwarders() throws Exception {
+        Path webapp = Path.of("src/main/webapp");
+        try (var files = Files.list(webapp)) {
+            assertFalse(files.anyMatch(path -> path.toString().endsWith(".jsp")));
+        }
+        var roots = List.of(Path.of("ui/src"), Path.of("src/main/webapp/assets"));
+        for (var root : roots) {
+            try (var files = Files.walk(root)) {
+                for (var path : files.filter(Files::isRegularFile)
+                        .filter(item -> item.toString().matches(".*\\.(?:ts|vue|js|css|html)$")).toList()) {
+                    assertFalse(Files.readString(path).contains(".jsp"), path.toString());
+                }
+            }
+        }
+        assertFalse(Files.readString(webapp.resolve("room-screen.html")).contains(".jsp"));
+        String security = Files.readString(Path.of("src/main/java/campus/CampusSecurity.java"));
+        String metrics = Files.readString(Path.of("src/main/java/campus/infra/RequestMetrics.java"));
+        String resume = Files.readString(Path.of("src/main/java/campus/community/StudentResume.java"));
+        assertFalse(security.contains(".jsp"));
+        assertFalse(metrics.contains(".jsp"));
+        assertTrue(resume.contains("\"/compat/student-resume\""));
+    }
 }

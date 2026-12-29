@@ -12,7 +12,7 @@ public final class RequestMetrics {
         requests.increment();if("primary".equals(source))primary.increment();if("replica".equals(source))replica.increment();
         // Only retain route groups. Never collect account names, query strings, prompts or tokens.
         String route=path.startsWith("/api/knowledge/")?"/api/knowledge":path.startsWith("/api/v2/events/")?"/api/v2/events":
-            path.matches("/(?:api/|compat/)?[A-Za-z-]{1,40}(?:\\.jsp)?")?path:"/other";
+            path.matches("/(?:api|compat)/[A-Za-z0-9_-]{1,40}")?path:"/other";
         recent.addFirst(new Access(System.currentTimeMillis(),status>=500?"ERROR":status>=400?"WARN":"INFO",route,ms,status,trace));
         while(recent.size()>250)recent.removeLast();
     }

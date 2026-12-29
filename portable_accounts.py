@@ -7,10 +7,51 @@ import subprocess
 import tempfile
 from lab.seed_campus import ROOT, credential, demo_accounts, enc
 
+FIXTURE = ROOT / "portable_demo_fixture.json"
+
 
 def _encode_password(pw: str) -> str:
     salt = secrets.token_bytes(16)
     return enc(salt) + "." + enc(hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 600000))
+
+
+
+
+def _fixture():
+    payload = json.loads(FIXTURE.read_text("utf-8"))
+    if (payload.get("algorithm") != "PBKDF2WithHmacSHA256"
+            or payload.get("iterations") != 600000
+            or payload.get("saltBytes") != 16):
+        raise ValueError("portable credential fixture does not match production hash contract")
+    accounts = payload.get("accounts")
+    if not isinstance(accounts, dict) or not accounts:
+        raise ValueError("portable credential fixture is empty")
+    return accounts
+
+
+def template_compatible(data):
+    """A cached database is safe only when no custom credential vault must be preserved."""
+    dest = pathlib.Path(data) / "private-accounts.json"
+    if not dest.exists():
+        return True
+    try:
+        existing = json.loads(dest.read_text("utf8"))
+    except Exception:
+        return False
+    accounts = _fixture()
+    return isinstance(existing, dict) and all(
+        existing.get(uid) == sealed["login"]
+        for uid, sealed in accounts.items()
+    )
+
+
+def materialize_fixture_vault(data):
+    """Expose the synthetic portable logins after copying a preinitialized template."""
+    accounts = _fixture()
+    vault = {uid: sealed["login"] for uid, sealed in accounts.items()}
+    (pathlib.Path(data) / "private-accounts.json").write_text(
+        json.dumps(vault, indent=2), "utf8"
+    )
 
 
 def initialize(java, h2, jdbc, data):
@@ -27,16 +68,21 @@ def initialize(java, h2, jdbc, data):
     demo = demo_accounts()
     base = {uid: spec[0] for uid, spec in demo.items()}
     base.update(operations="system", reviewer="auditor")
+    fixture = _fixture()
     statements = []
-    vault = {}
-    changed = not dest.exists()
+    vault = dict(existing)
+    changed = not dest.exists() or not all(u in vault for u in base)
     for u, role in base.items():
-        if u in existing:
+        sealed = fixture.get(u)
+        if not isinstance(sealed, dict) or not isinstance(sealed.get("login"), str) \
+                or not isinstance(sealed.get("verifier"), str):
+            raise ValueError("portable credential fixture is incomplete: " + u)
+        if u in existing and existing[u] != sealed["login"]:
             pw = existing[u]
             h = _encode_password(pw)
         else:
-            _, pw, h = credential(u)
-            changed = True
+            pw = existing.get(u, sealed["login"])
+            h = sealed["verifier"]
         vault[u] = pw
         label = demo.get(u, (None, u))[1].replace("'", "''")
         statements.append(

@@ -6,8 +6,8 @@ import {useCampus} from './store'
 import {http,form} from './http'
 import ImageReader from './ImageReader.vue'
 import Dictation from './Dictation.vue'
-import {parseNotice} from './notice186'
-import {requirements,type NoticeForm} from './noticePlan186'
+import {parseNotice} from './notice'
+import {requirements,type NoticeForm} from './noticePlan'
 
 const props=defineProps<{replaceDraft:boolean}>()
 const emit=defineEmits<{apply:[value:NoticeForm], exit:[]}>()

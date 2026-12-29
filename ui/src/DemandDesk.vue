@@ -94,7 +94,7 @@ async function run(action:Action='read'){
     if(!owner.value||headers['X-Campus-Grant'])throw 403
     const body=props.rid?{action,rid:props.rid,consent:action==='optin'?1:undefined}:
       action==='draft'?{action,topic:editing.value!.topic,snapshot:editing.value!.snapshot,place:place.value,starts:starts.value,capacity:capacity.value}:{action}
-    const r=await fetch('/demand.jsp',{method:'POST',headers,body:form(body),cache:'no-store',signal:req.signal})
+    const r=await fetch('/compat/demand',{method:'POST',headers,body:form(body),cache:'no-store',signal:req.signal})
     if(!r.ok)throw r.status
     const result=await r.json()
     if(task!==req)return

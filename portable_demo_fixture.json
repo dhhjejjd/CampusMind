@@ -1,0 +1,74 @@
+{
+  "description": "Synthetic portable-mode credentials. Never used by production authentication.",
+  "algorithm": "PBKDF2WithHmacSHA256",
+  "iterations": 600000,
+  "saltBytes": 16,
+  "accounts": {
+    "s001": {
+      "role": "student",
+      "label": "学生 · 林同学",
+      "login": "bukyXXY-yr34a863-gucKQ",
+      "verifier": "IhZ5kAl8lgmO5A4sXIDk4w.dMpKwVh1U0MDYds47y5Z93stDS4W512bRdEUe7yDKyA"
+    },
+    "s002": {
+      "role": "student",
+      "label": "学生 · 陈同学",
+      "login": "454FayuWWzcf9w_Re_mM9w",
+      "verifier": "3JMLN4Pgo7tneGm3b2zAIw.M6sDMPbXxTAqXFmVX46ewRoc8vqM0FlS01VpSqJ_pOw"
+    },
+    "s003": {
+      "role": "student",
+      "label": "学生 · 周同学",
+      "login": "I8vRkS6bxfdfROZ7eqR7Qg",
+      "verifier": "1ByQrFnBGrrxM4NwrFk3vA._QR1VTBHoViAKtXrzfDLJxqWifDIBZr5KufL1kKgqtw"
+    },
+    "club": {
+      "role": "club",
+      "label": "社团 · 星野社",
+      "login": "La2LbRnFCdLHt7wiG0wU0Q",
+      "verifier": "nqHIsnSwZNVc3ojE17vItA.yZ-Qnd4jT-iFTNfQyF1czrr91-HA0eqkI1QFZB8TvJM"
+    },
+    "club2": {
+      "role": "club",
+      "label": "社团 · 自然社",
+      "login": "Km0y8OrOcqPUf0Gnh6aUtw",
+      "verifier": "NNgCPADJ9FML-BRLcgPR0g.CR1aAUvo08d57aE5g3DzA7X1kNz6GxuBwslviK0ehT0"
+    },
+    "admin": {
+      "role": "admin",
+      "label": "校方审批",
+      "login": "fa6aTXdRu7B15DxE6FIWZQ",
+      "verifier": "SL4N3Op0uWEHHS25x7ZBqg.Vwutm-oR375lhUxnuWCU7-L984xEVx3-j3U1aF7YkE4"
+    },
+    "gate": {
+      "role": "gate",
+      "label": "签到工作台",
+      "login": "0ZtV0i0O2W9vflZ8vqrTWQ",
+      "verifier": "m-BNdqoHkWcnjt_9xXZt6g.esUaoAyaTKS3E-NOZ2Y_Uqvg1HubwxDXniuCKW7nlwU"
+    },
+    "gate2": {
+      "role": "gate",
+      "label": "签到 · 讲堂群入口",
+      "login": "VqgeSf1Dn63YAQGUISAz3g",
+      "verifier": "uj0a061ms223-JqOxeNOgQ.Dh2HeBTNnrZeP5O2ImiIbpNZS_GJygEXygNniRBNDOE"
+    },
+    "s999": {
+      "role": "student",
+      "label": "资格测试",
+      "login": "ZVNXaCoL5oSRbl5Kjq1LAA",
+      "verifier": "srSFHFJUzH2MX_1d14cQzQ.UDlLe9M-QaipdDWY7QQRv5PIONAc4s6hWUr6n6IZzUY"
+    },
+    "operations": {
+      "role": "system",
+      "label": "operations",
+      "login": "ZNBc1eylvCH4iDc52vyiMg",
+      "verifier": "vYmMPcxKlYpwDA_HDzOoFQ._ZI_N2WONiVYR1bsi0kblarzLCc5HIKI3rt3KyNB9VA"
+    },
+    "reviewer": {
+      "role": "auditor",
+      "label": "reviewer",
+      "login": "nvBxlf4ebXhVvlMxHdWSSw",
+      "verifier": "LhyUoujv_wc1ha-KnM1uRA.Ik-eWGPj09NSLylyAdCDJ97ZxQ2wUC3O64Qw8avoc2E"
+    }
+  }
+}

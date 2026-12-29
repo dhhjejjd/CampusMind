@@ -2,8 +2,8 @@
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import { BookOpen, ChevronRight, Clock3, Lightbulb, LockKeyhole, MessageCircleQuestion, Sparkles, UsersRound } from 'lucide-vue-next'
 import { practiceTopic, topics, requestId } from './StudyLab.vue'
-import { exercises, isConcept, type Concept } from './practice248'
-import Practice248 from './Practice248.vue'
+import { exercises, isConcept, type Concept } from './practice'
+import PracticeView from './PracticeView.vue'
 import Dictation from './Dictation.vue'
 import ImageReader from './ImageReader.vue'
 import HelpReference from './HelpReference.vue'
@@ -100,7 +100,7 @@ async function call<T>(body:Record<string,unknown>|undefined,done:(data:T)=>void
     const headers=await sessionHeaders()
     if(controller!==task||task.signal.aborted)throw Error()
     if(['variant','memory','remember','forget','forgetOne'].includes(String(body?.action)))headers['X-Study-Account']=encodeURIComponent(owner.value)
-    const response=await fetch('/study-help.jsp',{
+    const response=await fetch('/compat/study-help',{
       method:body?'POST':'GET',headers,body:body?form(body):undefined,
       cache:'no-store',signal:task.signal
     })
@@ -376,7 +376,7 @@ function expires(seconds:number){
             </div>
           </div>
         </section>
-        <Practice248 v-if="owner" :key="owner" :owner="owner" :concept="attempt!==undefined?picked?.key:undefined"/>
+        <PracticeView v-if="owner" :key="owner" :owner="owner" :concept="attempt!==undefined?picked?.key:undefined"/>
         <p v-if="note" role="status">{{note}}</p>
         <template v-if="topic">
           <h3>想怎么解决？</h3>

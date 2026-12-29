@@ -56,7 +56,7 @@ public class CampusSecurity {
                 .requestMatchers(r -> "GET".equals(r.getMethod())
                     && (r.getContextPath()+"/live").equals(r.getRequestURI())
                     && "websocket".equalsIgnoreCase(r.getHeader("Upgrade"))).permitAll()
-                .requestMatchers("/api/**","/compat/**","/*.jsp").authenticated()
+                .requestMatchers("/api/**","/compat/**").authenticated()
                 // Only the public shell and its immutable assets are anonymous.
                 // New controllers and non-static routes must opt in to auth.
                 .requestMatchers("/","/index.html","/classic.html","/display.html","/room-screen.html","/screen",
@@ -98,7 +98,7 @@ class ApiFilter extends OncePerRequestFilter {
     ApiFilter(org.springframework.beans.factory.ObjectProvider<RedissonClient> redis){this.redis=redis;}
     @Override protected boolean shouldNotFilter(HttpServletRequest req){
         String path=req.getRequestURI().substring(req.getContextPath().length());
-        return !path.equals("/live") && !path.startsWith("/api/") && !path.startsWith("/compat/") && !path.endsWith(".jsp");
+        return !path.equals("/live") && !path.startsWith("/api/") && !path.startsWith("/compat/");
     }
     static boolean isLiveUpgrade(HttpServletRequest req){
         if(req==null||!"GET".equalsIgnoreCase(req.getMethod())||!"/live".equals(req.getRequestURI().substring(req.getContextPath().length())))
@@ -202,12 +202,11 @@ class ApiFilter extends OncePerRequestFilter {
         s.setStatus(code);HttpSupport.output(s,new Result<>(false,null,msg));
     }
     static void unauthenticated(HttpServletRequest r,HttpServletResponse s)throws IOException{
-        // Legacy servlet endpoints expose a single redacted error field.
-        // These two legacy projections deliberately use a redacted forbidden
-        // response for anonymous reads.  Their callers must not be able to
-        // distinguish an absent session from a hidden/private projection.
+        // Compatibility projections deliberately use a redacted forbidden
+        // response so anonymous callers cannot distinguish an absent session
+        // from a hidden or private projection.
         String path=r.getRequestURI();
-        int status=(path.endsWith("/study-lab.jsp")||path.endsWith("/demand.jsp"))?403:401;
+        int status=(path.endsWith("/compat/study-lab")||path.endsWith("/compat/demand"))?403:401;
         s.setStatus(status);HttpSupport.output(s,Map.of("error",status==403?"当前没有查看权限":"请先登录"));
     }
     @Override protected void doFilterInternal(HttpServletRequest r,HttpServletResponse s,FilterChain chain)throws ServletException,IOException{

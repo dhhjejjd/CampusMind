@@ -2,7 +2,7 @@
 import { computed, ref, onActivated, onDeactivated, watch } from 'vue'
 import { http } from './http'
 const release=ref<{build:string,node:string,sha256:string,ui:string,cloud?:{provider:string,model:string,configured:boolean,lastSuccess:number}}>()
-async function refreshRelease(){try{release.value=(await http.get('/release.jsp')).data}catch{release.value=undefined}}
+async function refreshRelease(){try{release.value=(await http.get('/compat/release')).data}catch{release.value=undefined}}
 onActivated(refreshRelease)
 const nodes = ref<any[]>([]),
   loading = ref(true),

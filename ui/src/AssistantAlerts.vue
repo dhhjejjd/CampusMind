@@ -16,7 +16,7 @@ async function open(input=''){
  const id=++generation
  visible.value=true;busy.value=true;error.value='';hint.value='';recent.value=[]
  try{
-  const {data}=await http.get('/alerts.jsp')
+  const {data}=await http.get('/compat/alerts')
   if(id!==generation)return
   rule.value={...defaults(),...data.settings}
   recent.value=data.recent
@@ -39,7 +39,7 @@ async function save(){
  busy.value=true
  try{
   const {lead_min,topic,week_day,at_hour,quiet,paused,revision}=rule.value
-  await http.post('/alerts.jsp',form({lead_min,topic,week_day,at_hour,quiet,paused,revision}))
+  await http.post('/compat/alerts',form({lead_min,topic,week_day,at_hour,quiet,paused,revision}))
   if(id===generation){emit('saved',original);ElMessage.success('提醒设置已保存');visible.value=false}
  }catch{if(id===generation)error.value='未能确认保存，请重新打开核对最新设置。'}
  finally{if(id===generation)busy.value=false}

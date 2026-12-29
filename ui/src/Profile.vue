@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import DevicePrivacy220 from './DevicePrivacy220.vue'
-import {snapshot,rememberEdit,recoverEdit,type Undo} from './profileMemory220'
+import DevicePrivacyView from './DevicePrivacyView.vue'
+import {snapshot,rememberEdit,recoverEdit,type Undo} from './profileMemory'
 import {onBeforeUnmount,watch} from 'vue'
 import PersonalCard from './PersonalCard.vue'
 import SeatInvite from "./SeatInvite.vue"
@@ -237,7 +237,7 @@ onDeactivated(() => {
     ><el-button v-if="online && enrolled" @click="remove">移除登记</el-button><p v-if="online&&enrolled">更换浏览器或重新登记时，请先移除原登记。</p>
   </section>
   <DeviceKey :key="s.user" :user="s.user"/>
-  <DevicePrivacy220 v-if="!sessionGrant()"/>
+  <DevicePrivacyView v-if="!sessionGrant()"/>
   </div></div></main>
   <el-dialog
     v-model="show"

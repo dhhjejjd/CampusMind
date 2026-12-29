@@ -8,8 +8,8 @@ async function main(){
  const js=(await build({plugins:[require('./child240.cjs')(style)],stdin:{
    resolveDir:path.resolve(__dirname,'../ui/src'),loader:'ts',
    contents:`import {createApp,h,ref} from 'vue'
-   import Practice from './Practice248.vue'
-   import {exercises,deviceKey} from './practice248'
+   import Practice from './PracticeView.vue'
+   import {exercises,deviceKey} from './practice'
    const owner=ref('mockA'), concept=ref('boundary')
    window.switchTo=(who,key)=>{owner.value=who;concept.value=key}
    window.exercises=exercises

@@ -86,7 +86,6 @@ export default defineConfig(({ command }) => ({
         '/echarts.js',
         '/display.html',
         '/room-screen.html',
-        '^/.*\\.jsp',
         '/live',
       ].map((k) => [k, { target: backend, ws: k === '/live' }]),
     ) } : {}),

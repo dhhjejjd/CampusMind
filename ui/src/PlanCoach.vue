@@ -33,13 +33,13 @@ function margin(v?:number){
 defineExpose({show})
 </script>
 <template>
-<div class="goal275">
+<div class="plan-goal">
   <ol aria-label="行程进度">
     <li>✓ 查询场次</li>
     <li>{{stale?'需重新核对':'✓ 核对时间'}}</li>
     <li :aria-current="saved?undefined:'step'">{{saved?'✓ 已保存计划':picks.length?'待选定方案':'请调整条件'}}</li>
   </ol>
-  <div class="tools275">
+  <div class="plan-tools">
     <button :disabled="disabled" @click="emit('preferences')">{{interest?'优先'+interest:'推荐偏好'}}</button>
     <button :disabled="disabled" @click="emit('refresh')">重新核对</button>
     <button :disabled="disabled" @click="emit('reminder')">设置提醒</button>
@@ -48,7 +48,7 @@ defineExpose({show})
   <p v-if="stale||note" role="status">{{stale?'数据需要重新核对。活动和票夹可能已变化。':note}}</p>
   <details v-if="picks.length&&!stale" ref="panel">
     <summary>如果活动晚结束，还赶得上吗？</summary>
-    <div class="tools275">
+    <div class="plan-tools">
       <select v-model="selected" aria-label="选择推演活动" :disabled="disabled">
         <option v-for="(e,i) in picks" :key="e.id" :value="e.id">第 {{i+1}} 场 · {{e.title}}</option>
       </select>
@@ -67,15 +67,15 @@ defineExpose({show})
 </div>
 </template>
 <style scoped>
-.goal275{padding:12px 0;border-block:1px solid var(--line);margin:12px 0;overflow-wrap:anywhere;font-size:.93rem;line-height:1.6}
-.goal275 ol,.tools275{list-style:none;display:flex;gap:6px 14px;flex-wrap:wrap;padding:0;margin:0;align-items:center}
-.goal275 li[aria-current],.goal275 strong{color:var(--el-color-primary);font-weight:600}
-.goal275 p{margin:6px 0}
-.goal275 button,.goal275 select,.goal275 input,.goal275 summary{font:inherit;color:inherit;min-height:44px;max-width:100%;border:0;background:transparent;cursor:pointer;padding:0}
-.goal275 button{color:var(--el-color-primary)}
-.goal275 button:disabled{cursor:default;opacity:.55}
-.goal275 summary{line-height:1.5;padding:10px 0;font-weight:600}
-.goal275 select,.goal275 input{background:var(--el-bg-color);border:1px solid var(--line);padding:5px 8px;border-radius:8px}
-.goal275 input{width:78px}
-.goal275 label{white-space:nowrap}
+.plan-goal{padding:12px 0;border-block:1px solid var(--line);margin:12px 0;overflow-wrap:anywhere;font-size:.93rem;line-height:1.6}
+.plan-goal ol,.plan-tools{list-style:none;display:flex;gap:6px 14px;flex-wrap:wrap;padding:0;margin:0;align-items:center}
+.plan-goal li[aria-current],.plan-goal strong{color:var(--el-color-primary);font-weight:600}
+.plan-goal p{margin:6px 0}
+.plan-goal button,.plan-goal select,.plan-goal input,.plan-goal summary{font:inherit;color:inherit;min-height:44px;max-width:100%;border:0;background:transparent;cursor:pointer;padding:0}
+.plan-goal button{color:var(--el-color-primary)}
+.plan-goal button:disabled{cursor:default;opacity:.55}
+.plan-goal summary{line-height:1.5;padding:10px 0;font-weight:600}
+.plan-goal select,.plan-goal input{background:var(--el-bg-color);border:1px solid var(--line);padding:5px 8px;border-radius:8px}
+.plan-goal input{width:78px}
+.plan-goal label{white-space:nowrap}
 </style>

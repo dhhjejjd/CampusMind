@@ -3,7 +3,7 @@ import {computed,ref,onUnmounted,onDeactivated} from 'vue'
 import {useCampus} from './store'
 import {watch} from 'vue'
 import {manualSlot,calendarPlaces} from './calendarImport'
-import {extractTime,saveAgenda} from './noticeTime227'
+import {extractTime,saveAgenda} from './noticeTime'
 import type {Worker} from 'tesseract.js'
 const s=useCampus()
 const text=defineModel<string>({required:true})

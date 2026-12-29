@@ -14,7 +14,7 @@ export default {
  async load(page){
   this.controller?.abort();this.controller=new AbortController();const serial=++this.serial;this.busy=true;this.error='';
   try{const query=new URLSearchParams({op:'report',id:this.event.id,page,student:this.student,state:this.state});
-   const r=await fetch('/event-desk.jsp?'+query,{headers:this.auth,signal:this.controller.signal,cache:'no-store'});
+   const r=await fetch('/compat/event-desk?'+query,{headers:this.auth,signal:this.controller.signal,cache:'no-store'});
    if(!r.ok)throw Error(r.status===403?'当前身份没有查看这份名单的权限。':'名单暂时无法读取，请重试。');
    const d=await r.json();if(serial!==this.serial)return;
    this.rows=d.rows;this.total=d.total;this.overall=Object.fromEntries(d.overall.map(x=>[x.state,Number(x.n)]));this.page=d.page;

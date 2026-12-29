@@ -199,7 +199,7 @@ defineExpose({ scheduleEl, showScenario })
         忙碌时段与已有票据冲突，请到票夹核对：{{ solutions.conflicts.join('、') }}。未自动退票。
       </p>
       <p v-if="solutions?.disconnected">部分场馆之间缺少可核对的步行路线，已分开推荐。</p>
-      <div class="strategy179" role="group" aria-label="安排偏好">
+      <div class="route-strategy" role="group" aria-label="安排偏好">
         <button
           v-for="(label, key) in { interest: '兴趣优先', walk: '少走路', margin: '转场从容' }"
           :key="key"
@@ -309,9 +309,9 @@ defineExpose({ scheduleEl, showScenario })
 .itinerary-chat small{color:var(--muted);line-height:1.6}
 .pick{border-top:1px solid var(--line);margin:16px 0;padding-top:12px}
 .plan-diff{border-left:3px solid var(--el-color-primary);background:var(--el-fill-color-light);padding:12px 16px;margin:12px 0;font-size:14px}
-.strategy179{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:14px 0 6px}
-.strategy179 button{font:inherit;background:none;border:0;padding:9px 12px;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer}
-.strategy179 [aria-pressed=true]{border-color:currentColor;color:var(--el-color-primary);font-weight:650}
+.route-strategy{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:14px 0 6px}
+.route-strategy button{font:inherit;background:none;border:0;padding:9px 12px;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer}
+.route-strategy [aria-pressed=true]{border-color:currentColor;color:var(--el-color-primary);font-weight:650}
 .window-line{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:12px 0;border-block:1px solid var(--line);margin:12px 0;font-size:14px}
 .route-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;margin:12px 0}
 .route-options button{min-width:0;background:var(--surface);border:1px solid var(--line);font:inherit;font-size:14px;border-radius:12px;color:inherit;text-align:left;padding:12px;cursor:pointer}

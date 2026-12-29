@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Concept } from './practice248'
+import type { Concept } from './practice'
 export const topics={
   boundary:['时间边界','首尾相接算重叠吗？','把上课的结束时刻画成空心点，把值班的开始时刻画成实心点。15 点整被哪一段占用？'],
   containment:['包含关系','一段落在另一段里','从较短的一段里挑一分钟。它也在长的那段里吗？再试试只比较两个起点会漏掉什么。'],
@@ -26,7 +26,7 @@ import { useCampus } from './store'
 import { form, sessionHeaders } from './http'
 import { shanghai } from './places'
 import StudyHints from './StudyHints.vue'
-import StudyCard261 from './StudyCard261.vue'
+import StudyCard from './StudyCard.vue'
 
 type Topic=keyof typeof topics
 const reasons={ambiguous:'题干有歧义',wrong:'参考答案有误',unclear:'解析不清'}
@@ -164,7 +164,7 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
     const apply=action==='apply'
     const context=props.booking&&!apply?{booking:props.booking}:{topic:topic.value}
     const detail=['read','finish','answer','say'].includes(action)?{details:1}:{}
-    const r=await fetch(apply?'/peer-study.jsp':'/study-lab.jsp',{
+    const r=await fetch(apply?'/compat/peer-study':'/compat/study-lab',{
       method:'POST',headers,cache:'no-store',signal:task.signal,body:form({action,...context,...detail,...fields})
     })
     if(!r.ok)throw r.status
@@ -225,7 +225,7 @@ async function request(action:Action='read',fields:Record<string,unknown>={},bac
       </nav>
       <p v-if="note||busy" role="status">{{busy?'正在核对…':note}}</p>
       <template v-if="room&&!blocked">
-        <StudyCard261 v-if="booking&&!test&&room.window!=='ended'&&room.topic!=='other'"
+        <StudyCard v-if="booking&&!test&&room.window!=='ended'&&room.topic!=='other'"
           :key="booking+'-'+owner" :booking="booking" :mentor="room.mentor" :owner="owner"/>
         <section v-if="receipt&&(room.window==='open'||room.window==='ended')" class="record" data-testid="study-receipt">
           <div class="row">

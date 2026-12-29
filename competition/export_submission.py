@@ -61,15 +61,9 @@ WORLD = ASSETS + "campus-world-neutral.glb"
 NEUTRAL_MAP = ASSETS + "campus-geo-neutral.json"
 VENUE_NODES = ("Arena", "Track", "LibraryMain", "LibraryEast", "LectureHalls", "SouthTeaching")
 BINARY_ASSETS = blind.BINARY_ASSETS
-MODULES = {
-    "Arrival230": "ArrivalCheck", "DevicePrivacy220": "DevicePrivacy", "Learning185": "LearningHub",
-    "Practice248": "PracticeSession", "Review229": "ReviewSchedule", "StudyCard261": "StudyCard",
-    "arrival230": "arrivalCheck", "decision254": "arrivalDecision", "helpHandoff216": "helpHandoff",
-    "learning185": "learningResources", "notice186": "noticeParser", "noticePlan186": "noticePlan",
-    "noticeTime227": "noticeTime", "practice248": "practiceSessions", "profileMemory220": "profileMemory",
-    "wishPriority233": "wishPriority", "today180": "dailySummary", "topics217": "topics",
-}
-BATCH = re.compile(r"\b(?:" + "|".join(MODULES) + r")\b")
+BATCH = re.compile(r"\b(?:Arrival230|DevicePrivacy220|Learning185|Practice248|Review229|StudyCard261|"
+    r"arrival230|decision254|helpHandoff216|learning185|notice186|noticePlan186|noticeTime227|practice248|"
+    r"profileMemory220|wishPriority233|today180|topics217|goal275|tools275|split191|guard187|entry187|strategy179)\b")
 TEST_RENAMES = {
     "Ocr200.md": "OcrGuide.md",
     "Home257Test": "HomeLayoutTest",
@@ -169,7 +163,6 @@ def scan(name: str, text: str) -> None:
 
 
 def rename(text: str) -> str:
-    text = BATCH.sub(lambda m: MODULES[m[0]], text)
     return TEST_BATCH.sub(lambda m: TEST_RENAMES[m[0]], text)
 
 
