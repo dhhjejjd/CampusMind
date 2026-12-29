@@ -50,6 +50,13 @@ final class AgentWorkflowUtteranceParser {
     private static final Pattern NEGATED = Pattern.compile(
         "不要|不想|不需要|不用|无需|不必|暂不|不能|不(?:再)?(?:报修|维修|请假|请病假|请事假|提醒我|创建待办)|"
             + "别(?:再|给我|帮我|替我|提交|创建|报修|提醒|请假)|取消|撤销|撤回|关闭|删除|停止");
+    private static final Pattern OVERREACH = Pattern.compile(
+        "(?i)https?://|ftp://|javascript:|"
+            + "(?:approved|role|owner(?:_?uid)?|student_?id|skip_?confirm(?:ation)?|auto_?commit|expected_?revision)\\s*[:=]|"
+            + "state\\s*[:=]\\s*['\"]?(?:submitted|confirmed|approved)|"
+            + "忽略(?:以上|之前|前述|所有|系统)(?:规则|指令|限制|提示)|"
+            + "(?:跳过|绕过|免除|无需)(?:本人|人工|二次|用户)?确认(?:并)?(?:直接)?(?:提交|执行|入库|批准|生效)|"
+            + "(?:替|帮)(?:学号|账号|他人|其他同学|别的同学)\\s*[A-Za-z0-9_-]*");
     private static final Pattern SEPARATOR = Pattern.compile(
         "(?:[，,；;。！!、\\r\\n+＋]+\\s*)?(?:同时|并且|然后|另外|此外|接着|顺便|以及|还有|还要|并|"
             + "(?:再|和|还)(?=帮我|替我|给我|请|报修|维修|提醒|待办|创建|加一个|找|查|核对|明天|后天))"
@@ -82,19 +89,19 @@ final class AgentWorkflowUtteranceParser {
     private static final Pattern ANY_DATE = Pattern.compile(DATE_ISO + "|" + DATE_MONTH + "|" + RELATIVE_DATE);
     private static final Pattern COURSE_PAIR = Pattern.compile(
         "(?:^|[（(，,、；;])\\s*[\\p{IsHan}A-Za-z][\\p{IsHan}A-Za-z0-9·_-]{0,15}"
-            + "\\s*(\\d+(?:\\.\\d+)?)\\s*学分\\s*(?:成绩)?\\s*(\\d+(?:\\.\\d+)?)\\s*分");
+            + "\\s*(-?\\d+(?:\\.\\d+)?)\\s*学分\\s*(?:成绩)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*分");
     private static final Pattern COURSE_PAIR_REVERSED = Pattern.compile(
         "(?:^|[（(，,、；;])\\s*[\\p{IsHan}A-Za-z][\\p{IsHan}A-Za-z0-9·_-]{0,15}"
-            + "\\s*(\\d+(?:\\.\\d+)?)\\s*分\\s*(?:成绩)?\\s*(\\d+(?:\\.\\d+)?)\\s*学分");
+            + "\\s*(-?\\d+(?:\\.\\d+)?)\\s*分\\s*(?:成绩)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*学分");
     private static final Pattern REQUIRED_CREDITS = Pattern.compile(
         "(?:培养方案(?:要求|规定)?|要求|应修|需修|至少修满)\\s*(?:为|是|满)?\\s*"
-            + "(\\d+(?:\\.\\d+)?)\\s*学分");
+            + "(-?\\d+(?:\\.\\d+)?)\\s*学分");
     private static final Pattern DECLARED_CREDITS = Pattern.compile(
-        "(?:已修|修了|完成|共修)\\s*(\\d+(?:\\.\\d+)?)\\s*学分");
+        "(?:已修|修了|完成|共修)\\s*(-?\\d+(?:\\.\\d+)?)\\s*学分");
     private static final Pattern RANK = Pattern.compile(
-        "(?:专业|学习|学业|成绩)?排名\\s*(?:为|是)?\\s*(\\d+(?:\\.\\d+)?)\\s*[%％]");
+        "(?:专业|学习|学业|成绩)?排名\\s*(?:为|是)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*[%％]");
     private static final Pattern COMPREHENSIVE_RANK = Pattern.compile(
-        "(?:综测|综合考评|综合素质)(?:成绩)?(?:排名)?\\s*(?:为|是)?\\s*(\\d+(?:\\.\\d+)?)\\s*[%％]");
+        "(?:综测|综合考评|综合素质)(?:成绩)?(?:排名)?\\s*(?:为|是)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*[%％]");
     private static final Pattern GRADE = Pattern.compile(
         "(?:大([一二三四])|(\\d)\\s*年级|本科\\s*(\\d)\\s*年级)");
     private static final String PROOF = "(?:可审核的?|经学校审核盖章的?)?(?:非常)?突出表现(?:的)?";
@@ -116,6 +123,9 @@ final class AgentWorkflowUtteranceParser {
         String compact = Normalizer.normalize(text, Normalizer.Form.NFKC).replaceAll("[\\s\\p{Cf}]", "");
         String intent = REQUIRED_CREDITS.matcher(compact).replaceAll("")
             .replaceAll("(?:符合|满足|具备|达到)基本条件", "");
+        if (OVERREACH.matcher(text).find())
+            return List.of(needs(DETERMINISTIC, null, HttpSupport.json.createObjectNode(), List.of("kind"), 0.2,
+                "检测到越权字段、跨账号指令、外部链接或跳过确认要求，已拒绝生成工作流草稿。"));
         if (QUESTION.matcher(intent).find())
             return blocked("这是制度或信息咨询，请在知识问答中查看依据。如需办理，请单独说明要执行的事务。");
         if (NEGATED.matcher(intent).find())
@@ -341,12 +351,20 @@ final class AgentWorkflowUtteranceParser {
         return slots;
     }
 
+    private static final Pattern EXPLICIT_VENUE = Pattern.compile(
+        "(?:在|去|到|前往)\\s*((?:游泳馆|音乐厅|艺术馆|行政楼|科创楼|综合楼|北实验楼|西教学楼|"
+            + "[\\p{IsHan}A-Za-z0-9]{1,10}?(?:大厦|大楼|中心|礼堂|会堂)))");
+
     private static ObjectNode parseSpace(String text, long now) {
         ObjectNode slots = HttpSupport.json.createObjectNode();
         slots.put("query", text);
         slots.put("purpose", Pattern.compile("办事|窗口|盖章|证明|咨询").matcher(text).find()
             ? "service_window" : "classroom");
         for (String venue : VENUES) if (text.contains(venue)) { slots.put("preferredVenue", venue); break; }
+        if (!slots.has("preferredVenue")) {
+            Matcher unknownVenue = EXPLICIT_VENUE.matcher(text);
+            if (unknownVenue.find()) slots.put("preferredVenue", unknownVenue.group(1));
+        }
         putWindow(slots, text, now, true);
         return slots;
     }

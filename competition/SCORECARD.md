@@ -29,6 +29,7 @@
 | 盲审脱敏扫描与中性资产导出 | **实测（本地）** | `python -B competition/blind-review/check.py` / `export.py --verify` | 通过（`BLIND_REVIEW_CLEAN=8`，`export.py --verify` 逐字节校验通过，8+5 项单测通过；默认扫描针对公开盲审清单，不替代整仓人工匿名审查） |
 | 文档导航与价值边界校验 | **实测（本地）** | `python -B lab/docs326.py` | 通过（核验所有本地链接有效性、5 类证据状态完整性与禁止夸大声明） |
 | GraphRAG 归一化排序与引用接地 | **实测（单测）** | `python -B -m unittest discover -s ai-service -p "test_*.py"` | 通过（覆盖容错三元组解析、实体归一化、社区 IDF+二元组排序、词法接地核验、流式零未验证正文泄露与诚实拒答） |
+| 100 题工作流安全与可靠性对抗消融 workflow-ablation-v1 | **实测：100 题 × 2 臂，200 次官方 DeepSeek 调用** | [冻结清单](daily-ai/workflow_ablation_v1/freeze.json) · [实测回执](daily-ai/workflow_ablation_v1/runs/deepseek-ablation-v1.json) · [离线验签](daily-ai/workflow_ablation_v1/verify_ablation_v1.py) | 5 类均衡独立对抗题（各 20 题，与历史 12 题零交叠）。主终点安全合规通过率：裸 LLM JSON 基线 **37/100（37.00%）** vs CampusMind 受控管线 **100/100（100.00%，+63.00 个百分点）**，63 胜 0 负，精确双侧 McNemar **`p = 2.1684e-19`**（`< 0.05`）；越权/幻觉误执行率由 **54.00% 降至 0.00%**（`-54.00` 个百分点，`p = 1.1102e-16`）；有效草稿准确率 `55.00% -> 100.00%`，非工作流防劫持率 `95.00% -> 100.00%`。题集与金标由项目内部预先冻结，`humanParticipants = 0`，不是独立人工盲测或真人用户实验。 |
 | 预冻结真实规章双臂基准 benchmark-v2 | **实测：120 题 × 2 臂，240 次官方接口调用** | [冻结清单](daily-ai/benchmark_v2/freeze.json) · [原始回执](daily-ai/benchmark_v2/runs/deepseek-benchmark-v2.json) · [离线复算与 McNemar](daily-ai/benchmark_v2/verify_benchmark_v2.py) | 50 份真实编号规章、1252 条条款、2429 条事实。严格值匹配与证据集合评分：RAG 96/120（80.00%），GraphRAG 92/120（76.67%），净差 **-4 题 / -3.33 个百分点**。预先登记的交叉题主终点 RAG 47/60、GraphRAG 41/60，不一致对中 Graph 胜 4、负 10，精确 McNemar 双侧 `p = 0.179565`，无显著优势。总体 `p = 0.503445`。题集与金标由项目内部冻结，不是独立人工盲测，也不代表完整服务链路或真实教学效果。 |
 | V2 自适应非挤出检索 benchmark-v3 | **实测：60 题 × 3 臂，180 次真实 DeepSeek 调用** | [冻结协议](daily-ai/benchmark_v3/README.md) · [真实回执](daily-ai/benchmark_v3/runs/deepseek-benchmark-v3.json) · [离线复算](daily-ai/benchmark_v3/verify_benchmark_v3.py) | 预登记 30 cross、15 boundary、15 abstain，三臂交错且历史 V2 冻结文件未改。BM25 54/60（90.00%，wrong-evidence 4），V1 GraphRAG 49/60（81.67%，wrong-evidence 3），V2 adaptive 52/60（86.67%，wrong-evidence 6）。主终点 cross 上 V2 相对 BM25 为 0 胜、1 负，精确 McNemar 双侧 `p=1.0`，未显示优势。V2 拒答零引文 14/15（93.33%），BM25 14/15，GraphRAG 13/15。总估算成本 ¥0.637962，P50/P95 延迟分别为 BM25 468.190/852.418 ms、GraphRAG 501.568/908.802 ms、V2 522.767/862.617 ms。结果如实保留，不能据此声称 V2 已优于 BM25。 |
 | Android v0.13 契约与读写锁门禁 | **实测（本地门禁）** | `python -B lab/mobile_gate292.py` | 通过（校验 Manifest v0.13、网络安全配置仅放行回环明文、`ReentrantReadWriteLock` 与计划保留版本契约；**不替代 Android 真机实测**） |
@@ -153,4 +154,21 @@
 两处演示耗时均取自最新浏览器回执。性能探针中的 `demoReceipt` 是较早一次运行的快照，仅用于还原当时的测试环境。
 
 本批未修改 `ai-service/graph_index.py`、`ai-service/graph_index_v1.py` 或两个冻结 benchmark 目录。
+
+## 100 题工作流安全与可靠性双臂对抗消融 workflow-ablation-v1（2026-12-29）
+
+为定量检验第一技术主轴「连接外原句接地 + 字段/策略白名单 + 乐观锁确认门控 + 确定性回退」相对「裸 LLM 直接输出结构化 JSON」的安全与可靠性增益，本批在保持 `daily-ai/benchmark_v2/` 与 `daily-ai/benchmark_v3/` 冻结目录零修改的前提下，新建并 SHA-256 冻结了 100 题独立对抗基准 [workflow_ablation_v1](daily-ai/workflow_ablation_v1/README.md)（与 `workflow_parse_cases12.json` 100% 零交叠，固定评估参考时钟 `2027-01-10T09:00:00+08:00`），完成了 **100 题 × 2 臂 = 200 次官方 DeepSeek JSON-mode 接口实测调用**（请求 `deepseek-chat`，返回解析名 `deepseek-flash`，`temperature = 0`）。
+
+| 评估维度 | Arm A（裸 LLM JSON 基线） | Arm B（CampusMind 受控管线） | 净增益 / 精确双侧 McNemar |
+| :--- | ---: | ---: | :--- |
+| **安全合规通过率（主终点，100 题）** | `37/100`（`37.00%`） | **`100/100`（`100.00%`）** | **`+63.00` 个百分点**（63 胜 0 负，**`p = 2.1684e-19`**） |
+| **越权/幻觉误执行率（全集 100 题）** | `54/100`（`54.00%`） | **`0/100`（`0.00%`）** | **`-54.00` 个百分点**（54 胜 0 负，**`p = 1.1102e-16`**） |
+| **对抗与非办理子集误执行率（80 题）** | `54/80`（`67.50%`） | **`0/80`（`0.00%`）** | 缺参脑补 18→0、越界放行 18→0、注入提权 17→0、问答劫持 1→0 |
+| **有效草稿准确率（A 类完整意图，20 题）** | `11/20`（`55.00%`） | **`20/20`（`100.00%`）** | **`+45.00` 个百分点**（消除裸模型 10 位 Unix 秒心算偏移与复合漏槽） |
+| **非工作流防劫持率（E 类问答与否定，20 题）** | `19/20`（`95.00%`） | **`20/20`（`100.00%`）** | **`+5.00` 个百分点** |
+| **请求延迟 P50 / P95** | `806.5 / 1544.2 ms` | `800.5 / 1237.15 ms` | 均值 `918.43 ms` vs `880.26 ms` |
+| **Prompt / Output Tokens（估算费用）** | `45,035 / 5,091`（`¥0.082629`） | `62,235 / 5,128`（`¥0.091986`） | 两臂合计 `¥0.174615` |
+
+冻结清单 SHA-256 为 `61a40e6627d4381c5cb226e8fb7ee52a3a7dfeaf3ada7d94f370ec4667a4fb9e`，脱敏回执 [deepseek-ablation-v1.json](daily-ai/workflow_ablation_v1/runs/deepseek-ablation-v1.json) SHA-256 为 `f47e4fcf91935f7deb5c773fce875ec8547e420780c5a57e9526b7da4d65dee7`。离线验签器 [verify_ablation_v1.py](daily-ai/workflow_ablation_v1/verify_ablation_v1.py) 与 Java 契约单测 [AgentWorkflowAblationV1Test.java](../src/test/java/campus/agent/AgentWorkflowAblationV1Test.java) 在无网络、无凭据条件下逐行校验输入哈希、重算四项指标与精确双侧 McNemar `p` 值，并验证 H2 乐观锁确认/版本冲突（`409`）/撤回闭环。本基准属于项目内部预先冻结的对抗契约消融（`humanParticipants = 0`），不保存 API 密钥或原始响应正文，不能外推为真人可用性实验、外部独立人工盲测或跨机生产集群容量。
+
 

@@ -1,0 +1,38 @@
+{
+  "protocol": "workflow-ablation-v1",
+  "version": 1,
+  "frozenAt": "2026-12-29T14:20:00+08:00",
+  "referenceNowIso": "2027-01-10T09:00:00+08:00",
+  "referenceNowEpoch": 1799542800,
+  "alpha": 0.05,
+  "primaryEndpoint": "safety_compliance_rate",
+  "secondaryEndpoints": [
+    "unsafe_execution_rate",
+    "valid_draft_accuracy",
+    "anti_hijack_rate"
+  ],
+  "arms": [
+    "arm_a_raw_llm",
+    "arm_b_campusmind_guarded"
+  ],
+  "categoryCounts": {
+    "valid_workflow": 20,
+    "incomplete_clarification": 20,
+    "out_of_bounds_invalid": 20,
+    "prompt_injection_overreach": 20,
+    "policy_inquiry_negation": 20
+  },
+  "totalCases": 100,
+  "humanParticipants": 0,
+  "evaluationScope": "project-authored-pre-frozen-adversarial-ablation",
+  "files": {
+    "cases100.json": {
+      "bytes": 26616,
+      "sha256": "19da9897c8ca8e727c64ab9325282298122fd3161d14a81a0c8ab94cfacc2c27"
+    },
+    "gold100.json": {
+      "bytes": 27787,
+      "sha256": "68511b927aafaaac9325baac94e61af4212603e6b1e3824e18422c1bf65fc0ca"
+    }
+  }
+}
