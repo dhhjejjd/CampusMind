@@ -349,4 +349,4 @@ def _idf_map(doc_sets):
     for s in doc_sets:
         for tok in s:
             df[tok]=df.get(tok,0)+1
-    return {tok:math.log((total+1)/(count+1))+1.0 for tok,count in df.items()}\n
+    return {tok:math.log((total+1)/(count+1))+1.0 for tok,count in df.items()}

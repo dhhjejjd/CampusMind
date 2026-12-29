@@ -79,4 +79,4 @@ def parse_triples(raw_text):
                 data = data.get("triples")
             if isinstance(data, list) and all(isinstance(t, (dict, list)) for t in data):
                 return data
-    raise ValueError("invalid extraction")\n
+    raise ValueError("invalid extraction")

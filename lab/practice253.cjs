@@ -16,6 +16,7 @@ async function main(){
  const data=fixtures(), style={code:''}
  const old=process.argv[3]==='--baseline'
  const baseline='db91c024d073aeaaccb8f12ac2583f099e55beef'
+ const helpPath=old?'study-help.jsp':'compat/study-help'
  // Replay the same component probe at both revisions. Only these two SFCs differ.
  function readSource(file){
   if(old&&['HelpDesk.vue','StudyLab.vue'].includes(path.basename(file)))
@@ -47,7 +48,7 @@ async function main(){
   const replay=async r=>{
    const req=r.request()
    if(req.url()===origin)return r.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><style>'+css+style.code+'</style><main></main>'})
-   if(req.url()!==origin+'study-help.jsp'){
+   if(req.url()!==origin+helpPath){
     if(['xhr','fetch'].includes(req.resourceType()))errors.push('unexpected '+req.method())
     return r.abort()
    }
@@ -252,7 +253,7 @@ async function main(){
   await start('boundary')
   phase='delayed draft'
   fault='slow'
-  const sentContrast=p.waitForRequest(r=>r.url()===origin+'study-help.jsp')
+  const sentContrast=p.waitForRequest(r=>r.url()===origin+helpPath)
   await tap('rule')
   await sentContrast
   assert.ok(await id('text').isDisabled())
