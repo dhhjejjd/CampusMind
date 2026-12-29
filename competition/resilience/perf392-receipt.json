@@ -13,7 +13,7 @@
     "warmSamples": 40
   },
   "after": {
-    "commit": "working-tree-after-392-before-commit",
+    "commit": "4f19b684ad370206dd0d3ca95a1a8bb9623fd476",
     "label": "post-392",
     "coldMs": 130.095,
     "warmAverageMs": 2.560,
