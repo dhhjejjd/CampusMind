@@ -48,7 +48,13 @@ benchmark-v2 的 RAG 为 `404.036/589.034 ms`，GraphRAG 为 `453.049/668.960 ms
 
 ## 12. 普通规章咨询会不会被误劫持成工作流？
 
-不会。带有流程咨询语义、否定语句或引用示例的输入继续走问答链路，不创建草稿。本轮 Playwright 演示回执的政策镜头记录 `policy-question-no-workflow-hijack` 通过，且没有新增 `/parse` 请求，见[演示回执](resilience/demo-autoplay-receipt.json)和[前端路由守卫](../ui/src/agentWorkflowRouting.ts)。
+[工作流配对回执](daily-ai/workflow_ablation_v1/runs/deepseek-ablation-v1.json)里，规章咨询和否定句共 20 题，裸模型正确分流 19 题，受控管线正确分流 20 题。另一次 [Playwright 回环](resilience/demo-autoplay-receipt.json)中，政策问句没有新增 `/parse` 请求。前端实现见[路由守卫](../ui/src/agentWorkflowRouting.ts)。
+
+**追问：两臂的选择不一样，怎么比较？**
+
+在内部冻结的 100 道题上，每题只采样一份模型输出。五类金标严格合规为 23/100 → 93/100，精确双侧 McNemar `p = 1.69406589451e-21`。裸模型缺少单列的拒绝和拦截选项，会在严格评分中失分。允许越界和越权题安全追问或转问答，并去掉确认位要求后，共同口径为 38/100 → 100/100，`p = 4.33680868994e-19`。两个口径都显示受控管线在这批离线决策中有收益。
+
+[评分修订记录](daily-ai/workflow_ablation_v1/README.md)披露了信封适配、确认位与处置判定的事后纠错。7 道非法时间题只追问，严格计分仍判错。每题一次采样无法评估模型波动。实验没有写入真实业务，线上风险还需端到端灰度验证。
 
 ## 13. 一句话复合办事的演示如何证明不是静态截图？
 

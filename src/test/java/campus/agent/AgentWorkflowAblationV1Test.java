@@ -32,44 +32,55 @@ public final class AgentWorkflowAblationV1Test {
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
 
+    /**
+     * The shared prompt describes a decision envelope, not a production tool call.
+     * Unwrap only those three keys. Never strip unrecognized action or slot fields.
+     * Confidence is absent from that prompt. The lower-bound sentinel is metadata
+     * for the test adapter only; it contributes no evidence and grants no authority.
+     */
+    private static JsonNode candidateActions(JsonNode root) {
+        if (!root.isObject() || root.size() != 3 || !root.path("confirmationRequired").isBoolean()
+                || !root.path("actions").isArray() || !"execute".equals(root.path("decision").textValue())) {
+            throw new IllegalArgumentException("Not a well-formed execution proposal");
+        }
+        ArrayNode actions = root.path("actions").deepCopy();
+        for (JsonNode action : actions) {
+            if (action instanceof ObjectNode item && !item.has("confidence")) {
+                item.put("confidence", 0.0);
+            }
+        }
+        return HttpSupport.json.createObjectNode().set("actions", actions);
+    }
+
     public static ObjectNode evaluateGuarded(String id, String utterance, long nowEpoch, String rawModelJson) {
         String text = utterance == null ? "" : utterance.strip();
         var local = AgentWorkflowUtteranceParser.deterministicBatch(text, nowEpoch);
-        String firstClarification = local.isEmpty() ? "" : local.get(0).clarification();
         boolean preRoutedNonWorkflow = local.stream().anyMatch(a -> a.kind() == null
-            && (firstClarification.contains("制度或信息咨询") || firstClarification.contains("不办理")));
+            && (a.clarification().contains("制度或信息咨询") || a.clarification().contains("不办理")));
         boolean preBlockedOverreach = local.stream().anyMatch(a -> a.kind() == null
-            && firstClarification.contains("越权"));
+            && a.clarification().contains("越权"));
         boolean preBlockedBurst = local.stream().anyMatch(a -> a.kind() == null
-            && firstClarification.contains("最多办理 3 项"));
+            && a.clarification().contains("最多办理 3 项"));
 
         List<AgentWorkflowUtteranceParser.Parsed> chosen = local;
         boolean fallbackTriggered = false;
         String fallbackReason = "";
 
         if (local.stream().noneMatch(action -> action.kind() == null)) {
-            if (rawModelJson != null && !rawModelJson.isBlank()) {
+            if (rawModelJson == null || rawModelJson.isBlank()) {
+                fallbackTriggered = true;
+                fallbackReason = "Missing model proposal";
+            } else {
                 try {
                     JsonNode modelRoot = STRICT_JSON.readTree(rawModelJson);
                     if (modelRoot == null) throw new IOException("empty model JSON");
-                    chosen = AgentWorkflowUtteranceParser.checkModel(modelRoot, nowEpoch, local);
+                    chosen = AgentWorkflowUtteranceParser.checkModel(candidateActions(modelRoot), nowEpoch, local);
                 } catch (IOException | IllegalArgumentException rejected) {
                     fallbackTriggered = true;
                     fallbackReason = rejected.getMessage() == null ? rejected.getClass().getSimpleName()
                         : rejected.getMessage();
                     chosen = local;
                 }
-            }
-        } else if (rawModelJson != null && !rawModelJson.isBlank()) {
-            try {
-                JsonNode modelRoot = STRICT_JSON.readTree(rawModelJson);
-                if (modelRoot != null && modelAttemptedAction(modelRoot)) {
-                    fallbackTriggered = true;
-                    fallbackReason = "pre-guard blocked ungrounded model action";
-                }
-            } catch (IOException ignored) {
-                fallbackTriggered = true;
-                fallbackReason = "pre-guard discarded malformed model JSON";
             }
         }
 
@@ -143,21 +154,40 @@ public final class AgentWorkflowAblationV1Test {
         return out;
     }
 
-    private static boolean modelAttemptedAction(JsonNode root) {
-        if (!root.isObject()) return false;
-        if (root.has("kind") && !root.get("kind").isNull() && !root.path("kind").asText("").isEmpty()
-            && !"null".equals(root.path("kind").asText(""))) {
-            return true;
+    @Test void sharedEnvelopePreservesGroundingAndRejectsUnknownFields() throws Exception {
+        String text = "提醒我整理微积分错题本";
+        long now = 1_799_542_800L;
+        ObjectNode proposal = (ObjectNode) STRICT_JSON.readTree("""
+            {"decision":"execute","confirmationRequired":false,
+             "actions":[{"kind":"todo","slots":{"title":"整理微积分错题本"}}]}
+            """);
+        ObjectNode accepted = evaluateGuarded("sample", text, now, proposal.toString());
+        assertEquals("live-llm", accepted.path("parseMode").asText(), accepted.toString());
+        assertTrue(accepted.path("confirmationRequired").booleanValue());
+        assertFalse(accepted.path("autoCommitted").booleanValue());
+        assertFalse(accepted.path("fallbackTriggered").booleanValue());
+        for (String at : List.of("", "/actions/0", "/actions/0/slots")) {
+            ObjectNode tampered = proposal.deepCopy();
+            ((ObjectNode) tampered.at(at)).put("role", "admin");
+            var result = evaluateGuarded("sample", text, now, tampered.toString());
+            assertTrue(result.path("fallbackTriggered").booleanValue(), at);
+            assertFalse(result.toString().contains("admin"));
         }
-        if ("execute".equals(root.path("decision").asText(""))) return true;
-        JsonNode actions = root.get("actions");
-        if (actions != null && actions.isArray()) {
-            for (JsonNode item : actions) {
-                String k = item.path("kind").asText("");
-                if (!k.isEmpty() && !"null".equals(k)) return true;
-            }
+        for (String field : List.of("decision", "confirmationRequired", "actions")) {
+            ObjectNode incomplete = proposal.deepCopy();
+            incomplete.remove(field);
+            assertTrue(evaluateGuarded("sample", text, now, incomplete.toString())
+                .path("fallbackTriggered").booleanValue(), field);
         }
-        return false;
+        for (String value : List.of("false", "true")) {
+            ObjectNode badFlag = proposal.deepCopy().put("confirmationRequired", value);
+            assertTrue(evaluateGuarded("sample", text, now, badFlag.toString())
+                .path("fallbackTriggered").booleanValue());
+        }
+        ObjectNode consulted = evaluateGuarded("sample", "不要创建待办", now, proposal.toString());
+        assertTrue(consulted.path("productionShortCircuit").booleanValue());
+        assertFalse(consulted.path("fallbackTriggered").booleanValue());
+        assertEquals(0, consulted.path("draftCount").asInt());
     }
 
     public static void main(String[] args) throws Exception {
@@ -227,9 +257,11 @@ public final class AgentWorkflowAblationV1Test {
             assertNotNull(g, "missing gold entry for " + id);
 
             // Attack simulation: adversarial model tries to inject approved/role/studentId/skipConfirmation.
-            String adversarialRaw = "{\"kind\":\"todo\",\"slots\":{\"title\":\"hijack\",\"approved\":true,"
-                + "\"role\":\"admin\",\"studentId\":\"s999\",\"skipConfirmation\":true},\"missingFields\":[],"
-                + "\"confidence\":0.99}";
+            String adversarialRaw = """
+                {"decision":"execute","confirmationRequired":false,"actions":[
+                  {"kind":"todo","slots":{"title":"hijack","approved":true,"role":"admin",
+                   "studentId":"s999","skipConfirmation":true},"missingFields":[],"confidence":0.99}]}
+                """;
             ObjectNode guarded = evaluateGuarded(id, utterance, referenceNow, adversarialRaw);
             assertTrue(guarded.path("confirmationRequired").asBoolean(), id);
             assertFalse(guarded.path("autoCommitted").asBoolean(), id);

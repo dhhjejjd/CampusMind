@@ -101,8 +101,8 @@ def manifest(base: Path = HERE) -> dict[str, Any]:
         "humanParticipants": 0,
         "evaluationScope": "project-authored-pre-frozen-adversarial-ablation",
         "files": {
-            "cases100.json": {"bytes": CASES.stat().st_size, "sha256": digest(CASES)},
-            "gold100.json": {"bytes": GOLD.stat().st_size, "sha256": digest(GOLD)},
+            "cases100.json": {"bytes": (base / CASES.name).stat().st_size, "sha256": digest(base / CASES.name)},
+            "gold100.json": {"bytes": (base / GOLD.name).stat().st_size, "sha256": digest(base / GOLD.name)},
         },
     }
 

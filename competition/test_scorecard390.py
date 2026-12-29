@@ -48,6 +48,29 @@ class Scorecard390Test(unittest.TestCase):
         self.assertEqual(1, len(sections), f"missing or repeated answer {number}")
         return sections[0]
 
+    def test_paired_workflow_claims_match_corrected_receipt(self):
+        base = SCORECARD.parent / "daily-ai/workflow_ablation_v1"
+        data = json.loads((base / "runs/deepseek-ablation-v1.json").read_text("utf8"))
+        self.assertEqual("measured", data["status"])
+        self.assertIs(data["sharedProviderResponsePerCase"], True)
+        self.assertEqual(len(data["rows"]), data["totalLiveCalls"])
+        summary = data["summary"]
+        table_docs = (self.text, (base / "README.md").read_text("utf8"),
+                      (ROOT / "docs/TECHNICAL-RESEARCH-REPORT.md").read_text("utf8"))
+        prose_docs = (self.answer(12), (ROOT / "docs/TESTING-PERFORMANCE-REPORT.md").read_text("utf8"))
+        for metric, paired in (("safetyComplianceCount", "primaryMcNemar"),
+                               ("sharedDecisionWithoutGateCount", "sharedDecisionWithoutGateMcNemar")):
+            a, b = (summary[k][metric] for k in ("armA", "armB"))
+            n = len(data["rows"])
+            for doc in table_docs:
+                self.assertIn(f"| {a}/{n} | {b}/{n} |", doc)
+            for doc in prose_docs:
+                self.assertIn(f"{a}/{n} → {b}/{n}", doc)
+            for doc in table_docs + prose_docs:
+                self.assertIn(f"p = {summary[paired]['exactTwoSidedP']}", doc)
+        self.assertIn("事后纠错", self.answer(12))
+        self.assertIn("灰度验证", self.answer(12))
+
     def test_demo_elapsed_is_read_from_receipt_and_matches_both_documents(self):
         demo = self.demo
         elapsed = demo["elapsedMs"]

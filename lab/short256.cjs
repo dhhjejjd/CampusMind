@@ -57,18 +57,36 @@ async function main(){
     // Simulate a changed demand arriving after the slot list. Never display an invalid actionable slot.
     const start=Number(process.env.CM_SHORT_START)
     assert.ok(Number.isSafeInteger(start)&&start>0)
-    for(const [channel,expires,count] of [['group',start+1,0],['peer',start-1,0],['peer',start,0],['peer',start+1,2]]){
-      await p.route(origin+'/study-help.jsp',async route=>{
+    // Keep interception enabled through both GETs. A one-shot slot route can disable
+    // Chromium interception just as the page starts its follow-up demand request.
+    const refresh=async(path,change)=>{
+      let hits=0
+      const mock=async route=>{
+        hits++
         assert.equal(route.request().method(),'GET')
-        const response=await route.fetch(),body=await response.json()
+        const response=await route.fetch()
+        assert.equal(response.status(),200,path)
+        const body=await response.json()
+        change(body)
+        await route.fulfill({response,json:body})
+      }
+      const read=url=>p.waitForResponse(r=>r.url()===origin+url&&r.request().method()==='GET')
+      await p.route(origin+path,mock)
+      try{
+        const [slots,demand]=await Promise.all([
+          read('/peer-study.jsp'),read('/study-help.jsp'),desk.getByTestId('peer-refresh').click()
+        ])
+        assert.equal(slots.status(),200)
+        assert.equal(demand.status(),200)
+        await p.locator('[data-testid="peer-desk"][aria-busy="false"]').waitFor()
+        assert.equal(hits,1,path)
+      }finally{await p.unroute(origin+path,mock)}
+    }
+    for(const [channel,expires,count] of [['group',start+1,0],['peer',start-1,0],['peer',start,0],['peer',start+1,2]]){
+      await refresh('/study-help.jsp',body=>{
         assert.equal(body.items.length,1)
         Object.assign(body.items[0],{channel,expires})
-        await route.fulfill({response,json:body})
-      },{times:1})
-      const ready=p.waitForResponse(r=>r.url()===origin+'/study-help.jsp'&&r.request().method()==='GET')
-      await desk.getByTestId('peer-refresh').click()
-      await ready
-      await p.locator('[data-testid="peer-desk"][aria-busy="false"]').waitFor()
+      })
       assert.equal(await desk.getByTestId('peer-slot').count(),count)
       assert.equal(await desk.getByTestId('peer-hold').count(),count)
       assert.equal(await desk.getByTestId('peer-request').count(),0)
@@ -76,18 +94,11 @@ async function main(){
     assert.deepEqual(actions.slice(4),[check,check,check,check])
     console.log('PASS changed demand responses: group, expiry before/at/after start, two matching slots')
     for(const seats of [[0,1],[0,0],[1,1]]){
-      await p.route(origin+'/peer-study.jsp',async route=>{
-        assert.equal(route.request().method(),'GET')
-        const response=await route.fetch(),body=await response.json()
+      await refresh('/peer-study.jsp',body=>{
         const same=body.slots.filter(slot=>slot.starts===start&&slot.topic==='boundary')
         assert.equal(same.length,2)
         same.forEach((slot,i)=>{slot.available=seats[i]})
-        await route.fulfill({response,json:body})
-      },{times:1})
-      const ready=p.waitForResponse(r=>r.url()===origin+'/study-help.jsp'&&r.request().method()==='GET')
-      await desk.getByTestId('peer-refresh').click()
-      await ready
-      await p.locator('[data-testid="peer-desk"][aria-busy="false"]').waitFor()
+      })
       const count=seats.filter(n=>n>0).length
       assert.equal(await desk.getByTestId('peer-slot').count(),count)
       assert.equal(await desk.getByTestId('peer-hold').count(),count)
