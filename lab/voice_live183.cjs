@@ -21,7 +21,7 @@ async function run(){
     if(data.text?.includes('今天的活动共'))firstDay++
     return route.fulfill({status:200,contentType:'audio/wav',body:Buffer.from('synthetic')})
    }
-   if(url.pathname==='/student-chat.jsp'){
+   if(url.pathname==='/compat/student-chat'){
     if(r.method()==='POST'){
      posts++
      const form=new URLSearchParams(r.postData())
@@ -90,7 +90,7 @@ async function run(){
   await toggle.click()
   const read=()=>p.waitForResponse(r=>{
    const url=new URL(r.url())
-   return !!thread&&r.ok()&&r.request().method()==='GET'&&url.pathname==='/student-chat.jsp'&&url.searchParams.get('thread')===thread
+   return !!thread&&r.ok()&&r.request().method()==='GET'&&url.pathname==='/compat/student-chat'&&url.searchParams.get('thread')===thread
   })
   await Promise.all([read(),ask('推荐有余位的活动')])
   await p.locator('.conversation article .bubble').first().waitFor()

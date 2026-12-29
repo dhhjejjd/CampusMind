@@ -18,7 +18,7 @@ from plan_save175 import require
 from rounds188 import Campus, FIRST, SECOND, UI_PAIR, OTHER_STAFF
 
 
-PATH = "/wishes.jsp"
+PATH = "/compat/wishes"
 PLACE = "文理楼"
 BOTH = (UI_PAIR[0], FIRST[0])
 ONLY_A = (UI_PAIR[1], FIRST[1])

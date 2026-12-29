@@ -21,7 +21,7 @@ from rounds188 import Campus, FIRST, SECOND, UI_PAIR
 from wishes191 import events
 
 
-PATH = "/demand.jsp"
+PATH = "/compat/demand"
 TOPIC = "literature"
 WEB, FIFTH = UI_PAIR
 FOUR = FIRST + SECOND
@@ -229,13 +229,13 @@ def verify(port, vault, browser):
     site = Campus(port, vault)
     original = tickets(site)
     before = events(site)
-    wishes = {w["id"] for w in site.call(WEB, "/wishes.jsp")}
+    wishes = {w["id"] for w in site.call(WEB, "/compat/wishes")}
     ids = check_privacy(site)
     owner, event = check_draft(site, before)
     check_supply(site, ids, owner, event)
     if browser:
         check_browser(site)
-    require(tickets(site) == original and {w["id"] for w in site.call(WEB, "/wishes.jsp")} == wishes,
+    require(tickets(site) == original and {w["id"] for w in site.call(WEB, "/compat/wishes")} == wishes,
             "private demand changed tickets or published a wish")
     print("PASS tickets for all six students and public wish IDs unchanged", flush=True)
 

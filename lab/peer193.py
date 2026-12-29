@@ -23,7 +23,7 @@ from plan_save175 import ROOT, require
 from rounds188 import Campus, FIRST, SECOND, OTHER_STAFF, UI_PAIR
 
 
-PATH = "/peer-study.jsp"
+PATH = "/compat/peer-study"
 TUTOR, MENTOR = FIRST
 WEB, MOBILE = UI_PAIR
 TOPIC = "boundary"

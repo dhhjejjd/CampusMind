@@ -16,7 +16,7 @@ async function main(){
     p.setDefaultTimeout(15000)
     p.on('pageerror',e=>errors.push(e.name))
     p.on('request',r=>{
-      if(!['wishes','peer-study','study-help'].some(path=>r.url()===origin+'/'+path+'.jsp')||r.method()!=='POST')return
+      if(!['wishes','peer-study','study-help'].some(path=>r.url()===origin+'/compat/'+path)||r.method()!=='POST')return
       const body=new URLSearchParams(r.postData())
       if(body.get('action')==='memory'){
         assert.equal(body.toString(),'action=memory')
@@ -74,7 +74,7 @@ async function main(){
       await p.route(origin+path,mock)
       try{
         const [slots,demand]=await Promise.all([
-          read('/peer-study.jsp'),read('/study-help.jsp'),desk.getByTestId('peer-refresh').click()
+          read('/compat/peer-study'),read('/compat/study-help'),desk.getByTestId('peer-refresh').click()
         ])
         assert.equal(slots.status(),200)
         assert.equal(demand.status(),200)
@@ -83,7 +83,7 @@ async function main(){
       }finally{await p.unroute(origin+path,mock)}
     }
     for(const [channel,expires,count] of [['group',start+1,0],['peer',start-1,0],['peer',start,0],['peer',start+1,2]]){
-      await refresh('/study-help.jsp',body=>{
+      await refresh('/compat/study-help',body=>{
         assert.equal(body.items.length,1)
         Object.assign(body.items[0],{channel,expires})
       })
@@ -94,7 +94,7 @@ async function main(){
     assert.deepEqual(actions.slice(4),[check,check,check,check])
     console.log('PASS changed demand responses: group, expiry before/at/after start, two matching slots')
     for(const seats of [[0,1],[0,0],[1,1]]){
-      await refresh('/peer-study.jsp',body=>{
+      await refresh('/compat/peer-study',body=>{
         const same=body.slots.filter(slot=>slot.starts===start&&slot.topic==='boundary')
         assert.equal(same.length,2)
         same.forEach((slot,i)=>{slot.available=seats[i]})
@@ -137,12 +137,12 @@ async function main(){
           return route.fulfill({status:failure==='http'?409:200,contentType:'application/json',body:'{'})
         return route.abort('failed')
       }
-      await p.route(origin+'/peer-study.jsp',inspect)
-      await p.route(origin+'/wishes.jsp',unavailable)
+      await p.route(origin+'/compat/peer-study',inspect)
+      await p.route(origin+'/compat/wishes',unavailable)
       await desk.getByTestId('peer-hold').first().click()
       await p.locator('[data-testid="peer-desk"][aria-busy="false"]').waitFor()
-      await p.unroute(origin+'/wishes.jsp',unavailable)
-      await p.unroute(origin+'/peer-study.jsp',inspect)
+      await p.unroute(origin+'/compat/wishes',unavailable)
+      await p.unroute(origin+'/compat/peer-study',inspect)
       assert.deepEqual(actions.slice(n).map(a=>a[0]),['shortPreview','shortHold'])
       assert.equal(redirects,0)
       assert.equal(reads,['http','invalid-json','business'].includes(failure)?0:1,failure)
@@ -163,16 +163,16 @@ async function main(){
       await route.abort('failed')
     }
     p.on('request',request=>{
-      if(dropped&&request.method()==='GET'&&request.url()===origin+'/peer-study.jsp')readback++
+      if(dropped&&request.method()==='GET'&&request.url()===origin+'/compat/peer-study')readback++
     })
-    await p.route(origin+'/wishes.jsp',loseFirstReply)
+    await p.route(origin+'/compat/wishes',loseFirstReply)
     await desk.getByTestId('peer-hold').first().click()
     await desk.getByTestId('peer-accept').waitFor()
     assert.deepEqual(actions[before],check)
     assert.deepEqual(actions[before+1],['shortHold',['action','id','operation','revision','rid','slot','starts','topic']])
     assert.ok(dropped);assert.equal(readback,1)
     assert.equal(actions.length,before+2)
-    await p.unroute(origin+'/wishes.jsp',loseFirstReply)
+    await p.unroute(origin+'/compat/wishes',loseFirstReply)
     console.log('PASS dropped successful hold response, read-only recovery with no second write')
     await desk.getByTestId('peer-accept').click()
     await desk.getByTestId('peer-cancel').waitFor()

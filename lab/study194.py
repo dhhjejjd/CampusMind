@@ -27,7 +27,7 @@ from plan_save175 import require
 from rounds188 import Campus, OTHER_STAFF, SECOND, UI_PAIR
 
 
-PATH = "/study-lab.jsp"
+PATH = "/compat/study-lab"
 MENTOR = peer.TUTOR
 A, B = SECOND
 WEB, OUTSIDER = UI_PAIR

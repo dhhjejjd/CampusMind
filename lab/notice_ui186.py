@@ -43,7 +43,7 @@ def verify(port, vault):
     after=snapshot()
     ids=after.keys()-before.keys()
     fixture.require(len(ids)==1 and after[next(iter(ids))]=='draft','one draft only')
-    items=fixture.call(port,'/canvas.jsp?event='+str(next(iter(ids))),club)[1]
+    items=fixture.call(port,'/compat/canvas?event='+str(next(iter(ids))),club)[1]
     fixture.require({obj['title'] for obj in items['objects']}=={
         '核对分组安排 · 每组最多 2 人','落实电脑 8 台 · 每组一台','确认助教 1 人'},'checklist')
     fixture.require(len(items['history'])==len(items['objects'])==3,'one history per task')

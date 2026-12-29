@@ -83,6 +83,11 @@ jobs:
         run: |
           set -eo pipefail
           progress="$RUNNER_TEMP/navigation-stage.log"
+          report_failure() {
+            tail -1 "$progress" || true
+            grep -h '^INSTRUMENTATION_RESULT: status=FAILED' "$RUNNER_TEMP"/*.raw 2>/dev/null || true
+          }
+          trap report_failure ERR
           echo 'API 34: start clean AVD, install signed pair. Missing duration means no verified finish.' > "$progress"
           sudo setfacl -m "u:$USER:rw" /dev/kvm
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq

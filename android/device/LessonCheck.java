@@ -162,12 +162,13 @@ final class LessonCheck {
    JSONObject stale=new JSONObject().put("seq",1).put("reply","迟到的首条回复")
      .put("request_id",field(pending,"id").get(pending)).put("question","旧问题");
    Object turn=make.newInstance(field(host,"me").get(host),thread,"0","临时问题");
+   Object chat=field(host,"chatUi").get(host);
    Class<?>[] types={apiClass,turnType,int.class,JSONObject.class};
    JSONObject answer=new JSONObject().put("seq",1).put("reply","已收到")
      .put("request_id",field(turn,"id").get(turn)).put("question","临时问题");
-   invoke(host,"receiveChat",types,origin,turn,draft,answer);
+   invoke(chat,"receiveChat",types,origin,turn,draft,answer);
    require(find.apply("小知 · 已收到")!=null&&"临时问题".contentEquals(restored.getText()));
-   invoke(host,"receiveChat",types,origin,turn,draft,answer);
+   invoke(chat,"receiveChat",types,origin,turn,draft,answer);
    require(((java.util.List<?>)field(host,"conversation").get(host)).size()==2);
    restored.setText("离页前的问题");
    int awayDraft=field(host,"draftVersion").getInt(host);
@@ -176,7 +177,7 @@ final class LessonCheck {
      .put("request_id",field(second,"id").get(second)).put("question","离页前的问题");
    field(host,"detail").setBoolean(host,true);
    invoke(host,"page",new Class<?>[]{String.class},"临时页面");
-   invoke(host,"receiveChat",types,origin,second,awayDraft,late);
+   invoke(chat,"receiveChat",types,origin,second,awayDraft,late);
    require("离页前的问题".contentEquals(restored.getText())&&field(host,"unreadReply").getBoolean(host));
    invoke(host,"onBackPressed",new Class<?>[0]);
    require(find.apply("小知 · 离页后收到")!=null&&((EditText)find.apply(hint)).length()==0);
@@ -186,8 +187,8 @@ final class LessonCheck {
    EditText next=(EditText)find.apply(hint);
    require(next.length()==0&&"".equals(field(host,"chatDraft").get(host)));
    next.setText("第二个账号的问题");
-   invoke(host,"receiveChat",types,origin,pending,draft,stale);
-   invoke(host,"receiveChat",types,field(host,"api").get(host),pending,draft,stale);
+   invoke(chat,"receiveChat",types,origin,pending,draft,stale);
+   invoke(chat,"receiveChat",types,field(host,"api").get(host),pending,draft,stale);
    require(find.apply("小知 · 迟到的首条回复")==null&&"第二个账号的问题".contentEquals(next.getText()));
    require(((java.util.List<?>)field(host,"conversation").get(host)).isEmpty());
    require(!field(host,"unreadReply").getBoolean(host)&&"0".equals(field(host,"revision").get(host)));
@@ -197,14 +198,14 @@ final class LessonCheck {
     Object lateTurn=make.newInstance(old,active,"0","第二个账号的问题");
     JSONObject lateData=new JSONObject().put("seq",1).put("question","第二个账号的问题")
       .put("request_id",field(lateTurn,"id").get(lateTurn)).put("reply","不相关的回复");
-    invoke(host,"receiveChat",types,field(host,"api").get(host),lateTurn,field(host,"draftVersion").getInt(host),lateData);
+    invoke(chat,"receiveChat",types,field(host,"api").get(host),lateTurn,field(host,"draftVersion").getInt(host),lateData);
     require(find.apply("小知 · 不相关的回复")==null&&"第二个账号的问题".contentEquals(next.getText()));
     require(((java.util.List<?>)field(host,"conversation").get(host)).isEmpty());
     require(!field(host,"unreadReply").getBoolean(host)&&"0".equals(field(host,"revision").get(host)));
     require(field(host,"chatOffset").getInt(host)==0);
    }
    next.setText("");
-   invoke(host,"receiveChat",types,origin,turn,draft,answer);
+   invoke(chat,"receiveChat",types,origin,turn,draft,answer);
    require(find.apply("小知 · 已收到")==null&&find.apply("小知 · 离页后收到")==null);
    original.setText("上个账号迟到的编辑");
    restored.setText("恢复的旧输入框再次编辑");

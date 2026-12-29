@@ -168,6 +168,7 @@ jobs:
           python -B -m unittest discover -s competition/daily-ai/archive/natural-v1 -p "test_holdout.py"
       - name: Boot 3 dual-node HTTP acceptance on JDK 17
         run: |
+          trap 'echo "::error::Dual-node acceptance failed at script line $LINENO"' ERR
           pip install requests psutil
           python -B lab/structured274/verify.py
           python -B lab/structured274/context_fix/verify.py

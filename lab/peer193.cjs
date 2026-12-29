@@ -28,7 +28,7 @@ async function main(){
   await click('open')
   await el('hold').waitFor()
   await shot('slots')
-  const check=p.waitForResponse(r=>r.url().endsWith('/peer-study.jsp')&&r.request().method()==='POST')
+  const check=p.waitForResponse(r=>r.url().endsWith('/compat/peer-study')&&r.request().method()==='POST')
   await click('hold')
   const req=(await check).request()
   assert.equal(new URLSearchParams(req.postData()).get('slot'),process.env.CM_PEER_SLOT)

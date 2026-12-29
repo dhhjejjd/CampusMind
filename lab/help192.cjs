@@ -27,9 +27,9 @@ async function main(){
   const writes=[], sample='相接的课还要赶路',leaks=[]
   p.on('request',r=>{
     const form=new URLSearchParams(r.postData()||'')
-    const analysis=r.url()===origin+'/study-help.jsp'&&form.get('action')==='contrast'&&form.get('consent')==='1'
+    const analysis=r.url()===origin+'/compat/study-help'&&form.get('action')==='contrast'&&form.get('consent')==='1'
     if(!analysis&&[r.url(),r.postData()||''].some(s=>s.includes(sample)||s.includes(encodeURIComponent(sample))))leaks.push('text')
-    if(r.method()==='POST'&&r.url()===origin+'/study-help.jsp'){
+    if(r.method()==='POST'&&r.url()===origin+'/compat/study-help'){
       if(form.get('action')==='memory')assert.equal(form.toString(),'action=memory')
       else writes.push(form.get('action'))
     }
@@ -50,7 +50,7 @@ async function main(){
   await el('desk').getByText(/请手选疑点/).first().waitFor()
   assert.equal(await el('contrast').count(),0)
   await el('text').fill(sample)
-  await p.route('**/study-help.jsp',async route=>{
+  await p.route('**/compat/study-help',async route=>{
    const body=new URLSearchParams(route.request().postData())
    assert.equal(body.get('action'),'contrast')
    assert.equal(body.get('consent'),'1')
@@ -80,7 +80,7 @@ async function main(){
   await click('group')
   await shot('confirm')
   assert.deepEqual(writes,['contrast','contrast'])
-  const saved=p.waitForResponse(r=>r.url().endsWith('/study-help.jsp') && r.request().method()==='POST')
+  const saved=p.waitForResponse(r=>r.url().endsWith('/compat/study-help') && r.request().method()==='POST')
   await click('confirm')
   const posted=new URLSearchParams((await saved).request().postData())
   assert.equal(posted.get('topic'),'travel')
