@@ -94,15 +94,17 @@ async function bundle() {
         if (path.basename(filename) === 'TodoPanel.vue') return {
           contents: 'export default {setup(_, {expose}) { expose({due:[], command(value){ window.todoCommand = value; return value === "查看待办" }}); return () => null }}',
         }
-        if (!['AssistantDock.vue','Chat.vue','AgentWorkflowPanel.vue','Map.vue','CampusMap.vue'].includes(path.basename(filename))) {
+        if (!['AssistantDock.vue','Chat.vue','AgentWorkflowPanel.vue','AgentWorkflowDraftView.vue','Map.vue','CampusMap.vue'].includes(path.basename(filename))) {
           return {contents: 'export default () => null'}
         }
         const {descriptor, errors} = parse(fs.readFileSync(filename, 'utf8'), {filename})
         assert.deepEqual(errors, [])
         const script = compileScript(descriptor, {id:path.basename(filename), inlineTemplate:true})
         // Vue's async component loader uses the ES module marker to unwrap default.
-        const css = ['AgentWorkflowPanel.vue','Chat.vue'].includes(path.basename(filename))
-          ? compileStyle({filename, id:'panel', source:descriptor.styles.at(-1).content}).code : ''
+        const lastStyle = descriptor.styles.at(-1)
+        const styleSource = lastStyle ? (lastStyle.src ? fs.readFileSync(path.resolve(path.dirname(filename), lastStyle.src), 'utf8') : lastStyle.content) : ''
+        const css = ['AgentWorkflowPanel.vue','Chat.vue'].includes(path.basename(filename)) && styleSource
+          ? compileStyle({filename, id:'panel', source:styleSource}).code : ''
         const style = css ? 'document.head.appendChild(document.createElement("style")).textContent=' + JSON.stringify(css) + ';\n' : ''
         return {contents: style + script.content + '\nexport const __esModule = true', loader:'ts'}
       })

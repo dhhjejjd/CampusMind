@@ -1,31 +1,34 @@
 # CampusMind
 
-> 面向校园日常的端云协同可信 AI 副驾驶：让活动、学习、空间导航与现场协作在少输入、可核对、可撤销的前提下连成一个安全工作流。
+> 面向校园日常的端云协同可信 AI 副驾驶：让规章核对、一句话/截图多工具代办、活动学习与 3D 空间导览在少输入、可核对、可部分确认、可撤销的前提下连成一个安全工作流。
 
-**赛题映射**：第二十届全国大学生软件创新大赛「AI 融入日常」。项目以“今日副驾驶”为主线，将活动推荐、冲突检查、复习续读、隐私知识库、3D 空间导览、安全核验和跨端接续组合成可演示的日常场景。
+**赛题映射**：第二十届全国大学生软件创新大赛「AI 融入日常」。项目以“今日副驾驶 + 受控事务工作流”为主线，将每日简报行动卡、自然语言/截图多工具闭环、规章前置合规体检（Policy Guard）、冲突检查、隐私知识库、3D 空间导览、零裸照安全核验和跨端接续组合成可复核的日常场景。
 
-**评委快速入口**：[项目计划书](docs/PROJECT-PROPOSAL.md) · [设计及创新报告](docs/DESIGN-INNOVATION-REPORT.md) · [技术研究报告](docs/TECHNICAL-RESEARCH-REPORT.md) · [开发文档](docs/DEVELOPMENT-DOCUMENTATION.md) · [测试与流量性能报告](docs/TESTING-PERFORMANCE-REPORT.md) · [评委一页成绩单](competition/SCORECARD.md) · [阅读导航](docs/INDEX.md)
+**评委快速入口**：[项目计划书](docs/PROJECT-PROPOSAL.md) · [设计及创新报告](docs/DESIGN-INNOVATION-REPORT.md) · [技术研究报告](docs/TECHNICAL-RESEARCH-REPORT.md) · [开发文档](docs/DEVELOPMENT-DOCUMENTATION.md) · [测试与流量性能报告](docs/TESTING-PERFORMANCE-REPORT.md) · [评委一页成绩单](competition/SCORECARD.md) · [全国赛答辩防翻车手册](competition/DEFENSE_QA.md) · [阅读导航](docs/INDEX.md)
 
 ## 端云协同架构
 
 ```mermaid
 flowchart LR
-  W[Web 今日副驾驶 & Three.js 3D] --> API[Spring Boot 3.3 统一 API / 分布式限流与锁]
-  A[Android 端 / 离线兜底] --> API
-  S[现场大屏] --> API
-  API --> DB[(MySQL 主从 / H2)]
-  API --> MQ[RabbitMQ / WebSocket / Memcached]
-  API --> AI[FastAPI AI 服务: RAG / 原子 GraphRAG / 活体人脸]
-  API --> SEC[ECDSA 设备绑定 / 6 类动作白名单 / 审计与加密库]
+  W["Web 今日副驾驶 / 一句话与截图工作流 / Three.js 3D"] --> API["Spring Boot 3.3 统一 API<br/>12 包零环架构 / 分布式限流与乐观锁"]
+  A["Android v0.13 端<br/>读写锁并发 / 离线兜底 / HTTPS 评审包"] --> API
+  S["现场协作大屏"] --> API
+  API --> AG["campus.agent 事务工作流<br/>请假缓考 / 3D 空间预约 / 资格初筛 / 1-3 项复合批次"]
+  AG --> DB[("MySQL 主从 / H2")]
+  API --> MQ["RabbitMQ / WebSocket / Memcached"]
+  AG & API --> AI["FastAPI AI 服务<br/>Policy Guard 50 规章验签 / V2 非挤出检索 / 2 槽离线去 EXIF OCR / 活体人脸"]
+  API --> SEC["ECDSA 设备绑定 / 6 类动作白名单 / 右起 CIDR 与审计加密库"]
 ```
 
-## Windows 一键启动
+## Windows 一键启动与匿名盲审导出
 
-Windows 用户双击 `CampusMind-一键启动.cmd`。停止服务双击 `CampusMind-一键停止.cmd`。启动入口会根据当前环境选择已配置的本地运行方式，可选 AI 准备不阻塞 Web 启动，启动完成后打开终端提示的地址。（`start-campus.ps1`、`start-demo.ps1`、`local_run.py` 作为底层 PowerShell / Python 进阶入口保留。）
+Windows 用户双击 `CampusMind-一键启动.cmd`，停止服务双击 `CampusMind-一键停止.cmd`。启动入口会根据当前环境选择便携 Tomcat `10.1.34` + H2 运行底座，可选 AI 服务准备不阻塞 Web 启动，启动完成后打开终端提示的地址。（`start-campus.ps1`、`start-demo.ps1`、`local_run.py` 作为底层 PowerShell / Python 进阶入口保留。）
 
-匿名评审或竞赛演示可在地址后追加 `?profile=blind-review`，切换为“示范校区”文案。该开关只改变展示层，不修改数据库、账号、权限和 AI 服务。
+匿名评审或竞赛演示可在地址后追加 `?profile=blind-review`，切换为“示范校园”中性文案。该开关只改变展示层，不修改数据库、账号、权限和 AI 服务。
 
-可复核的中性展示资产包由 `python -B competition/blind-review/export.py` 生成到 `outputs/blind-review/`，用同命令加 `--verify` 逐字节核对，并可通过 `python -B competition/blind-review/check.py` 执行全代码后缀 fail-closed 匿名与凭据扫描。资产包不替代人工视觉、元数据、授权与公开代码关联复核。
+- **中性展示资产包**：运行 `python -B competition/blind-review/export.py` 生成到 `outputs/blind-review/`，追加 `--verify` 逐字节核对。
+- **无历史中性源码审阅快照**：运行 `python -B competition/export_submission.py --verify` 校验确定性源码树与 `833,556 B`（约 `833 KB`）中性三维模型 `campus-world-neutral.glb`（含 6 个 `VenuePick_*` 拾取根节点与 5 张无 EXIF 轻量平铺贴图）。
+- **全仓盲审门禁**：运行 `python -B competition/blind-review/check.py` 与 `python -B competition/blind-review/check.py --repo` 执行全代码后缀、Git 跟踪路径及 `.glb` JSON 块的匿名与凭据扫描（不替代提交前人工视觉、元数据与许可复查）。
 
 源码开发环境可使用：
 
@@ -33,38 +36,39 @@ Windows 用户双击 `CampusMind-一键启动.cmd`。停止服务双击 `CampusM
 npm ci
 npm run typecheck
 npm run build
+python -B lab/architecture_check.py --report
 .runtime/apache-maven-3.10.3/bin/mvn.cmd -o test
 ```
 
 ## 核心体验与技术壁垒
 
-- **今日副驾驶与少输入交互**：根据已同步的活动、票夹、通知和复习状态生成时间窗推荐、冲突预警、待确认事项与复习入口，支持隐私优先端云路由与离线兜底。
-- **受控 Action Card（严格契约）**：服务端 6 类动作白名单生成结构化卡片并按动作动态推导 `requiresConfirmation`，拒绝采信模型文本中的 URL 或工具名，继续沿用权限、幂等、版本和审计链路。
-- **隐私知识库与原子 GraphRAG**：按账号与范围隔离多格式文档；Neo4j 单事务增量更新图谱并基于 `greedy_modularity_communities` 生成社区摘要，支持关键词+IDF 加权排序、原文引用溯源与拒答边界。
-- **交互式 3D 校园数字孪生**：基于 Three.js + GSAP 与生成的 `.glb` 场馆模型，支持真 A* 路网步行导航、昼夜光影切换、按实效活动与预留口径统计的场馆状态展示，以及 WebGL 上下文丢失与后台停帧保护。
-- **零裸照凭据安全核验**：`FaceDevice` 采用 ECDSA 设备绑定挑战签名（改密自动失效），结合 `anti-spoof-mn3` 活体检测、AES-256-GCM 加密保险库与 `fail-closed` 闭锁机制。
-- **高并发分布式底座**：Spring Boot 3.3.13 + Redisson 分布式锁与跨实例共享限流 + MySQL 主从读写分离 + Memcached + RabbitMQ + Prometheus 指标暴露。
+- **今日副驾驶与每日简报行动卡（Daily Briefing）**：首页 `TodayCopilot` 与 `/api/agent-workflows/daily-briefing` 只读聚合本人未来 24 小时真实待办、未确认批次和跟进提醒（确定性排序且最多 3 张），配合服务端 6 类 `AgentActionCards` 白名单动态推导 `requiresConfirmation`，拒绝任意外链或静默写库。
+- **一句话 / 截图多工具事务工作流闭环（`campus.agent`）**：覆盖请假/缓考（`leave`）、空间 3D 路线与教室/办事窗口预约（`space`，直连 `VenuePick_*` 与 `/map?view=3d`）、学业/资助绩点与排名初筛（`eligibility`）、待办（`todo`）和报修（`repair`）；支持 **1–3 个子动作复合批次（Composite Batch）部分勾选确认（`partially_submitted`）、`expectedRevision` 乐观锁推进与可逆撤回（`undo`）**，普通规章提问与否定句绝不被误劫持为草稿。
+- **规章前置合规体检（Policy Guard）与离线去 EXIF OCR**：Policy Guard 只读查询经 SHA-256 固化校验的 50 份公开规章快照（`1,252` 条款、`2,429` 事实），超时或异常安全降级为 `unavailable`/`no_match`；`parse-image` 与 `proof-text` 在内部鉴权路由中彻底剥离图片 EXIF 元数据，采用 2 槽位有界并发（满载返回 `503` + `Retry-After: 2`）调用本地 Tesseract / 常驻 `tesseract.js` worker 离线提取文本供本人核对，预览阶段零业务落库。
+- **分句增量接地流式 RAG 与 V2 非挤出锚点检索**：流式输出以分句闭合点核验清单版本、引用域与非停用词实词覆盖率（失真当场下发 `retract: true`）；`PolicyGraphIndex` V2 固定保护高置信 BM25 锚点，仅使用剩余槽位补充跨文档桥接与新旧版本对照，并完整保留冻结双臂/三臂消融回执。
+- **12 包零环 `jdeps` 架构与零裸照跨栈安全**：Java 后端划分为 12 个职责包（`114` 个源文件、`0` 通配符导入、`0` `campus.infra` 向上依赖、`0` 循环强连通分量 SCC，见 [架构边界说明](docs/architecture-boundaries-346.md)）；`/api/**` 与 `/compat/**` 默认认证闭锁，结合右起 CIDR 可信代理链、单次 Lua 毫秒令牌桶限流、ECDSA 设备挑战、`anti-spoof-mn3` 活体与 AES-256-GCM 向量保险库。
+- **交互式 3D 校园数字孪生与跨端协同**：基于 Three.js + Draco 压缩模型（`27.32 MB -> 2.29 MB`，缩减 `91.6%`）及盲审 `833 KB` 中性 `.glb` 模型，支持建筑点击聚焦、真 A* 无障碍步行导航与 WebGL 后台停帧恢复；Android v0.13 客户端采用 `ReentrantReadWriteLock` 并发网络层与 HTTPS 评审版构建契约。
 
-## 验证状态
+## 验证状态（诚实分级）
 
-| 项目 | 当前证据 |
+| 验证维度 | 当前可复核证据与边界说明 |
 | --- | --- |
-| 前端类型检查、构建与 `.glb` 几何一致回归 | 已在本地及远端 CI（`campus-delivery`）通过 |
-| Action Card 动态确认、契约与 8 类越权负例 | 已有 Java/Python/UI 回归测试（见 `competition/daily-ai/overreach-report.md`） |
-| 盲审全后缀 fail-closed 扫描与中性资产导出 | 已有 8 项单测与 CI 回归；不替代人工匿名与许可审查 |
-| GraphRAG 实体边与社区 IDF 排序 | 已有纯 Python 单元测试通过（`ai-service/test_graph_rag_ranking.py`） |
-| 30 题 RAG/GraphRAG 评分器与交互成本脚本 | 合成数据自检通过，不能替代真实云模型或真实浏览器实测成绩 |
-| Android APK 构建与签名 | 已通过本地构建校验，真机仍需单独验证 |
-| 真实摄像头人脸登记、双节点压测与真实学生效果 | 当前按待验证/阻断处理，仅以实际运行证据为准（见 `competition/SCORECARD.md` 与 `competition/BUSINESS_VALUE.md`） |
+| **12 包 `jdeps` 零环架构与跨栈安全门禁** | **实测通过**：`lab/architecture_check.py --classes`（`114` 文件 / `12` 包 / `0` SCC）、`audit344.py`、Java/Python/UI 全量单测及远端 CI（`campus-delivery`）通过 |
+| **50 角色 600 次真实 HTTP 多工具闭环仿真** | **自动化仿真通过**：隔离 Tomcat + H2 完成 600 次真实 HTTP 请求，TCR、参数准确率、非法拦截率、期望条款检出率均 **`100%`**，均值 `7.352 ms` / P95 `10 ms`（`humanParticipants=0`，见 [persona_sim/receipt.json](competition/daily-ai/persona_sim/receipt.json)） |
+| **预冻结真实规章 `benchmark-v2` / `v3` 云端实测** | **官方接口实测（完整保留负向消融）**：50 份真实规章，`benchmark-v2`（120×2=240 次 DeepSeek 调用）RAG `96/120` vs V1 GraphRAG `92/120`（`cross` 主终点精确 McNemar `p=0.179565`）；`benchmark-v3`（60×3=180 次调用）BM25 `54/60`、V1 `49/60`、V2 adaptive `52/60`（`cross` `p=1.0`），不夸大为图谱总体占优 |
+| **120 题求助转派与 30 题多跳合成实测** | **云端回执 + 离线复算**：120 题求助转派融合 **`79` 正确 / `0` 误派 / `41` 人工兜底**（P95 `958.36 ms`，达标 `<=2/120` 误派上限）；30 题合成关系链多跳 **`30/30`** vs 普通 RAG `12/30`（P95 `579 ms` / `609 ms`）；均属开发/模板语料，非独立盲测 |
+| **双 Tomcat 10 账号均衡混合读与故障注入** | **本机回环实测**：`dualnode/balanced.json` 12 并发跨两节点校验响应内容，`1,200/1,200` 有效、**`577.98 RPS`**、P95 `53.90 ms`（共享 H2，不外推跨机生产容量）；`resilience-receipt.json` 验证 OCR 满载 `[200,200,503]` 与批次并发确认 `200/409` 零重复写入；Playwright 六场景自动演示通过 |
+| **盲审全仓扫描、中性源码快照与 Android 构建** | **本地 + CI 通过**：`check.py --repo`、`export_submission.py --verify`（含 `833 KB` 中性 GLB）与 CI `android-verification`（API 34 模拟器标准版/HTTPS 评审版冷启动及离线巡检）通过；不替代实体手机真机录屏 |
+| **真人学生效率对照 / 机构成本 / 跨机生产集群** | **待验证 / 阻断**：尚无获准真人配对实验（`humanParticipants=0`）、实体 Android 手机实录、独立外部留出盲测与多主机 Docker 生产压测，严格以 [SCORECARD.md](competition/SCORECARD.md) 与 [DEFENSE_QA.md](competition/DEFENSE_QA.md) 口径为准 |
 
 ## 目录
 
-- `ui/` Web 前端、今日副驾驶与 Three.js 3D 场景
-- `android/` Android 端与可配置展示配置
-- `src/main/java/campus/` Spring Boot 3.3 业务服务、分布式安全限流与 Agent 严格契约
-- `ai-service/` FastAPI RAG、GraphRAG 与活体加密人脸服务
-- `competition/` 评委成绩单（`SCORECARD.md`）、商业价值证据包（`BUSINESS_VALUE.md`）、盲审工具与 `daily-ai/` 评测套件
-- `lab/regressions/` 一次性诊断与历史回归脚本
-- `docs/` 阅读导航（`docs/INDEX.md`）、架构、交接、排障和验证记录
+- `ui/` Web 前端、今日副驾驶、受控工作流面板（`AgentWorkflowPanel.vue`）与 Three.js 3D 场景（`GeoScene.ts`）
+- `android/` Android v0.13 原生客户端、读写锁网络层与标准版/HTTPS 评审版构建脚本
+- `src/main/java/campus/` Spring Boot 3.3 业务服务（12 个职责包，含 `campus.agent` 多工具事务闭环与严格契约）
+- `ai-service/` FastAPI 服务：分句接地 RAG、V2 `PolicyGraphIndex`、Policy Guard 验签快照、离线去 EXIF OCR 与活体加密人脸
+- `competition/` 评委成绩单（`SCORECARD.md`）、答辩防翻车手册（`DEFENSE_QA.md`）、商业价值证据包（`BUSINESS_VALUE.md`）、无历史源码导出器（`export_submission.py`）、盲审扫描器、双节点与故障回执及 `daily-ai/` 评测套件
+- `lab/` 架构边界门禁（`architecture_check.py`）、安全审计（`audit344.py`）、文档校验（`docs326.py`）与自动化演示/回归脚本
+- `docs/` 阅读导航（`docs/INDEX.md`）、项目计划书、四大官方工程报告、架构边界与历史缺陷追溯记录
 
-详细部署、故障排查和未验证范围见 [docs/INDEX.md](docs/INDEX.md)。所有性能、模型效果和用户效果必须引用对应脚本的实际输出，禁止把合成自检写成真实成绩。
+详细部署、故障排查和未验证范围见 [docs/INDEX.md](docs/INDEX.md)。所有性能、模型效果和用户效果必须引用对应脚本与回执的实际输出，禁止把合成自检或本机回环写成真人或生产集群成绩。

@@ -105,6 +105,36 @@ if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
         Write-Warning 'The optional AI document service is not installed. Starting the web application without it; the core demo does not require Docker or Python packages.'
     }
 }
+function Import-LocalCloudKeys {
+    if ($env:AI_PROVIDER -eq 'disabled') { return }
+    $secretDir = if (![string]::IsNullOrWhiteSpace($env:CAMPUS_SECRET_DIR)) {
+        $env:CAMPUS_SECRET_DIR.Trim()
+    } elseif (Test-Path -LiteralPath (Join-Path $HOME '.campusmind') -PathType Container) {
+        Join-Path $HOME '.campusmind'
+    } else {
+        Join-Path $HOME '.zhixing-campus'
+    }
+    if (!(Test-Path -LiteralPath $secretDir -PathType Container)) { return }
+    foreach ($pair in @(
+        @('DEEPSEEK_API_KEY', 'key-deepseek'),
+        @('OPENAI_API_KEY', 'key-openai'),
+        @('DASHSCOPE_API_KEY', 'key-qwen')
+    )) {
+        $envName = $pair[0]
+        if (![string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($envName))) { continue }
+        $keyFile = Join-Path $secretDir $pair[1]
+        if (!(Test-Path -LiteralPath $keyFile -PathType Leaf)) { continue }
+        try {
+            $item = Get-Item -LiteralPath $keyFile -Force -ErrorAction Stop
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -le 0 -or $item.Length -gt 2048) { continue }
+            $value = [IO.File]::ReadAllText($item.FullName, [Text.Encoding]::UTF8).Trim()
+            if ($value -cmatch '^[!-~]{10,2048}$') {
+                [Environment]::SetEnvironmentVariable($envName, $value)
+            }
+        } catch { }
+    }
+}
+Import-LocalCloudKeys
 $effectiveBindHost = if ($BindHost) { $BindHost } elseif ($env:CAMPUS_BIND_HOST) { $env:CAMPUS_BIND_HOST } else { '127.0.0.1' }
 $effectiveRmiHost = if ($RmiHost) { $RmiHost } elseif ($env:CAMPUS_RMI_HOST) { $env:CAMPUS_RMI_HOST } elseif ($effectiveBindHost -eq '0.0.0.0') { '127.0.0.1' } else { $effectiveBindHost }
 & python (Join-Path $PSScriptRoot 'local_run.py') --tomcat $TomcatHome --h2 $H2Jar --java $Java --port $Port --bind-host $effectiveBindHost --rmi-host $effectiveRmiHost --data $DataDirectory --rmi-port $RmiPort --rmi-service-port $RmiServicePort

@@ -1,52 +1,72 @@
 # CampusMind 开发文档
 
-> **对应竞赛规范**：覆盖应用体系结构、开发与构建环境、多端界面架构、软硬件要求、高层模块设计、共享数据样例、关键业务流转及多端匿名展示机制。
+> **对应竞赛规范**：覆盖 12 包零环应用体系结构、开发与构建环境、多端界面架构、软硬件要求、`/api/agent-workflows/*` 等高层模块与接口契约、共享数据样例、关键业务流转，以及无历史中性源码导出（`export_submission.py`）与 Android HTTPS 评审版构建机制。
 
 ---
 
 ## 1. 应用体系结构
 
-CampusMind 采用**前后端分离 + 独立 AI 微服务 + 双运行拓扑（便携单机 / 分布式容器）**的模块化架构：
+CampusMind 采用**前后端分离 + 12 包零环 Java 业务网关 + 独立 FastAPI 微服务 + 双运行拓扑（便携单机 / 分布式容器）**的模块化架构：
 
 ```mermaid
 flowchart LR
   subgraph Frontend["多端视图层"]
-    UI["ui/ (Vue 3 + Pinia + Element Plus + Three.js)"]
+    UI["ui/ (Vue 3 + Pinia + Three.js)<br/>TodayCopilot / AgentWorkflowPanel / Chat"]
     TWIN["ui/twin/ (独立轻量数字孪生 ES Module)"]
-    APK["android/ (原生 Java Android 客户端 v0.13)"]
+    APK["android/ (原生 Java 客户端 v0.13)<br/>标准版 & HTTPS 评审版 APK"]
   end
 
-  subgraph Backend["核心业务网关层 (src/main/java/campus)"]
-    SEC["CampusSecurity / ApiFilter / Identity"]
-    CTRL["CampusController / BookingController / AiController / PasskeyController"]
-    DOM["StudentChat / AgentActionCards / RehearsalSolver / PersonalPlan / FaceDevice"]
+  subgraph Backend["核心业务网关层 (12 包零环架构 · 114 个 Java 文件)"]
+    WEB["campus.web: HTTP 控制器组合层<br/>AgentWorkflowController / CampusController 等"]
+    DOM["领域包: agent / access / booking / schedule<br/>catalog / event / venue / study / community"]
+    CORE["campus: 安全闭锁与兼容门面"]
+    INF["campus.infra: JDBC / 缓存 / 运行时适配器<br/>(零向上业务依赖)"]
   end
 
   subgraph AIService["AI 与知识计算层 (ai-service/)"]
     FAST["app.py (FastAPI 异步网关 / 审计微批 / 内部守卫)"]
-    KNOW["knowledge.py (混合检索 / 分句增量接地校验)"]
-    GRAPH["graph_rag.py (三元组抽取 / 实体归一化 / 社区摘要)"]
-    STORE["store.py & portable.py (Qdrant + Neo4j / SQLite WAL)"]
+    PG["policy_snapshot.py & graph_index.py<br/>(50 份 SHA-256 验签规章 / V2 非挤出检索)"]
+    OCR["image_extract.py & ocr.cjs<br/>(2 槽有界去 EXIF 离线双引擎 OCR)"]
+    KNOW["knowledge.py / graph_rag.py / face.py<br/>(分句接地流式 RAG / 社区图谱 / 活体加密)"]
   end
 
-  UI & TWIN & APK -->|"HTTPS / Gzip JSON & NDJSON Stream"| SEC --> CTRL --> DOM
-  CTRL -->|"内部令牌 + 多跳身份核验"| FAST --> KNOW & GRAPH --> STORE
+  UI & TWIN & APK -->|"HTTPS / Gzip JSON & NDJSON Stream"| WEB --> DOM & CORE --> INF
+  DOM -->|"内部令牌 + 有界连接外调用"| FAST --> PG & OCR & KNOW
 ```
 
-### 仓库核心目录结构
+### 1.1 `jdeps` 字节码级核验的 Java 12 包职责表
+
+后端共 **`114` 个 Java 源文件**，划分为 **12 个显式职责包**（`45` 条包间依赖边）。由 `python -B lab/architecture_check.py --classes target/classes --report` 同时扫描源码与 `jdeps` 编译类文件，严格保证 **`0` 通配符导入、`0` `campus.infra` 向上反向依赖、`0` 未授权入边、`0` 循环强连通分量（SCC）**（详见 [architecture-boundaries-346.md](architecture-boundaries-346.md)）：
+
+| 包名 | 架构层级与核心职责 | 代表类 |
+| :--- | :--- | :--- |
+| `campus.infra` | 最底层基础设施适配器：JDBC 连接与锁辅助、运行时配置、缓存与异步中继端口（无任何向上业务依赖） | `Jdbc`、`HttpSupport`、`RuntimeSettings`、`EventCache`、`RelayTasks` |
+| `campus.access` | 身份会话解析、请求级鉴权缓存、角色委派与访问凭据模型 | `Identity` |
+| `campus.agent` | 学生多工具事务工作流引擎：模型槽位抽取、确定性解析回退、纯函数业务/绩点策略、1–3 项复合批次与每日简报 | `AgentWorkflowService`、`AgentWorkflowPolicy`、`AgentWorkflowAiClient`、`AgentWorkflowUtteranceParser` |
+| `campus.booking` | 活动选座、候补递补与事务外资格核验服务 | 选座与资格边界组件 |
+| `campus.catalog` | 校区公开目录、分类与静态配置投影 | 目录查询组件 |
+| `campus.community` | 校园社群、互助问答与协作讨论能力 | 社群协作组件 |
+| `campus.event` | 活动生命周期、审核流转与席位状态领域逻辑 | 活动领域服务 |
+| `campus.schedule` | 个人日程、排班核对、局部重排补丁与时间冲突检测 | 日程与冲突服务 |
+| `campus.study` | 课程资料续读、互助学习室、求助诊断与分流契约 | 学习与求助分流服务 |
+| `campus.venue` | 场馆元数据、实时热度口径与空间图谱映射 | 场馆空间服务 |
+| `campus.web` | HTTP 控制器组合层：统一请求体大小/重复键校验、异常映射与路由暴露 | `AgentWorkflowController` 等控制器 |
+| `campus` | 应用启动入口、Spring Security 默认闭锁、单次 Lua 令牌桶限流、6 类 `AgentActionCards` 契约与 `FaceDevice` 核验 | `CampusSecurity`、`AgentActionCards`、`FaceDevice`、`BookingController` |
+
+### 1.2 仓库核心目录结构
 
 | 目录 / 文件 | 职责说明 |
 | :--- | :--- |
-| `src/main/java/campus/` | Spring Boot 3.3 核心后端（7 包分层：`campus` 核心安全/Agent 契约 + `web` / `infra` / `event` / `venue` / `study` / `community` 六大领域子包） |
-| `src/main/resources/` | 应用配置（`application.properties`）、建表与轮次脚本、日志脱敏策略 |
-| `src/main/webapp/assets/` | 静态配置（`campus-config.json`、`campus-profile.json`、`campus-geo.json`、`campus-landmarks.json`）与 `2.29 MB` Draco 3D 模型 |
-| `ui/src/` | Web 前端主工程：今日副驾驶、模块化对话助手（`Chat.vue` + 子面板）、活动中心、3D 地图（`GeoScene.ts`）、隐私知识库 |
+| `src/main/java/campus/` | Spring Boot `3.3.13` 核心后端（12 包零环分层，`114` 个 Java 源文件） |
+| `src/main/resources/` | 应用配置（`application.properties`）、建表与迁移脚本、日志脱敏策略 |
+| `src/main/webapp/assets/` | 静态配置、标准版 `2.29 MB` Draco 3D 模型（`campus-world-v3.glb`）及盲审版 `833 KB` 中性模型（`campus-world-neutral.glb`） |
+| `ui/src/` | Web 前端主工程：`TodayCopilot.vue`、`AgentWorkflowPanel.vue`、`agentWorkflowRouting.ts`、`Chat.vue`、`Events.vue`、`GeoScene.ts`、`Knowledge.vue` |
 | `ui/twin/` | 供公开总览与独立大屏复用的轻量级 3D/平面导览组件 |
-| `ai-service/` | Python FastAPI 服务：多格式文档解析、分句接地流式 RAG、GraphRAG、活体检测与 AES-256-GCM 向量存储 |
-| `android/` | 零第三方重框架依赖的原生 Android 客户端源码、展示 Profile 资产、离线签名构建与 JVM 契约测试 |
-| `campus-inference/` & `local-llm/` | 可选本地 GGUF CPU 推理适配服务（共享 `startLocalInferenceServer` 核心实现） |
-| `competition/` | 评委成绩单、商业价值证据包、盲审全仓扫描器（`blind-review/check.py`）、中性资产导出器与自动化评测脚本 |
-| `docs/` | 项目计划书、四大官方工程报告、本地部署指南与 `docs/fixes/` 历史缺陷追溯索引 |
+| `ai-service/` | Python FastAPI 服务：分句接地流式 RAG、V2 `PolicyGraphIndex`、`policy_snapshot.py`（50 份验签规章）、`image_extract.py`（离线去 EXIF OCR）与活体加密人脸 |
+| `android/` | 零重框架依赖的原生 Android v0.13 客户端源码、多 Profile 资产、标准版与 `--variant review` HTTPS 评审版构建脚本 |
+| `campus-inference/` & `local-llm/` | 可选本地 GGUF CPU 推理适配服务（共享 `startLocalInferenceServer` 实现） |
+| `competition/` | `SCORECARD.md`、`DEFENSE_QA.md`、`BUSINESS_VALUE.md`、无历史源码导出器（`export_submission.py`）、盲审扫描器、双节点/故障回执及 `daily-ai/` 评测集 |
+| `lab/` | `architecture_check.py`、`audit344.py`、`docs326.py`、`competition_gate.py`、`demo-autoplay.cjs` 等工程门禁脚本 |
 
 ---
 
@@ -54,11 +74,11 @@ flowchart LR
 
 | 组件 | 推荐开发版本 | 构建 / 验证入口 |
 | :--- | :--- | :--- |
-| **Java / Maven** | JDK `17` 或 `21`（字节码目标 `17`），Maven `3.9+` | `.runtime/apache-maven-3.10.3/bin/mvn.cmd -o -B package` |
+| **Java / 架构门禁** | JDK `17` 或 `21`（字节码目标 `17`），Maven `3.9+` | `mvnw.cmd -B package`、`python -B lab/architecture_check.py --classes target/classes --report` |
 | **Node.js / 前端** | Node.js `22.x` 或 `24.x`，npm `10+`，Vite + `vue-tsc` + `esbuild` | `npm ci`、`npm run typecheck`、`npm run build` |
-| **Python / AI 服务** | Python `3.11`–`3.13`，FastAPI，Pydantic v2，Cryptography | `.runtime/library-env/Scripts/python.exe -B -m unittest discover -s ai-service -p "test_*.py"` |
-| **Android 工具链** | Android SDK Build-Tools / Platform（通过 `CAMPUS_ANDROID_TOOLS` 指定） | `python android/build.py`、`python -B lab/mobile_gate292.py` |
-| **3D 资产管线** | Blender `5.3+`（Draco 网格导出）+ Three.js `DRACOLoader` | `src/main/webapp/assets/campus-world-v3.glb` |
+| **Python / AI 服务** | Python `3.11`–`3.13`，FastAPI，Pydantic v2，Pillow，Cryptography | `python -B -m unittest discover -s ai-service -p "test_*.py"` |
+| **Android 标准与评审构建** | Android SDK Build-Tools `35.0.0` / API `34`（`CAMPUS_ANDROID_TOOLS`） | 标准包：`python -B android/build.py`；HTTPS 评审包：`python -B android/build.py --variant review --review-origin https://review.example.org`；门禁：`python -B lab/mobile_gate292.py`（远端 CI：`android-verification`） |
+| **匿名源码与展示导出** | Python `3.11+`（零网络、零 Git 写入确定性导出） | `python -B competition/export_submission.py --verify`、`python -B competition/blind-review/check.py --repo` |
 | **便携运行底座** | Apache Tomcat `10.1.34`（开启 Gzip）+ H2 `2.3.x` | 双击 `CampusMind-一键启动.cmd` / `CampusMind-一键停止.cmd` |
 | **分布式容器底座** | Docker Compose v2（Nginx、MySQL 8 主从、Redis 7、RabbitMQ、Qdrant、Neo4j） | `compose.yaml` + `nginx.conf` |
 
@@ -66,111 +86,114 @@ flowchart LR
 
 ## 3. 软硬件运行要求
 
-### 3.1 客户端环境
-- **Web 桌面/移动浏览器**：Chrome / Edge `114+`、Firefox `115+` 或 Safari `16.4+`（开启 WebGL 2.0 时渲染完整 3D 校园；无 WebGL 环境自动降级至矢量平面导览图）。
-- **Android 终端**：Android `8.0`（API 26）及以上，支持离线快照阅读、相机二维码/海报扫描与权限动态回退。
-
-### 3.2 服务端环境
-- **便携单机演示最低配置**：双核 4 线程 CPU、`4 GiB` 可用内存、`1.5 GiB` 磁盘空间（无需独立显卡或 Docker）。
-- **完整容器集群推荐配置**：8 核 CPU、`16 GiB` 内存、SSD 存储（承载双 Web 节点、MySQL 主从、Redis、Qdrant、Neo4j 与 FastAPI 服务）。
+- **Web 浏览器**：Chrome / Edge `114+`、Firefox `115+` 或 Safari `16.4+`（支持 WebGL 2.0 时渲染 3D 校园，无 WebGL 自动降级至矢量平面图）。
+- **Android 终端**：Android `8.0`（API 26）及以上（目标 SDK 34），支持离线快照阅读、本地 Tesseract4Android OCR、二维码扫描与飞行模式回退。
+- **服务端最低/推荐配置**：便携单机模式仅需双核 4 线程 CPU、`4 GiB` 内存、`1.5 GiB` 磁盘（无需独显或 Docker）；完整容器集群推荐 8 核 CPU、`16 GiB` 内存与 SSD 存储。
 
 ---
 
 ## 4. 多端界面架构与核心视图说明
 
-1. **首页 · 今日副驾驶（`/#/home` -> `TodayCopilot.vue`）**：面向学生角色的首屏工作台，采用响应式四卡片网格展示「今日空档推荐」「排期冲突提醒」「待确认席位」「知识库续读」，并提供隐私路由状态徽标（`InferenceBadge.vue`）。
-2. **受控对话与行程规划台（`/#/chat` -> `Chat.vue` + `ChatItineraryPanel.vue` + `ChatRescuePanel.vue`）**：
-   - 顶部支持切换「问校园 / 查文档 / 找关联 / 归纳主题 / 综合问答 / 知识图谱」；
-   - 消息流内置结构化 `ActionCards`、活动事实核对条、待确认报名回执与「3D 路线」直达按钮；
-   - 右侧/底部集成「小知的推荐偏好」抽屉（含一键暂停个性化与夜间免打扰）、「历史对话」检索抽屉、「本机日历空闲核对」弹窗及内置语音朗读控制条。
-3. **活动中心与电子票夹（`/#/events` -> `Events.vue`）**：统一承载学生端封面/列表发现、多维无冲突筛选、月历票夹、递补确认、二维码电子票海报导出，以及社团端送审、管理端审批与签到员核验面板。
-4. **3D 数字孪生校园地图（`/#/map?view=3d` -> `CampusMap.vue` + `GeoScene.ts`）**：支持 6 大预设机位胶囊栏、`WASD` 街道漫游、双击飞入、建筑实体点击聚焦、毛玻璃场馆实时余位简报卡、A* 步行发光管线巡览与昼夜光影切换。
-5. **我的隐私知识库（`/#/knowledge` -> `Knowledge.vue`）**：划分「个人资料」与「示例资料」双隔离区，支持拖拽批量上传、离线笔记队列自动补传、三版本历史回溯、分布式回收站恢复与原文在线预览。
-6. **现场实时协作大屏（`/#/screen` & `/display.html`）**：WebSocket 驱动的全校/分场馆实时签到趋势、候补排行与断网指数退避自愈提示。
+1. **首页 · 今日副驾驶（`/#/home` -> `TodayCopilot.vue`）**：四象限卡片展示「今日空档推荐」「排期冲突提醒」「待确认席位」「知识库续读」及端云隐私路由徽标。
+2. **受控对话、每日简报与多工具工作流台（`/#/chat` -> `Chat.vue` + `AgentWorkflowPanel.vue` + `ChatItineraryPanel.vue` + `ChatRescuePanel.vue`）**：
+   - 顶部呈现**每日简报行动卡（Daily Briefing）**，最多展示 3 张本人未来 24 小时待办、未确认批次或跟进提醒；
+   - 输入区支持**自然语言一句话代办**、**通知截图上传转草稿**与**证明图片纯文本只读核对**，由 `agentWorkflowRouting.ts` 自动分流普通规章问答与事务草稿；
+   - `AgentWorkflowPanel.vue` 展示结构化槽位摘要、Policy Guard 规章条款卡片与证明材料提示、工具调用轨迹、「3D 路线」直达按钮、1–3 项复合批次复选框（支持部分确认）及一键撤回按钮。
+3. **活动中心与电子票夹（`/#/events` -> `Events.vue`）**：承载多维无冲突筛选、月历票夹、递补确认、二维码电子票导出及社团/管理/核验端工作台。
+4. **3D 数字孪生校园地图（`/#/map?view=3d` -> `CampusMap.vue` + `GeoScene.ts`）**：支持 6 大预设机位、`VenuePick_*` 建筑点击聚焦、实时余位简报卡、A* 步行发光管线巡览与昼夜光影切换。
+5. **我的隐私知识库（`/#/knowledge` -> `Knowledge.vue`）**与**现场协作大屏（`/#/screen`）**：提供双隔离区资料管理、分布式回收站恢复与 WebSocket 实时签到态势展示。
 
 ---
 
-## 5. 高层模块职责与接口契约设计
+## 5. 高层模块职责与 `/api/agent-workflows/*` 接口契约
 
-### 5.1 认证与权限边界（`CampusSecurity.java`、`Identity.java`）
-- 会话凭证采用高熵随机 Bearer Token，服务端仅在 `login_sessions` 表存储 SHA-256 摘要（`Identity.sha`），绝不落盘明文令牌。
-- 支持细粒度角色授权委派（`X-Campus-Grant` 头对应 `role_grants` 表中的 `role_name` 与 `scope_id`），委派状态下自动禁止修改本人私有行程或长期记忆。
+### 5.1 学生多工具事务工作流 REST 契约（`AgentWorkflowController.java`）
 
-### 5.2 短事务选座与幂等防重（`BookingController.java`、`ui/src/http.ts`）
-- **前端防重**：`http.ts` 对在途写请求按 `method + url + params + WeakMap(Blob/FormData)/JSON` 计算精确请求指纹，拦截连点重复提交，同时允许并发上传同字节大小的不同文件。
-- **后端事务隔离**：先在事务外执行 `Identity.identify` 与 `EligibilityCheck`，通过后进入 `READ_COMMITTED` 短事务锁定对应活动行，校验余位、报名窗口与时间冲突后写入票据与审计日志。
+所有 `/api/agent-workflows/**` 端点强制校验：**当前会话必须为本人 `student` 角色、`scope == ""`、`uid == effective` 且未携带 `X-Campus-Grant` 委派头**（违者一律返回 `403 AGENT_WORKFLOW_REJECTED`）；JSON 请求体限制 `<= 64 KiB` 并启用 `FAIL_ON_READING_DUP_TREE_KEY` 与 `FAIL_ON_TRAILING_TOKENS`；图片请求体限制 `<= 5 MiB` 且仅接受 `image/png`、`image/jpeg`、`image/webp`：
+
+| HTTP 方法与路径 | 功能说明 | 关键输入与并发/安全约束 |
+| :--- | :--- | :--- |
+| `GET /api/agent-workflows` | 查询本人工作流列表 | 只读返回本人历史草稿、已确认及已撤回记录，标记 `confirmationRequired=true` |
+| `POST /api/agent-workflows` | 结构化草稿预览 | 按 `kind`（`leave`/`space`/`eligibility`/`todo`/`repair`）校验槽位并附带 Policy Guard 条款，仅生成 `draft`，零业务落库副作用 |
+| `GET /api/agent-workflows/daily-briefing` | 今日校园副驾驶简报卡 | 只读聚合本人未来 24 小时待办、未确认批次与跟进提醒，确定性排序且最多返回 3 张 |
+| `POST /api/agent-workflows/parse` | 自然语言一句话解析 | 仅接受单字段 `{"utterance": "..."}`（2–300 字）；连接外模型抽取 + 原句接地 + 策略复核，生成单笔或 1–3 项复合批次草稿或 `needs_clarification` |
+| `POST /api/agent-workflows/parse-image` | 通知截图转工作流草稿 | 内部 2 槽有界去 EXIF 离线 OCR 提取文本后进入受控解析，预览不自动创建正式待办 |
+| `POST /api/agent-workflows/proof-text` | 证明材料只读 OCR 核对 | 仅返回离线去 EXIF 识别纯文本供前端核对与清除，**不创建工作流、不写数据库、不当作审批结论** |
+| `GET /api/agent-workflows/items/{id}` | 单笔工作流详情回读 | 校验 UUID 格式与本人 `owner_uid` 归属 |
+| `GET /api/agent-workflows/batches/{batchId}` | 复合批次及子项状态回读 | 返回父批次 `state`、`revision` 及 1–3 个有序子工作流快照 |
+| `POST /api/agent-workflows/batches/{batchId}/confirm` | 复合批次全部或部分确认 | 仅接受 `expectedRevision` 与可选 `selectedIds`（1–3 项）；父子双锁核验，部分勾选返回 `partially_submitted` 并递增版本，并发冲突返回 `409` |
+| `POST /api/agent-workflows/confirm` | 单笔草稿正式确认 | 仅接受 `id` 与 `expectedRevision`；在数据库锁内重查空间冲突并创建关联提醒或时段占用 |
+| `POST /api/agent-workflows/undo` | 已确认工作流可逆撤回 | 仅接受 `id` 与 `expectedRevision`；仅释放该工作流创建的提醒或空间时段并推进状态为 `undone` |
+
+### 5.2 短事务选座与请求幂等防重（`BookingController.java`、`ui/src/http.ts`）
+- 前端 `http.ts` 使用 `WeakMap(Blob/FormData)` 对象身份指纹拦截连点重复写请求，同时放行同尺寸不同文件的并发上传；
+- 后端选座在事务外完成身份缓存解析与外部资格检查，再进入 `READ_COMMITTED` 短事务扣减席位。
 
 ---
 
 ## 6. 共享数据模型与标准接口样例
 
-### 6.1 核心关系表结构摘要（`init.sql`）
-- `identities` / `login_sessions` / `role_grants` / `passkey_credentials`：多模态认证与最小权限委派。
-- `events` / `tickets` / `event_reviews` / `personal_plans`：含乐观锁版本号 `revision` 的活动生命周期、席位状态机（`booked` / `waiting` / `offered` / `in` / `cancelled`）与个人行程快照。
-- `chat_threads` / `chat_turns` / `audit_logs`：按用户隔离的多轮对话历史、待确认报名预览与不可篡改操作审计。
+### 6.1 核心关系表结构摘要
+- `identities` / `login_sessions`（仅存 SHA-256 令牌摘要） / `role_grants` / `passkey_credentials`：认证与最小权限委派。
+- `events` / `tickets` / `event_reviews` / `personal_plans`：含乐观锁 `revision` 的活动席位与个人行程快照。
+- `agent_workflow` / `agent_workflow_batch`：多工具事务工作流主表（含 `id`、`owner_uid`、`kind`、`state`、`revision`、`venue`、`starts_at`、`ends_at`、`task_id`、`batch_id`、`batch_index`）与复合批次乐观锁父表。
+- `chat_threads` / `chat_turns` / `audit_logs`：多轮对话与不可篡改审计日志。
 
-### 6.2 受控 Action Card 共享 JSON 契约样例
+### 6.2 复合工作流批次部分确认 JSON 契约样例
 
 ```json
 {
-  "reply": "已为你核对今晚无冲突场次，推荐参加「晚间摄影交流」。报名需你本人确认：",
-  "nextAction": {
-    "type": "openRecommendations",
-    "label": "查看推荐依据",
-    "requiresConfirmation": false
+  "request": {
+    "expectedRevision": 1,
+    "selectedIds": ["5f2c8b10-6e11-4d9a-9b2a-1c3d5e7f9a01"]
   },
-  "actionCards": [
-    {
-      "id": "rec-42",
-      "kind": "recommendation",
-      "title": "晚间摄影交流",
-      "summary": "图书馆东馆 · 余位 12 席 · 与已确认行程无冲突",
-      "requiresConfirmation": true,
-      "actions": [
-        {
-          "type": "reviewBooking",
-          "label": "预览并核对报名",
-          "target": "event:42",
-          "requiresConfirmation": true
-        },
-        {
-          "type": "openEvent",
-          "label": "查看活动详情",
-          "target": "/events?id=42",
-          "requiresConfirmation": false
-        }
-      ]
-    }
-  ]
+  "response": {
+    "batchId": "9a1d4e20-3b12-4c8e-8a10-2b4c6d8e0f12",
+    "state": "partially_submitted",
+    "revision": 2,
+    "confirmationRequired": true,
+    "items": [
+      {
+        "id": "5f2c8b10-6e11-4d9a-9b2a-1c3d5e7f9a01",
+        "kind": "space",
+        "state": "confirmed",
+        "venuePick": "VenuePick_LibraryEast",
+        "routeUrl": "/map?view=3d&dest=LibraryEast"
+      },
+      {
+        "id": "7b4e9c30-8f22-4a1b-9c3d-4e5f6a7b8c02",
+        "kind": "todo",
+        "state": "draft"
+      }
+    ]
+  }
 }
 ```
 
-### 6.3 知识库分句接地流式协议（NDJSON）样例
+### 6.3 受控 Action Card 与分句接地流式协议（NDJSON）样例
 
 ```json
 {"type": "status", "data": "正在检索当前知识域"}
-{"type": "delta", "data": "体育馆工作日开放时间为 08:00 至 22:00"}
-{"type": "delta", "data": " [1]。"}
-{"type": "delta", "data": "周末团体借用场地需提前在线提交预约申请 [1]。"}
-{"type": "done", "data": {"answer": "体育馆工作日开放时间为 08:00 至 22:00 [1]。周末团体借用场地需提前在线提交预约申请 [1]。", "abstained": false, "sources": [{"ref": 1, "chunk": "c1", "heading": "场馆开放细则", "location": "第 2 页", "version": 1, "text": "体育馆工作日开放时间为八点到二十二点，周末需要提前预约场地。"}]}}
+{"type": "delta", "data": "示范体育馆工作日开放时间为 08:00 至 22:00 [1]。"}
+{"type": "done", "data": {"answer": "示范体育馆工作日开放时间为 08:00 至 22:00 [1]。", "abstained": false, "sources": [{"ref": 1, "chunk": "c1", "heading": "场馆开放细则", "location": "第 2 页", "version": 1}]}}
 ```
 
 ---
 
 ## 7. 关键业务数据流转时序
 
-以**「学生在对话助手发现活动 -> 一键查看 3D 步行路线 -> 预览并确认报名 -> 手机端离线查看票夹」**为例：
-
-1. **状态同步**：Web 端登录后拉取 `/api/state`（Gzip 压缩 JSON），Pinia `store.ts` 同步服务器基准时钟 `synced`、活动列表 `events` 与个人票夹 `tickets`，并缓存脱敏端侧快照至本机存储。
-2. **副驾驶查询与路网联算**：用户在首页或对话页触发排程，前端加载 `/assets/campus-geo.json` 构建路网图，结合 `/compat/shifts` 排班与本机日历空闲时段计算出无冲突候选方案；若勾选云端授权则由后端协同解析复杂自然语言条件。
-3. **3D 数字孪生导航**：点击候选活动「3D 路线」，路由跳转至 `/#/map?view=3d&from=...&dest=...&tour=1`，`GeoScene.ts` 按需加载 `campus-world-v3.glb` 与 Draco WASM 解码器，绘制发光路径并驱动相机沿曲线巡览。
-4. **二次确认选座**：点击「预览报名」仅在当前会话生成 `pending` 预览卡（不扣减正式席位）；用户点击「确认报名」后调用 `/api/chatJoin`，后端在事务外完成资格核验、短事务内扣减余位并通过 WebSocket `/live` 广播刷新大屏与多端票夹。
-5. **Android 端跨端接续**：Android 客户端通过 `ReentrantReadWriteLock` 并发拉取最新票夹并写入本地离线缓存；即使进入地下室或断网环境，仍可离线展示已确认场次与电子签到码。
+1. **一句话/截图复合代办与 3D 联动**：学生在 `/#/chat` 输入复合诉求或上传通知截图 $\to$（若为图片先经 `/parse-image` 2 槽离线去 EXIF OCR 回显核对）$\to$ `/parse` 在连接外抽取槽位、原句接地并查询 Policy Guard 50 份验签规章 $\to$ 生成含 `VenuePick_*` 链接的复合批次草稿 $\to$ 学生一键跳转 `/map?view=3d` 预览 A* 步行路线 $\to$ 返回面板勾选 1 项先行确认（`partially_submitted`，`revision=2`）或全量确认，必要时点击撤回释放本地占用。
+2. **副驾驶发现与跨端离线接续**：Web 端拉取 Gzip 压缩 `/api/state` 并结合本机日历求解无冲突推荐 $\to$ 二次确认选座写入短事务并经 WebSocket `/live` 刷新现场大屏 $\to$ Android v0.13 客户端通过 `ReentrantReadWriteLock` 并发同步最新票夹至本地离线快照，在地下室或飞行模式下仍可脱机亮码核验。
 
 ---
 
-## 8. 多端展示与匿名盲审隔离机制
+## 8. 无历史中性源码快照、Android HTTPS 评审包与盲审隔离机制
 
-为彻底杜绝竞赛评审中的校方身份泄露，系统从架构层实现了**展示配置与业务内核解耦**：
-- Web 端（`src/main/webapp/assets/campus-profile.json`）与 Android 端（`android/assets/profiles/blind-review.json`）共用同一套多 Profile 切换协议；追加 `?profile=blind-review` 即可将校区与 6 大核心场馆统一切换为“示范校园 / 示范体育馆 / 示范学习中心”中性文案，且自动隐藏外部溯源链接。
-- 仓库内置 `competition/blind-review/check.py --repo` 全 Git 跟踪树门禁（扫描全部代码、文档、静态资产文件名与 `.glb` 模型内部 JSON 元数据块），配合 `competition/blind-review/export.py --verify` 可确定性生成逐字节可复核的中性展示资产包。
+1. **双端多 Profile 展示解耦**：Web（`campus-profile.json`）与 Android（`android/assets/profiles/blind-review.json`）共用同一套切换协议，`?profile=blind-review` 即可切换为中性示范场馆文案。
+2. **确定性无历史源码导出器（`competition/export_submission.py`）**：
+   - 在不访问网络、不修改 Git 历史的前提下，生成完全独立的审阅源码树（`outputs/submission-source/`）；
+   - 自动清洗开发期批次号类名/文件名、锁定 Web 与 Android 默认 `blind-review` 模式、禁用外部地图服务跳转、交叉核验全部前端与 Android `/api/*` 及 `/compat/*` 路由均存在对应的后端 `@RestController` 映射；
+   - 随包绑定经结构与 SHA-256 双重校验的 **`833,556 B`（约 `833 KB`）中性三维场景 `campus-world-neutral.glb`**（6 个 `VenuePick_*` 根节点与合成路网坐标精确一致，配 5 张 `256×256` 无 EXIF WebP 贴图）并输出整包 `SHA256.txt`。
+3. **Android HTTPS 专属评审构建与 CI API 34 实测（`android-verification`）**：
+   - `python -B android/build.py --variant review --review-origin https://<domain>` 会生成独立包名 `app.campusmind.mobile.review`，强制覆盖网络安全配置为 `cleartextTrafficPermitted="false"`（严禁一切明文 HTTP），并固化 `blind-review` Profile；
+   - GitHub Actions 工作流 `.github/workflows/android.yml`（`android-verification`）每次自动编译标准版与评审版 APK、校验 `apksigner` 签名配对，并启动干净的 **Android API 34 x86_64 模拟器**完成冷启动、飞行模式离线登录重试以及 `320dp`/`390dp` 2.0 倍大字号软键盘无遮挡插桩巡检。

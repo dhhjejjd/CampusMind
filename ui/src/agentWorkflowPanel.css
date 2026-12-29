@@ -1,0 +1,62 @@
+.agent-workflow-panel{margin:10px 0;border:1px solid var(--el-border-color);border-radius:14px;background:var(--el-bg-color)}
+.workflow-toggle{width:100%;min-height:52px;border:0;background:transparent;color:inherit;display:flex;align-items:center;justify-content:space-between;padding:9px 14px;text-align:left;cursor:pointer}
+.workflow-toggle span:first-child{display:grid;gap:2px}
+.workflow-toggle small{color:var(--el-text-color-secondary)}
+.workflow-body{padding:4px 14px 14px;border-top:1px solid var(--el-border-color-lighter)}
+.workflow-nlg{display:grid;gap:8px;padding:12px 0 4px}
+.workflow-nlg textarea{width:100%;box-sizing:border-box;border:1px solid var(--el-border-color);border-radius:10px;background:var(--el-fill-color-blank);color:inherit;padding:10px;font:inherit;resize:vertical}
+.workflow-nlg-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.workflow-nlg-actions small{flex:1 1 260px;color:var(--el-text-color-secondary);line-height:1.55}
+.workflow-nlg-actions .workflow-primary{margin:0}
+.workflow-examples{display:flex;gap:6px;overflow:auto;padding-bottom:2px}
+.workflow-examples button{flex:0 0 auto;max-width:320px;min-height:44px;border:1px solid var(--el-border-color-lighter);border-radius:999px;background:var(--el-fill-color-lighter);color:inherit;padding:7px 11px;text-align:left;cursor:pointer}
+.workflow-tabs{display:flex;gap:6px;overflow:auto;padding:9px 0}
+.workflow-tabs button,.workflow-actions button,.workflow-primary,.workflow-candidate{min-height:44px;border:1px solid var(--el-border-color);border-radius:9px;background:var(--el-fill-color-blank);color:inherit;padding:8px 12px;cursor:pointer}
+.workflow-tabs button[aria-selected=true]{border-color:var(--el-color-primary);color:var(--el-color-primary);font-weight:700}
+.workflow-body button:disabled,.workflow-policy-guard button:disabled,.workflow-result button:disabled,.workflow-history button:disabled{cursor:default;opacity:.65}
+.workflow-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.workflow-form label{display:grid;gap:4px;font-size:13px}
+.workflow-form label.wide{grid-column:1/-1}
+.workflow-form input,.workflow-form select,.workflow-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--el-border-color);border-radius:8px;background:var(--el-fill-color-blank);color:inherit;padding:8px;font:inherit}
+.workflow-check{display:flex!important;align-items:center;gap:7px}
+.workflow-check input{width:auto}
+.workflow-primary{margin-top:10px;background:var(--el-color-primary);border-color:var(--el-color-primary);color:white}
+.workflow-boundary{font-size:12px;color:var(--el-text-color-secondary);line-height:1.55}
+.workflow-result{margin-top:12px;border-top:1px solid var(--el-border-color-lighter);padding-top:10px;overflow-wrap:anywhere}
+.workflow-result header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
+.workflow-trace{padding-left:20px}
+.workflow-warning{padding:9px;border-radius:8px;background:var(--el-color-warning-light-9);color:var(--el-color-warning-dark-2)}
+.workflow-parse-meta{font-size:12px;color:var(--el-text-color-secondary)}
+.workflow-clarification{border-color:var(--el-color-primary-light-7)}
+.workflow-missing{display:flex;gap:6px;flex-wrap:wrap;padding:0;list-style:none}
+.workflow-missing li{padding:4px 8px;border-radius:999px;background:var(--el-color-warning-light-9);color:var(--el-color-warning-dark-2);font-size:12px}
+.workflow-candidate{display:grid;width:100%;text-align:left;margin:5px 0}
+.workflow-candidate[aria-pressed=true]{border-color:var(--el-color-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--el-color-primary) 18%,transparent)}
+.workflow-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.workflow-history{margin-top:10px}
+.workflow-history button{display:flex;justify-content:space-between;width:100%;min-height:44px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;flex-wrap:wrap;overflow-wrap:anywhere}
+.workflow-body fieldset{border:0;min-width:0;margin:0;padding:0}
+.workflow-response{scroll-margin-top:48px;overflow-wrap:anywhere}
+.workflow-batch{display:grid;gap:10px}
+.workflow-batch-item{display:grid;min-width:0;gap:6px;border:1px solid var(--el-border-color);border-radius:10px;padding:10px}
+.workflow-batch-item:has(:checked){border-color:var(--el-color-primary);background:var(--el-color-primary-light-9)}
+.workflow-batch-item label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.workflow-batch-item input{flex:none;width:18px;height:18px;accent-color:var(--el-color-primary)}
+.workflow-batch-item span{display:grid;gap:3px}
+.workflow-batch-item small,.workflow-ocr small{line-height:1.55}
+.workflow-batch-item button{min-height:44px;border:1px solid var(--el-border-color);border-radius:8px;background:var(--el-fill-color-blank);color:inherit;cursor:pointer}
+.workflow-batch-item summary,.workflow-ocr summary{cursor:pointer;padding:6px 0;color:var(--el-color-primary)}
+.workflow-batch-item ul{padding-left:20px}
+.workflow-ocr blockquote{margin:8px 0;padding:10px;border-radius:8px;background:var(--el-fill-color-light);white-space:pre-wrap}
+.workflow-policy-guard{margin-top:12px;padding:12px 14px;border:1px solid var(--el-color-primary-light-7);border-radius:12px;background:var(--el-color-primary-light-9);overflow-wrap:anywhere}
+.workflow-policy-guard.proof-required{background:var(--el-color-warning-light-9);border-color:var(--el-color-warning-light-5)}
+.workflow-policy-guard header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.workflow-policy-guard p{margin:8px 0 0}
+.workflow-policy-guard .proof-note{font-weight:600;color:var(--el-color-warning-dark-2)}
+.guard-clause{font-size:13px;margin-top:10px}
+.guard-clause strong,.guard-clause code{color:var(--el-color-primary-dark-2)}
+.workflow-policy-guard blockquote{margin:5px 0 0;border-left:3px solid var(--el-color-primary-light-5);padding-left:10px;line-height:1.65;white-space:pre-wrap}
+.proof-review{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:10px}
+.proof-review small,.proof-review div{flex-basis:100%;min-width:0;line-height:1.6}
+.proof-review button{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;font:inherit;font-size:13px;color:var(--el-color-primary-dark-2);border:1px solid var(--el-border-color);background:var(--surface,var(--el-bg-color));border-radius:8px;padding:5px 10px;cursor:pointer}
+@media(max-width:640px){.workflow-form{grid-template-columns:1fr}.workflow-form label.wide{grid-column:auto}}

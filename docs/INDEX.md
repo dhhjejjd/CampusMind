@@ -6,17 +6,18 @@
 
 |顺序|材料|回答的问题|
 |---|---|---|
-|1|[项目计划书](PROJECT-PROPOSAL.md)|初赛必交方案：背景痛点、核心创新、系统架构、可行性与里程碑排期|
-|2|[设计及创新性分析报告](DESIGN-INNOVATION-REPORT.md)|复决赛四大报告之一：题材/方案/体验三维创新、竞品对比与人本可控设计|
-|3|[技术研究报告](TECHNICAL-RESEARCH-REPORT.md)|复决赛四大报告之二：A* 时空求解器、分句增量接地流式 RAG、令牌桶限流与 Draco 3D|
-|4|[开发文档](DEVELOPMENT-DOCUMENTATION.md)|复决赛四大报告之三：应用结构、构建环境、界面图谱、共享数据契约与数据流转|
-|5|[测试与数据流量性能分析报告](TESTING-PERFORMANCE-REPORT.md)|复决赛四大报告之四：跨栈测试矩阵、Gzip 与 2.29 MB Draco 流量优化、时延分位与边界|
-|6|[评委一页成绩单](../competition/SCORECARD.md)|核心技术壁垒、可复现验证状态与诚实边界总览|
-|7|[竞赛要求与证据矩阵](../competition/rules.md)|赛题、评分项、交付关卡与证据缺口|
-|8|[商业价值证据包](../competition/BUSINESS_VALUE.md)|哪些价值已经验证，哪些仍待真人、真机和真实机构数据|
-|9|[全国赛升级路线](COMPETITION-NEXT-PLAN.md)|作品主线、技术边界和下一阶段验收|
-|10|[首选分流与移动核对](ACCEPT282.md)|合成评测结果、失败项及尚未达到严格放行线的依据|
-|11|[团队交接手册](HANDOVER.md)|已有交付、复现入口与不能外推的范围|
+|1|[项目计划书](PROJECT-PROPOSAL.md)|初赛必交方案：背景痛点、多工具事务闭环、Policy Guard、系统架构、可行性与里程碑|
+|2|[设计及创新性分析报告](DESIGN-INNOVATION-REPORT.md)|复决赛四大报告之一：从纯问答到一句话/截图受控代办闭环、负向消融诚实保留与人本设计|
+|3|[技术研究报告](TECHNICAL-RESEARCH-REPORT.md)|复决赛四大报告之二：A* 求解、分句接地 RAG、V1/V2 非挤出检索消融、Policy Guard 与有界离线 OCR|
+|4|[开发文档](DEVELOPMENT-DOCUMENTATION.md)|复决赛四大报告之三：12 包 `jdeps` 零环架构、`/api/agent-workflows/*` 契约、中性源码导出与 Android 评审包|
+|5|[测试与数据流量性能分析报告](TESTING-PERFORMANCE-REPORT.md)|复决赛四大报告之四：50 角色 600-HTTP 仿真、`benchmark-v2/v3`、双节点 `577.98 RPS`、故障回执与边界|
+|6|[评委一页成绩单](../competition/SCORECARD.md)|核心技术壁垒、可复现验证状态与诚实分级总览|
+|7|[全国赛答辩防翻车手册](../competition/DEFENSE_QA.md)|20 个高频质询的结论先行应答、回执定位与严禁夸大的证据红线|
+|8|[竞赛要求与证据矩阵](../competition/rules.md)|赛题、评分项、交付关卡与证据缺口|
+|9|[商业价值证据包](../competition/BUSINESS_VALUE.md)|哪些价值已经验证，哪些仍待真人、真机和真实机构数据|
+|10|[全国赛升级路线](COMPETITION-NEXT-PLAN.md)|作品主线、技术边界和下一阶段验收|
+|11|[首选分流与移动核对](ACCEPT282.md)|早期合成评测结果、失败项及后续转派契约升级背景|
+|12|[团队交接手册](HANDOVER.md)|已有交付、复现入口与不能外推的范围|
 
 ## 部署与运行
 
@@ -28,22 +29,23 @@
 
 ## 端云协同、安全与工程
 
-- [可控 Agent 闭环](AGENT288.md)说明模型建议、业务事实和确认执行的边界。
-- [Agent 工具契约严格复验](fixes/FIX318-agent-contract.md)记录额外字段、重复任务和越权动作的拒绝规则。
+- [Java 12 包架构边界与 jdeps 零环校验](architecture-boundaries-346.md)说明 `campus`、`campus.agent`、`campus.infra`、`campus.web` 等 12 个职责包（`114` 个 Java 文件、`0` 通配符导入、`0` 基础设施反向依赖、`0` 循环 SCC）的静态与字节码守卫。
+- [可控 Agent 闭环](AGENT288.md)与[Agent 工具契约严格复验](fixes/FIX318-agent-contract.md)说明模型建议、业务事实、确认执行以及额外字段/越权动作拒绝规则。
 - [AI 服务运行时加固](fixes/FIX323-ai-runtime.md)记录连接复用、建表职责与不泄露内容的失败日志。
-- [跨栈架构与安全审计硬化](fixes/FIX344-audit-hardening.md)记录事务外资格校验、单次 Lua 限流、右起可信代理链、默认认证边界、AI 缓冲接地校验与移动端读写锁修复。
+- [跨栈架构与安全审计硬化](fixes/FIX344-audit-hardening.md)记录事务外资格校验、单次 Lua 限流、右起可信代理链、默认认证边界、AI 分句接地校验与移动端读写锁修复。
 - [便携单机实测基准](BENCH343-portable.md)记录本机回环并发压测、2.29 MB Draco 3D 资产传输与认证态浏览器交互成本实测。
-- [3D 场景边界与地图资产](3d-engine.md)说明线上入口、停帧与恢复、拥挤度口径、内部主键和精模边界。
-- [盲审展示资产导出](fixes/FIX321-blind-export.md)与[盲审扫描加固](fixes/FIX324-blind-scan.md)记录匿名构建、源码扫描和人工复核边界。
+- [3D 场景边界与地图资产](3d-engine.md)说明线上入口、停帧与恢复、拥挤度口径、6 个稳定 `VenuePick_*` 拾取根节点与精模边界。
+- [盲审展示资产导出](fixes/FIX321-blind-export.md)、[盲审扫描加固](fixes/FIX324-blind-scan.md)与[无历史中性源码导出器](../competition/export_submission.py)记录匿名构建、源码脱敏快照（含 `833 KB` 中性 GLB）和人工复核边界。
 
 ## 评测与证据
 
-- [评委一页成绩单](../competition/SCORECARD.md)与[客观交互成本脚本](../competition/daily-ai/path_cost_eval.cjs)提供自动化复核与诚实分级入口。
-- [反问能否减少误分](EVAL201.md)给出真人留出数据的采集、冻结、盲评和放行规则，当前为 `NO_DATA`。
-- [独立合成评测](TRIAL270.md)保留规则与模型对照、输例和费用估算，不能替代真人效果。
-- [AI 优越性门禁](AI-SUPERIORITY263.md)说明为什么平均准确率不能单独证明 AI 更好。
-- [预试与正式对照](PILOT204.md)说明学习效果实验当前为 `NO_DATA`，并给出样本量与停止规则。
-- [学院试用与成本复核](ECONOMICS205.md)说明商业成本当前为 `NO_DATA`，未获许可不得形成真实成本或 ROI 结论。
+- [评委一页成绩单](../competition/SCORECARD.md)、[答辩防翻车手册](../competition/DEFENSE_QA.md)与[客观交互成本脚本](../competition/daily-ai/path_cost_eval.cjs)提供自动化复核与诚实分级入口。
+- [50 角色多轮工具闭环回执](../competition/daily-ai/persona_sim/receipt.json)与[12 例自然语言工作流解析回执](../competition/daily-ai/persona_sim/workflow_parse12_receipt.json)记录隔离 Tomcat + H2 下 600 次真实 HTTP 请求（100% TCR、P95 `10 ms`）与 live-LLM 槽位接地回归（`humanParticipants=0`）。
+- [benchmark-v2 真实 240 次双臂回执](../competition/daily-ai/benchmark_v2/runs/deepseek-benchmark-v2.json)与[benchmark-v3 真实 180 次三臂消融回执](../competition/daily-ai/benchmark_v3/runs/deepseek-benchmark-v3.json)基于 50 份真实编号规章与官方 DeepSeek 接口实测并完整保留负向统计结果（精确 McNemar `p=0.179565` / `p=1.0`）。
+- [120 题求助转派脱敏回执](../competition/daily-ai/routing_development.json)（融合 `79/0/41` 零误派、P95 `958.36 ms`）与[30 题多跳关系链回执](../competition/daily-ai/multihop/run.jsonl)（`30/30` vs `12/30`）提供合成语料下的受控云模型复算基线。
+- [双 Tomcat 10 账号均衡混合读回执](../competition/dualnode/balanced.json)（`577.98 RPS`、P95 `53.90 ms`、`1,200/1,200` 响应内容校验有效）、[离线故障注入回执](../competition/resilience/resilience-receipt.json)（OCR 并发 `[200,200,503]`、批次并发确认 `200/409` 零重复写）与[六场景浏览器自动演示回执](../competition/resilience/demo-autoplay-receipt.json)记录本地回环稳定性与降级行为。
+- [反问能否减少误分](EVAL201.md)、[预试与正式对照](PILOT204.md)与[学院试用与成本复核](ECONOMICS205.md)给出真人留出、学习效果和商业成本的采集与停止规则，当前均为 `NO_DATA`。
+- [独立合成评测](TRIAL270.md)与[AI 优越性门禁](AI-SUPERIORITY263.md)保留早期规则与模型对照及放行准则说明。
 
 ## 竞赛交付
 

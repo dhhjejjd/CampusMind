@@ -1,40 +1,38 @@
 # CampusMind 测试与数据流量性能分析报告
 
-> **对应竞赛材料要求**：软件工程质量 · 测试文档与数据流量及性能分析（参照大赛通知关于运行环境、流量记录、时延分位、资源消耗、失败统计与复现命令的规范）。
-> **数据诚实边界**：本报告严格区分**本机实测（Measured Loopback）**、**合成基准（Synthetic Benchmark）**与**待多节点/真机验证项（Pending Production / Real-Device）**；单机回环测试结果绝不外推为多机公网生产容量。
+> **对应竞赛材料要求**：软件工程质量 · 测试文档与数据流量及性能分析（参照大赛通知关于运行环境、流量记录、时延分位、多节点与模型基准、故障注入、失败统计与复现命令的规范）。
+> **数据诚实边界**：本报告严格区分**官方云接口/本地实测（Measured）**、**自动化合成仿真（Automated Synthetic Simulation）**与**待外部/真机验证项（Pending External / Real-World）**；完整保留负向消融回执，单机回环或共享 H2 测试数据绝不外推为跨机生产集群容量或真人用户效果。
 
 ---
 
 ## 1. 测试体系与自动化门禁矩阵
 
-CampusMind 建立了跨 Java 后端、Python AI 服务、Web 前端、Android 客户端与匿名合规的五层自动化回归体系：
+CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Playwright 端到端链路、Android API 34 模拟器以及匿名盲审导出的六层自动化回归体系：
 
 | 测试层级 | 覆盖范围与核心验证点 | 复现命令 | 当前状态 |
 | :--- | :--- | :--- | :---: |
-| **后端架构与业务单测** | 事务外资格校验、请求内鉴权缓存、GET 读副本路由、右起 CIDR 防伪、毫秒令牌桶 Lua 限流、ECDSA 设备挑战、排练求解器、局部计划补丁、Agent 契约与 8 类越权拦截。 | `.runtime/apache-maven-3.10.3/bin/mvn.cmd -o -B test` | **通过** |
-| **AI 服务与 RAG 单测** | 43 项用例覆盖生命周期 Redis 连接池复用、身份网关有序故障转移、内部端点守卫、SQLite WAL 审计微批、分布式回收站/恢复、分句增量接地流式输出、诚实拒答与容错 GraphRAG 排序。 | `.runtime/library-env/Scripts/python.exe -B -m unittest discover -s ai-service -p "test_*.py"` | **43 / 43 通过** |
-| **前端与交互契约回归** | TypeScript 全量类型检查、生产打包、`WeakMap` 并发同尺寸文件上传防误杀、Action Card 动态确认徽标、语音朗读生命周期、3D 路网射线去重与无障碍策略门禁。 | `npm run build` / `node ui/tests/httpDedup344.cjs` / `node lab/map327.mjs` / `node lab/voice183.cjs` | **通过** |
-| **Android 网络与安全门禁** | Manifest v0.13 校验、网络安全配置（仅回环允许明文）、`ReentrantReadWriteLock` 并发读锁与凭证轮换延迟写锁、分级超时契约。 | `python -B lab/mobile_gate292.py` | **通过** |
-| **交付前总检与匿名扫描** | 纠错索引 1:1 校验、阅读导航死链与夸大词拦截、中性展示资产逐字节校验、源码候选白名单构建、全生产目录校名/凭据/私有路径扫描。 | `python -B lab/preflight206.py` / `python -B lab/audit344.py` / `python -B competition/blind-review/check.py --repo` | **通过** |
+| **Java 12 包架构与后端单测** | `114` 文件 / `12` 包 / `0` 通配符 / `0` `infra` 反向引用 / `0` 循环 SCC 字节码校验；一句话/截图工作流、复合批次并发乐观锁、Policy Guard 降级、Daily Briefing 隔离、事务外资格校验、毫秒令牌桶 Lua、右起 CIDR 与 8 类越权拦截。 | `python -B lab/architecture_check.py --classes target/classes --report` / `mvnw.cmd -B test` | **通过** |
+| **AI 服务、规章与离线 OCR 单测** | 21 个测试模块覆盖 `PolicyGraphIndex` V1/V2 检索、SHA-256 规章快照验签与启动预热、2 槽有界去 EXIF 离线 OCR 与 Worker 超时重建、分句增量流式接地、诚实拒答、SQLite WAL 微批审计与 Redis 连接池复用。 | `python -B -m unittest discover -s ai-service -p "test_*.py"` | **21 模块全通过** |
+| **前端契约与六场景浏览器回环** | TypeScript 类型检查、`WeakMap` 同尺寸文件并发防误杀、工作流面板与防劫持路由守卫、3D `VenuePick_*` 射线拾取、以及 Playwright 六场景端到端自动演示（复合批次部分/全量确认、防劫持、OCR 核对转待办）。 | `npm run build` / `node ui/tests/agentWorkflowPanel.cjs` / `node ui/tests/agentWorkflowRouting.cjs` / `node lab/map-glb327.mjs` / `node lab/demo-autoplay.cjs` | **通过** |
+| **50 角色仿真与冻结基准离线验签** | 50 角色 600 次真实 HTTP 工具闭环回执复算、12 例 live-LLM 解析回执复算、`benchmark-v2`（240 次请求）与 `benchmark-v3`（180 次请求）逐行哈希重建与精确 McNemar 复算、120 题转派与 30 题多跳复算。 | `python -B competition/daily-ai/persona_sim/verify_receipt.py` / `python -B competition/daily-ai/benchmark_v2/verify_benchmark_v2.py` / `python -B competition/daily-ai/benchmark_v3/verify_benchmark_v3.py` | **通过** |
+| **Android v0.13 与 API 34 模拟器门禁** | Manifest v0.13、`ReentrantReadWriteLock` 并发网络层、HTTPS 评审包 `cleartextTrafficPermitted="false"` 签名配对，以及 CI Android API 34 AVD 冷启动、飞行模式离线登录与大字号软键盘插桩巡检。 | `python -B lab/mobile_gate292.py`（远端工作流：`android-verification`） | **通过** |
+| **交付前总检、文档边界与盲审导出** | 阅读导航死链与禁用夸大词校验、无历史中性源码快照与 `833 KB` 中性 GLB 逐块校验、全 Git 跟踪树校名/凭据/私有路径扫描。 | `python -B lab/docs326.py` / `python -B lab/competition_gate.py` / `python -B competition/test_export_submission.py` / `python -B competition/blind-review/check.py --repo` | **通过** |
 
 ---
 
 ## 2. 测试硬件与运行环境说明
 
-本轮便携版实测在以下固定本机环境中采集（详细原始记录见 [BENCH343-portable.md](BENCH343-portable.md)）：
+本报告中的本机回环、隔离仿真与双 Tomcat 压测均在以下固定环境中采集（原始记录见 [BENCH343-portable.md](BENCH343-portable.md)、[dualnode/balanced.json](../competition/dualnode/balanced.json) 与 [SCORECARD.md](../competition/SCORECARD.md)）：
 
-- **操作系统**：Windows 11 专业版 64-bit（`10.0.26200`）
-- **处理器与内存**：8 核 16 线程 x86_64 处理器（Ryzen 7 7840HS），物理内存约 `27.82 GiB`
+- **操作系统与硬件**：Windows 11 专业版 64-bit（`10.0.26200`），8 核 16 线程 x86_64 处理器（Ryzen 7 7840HS），物理内存约 `27.82 GiB`
 - **运行时版本**：JDK `21.0.12`（编译目标 Java 17）、Python `3.13.10`、Node.js `v24.18.0`、Chrome Headless（`playwright-core 1.56.1`）
-- **服务拓扑**：单机便携版 Apache Tomcat `10.1.34`（已开启 HTTP Connector Gzip 压缩，`compressionMinSize="256"`）+ 本地 H2 `2.3.232` TCP 实例（`127.0.0.1`）
+- **服务拓扑**：单节点或双实例 Apache Tomcat `10.1.34`（开启 HTTP Connector Gzip 压缩，`compressionMinSize="256"`）+ 本地 H2 `2.3.232` TCP 实例（`127.0.0.1`）+ 本地便携 FastAPI 服务；云端基准通过官方 DeepSeek 接口采集并保存 SHA-256 冻结回执。
 
 ---
 
-## 3. 数据流量与传输载荷优化分析
+## 3. 数据流量与 3D 传输载荷优化分析
 
 ### 3.1 Web 核心资源与 API 载荷（Gzip 压缩前后对比）
-
-针对校园移动网络与弱网加载场景，系统对 HTML、JS/CSS 产物及 JSON 状态接口全面启用 Gzip 传输压缩（便携版由 `local_run.py` 注入 Tomcat Connector 压缩配置，分布式模式由 `nginx.conf` 统一压缩）：
 
 | 资源路径 | 资源类型 | 原始字节数（Raw） | Gzip 传输字节数 | 流量缩减率 | 缓存与安全策略 |
 | :--- | :--- | ---: | ---: | ---: | :--- |
@@ -46,71 +44,74 @@ CampusMind 建立了跨 Java 后端、Python AI 服务、Web 前端、Android �
 | 主业务脚本包 `index-*.js` | `application/javascript` | `280,381 B` | `96,292 B` | **`65.7%`** | 指纹静态产物 |
 | 主样式表 `index-*.css` | `text/css` | `99,584 B` | `18,914 B` | **`81.0%`** | 指纹静态产物 |
 
-### 3.2 3D 数字孪生资产流量治理
+### 3.2 3D 数字孪生双资产流量治理
 
-校园全景三维场景 `campus-world-v3.glb` 原体积高达 `28,646,004 B`（`27.32 MiB`），是首屏进场最大的带宽瓶颈。经 Blender 5.3.1 Draco 网格几何压缩与本地 `/assets/twin-codecs/draco/draco_decoder.wasm`（`192,420 B`）按需解码改造后：
-
-- **模型传输体积**：降至 **`2,400,888 B`（`2.29 MiB`）**，单次进场流量立减 **`91.6%`**（节省超过 `24.9 MiB`）；
-- **按需懒加载与停帧保护**：3D 模型与 WASM 解码器仅在用户进入地图 3D 视图时拉取，首页「今日副驾驶」与常规对话页面零 3D 流量开销；页面切入后台或隐藏时自动暂停 `requestAnimationFrame` 渲染循环以降低 GPU/电量消耗。
-- **本机回环拉取时延**：`campus-world-v3.glb` 5 次采样中位耗时 `17.01 ms`（次轮 `30.54 ms`），WASM 解码器中位耗时 `4.74–5.98 ms`。
+1. **标准演示场景（`campus-world-v3.glb`）**：经 Blender 5.3.1 Draco 网格压缩后由 `28,646,004 B`（`27.32 MiB`）降至 **`2,400,888 B`（`2.29 MiB`，缩减 `91.6%`）**，配套同源 `draco_decoder.wasm`（`192,420 B`），本机回环拉取中位耗时 `17.01–30.54 ms`。
+2. **盲审中性源码包场景（`campus-world-neutral.glb`）**：体积进一步压缩至 **`833,556 B`（约 `833 KB` / `814.0 KiB`）**，包含 6 个稳定 `VenuePick_*` 拾取根节点与 5 张 `256×256` 无 EXIF VP8 WebP 贴图；`lab/map-glb327.mjs` 实测 6 处场馆射线拾取 100% 命中且中心空白区零误命中。
+3. **懒加载与停帧省电**：首页「今日副驾驶」与对话/工作流面板零 3D 流量开销，仅在切入 `/map?view=3d` 时按需拉取；标签页切入后台自动暂停 `requestAnimationFrame` 循环。
 
 ---
 
-## 4. 接口时延分位、限流保护与算法性能
+## 4. 接口吞吐、多工具闭环仿真与真实云模型基准分析
 
-### 4.1 HTTP 接口延迟分位与限流行为分析（本机回环）
+### 4.1 单节点限流基线与双 Tomcat 10 账号均衡混合读实测
 
-| 测试场景 | 并发度 | 持续时长 | 总请求数 | HTTP 200 | HTTP 429（主动限流） | HTTP 5xx | 200 P50 | 200 P95 | 200 P99 |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `/api/state` 顺序稳态基线 | 1 | 20 次请求 | 20 | 20 | 0 | **0** | `11.36 ms` | `15.43 ms` | `21.87 ms` |
-| `/api/board` 8 并发突发压测 | 8 | `5.008 s` | 5,000 | 3,899 | 1,101 | **0** | `5.82 ms` | `25.21 ms` | `46.61 ms` |
-| `/api/state` 8 并发单 IP 限流验证 | 8 | `5.008 s` | 5,840 | 190 | 5,650 | **0** | `5.46 ms` | `13.18 ms` | `26.77 ms` |
+| 测试拓扑与场景 | 并发度 | 样本 / 时长 | 有效 200 / 总请求 | HTTP 429 | HTTP 5xx | 有效吞吐 (RPS) | P50 延迟 | P95 延迟 | P99 延迟 |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 单节点 `/api/state` 稳态基线 | 1 | 20 次请求 | `20 / 20` | 0 | **0** | — | `11.36 ms` | `15.43 ms` | `21.87 ms` |
+| 单节点 `/api/board` 突发压测 | 8 | `5.008 s` | `3,899 / 5,000` | 1,101 | **0** | `998.4` (总) | `5.82 ms` | `25.21 ms` | `46.61 ms` |
+| 单节点 `/api/state` 单 IP 限流验证 | 8 | `5.008 s` | `190 / 5,840` | 5,650 | **0** | 限流保护生效 | `5.46 ms` | `13.18 ms` | `26.77 ms` |
+| **双 Tomcat 10 账号均衡混合读**（`balanced.json`） | **12** | **1,200 次校验** | **`1,200 / 1,200`** | **0** | **0** | **`577.98 RPS`** | **`14.98 ms`** | **`53.90 ms`** | **`83.54 ms`** |
+| 双 Tomcat 10 账号 `/api/board` 均衡读 | 16 | 2,400 次校验 | `2,400 / 2,400` | 0 | **0** | `614.14 RPS` | `18.58 ms` | `65.29 ms` | `114.11 ms` |
 
-**技术解读与限流架构演进**：
-1. **为何单 IP 压测出现预期内的 `HTTP 429`**：`CampusSecurity.java` 对匿名客户端按单 IP 施加差异化配额保护——`/api/state` 为 `180 次/分钟`，`/api/board` 为 `3,600 次/分钟`。单机回环压测来自同一 IP `127.0.0.1`，在桶配额耗尽后精准触发 `429 Too Many Requests` 且全程 **`0` 次 5xx 错误**，验证了限流保护的有效性；不应将包含 `429` 拦截的回环总吞吐误读为业务数据库写吞吐。
-2. **消除固定窗口 2 倍突刺**：分布式 Redis 限流脚本已升级为单次原子 Lua **毫秒级连续补充令牌桶**（`HMGET`/`HMSET` 维护剩余令牌与毫秒时间戳 + `PEXPIRE`），在保持 1 次 Redis RTT 的同时彻底消除了每分钟窗口交界处的双倍突发流量漏洞。
+**口径与诚实边界说明**：
+- 早期双节点脚本（`705.7 RPS`）仅检查 HTTP 200 状态码且每个接口固定打向单节点；新完成的 [dualnode/balanced.json](../competition/dualnode/balanced.json) 将 10 个合成认证账号（含学生与管理角色）的混合读流量**严格均衡分配至两个 Tomcat 实例并逐笔校验 Gzip JSON 响应体结构有效性**，12 并发下 `1,200/1,200` 全部有效，实测 **`577.98 RPS`**、**P95 `53.90 ms`**。该环境底层共享本机 H2 + RMI，不能直接外推为跨物理机 MySQL 主从集群容量。
 
-### 4.2 行程规划求解器微基准（`lab/bench179.cjs`）
+### 4.2 50 角色多轮事务闭环仿真、live-LLM 解析与 Java 热路径优化
 
-在合成活动候选集上对比索引求解器与穷举参考扫描（排除首轮 JIT 预热，取后 5 轮中位数）：
+1. **50 角色 600 次真实 HTTP 工具闭环（`persona_sim/receipt.json`）**：
+   - 覆盖 15 个请假/缓考、18 个空间 3D 路线与预约、17 个学业/资助资格初筛画像，在隔离启动的 Tomcat + H2 实例上执行预览、跨账号越权拒绝、正式确认、待办回读、旧版本重放拒绝、撤回与终态核对共 **600 次真实 HTTP 请求**；
+   - **任务完成率（TCR）`50/50 (100%)`**、**工具参数准确率 `50/50 (100%)`**、**非法操作拦截率 `150/150 (100%)`**、**期望条款检出率 `156/156 (100%)`**；
+   - 请求平均耗时 **`7.352 ms`**，**P95 `10 ms`**（`evaluationType = automated-synthetic-persona-simulation`，`humanParticipants = 0`）。
+2. **自然语言工作流解析回归（`workflow_parse12_receipt.json`）**：12 条覆盖三类主工作流、缺参追问、越界数值与权限字段注入的合成语句经真实模型（`live-llm`）解析 **`12/12` 全部符合契约**（生成 `7` 笔受控草稿、精准拦截/追问 `5` 笔异常输入，隔离回环端到端均值 `1,155 ms`）。
+3. **第 392 批 Java 热路径优化与六场景 Playwright 回环**：采用 `volatile` 双重检查建表缓存、双有界准备池与 256 条 / 5 分钟 Policy Guard 命中缓存后，单次隔离 JVM/H2 探针（[perf392-receipt.json](../competition/resilience/perf392-receipt.json)，40 样本）预热平均延迟由 `3.347 ms` 降至 **`2.560 ms`（`-23.514%`）**；Playwright 自动演示（[demo-autoplay-receipt.json](../competition/resilience/demo-autoplay-receipt.json)）完整跑通 6 个真实浏览器交互场景（`passed=true`，`mockedResponses=false`，`syntheticFixture=true`）。
 
-- **准确性**：96 组 Top-3 方案比对与 300 组三策略（兴趣优先 / 少走路 / 转场从容 + 封路绕行与恢复）首选方案比对 **100% 与参考扫描一致**。
-- **计算耗时与内存**：
-  - `n = 100` 候选活动：中位耗时 **`1.4 ms`**（Node 进程峰值 RSS `106,172 KiB`）
-  - `n = 500` 候选活动：中位耗时 **`9.7 ms`**（Node 进程峰值 RSS `108,864 KiB`）
-  - `n = 1000` 候选活动：中位耗时 **`24.1 ms`**（Node 进程峰值 RSS `113,396 KiB`）
+### 4.3 真实规章双臂/三臂云端实测与合成转派/多跳评测（含负向消融）
 
-### 4.3 流式 RAG 首句响应（TTFT）与安全接地平衡
+| 基准名称与回执 | 题集与调用规模 | 各臂准确率 / 核心指标 | P50 / P95 延迟 | 统计检验与估算成本 | 证据边界说明 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`benchmark-v2`**<br/>[deepseek-benchmark-v2.json](../competition/daily-ai/benchmark_v2/runs/deepseek-benchmark-v2.json) | 50 份真实规章（1,252 条款 / 2,429 事实），120 题 × 2 臂 = **240 次官方 DeepSeek 调用** | 普通 RAG：**`96/120` (80.00%)**<br/>V1 GraphRAG：**`92/120` (76.67%)**<br/>`cross` 主终点：`47/60` vs `41/60`；`abstain` 均 `30/30` | RAG：`404.04 / 589.03 ms`<br/>V1 Graph：`453.05 / 668.96 ms` | `cross` 4 胜 10 负，精确双侧 McNemar **`p = 0.179565`**（总体 `p = 0.503445`），合计 `¥0.852420` | **完整保留负向结果**：V1 图谱臂无显著优势；内部预先冻结，非独立人工盲测 |
+| **`benchmark-v3`**<br/>[deepseek-benchmark-v3.json](../competition/daily-ai/benchmark_v3/runs/deepseek-benchmark-v3.json) | 同上冻结规章，60 题（30 cross / 15 boundary / 15 abstain）× 3 臂 = **180 次官方 DeepSeek 调用** | BM25：**`54/60` (90.00%)**<br/>V1 GraphRAG：**`49/60` (81.67%)**<br/>V2 adaptive：**`52/60` (86.67%)**<br/>零引文拒答：V2 `14/15`、BM25 `14/15`、V1 `13/15` | BM25：`468.19 / 852.42 ms`<br/>V1：`501.57 / 908.80 ms`<br/>V2：`522.77 / 862.62 ms` | `cross` 上 V2 相对 BM25 为 0 胜 1 负，精确 McNemar **`p = 1.0`**，合计 `¥0.637962` | V2 修复了 V1 挤出退化（`+3` 题），但**不能声称已优于纯 BM25** |
+| **120 题求助转派**<br/>[routing_development.json](../competition/daily-ai/routing_development.json) | 120 道合成求助题，云端 DeepSeek 回执 + Java 契约离线复算 | 规则：`12/0/108`<br/>模型首标签：`87/6/27`<br/>**契约融合：`79` 正确 / `0` 误派 / `41` 兜底** | 模型请求 P95：**`958.36 ms`** | 误派 **`0/120 <= 2/120`** 达标（34.2% 转人工），估算 `¥0.106066`–`¥0.126484` | 合成开发集复测，不能将融合零误派包装为裸模型准确率 |
+| **30 题多跳关系链**<br/>[multihop/run.jsonl](../competition/daily-ai/multihop/run.jsonl) | 30 道合成二跳/三跳关系与拒答题 × 2 臂 = **60 次配对云调用** | 普通 RAG：`12/30`（答对 6 + 拒答 6）<br/>**规则图扩展：`30/30`（答对 24 + 拒答 6）** | Graph：`417.5 / 579 ms`<br/>RAG：`432.5 / 609 ms` | 18 道多跳题全部命中完整引证，合计估算 `¥0.032196` | 限定于固定合成模板语料，不外推真实课程自由问答 |
 
-在 `ai-service/app.py` 与 `ai-service/knowledge.py` 中，流式问答接口 `/users/{uid}/scopes/{scope}/ask/stream` 采用**分句增量门控输出**：
-- 模型每闭合一个带引用分句（如 `...[1]。`），服务端立即在内存中校验索引清单未变、引用编号合法且分句实词与所引资料片段满足接地覆盖率（长句至少 2 个独立实词且覆盖率 ≥ 20%），通过后**立即向客户端 flush 该分句 delta**，无需等待后续段落生成完毕，从而兼顾真实流式首句体验与防幻觉闭锁（已由 `test_hardening344.py` 时序断言覆盖）。
+### 4.4 行程规划求解器微基准与启动基线
 
-### 4.4 启动耗时基线（便携模式）
-
-- **全新隔离数据目录冷初始化**：约 `74–85.7 s`（含首次创建 H2 数据库、全量建表迁移及 11 个演示角色 PBKDF2 凭据初始化）。
-- **既有数据目录暖启动**：命中 `.schema.stamp` 与 `webapp-cache` 时约 `33–41.3 s`。
+- **求解器微基准（`lab/bench179.cjs`）**：96 组 Top-3 方案与 300 组三策略+封路/延时场景 **100% 与穷举基准一致**；候选数 $n=100, 500, 1000$ 中位耗时分别为 **`1.4 ms`、`9.7 ms`、`24.1 ms`**。
+- **便携模式启动耗时**：全新数据目录冷初始化约 `74–85.7 s`；命中 `.schema.stamp` 与 `webapp-cache` 暖启动约 `33–41.3 s`。
 
 ---
 
-## 5. 安全性与异常恢复专项测试
+## 5. 安全性、并发幂等与故障注入专项测试
 
-| 故障 / 攻击场景 | 预期防护行为 | 验证入口 | 结果 |
+| 故障 / 攻击注入场景 | 实测防护与降级行为 | 验证回执 / 单测入口 | 结果 |
 | :--- | :--- | :--- | :---: |
-| 伪造最左端 `X-Forwarded-For` 绕过限流 | 从右向左跳过可信代理 CIDR，直连非可信客户端忽略全部转发头。 | `ArchitectureHardening344Test` | **通过** |
-| 未登录访问 `/compat/*` 或内部 `/metrics` | Spring Security 默认认证拦截；AI 服务内部端点要求令牌或私网地址。 | `ArchitectureHardening344Test` / `test_hardening344.py` | **通过** |
-| 外部 RMI 资格节点抖动拖垮数据库事务 | `BookingService` 在开启数据库短事务前完成身份复核与资格检查，失败零事务占用。 | `ArchitectureHardening344Test` | **通过** |
-| 模型流式输出越界引用 `[9]` 或胡编事实贴 `[1]` | 分句校验当场抛出异常并下发 `retract: true` 错误帧，越界/失真分句零推送。 | `test_hardening344.py` / `test_ui_stream.py` | **通过** |
-| 提示注入诱导卡片跳转外部钓鱼 URL 或自动报名 | 服务端仅允许 6 类受控白名单目标；报名动作强制 `requiresConfirmation=true`。 | `AgentContract319Test` / `actionCards325.cjs` | **通过** |
-| 同时上传两个字节数完全相同的不同文件 | `http.ts` 基于 `WeakMap` 对象身份标签区分不同 `Blob`/`FormData`，并发放行不误杀。 | `ui/tests/httpDedup344.cjs` | **通过** |
-| Android 端长耗时 AI 对话期间发起常规查询 | `ReentrantReadWriteLock` 读锁共享并发 + 端点分级超时，常规请求不被慢对话阻塞。 | `lab/mobile_gate292.py` | **通过** |
+| **AI 服务慢响应超时或返回越权/重复键 JSON** | 连接外快速中断并 fail-closed 回退至确定性解析器或返回追问，绝不把未校验文本升级为业务草稿，主站零 500。 | [resilience-receipt.json](../competition/resilience/resilience-receipt.json) / `AgentWorkflowAiClientParseTest` | **通过** |
+| **OCR 占满 2 个并发槽位时打入第 3 笔图片请求** | 真实返回状态序列 **`[200, 200, 503]`**，忙响应携带 `Retry-After: 2`，槽位释放后立即恢复 `200`；子进程超时强杀重建且剥离全部 EXIF。 | [resilience-receipt.json](../competition/resilience/resilience-receipt.json) / `test_image_extract.py` | **通过** |
+| **同一复合工作流批次并发确认或旧版本重放** | 父子表同时加锁核验 `expectedRevision` 与子项状态，并发双请求严格返回 **`[200, 409]`**，实测重复写入数为 **`0`**。 | [resilience-receipt.json](../competition/resilience/resilience-receipt.json) / `AgentWorkflowCompositeTest` | **通过** |
+| **普通规章流程提问或否定句输入对话页** | `agentWorkflowRouting.ts` 精准放行至问答链路，`policy-question-no-workflow-hijack` 镜头实测零 `/parse` 误劫持请求。 | [demo-autoplay-receipt.json](../competition/resilience/demo-autoplay-receipt.json) / `agentWorkflowRouting.cjs` | **通过** |
+| **Policy Guard 超时、伪造条款或恶意槽位注入** | 严格校验内部网关令牌与固定 `GRAPH_SHA256`，未知槽位直接拒绝，超时安全降级为 `unavailable` 且不阻塞草稿人工核对。 | `test_policy_guard.py` / `AgentWorkflowGuardTest` | **通过** |
+| **伪造最左端 `X-Forwarded-For` 或未登录探测内部端点** | 右起剥离可信代理 CIDR；`/api/**` 与 `/compat/**` 默认认证闭锁；`/metrics` 强制要求内部令牌或私网地址。 | `ArchitectureHardening344Test` / `test_hardening344.py` | **通过** |
+| **流式回答越界引用 `[9]` 或胡编事实贴 `[1]`** | `verify_streaming_segment` 分句闭合当场拦截并发送 `retract: true`，失真分句零泄露。 | `test_hardening344.py` / `test_ui_stream.py` | **通过** |
+| **Android 飞行模式离线登录与长耗时并发请求** | `ReentrantReadWriteLock` 读锁并发不阻塞；API 34 模拟器在断网飞行模式下成功校验离线缓存回退与评审包 HTTPS 闭锁。 | `lab/mobile_gate292.py` / CI `android-verification` | **通过** |
 
 ---
 
-## 6. 当前已知局限与复赛前必补实测清单
+## 6. 当前已知局限与下一阶段实测边界
 
-为确保竞赛技术答辩严谨透明，以下四项尚未在本机便携环境中覆盖，已列入下一阶段 P0 实测门禁：
+秉承工程诚实准则，以下四项外部或物理世界验证尚未在当前隔离环境中完成，在答辩与成绩单中严格保持**待验证 / 阻断**标注，绝不夸大：
 
-1. **Docker 多节点真实业务压测**：需在安装 Docker 引擎的测试机启动 `compose.yaml`（Nginx + 双 Web 实例 + MySQL 主从 + Redis + RabbitMQ + FastAPI），使用多认证账号并发压测选座、候补递补与读写分离吞吐，替代单 IP 回环采样。
-2. **真实云模型 30 题 RAG/GraphRAG 盲测**：需挂载真实云端大模型 API 与 Qdrant/Neo4j 实例运行 `competition/daily-ai/eval_rag_graphrag.py`，输出真实准确率、引用精确率与拒答率报告。
-3. **Android 实体真机全链路测试**：需在实体 Android 手机上完成 APK 安装、冷启动耗时、飞行模式断网回退、摄像头扫码与权限变更实测录屏。
-4. **真人用户配对可用性实验**：需招募 15 名以上在籍学生按 `docs/PILOT204.md` 方案开展脱敏 BA 对照实验，采集真实任务完成时间、主观负荷与失败案例。
+1. **获准真人学生配对可用性实验（当前 `humanParticipants = 0`）**：50 角色 600 次 HTTP 事务仿真、4 任务交互点击缩减（`-66.7%`）与 Playwright 六场景自动演示均为合成画像与脚本夹具测量，尚无经知情同意的 15+ 名真实学生 BA 配对耗时与主观负荷问卷数据（采集协议见 `docs/PILOT204.md`）。
+2. **Android 实体手机真机全链路实录**：虽然远端 CI `android-verification` 已在干净的 Android API 34 x86_64 模拟器上完成标准版与 HTTPS 评审版 APK 的签名、冷启动、飞行模式离线任务及多宽度软键盘巡检，但仍须在实体 Android 手机上补齐真实摄像头扫码、拍照与移动弱网切换实录。
+3. **独立外部留出盲测（Independent External Holdout）**：`benchmark-v2`（240 次请求）与 `benchmark-v3`（180 次请求）虽使用 50 份真实规章与官方 DeepSeek 接口，但题集与金标由项目内部构造冻结，且运行在本地冻结检索模块上；经过完整 FastAPI + Qdrant + Neo4j 容器链路的独立第三方人工盲测仍待开展。
+4. **跨主机 Docker 生产集群容量压测**：`dualnode/balanced.json`（`577.98 RPS`、P95 `53.90 ms`）验证的是单机双 Tomcat + 共享 H2 回环下的多账号均衡读与内容校验，尚未在多主机 Docker（Nginx + 双 Web + MySQL 主从复制 + Redis + RabbitMQ + FastAPI）真实网络环境完成跨机高并发写竞争与故障演练测量。
