@@ -17,7 +17,12 @@ import store
 
 class PolicyIndexWarmupTests(unittest.TestCase):
     def test_lifespan_warms_verified_index_before_accepting_requests(self):
-        with patch("policy_snapshot.policy_index", return_value=object()) as warm:
+        # The production default is /data inside the container.  Keep this
+        # lifecycle test hermetic so it also passes on runners where that
+        # mount is intentionally absent or read-only.
+        with tempfile.TemporaryDirectory() as root, \
+                patch.object(store, "ROOT", Path(root)), \
+                patch("policy_snapshot.policy_index", return_value=object()) as warm:
             with TestClient(app.app):
                 pass
         warm.assert_called_once_with()
