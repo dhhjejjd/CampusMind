@@ -86,6 +86,25 @@ assert "USER 10001" in ai_dockerfile
 app_props = text("src/main/resources/application.properties")
 assert "spring.threads.virtual.enabled=true" in app_props
 
+# Virtual threads require a JDK 21 runtime even though the Java 17 bytecode
+# target remains supported. Keep every setup-java step in the delivery
+# workflow aligned with the production image so CI actually exercises them.
+def _setup_java_versions(node):
+    versions = []
+    if isinstance(node, dict):
+        if str(node.get("uses", "")).startswith("actions/setup-java@"):
+            versions.append(str(node.get("with", {}).get("java-version")))
+        for value in node.values():
+            versions.extend(_setup_java_versions(value))
+    elif isinstance(node, list):
+        for value in node:
+            versions.extend(_setup_java_versions(value))
+    return versions
+
+
+ci_workflow = yaml.safe_load(text(".github/workflows/ci.yml"))
+assert _setup_java_versions(ci_workflow) == ["21", "21"]
+
 launcher_cmd = text("CampusMind-一键启动.cmd")
 assert "\nset CAMPUS_ENABLE_FACE=1\n" not in launcher_cmd.replace("\r\n", "\n")
 assert "if not defined CAMPUS_ENABLE_FACE" in launcher_cmd
