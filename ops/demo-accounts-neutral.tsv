@@ -1,0 +1,10 @@
+# uid	role	label	gate	eligible	visible
+s001	student	学生 · 示范账号A		true	true
+s002	student	学生 · 示范账号B		true	true
+s003	student	学生 · 示范账号C		true	true
+club	club	社团 · 示范社团A	gate	false	true
+club2	club	社团 · 示范社团B	gate2	false	true
+admin	admin	管理 · 示范审批台		false	true
+gate	gate	核验 · 示范签到台A		false	true
+gate2	gate	核验 · 示范签到台B		false	true
+s999	student	资格对照账号		false	false

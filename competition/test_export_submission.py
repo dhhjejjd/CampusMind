@@ -1,4 +1,5 @@
 """Run with python -B -m unittest competition.test_export_submission."""
+import ast
 import hashlib
 import json
 from pathlib import Path, PureWindowsPath
@@ -55,6 +56,30 @@ class SubmissionTest(unittest.TestCase):
                 del package["funding"]
         self.assertEqual(original, exported)
         self.assertIn(b"Copyright ZXing authors", self.parts["android/ZXing-LICENSE.txt"])
+
+    def test_ai_runtime_imports_resolve_in_review_tree_and_image(self):
+        # Walk imports inside handlers too, where missing modules evade app startup.
+        local = {p.stem for p in (review.ROOT / "ai-service").glob("*.py")}
+        dockerfile = (review.ROOT / "ai-service/Dockerfile").read_text(encoding="utf8")
+        copied = {word for line in dockerfile.splitlines() if line.startswith("COPY ")
+                  for word in line.split()[1:-1]}
+        pending = {"app", "portable", "worker", "preflight"}
+        seen = set()
+        while pending:
+            module = pending.pop()
+            seen.add(module)
+            name = module + ".py"
+            self.assertIn(name, copied)
+            self.assertIn("ai-service/" + name, self.parts)
+            tree = ast.parse(self.parts["ai-service/" + name], filename=name)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    names = [node.module or ""]
+                else:
+                    continue
+                pending.update({ref.split(".")[0] for ref in names} & local - seen)
 
     def test_workflow_db_resources_are_ddl_only_and_shipped(self):
         source = self.parts["src/test/java/campus/agent/AgentWorkflowServiceContractTest.java"].decode()

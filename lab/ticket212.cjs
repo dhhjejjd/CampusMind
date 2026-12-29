@@ -34,7 +34,7 @@ async function main(){
  page.setDefaultTimeout(5000)
  await page.setContent('<main class="business"></main>')
  await page.addStyleTag({path:require.resolve('element-plus/dist/index.css')})
- await page.addStyleTag({content:[read('style.css'),read('services.css'),style].join('\n')})
+ await page.addStyleTag({content:[read('style.css'),read('featurePanels.css'),read('responsive.css'),read('services.css'),style].join('\n')})
  await page.addScriptTag({content:bundle})
  assert.deepEqual(await page.evaluate(()=>['booked','offered','waiting','in','expired','cancelled'].map(s=>classify(s,false))),['upcoming','waiting','waiting','done','all','all'])
  assert.deepEqual(await page.evaluate(()=>['booked','in','offered'].map(s=>classify(s,true))),['all','done','all'])

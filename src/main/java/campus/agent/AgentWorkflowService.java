@@ -1,6 +1,7 @@
 package campus.agent;
 
 import campus.access.Identity;
+import campus.agent.AgentWorkflowPreparation.Prepared;
 import campus.infra.HttpSupport;
 import campus.infra.Jdbc;
 import campus.infra.RuntimeSettings;
@@ -9,14 +10,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Service;
+import static campus.agent.AgentWorkflowReadModel.batchView;
+import static campus.agent.AgentWorkflowReadModel.context;
+import static campus.agent.AgentWorkflowReadModel.scheduleConflict;
+import static campus.agent.AgentWorkflowReadModel.venueConflict;
+import static campus.agent.AgentWorkflowReadModel.integer;
+import static campus.agent.AgentWorkflowReadModel.number;
+import static campus.agent.AgentWorkflowReadModel.readPlan;
+import static campus.agent.AgentWorkflowReadModel.view;
 import static campus.infra.Jdbc.change;
 import static campus.infra.Jdbc.rows;
 import static campus.infra.Jdbc.scheduleLock;
@@ -25,7 +27,13 @@ import static campus.infra.Jdbc.scheduleLock;
 public final class AgentWorkflowService {
     private final Jdbc jdbc;
     private final AgentWorkflowAiClient ai;
-    public AgentWorkflowService(Jdbc jdbc,AgentWorkflowAiClient ai){this.jdbc=jdbc;this.ai=ai;}
+    private final AgentWorkflowPreparation preparation;
+
+    public AgentWorkflowService(Jdbc jdbc, AgentWorkflowAiClient ai) {
+        this.jdbc = jdbc;
+        this.ai = ai;
+        this.preparation = new AgentWorkflowPreparation(ai);
+    }
 
     public static final class Conflict extends RuntimeException{
         public final int status;
@@ -47,20 +55,6 @@ public final class AgentWorkflowService {
             schemaReady = true;
         }
     }
-
-    private static final long PREPARE_TIMEOUT_MS = 5_000L;
-    private static final ThreadFactory AGENT_THREAD_FACTORY = runnable -> {
-        var thread = new Thread(runnable, "campus-agent-prepare");
-        thread.setDaemon(true);
-        return thread;
-    };
-    /** Separate bounded pools avoid nested composite tasks waiting on their own I/O queue. */
-    private static final ThreadPoolExecutor PREPARE_IO = new ThreadPoolExecutor(
-        6, 6, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(12), AGENT_THREAD_FACTORY,
-        new ThreadPoolExecutor.CallerRunsPolicy());
-    private static final ThreadPoolExecutor COMPOSITE_PREPARE = new ThreadPoolExecutor(
-        3, 3, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(6), AGENT_THREAD_FACTORY,
-        new ThreadPoolExecutor.CallerRunsPolicy());
 
     static void ensureLocalSchema(Connection c) throws SQLException {
         change(c,"CREATE TABLE IF NOT EXISTS agent_workflow("+
@@ -151,7 +145,7 @@ public final class AgentWorkflowService {
             var parsed = actions.get(0);
             var output = extraction(parsed);
             if (ready(parsed)) {
-                var prepared = prepare(user, parsed.candidate(), request, localOnly);
+                var prepared = preparation.prepare(user, parsed.candidate(), request, localOnly);
                 var workflow = transaction(c -> savePreview(c, user, prepared, request, now(), null, 0, batch.parseMode()));
                 output.put("status", "draft");
                 output.put("workflow", workflow);
@@ -168,7 +162,7 @@ public final class AgentWorkflowService {
             output.put("confirmationRequired", true);
             return output;
         }
-        var prepared = prepareComposite(user, actions, request, localOnly);
+        var prepared = preparation.prepareComposite(user, actions, request, localOnly);
         return transaction(c -> {
             long now = now();
             String batchId = UUID.randomUUID().toString();
@@ -186,66 +180,8 @@ public final class AgentWorkflowService {
         return "ready".equals(action.status()) && action.candidate() != null && action.missingFields().isEmpty();
     }
 
-    private record Prepared(JsonNode body, AgentWorkflowAiClient.Enrichment evidence,
-                            AgentWorkflowAiClient.PolicyGuard policyGuard) {}
-
-    private Prepared prepare(Identity.User user, JsonNode body, HttpServletRequest request, boolean localOnly) {
-        var validated = AgentWorkflowPolicy.plan(body, now(), Map.of());
-        Future<AgentWorkflowAiClient.Enrichment> evidenceTask = PREPARE_IO.submit(() ->
-            localOnly || Set.of("todo", "repair").contains(validated.kind())
-                ? new AgentWorkflowAiClient.Enrichment(AgentWorkflowAiClient.FALLBACK, List.of())
-                : ai.enrich(user, body, validated, request));
-        // Policy guard is independent of private-document enrichment and is always attached,
-        // including OCR previews. The client returns an explicit unavailable/no_match status.
-        Future<AgentWorkflowAiClient.PolicyGuard> guardTask = PREPARE_IO.submit(() -> ai.policyGuard(validated));
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PREPARE_TIMEOUT_MS);
-        var evidence = await(evidenceTask, new AgentWorkflowAiClient.Enrichment(
-            AgentWorkflowAiClient.FALLBACK, List.of()), deadline);
-        var guard = await(guardTask, AgentWorkflowAiClient.PolicyGuard.unavailable(), deadline);
-        return new Prepared(body, evidence, guard);
-    }
-
-    private List<Prepared> prepareComposite(Identity.User user,
-                                            List<AgentWorkflowAiClient.ParsedUtterance> actions,
-                                            HttpServletRequest request, boolean localOnly) {
-        var tasks = new ArrayList<Future<Prepared>>(actions.size());
-        for (var action : actions) {
-            tasks.add(COMPOSITE_PREPARE.submit(() -> prepare(user, action.candidate(), request, localOnly)));
-        }
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PREPARE_TIMEOUT_MS);
-        var prepared = new ArrayList<Prepared>(actions.size());
-        // Futures are collected in source order even though their network calls run concurrently.
-        for (var task : tasks) {
-            prepared.add(await(task, null, deadline));
-        }
-        return prepared;
-    }
-
-    private static <T> T await(Future<T> task, T fallback, long deadline) {
-        long remaining = deadline - System.nanoTime();
-        if (remaining <= 0) {
-            task.cancel(true);
-            if (fallback != null) return fallback;
-            throw new Unavailable("工作流准备超时，请稍后重试");
-        }
-        try {
-            return task.get(remaining, TimeUnit.NANOSECONDS);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            task.cancel(true);
-            if (fallback != null) return fallback;
-            throw new Unavailable("工作流准备被中断，请稍后重试");
-        } catch (TimeoutException | ExecutionException failure) {
-            task.cancel(true);
-            if (fallback != null) return fallback;
-            if (failure instanceof ExecutionException execution
-                && execution.getCause() instanceof RuntimeException runtime) throw runtime;
-            throw new Unavailable("工作流准备暂不可用，请稍后重试");
-        }
-    }
-
     public Map<String,Object> preview(Identity.User user, JsonNode body, HttpServletRequest request) throws Exception {
-        var prepared = prepare(user, body, request, false);
+        var prepared = preparation.prepare(user, body, request, false);
         return transaction(c -> savePreview(c, user, prepared, request, now(), null, 0, null));
     }
 
@@ -365,20 +301,6 @@ public final class AgentWorkflowService {
         return batchView(batchId, state, expected + 1, items);
     }
 
-    private static Map<String,Object> batchView(String id, String state, int revision, List<Map<String,Object>> items) {
-        var result = new LinkedHashMap<String,Object>();
-        boolean pending = items.stream().anyMatch(item -> "draft".equals(item.get("state")));
-        if (!pending && items.stream().anyMatch(item -> "expired".equals(item.get("state")))) state = "expired";
-        result.put("batchId", id);
-        result.put("state", state);
-        result.put("status", state);
-        result.put("revision", revision);
-        result.put("actions", items);
-        result.put("parseMode", items.get(0).get("parseMode"));
-        result.put("confirmationRequired", pending);
-        return result;
-    }
-
     private void confirmChild(Connection c, Identity.User user, Map<String,Object> row, long now,
                               HttpServletRequest request) throws Exception {
         if (!"draft".equals(row.get("state"))) throw new Conflict(409, "所选动作已经处理，请刷新后重试");
@@ -396,7 +318,7 @@ public final class AgentWorkflowService {
             throw new Conflict(409, "原定时段已失效，请重新选择");
         if ("space".equals(kind) && venueConflict(c, venue, starts, ends, row.get("id").toString()))
             throw new Conflict(409, "该地点时段已被占用，请重新生成候选");
-        if ("leave".equals(kind) && scheduleConflict(c, user.uid(), starts, ends))
+        if ("leave".equals(kind) && scheduleConflict(c, user.uid(), starts, ends, now()) != null)
             throw new Conflict(409, "确认前出现新的票务行程冲突，请重新核对");
         String title = AgentWorkflowPolicy.reminderTitle(row.get("title").toString());
         change(c, "INSERT INTO assistant_todo(owner_uid,task_id,title,due_at,stage,revision) VALUES(?,?,?,?,?,1)",
@@ -436,121 +358,13 @@ public final class AgentWorkflowService {
         });
     }
 
-    /**
-     * One SELECT keeps a confirming batch and its reminders in the same snapshot.
-     * 10 = expiring group, 20 = leave, 30 = repair, 40 = other reminders.
-     * Rank before LIMIT so a group can never crowd out the next distinct card.
-     */
-    private static final String DAILY_CARDS = """
-        SELECT * FROM (
-            SELECT items.*, ROW_NUMBER() OVER (
-                PARTITION BY card_key ORDER BY priority, due_at,
-                    CASE kind WHEN 'leave' THEN 1 WHEN 'eligibility' THEN 2 ELSE 3 END, workflow_id
-            ) AS card_rank
-            FROM (
-                SELECT CONCAT('batch:',b.batch_id) AS card_key, b.batch_id AS item_id, 10 AS priority,
-                       b.expires AS due_at, b.state AS stage, w.kind, w.title, w.payload, w.venue,
-                       w.id AS workflow_id, w.batch_id
-                FROM agent_workflow_batch b
-                JOIN agent_workflow w ON w.owner_uid=b.owner_uid AND w.batch_id=b.batch_id
-                WHERE b.owner_uid=? AND b.state IN ('draft','partially_submitted')
-                  AND b.expires>? AND b.expires<=? AND w.state='draft' AND w.expires>?
-                  AND (w.starts_at=0 OR w.starts_at>?)
-                UNION ALL
-                SELECT CASE WHEN w.batch_id IS NULL THEN CONCAT('todo:',t.task_id)
-                            ELSE CONCAT('batch:',w.batch_id) END, t.task_id,
-                       CASE w.kind WHEN 'leave' THEN 20 WHEN 'repair' THEN 30 ELSE 40 END,
-                       t.due_at, t.stage, w.kind, t.title, w.payload, w.venue, w.id, w.batch_id
-                FROM assistant_todo t
-                LEFT JOIN agent_workflow w ON w.owner_uid=t.owner_uid AND w.task_id=t.task_id
-                                          AND w.state='submitted'
-                WHERE t.owner_uid=? AND t.stage='open' AND (
-                    (t.due_at>=? AND t.due_at<?)
-                    OR (w.kind IN ('leave','repair') AND w.starts_at<? AND w.ends_at>?)
-                    OR (w.kind='repair' AND w.starts_at=0 AND w.ends_at=0)
-                )
-            ) items
-        ) ranked WHERE card_rank=1
-        ORDER BY priority, due_at, card_key LIMIT 3
-        """;
-
     /** No schema initialization, writes, locks or remote lookups on the briefing path. */
     public Map<String,Object> dailyBriefing(Identity.User user) throws Exception {
         return dailyBriefing(user, now());
     }
 
     Map<String,Object> dailyBriefing(Identity.User user, long at) throws Exception {
-        if (user == null || !"student".equals(user.role()) || !"".equals(user.scope())
-                || user.uid() == null || user.uid().isBlank() || !user.uid().equals(user.effective()))
-            throw new SecurityException();
-        long until = at + 86400L;
-        var cards = new ArrayList<Map<String,Object>>();
-        try (var c = jdbc.open("primary")) {
-            for (var row : rows(c, DAILY_CARDS, user.uid(), at, until, at, at,
-                    user.uid(), at, until, until, at)) {
-                cards.add(briefingCard(row));
-            }
-        }
-        return Map.of("status", cards.isEmpty() ? "empty" : "ready", "empty", cards.isEmpty(),
-            "cards", cards, "window", Map.of("from", at, "to", until));
-    }
-
-    private static Map<String,Object> briefingCard(Map<String,Object> row) throws java.io.IOException {
-        String kind = Objects.toString(row.get("kind"), "");
-        boolean pending = !"open".equals(row.get("stage"));
-        String reason;
-        if (pending) {
-            reason = "partially_submitted".equals(row.get("stage"))
-                ? "这组事项已部分确认，请在草稿过期前核对剩余动作。"
-                : "这组事项尚未确认，请在草稿过期前核对各项。";
-        } else {
-            reason = switch (kind) {
-                case "leave" -> "请假或缓考仍有个人跟进提醒，请核对申请材料和审批进度。";
-                case "repair" -> "报修跟进尚未完成，请核对现场情况和处理进度。";
-                default -> "这项个人提醒将在未来 24 小时内到期。";
-            };
-        }
-        JsonNode result = row.get("payload") == null ? HttpSupport.json.createObjectNode()
-            : HttpSupport.json.readTree(row.get("payload").toString()).path("result");
-        JsonNode guard = result.path("policyGuard");
-        String policyRef = null;
-        if ("matched".equals(guard.path("status").asText()) && !guard.path("clauses").isEmpty()) {
-            var clause = guard.path("clauses").path(0);
-            policyRef = clause.path("clauseId").asText() + " · " + clause.path("title").asText()
-                + " · " + clause.path("article").asText();
-            if (guard.path("needsProof").asBoolean()) reason += " 请核对所需证明材料。";
-        }
-        // Targets are read-only. Never feed a reminder title or OCR transcript to the parser.
-        String action = "todo", target = row.get("item_id").toString(), label = "查看待办";
-        if (row.get("batch_id") != null) {
-            action = "batch";
-            target = row.get("batch_id").toString();
-            label = pending ? "核对这组事项" : "查看这组事项";
-        } else if (row.get("workflow_id") != null) {
-            action = "workflow";
-            target = row.get("workflow_id").toString();
-            label = "查看工作流";
-        }
-        if (!pending && "space".equals(kind)) {
-            var selected = result.path("selected");
-            String path = selected.path("mapPath").asText("");
-            if (path.matches("/map[?]view=3d&from=(?:%[A-F0-9]{2})+&dest=(?:%[A-F0-9]{2})+")
-                    && Objects.equals(row.get("venue"), selected.path("venue").asText())) {
-                action = "map";
-                target = path;
-                label = "查看 3D 路线";
-            }
-        }
-        var card = new LinkedHashMap<String,Object>();
-        card.put("id", row.get("item_id"));
-        card.put("priority", integer(row.get("priority")));
-        card.put("dueAt", number(row.get("due_at")));
-        card.put("title", row.get("title"));
-        card.put("reason", reason);
-        card.put("suggestedAction", label);
-        card.put("action", Map.of("type", action, "target", target));
-        card.put("policyRef", policyRef);
-        return card;
+        return AgentWorkflowDailyBriefing.read(jdbc, user, at);
     }
 
     /** An active workflow can be older than the history page. Batch children use the batch endpoint. */
@@ -581,74 +395,10 @@ public final class AgentWorkflowService {
         if(found.isEmpty())throw new Conflict(404,"工作流不存在");
         return found.get(0);
     }
-    private boolean scheduleConflict(Connection c,String uid,long start,long end)throws SQLException{
-        return !rows(c,"SELECT t.event_id,e.title,e.place,e.starts,e.ends FROM tickets t JOIN events e ON e.id=t.event_id "+
-            "WHERE t.student=? AND t.state IN ('booked','in','offered') AND e.starts<? AND e.ends>? "+
-            "AND (t.state<>'offered' OR t.expires>?) ORDER BY e.starts LIMIT 1",uid,end,start,now()).isEmpty();
-    }
-    private boolean venueConflict(Connection c,String venue,long start,long end,String exclude)throws SQLException{
-        if(rows(c,"SELECT id FROM events WHERE place=? AND phase='live' AND starts<? AND ends>? LIMIT 1",venue,end,start).size()>0)return true;
-        return !rows(c,"SELECT id FROM agent_workflow WHERE kind='space' AND state='submitted' AND venue=? AND id<>? AND starts_at<? AND ends_at>? LIMIT 1",
-            venue,exclude,end,start).isEmpty();
-    }
-    private Map<String,Object> context(Connection c,String uid,JsonNode body,long now)throws SQLException{
-        var result=new LinkedHashMap<String,Object>();
-        if(body==null||!body.isObject())return result;
-        String kind=body.path("kind").asText();
-        if("leave".equals(kind)&&body.path("startsAt").isIntegralNumber()&&body.path("endsAt").isIntegralNumber()){
-            long start=body.path("startsAt").asLong(),end=body.path("endsAt").asLong();
-            var conflicts=rows(c,"SELECT t.event_id,e.title,e.place,e.starts,e.ends FROM tickets t JOIN events e ON e.id=t.event_id "+
-                "WHERE t.student=? AND t.state IN ('booked','in','offered') AND e.starts<? AND e.ends>? "+
-                "AND (t.state<>'offered' OR t.expires>?) ORDER BY e.starts LIMIT 1",uid,end,start,now);
-            result.put("scheduleConflict",!conflicts.isEmpty());
-            if(!conflicts.isEmpty())result.put("scheduleConflictItem",conflicts.get(0));
-        }
-        if("space".equals(kind)&&body.path("startsAt").isIntegralNumber()&&body.path("endsAt").isIntegralNumber()){
-            long start=body.path("startsAt").asLong(),end=body.path("endsAt").asLong();
-            var blocked=new LinkedHashSet<String>();
-            for(var row:rows(c,"SELECT DISTINCT place FROM events WHERE phase='live' AND starts<? AND ends>?",end,start))blocked.add(Objects.toString(row.get("place")));
-            for(var row:rows(c,"SELECT DISTINCT venue FROM agent_workflow WHERE kind='space' AND state='submitted' AND starts_at<? AND ends_at>?",end,start))blocked.add(Objects.toString(row.get("venue")));
-            result.put("blockedVenues",blocked);
-        }
-        return result;
-    }
     private static void updateExactlyOne(Connection c, String sql, Object... args) throws SQLException {
         try (var q = Jdbc.query(c, sql, args)) {
             if (q.executeUpdate() != 1) throw new Conflict(409, "工作流版本已变化，请刷新后重试");
         }
-    }
-
-    private static AgentWorkflowPolicy.Validated readPlan(Map<String,Object> row) throws java.io.IOException {
-        return HttpSupport.json.readValue(row.get("payload").toString(), AgentWorkflowPolicy.Validated.class);
-    }
-
-    private static Map<String,Object> view(Map<String,Object> row, long now) throws java.io.IOException {
-        var plan = readPlan(row);
-        String mode = Objects.toString(plan.result().get("sourceMode"), AgentWorkflowAiClient.FALLBACK);
-        plan.result().put("sourceMode", mode);
-        var out = new LinkedHashMap<String,Object>();
-        for (String key : List.of("id", "kind", "state", "revision", "title", "venue", "expires"))
-            out.put(key, row.get(key));
-        if ("draft".equals(row.get("state")) && now >= number(row.get("expires"))) out.put("state", "expired");
-        out.put("input", plan.input());
-        out.put("result", plan.result());
-        out.put("citations", plan.citations());
-        out.put("trace", plan.trace());
-        out.put("sourceMode", mode);
-        out.put("policyGuard", plan.result().getOrDefault("policyGuard", AgentWorkflowAiClient.PolicyGuard.unavailable().asMap()));
-        out.put("resourceKey", row.get("resource_key"));
-        out.put("startsAt", row.get("starts_at"));
-        out.put("endsAt", row.get("ends_at"));
-        out.put("taskId", row.get("task_id"));
-        if (plan.result().containsKey("parseMode")) out.put("parseMode", plan.result().get("parseMode"));
-        if (row.get("batch_id") != null) {
-            out.put("batchId", row.get("batch_id"));
-            out.put("batchIndex", row.get("batch_index"));
-        }
-        out.put("createdAt", row.get("created_at"));
-        out.put("updatedAt", row.get("updated_at"));
-        out.put("confirmationRequired", true);
-        return out;
     }
 
     private static String insertDraft(Connection c, Identity.User user, AgentWorkflowPolicy.Validated plan,
@@ -670,6 +420,4 @@ public final class AgentWorkflowService {
     }
 
     private static long now(){return System.currentTimeMillis()/1000;}
-    private static long number(Object value){return value instanceof Number n?n.longValue():0;}
-    private static int integer(Object value){return value instanceof Number n?n.intValue():0;}
 }

@@ -13,6 +13,34 @@ on:
 permissions:
   contents: read
 jobs:
+  ai-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - uses: actions/setup-node@v6
+        with: {node-version: '22', cache: npm}
+      - name: Install local OCR language data and a Simplified Chinese font
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Run AI unittest discovery with branch coverage and reject skipped tests
+        run: |
+          python -m venv "$RUNNER_TEMP/ai-venv"
+          source "$RUNNER_TEMP/ai-venv/bin/activate"
+          python -m pip install -r ai-service/requirements.txt -r ai-service/test-requirements.txt
+          python -m pip check
+          python -I -B lab/coverage_report.py ai
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-coverage
+          path: |
+            target/site/ai-coverage.json
+            target/site/ai-coverage.xml
+          if-no-files-found: error
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -25,6 +53,7 @@ jobs:
       - uses: actions/setup-node@v6
         with: {node-version: '22', cache: npm}
       - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_multihop_ci367 competition.test_scorecard390 competition.dualnode.test_docker_cluster_bench
+      - run: python -B lab/core_size.py
       - run: python -B lab/audit344.py
       - run: python -B competition/dualnode/verify_docker_cluster_bench.py
       - run: python -B lab/test_gateway207.py
@@ -40,6 +69,9 @@ jobs:
             grep -Eq 'HTTP Status: (429|5[0-9][0-9])|status code: (429|5[0-9][0-9])' "$RUNNER_TEMP/campus-build.log" || exit 1
           done
           mvn -U -B -C -s lab/central205.xml package
+      - run: python -B lab/coverage_report.py java
+      - uses: actions/upload-artifact@v4
+        with: {name: java-coverage, path: target/site/jacoco/, if-no-files-found: error}
       - run: python -B lab/architecture_check.py --classes target/classes --report
       - name: CampusMind synthetic planning and isolated demo checks
         run: |
@@ -236,7 +268,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: campus-war, path: target/ROOT.war, if-no-files-found: error}
   integration:
-    needs: checks
+    needs: [checks, ai-coverage]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:

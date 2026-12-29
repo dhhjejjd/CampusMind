@@ -1,6 +1,8 @@
 x-app: &app
+  image: campusmind-web:local
   build: .
   environment:
+    JAVA_TOOL_OPTIONS: "-Dsun.rmi.transport.tcp.responseTimeout=3000 -Dsun.rmi.transport.connectionTimeout=3000 -Dsun.rmi.transport.tcp.handshakeTimeout=3000 -XX:MaxRAMPercentage=65.0 -XX:InitialRAMPercentage=40.0 -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
     OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
     DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
     DASHSCOPE_API_KEY: "${DASHSCOPE_API_KEY:-}"
@@ -18,7 +20,7 @@ x-app: &app
     INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:?generate private env}"
   volumes:
     - "./src/main/resources/demo-accounts.tsv:/etc/campus/demo-accounts.tsv:ro"
-  mem_limit: 768m
+  mem_limit: 448m
   networks:
     default: {aliases: [spring-app]}
   restart: on-failure
@@ -36,82 +38,96 @@ services:
     <<: *app
     hostname: web2
   eligibility:
+    image: campusmind-web:local
     build: .
-    mem_limit: 384m
+    mem_limit: 192m
     depends_on: {primary: {condition: service_healthy}}
     restart: on-failure:3
     healthcheck:
       test: ["CMD","bash","-c","true >/dev/tcp/127.0.0.1/1099 && true >/dev/tcp/127.0.0.1/1100"]
-      interval: 5s
-      timeout: 4s
-      retries: 12
-    environment: {CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"}
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    environment:
+      CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"
+      JAVA_TOOL_OPTIONS: "-Dsun.rmi.transport.tcp.responseTimeout=3000 -Dsun.rmi.transport.connectionTimeout=3000 -Dsun.rmi.transport.tcp.handshakeTimeout=3000"
     volumes: ["./src/main/resources/demo-accounts.tsv:/etc/campus/demo-accounts.tsv:ro"]
-    command: ["java","-cp","/usr/local/tomcat/webapps/ROOT/WEB-INF/classes:/usr/local/tomcat/webapps/ROOT/WEB-INF/lib/*","campus.infra.Eligibility"]
+    command: ["java","-XX:+UseSerialGC","-Xms64m","-Xmx128m","-cp","/usr/local/tomcat/webapps/ROOT/WEB-INF/classes:/usr/local/tomcat/webapps/ROOT/WEB-INF/lib/*","campus.infra.Eligibility"]
   frontend:
     build: {context: ., dockerfile: ops/frontend.Dockerfile}
-    mem_limit: 96m
+    mem_limit: 48m
   gateway:
     user: "101:101"
-    mem_limit: 128m
+    mem_limit: 64m
     sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
     image: nginx:1.28.0-alpine
     ports: ["127.0.0.1:${CAMPUS_GATEWAY_PORT:-18880}:80"]
     volumes: ["${CAMPUS_NGINX_CONFIG:-./nginx.conf}:/etc/nginx/nginx.conf:ro"]
     depends_on: [web1, web2, frontend]
   primary:
-    mem_limit: 1g
+    mem_limit: 448m
     image: mysql:8.4
-    command: ["--server-id=1","--gtid-mode=ON","--enforce-gtid-consistency=ON"]
+    command: ["--server-id=1","--gtid-mode=ON","--enforce-gtid-consistency=ON","--skip-performance-schema","--mysqlx=OFF","--innodb-buffer-pool-size=128M","--innodb-log-buffer-size=8M","--max-connections=80","--tmp-table-size=16M","--max-heap-table-size=16M","--table-open-cache=200"]
     environment: {MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?generate private env}", CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}", CAMPUS_REPL_PASSWORD: "${CAMPUS_REPL_PASSWORD:?generate private env}", MYSQL_ROOT_HOST: "%"}
     volumes: ["primary:/var/lib/mysql","./init.sql:/docker-entrypoint-initdb.d/01.sql:ro","./lab/create_db_users.sh:/docker-entrypoint-initdb.d/02.sh:ro"]
-    healthcheck: {test: ["CMD-SHELL","MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql -h127.0.0.1 -uroot -e 'SELECT 1 FROM campus.events LIMIT 1'"], interval: 5s, timeout: 5s, retries: 60}
+    healthcheck: {test: ["CMD-SHELL","MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql -h127.0.0.1 -uroot -e 'SELECT 1 FROM campus.events LIMIT 1'"], interval: 2s, timeout: 5s, retries: 90}
   replica:
-    mem_limit: 1g
+    mem_limit: 448m
     hostname: ${CAMPUS_REPLICA_HOSTNAME:-campus-replica}
     image: mysql:8.4
-    command: ["--server-id=2","--gtid-mode=ON","--enforce-gtid-consistency=ON","--skip-replica-start=OFF","--read-only=ON"]
+    command: ["--server-id=2","--gtid-mode=ON","--enforce-gtid-consistency=ON","--skip-replica-start=OFF","--read-only=ON","--skip-performance-schema","--mysqlx=OFF","--innodb-buffer-pool-size=128M","--innodb-log-buffer-size=8M","--max-connections=80","--tmp-table-size=16M","--max-heap-table-size=16M","--table-open-cache=200"]
     environment: {MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?generate private env}", CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}", CAMPUS_REPL_PASSWORD: "${CAMPUS_REPL_PASSWORD:?generate private env}", MYSQL_ROOT_HOST: "%"}
     volumes: ["replica:/var/lib/mysql"]
-    healthcheck: {test: ["CMD","mysqladmin","-h127.0.0.1","ping"], interval: 5s, timeout: 5s, retries: 60}
+    healthcheck: {test: ["CMD","mysqladmin","-h127.0.0.1","ping"], interval: 2s, timeout: 5s, retries: 90}
   replica-init:
     image: mysql:8.4
     depends_on: {primary: {condition: service_healthy}, replica: {condition: service_healthy}}
     environment: {MYSQL_PWD: "${MYSQL_ROOT_PASSWORD}", CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD}", CAMPUS_REPL_PASSWORD: "${CAMPUS_REPL_PASSWORD}"}
     entrypoint: ["/bin/bash","/setup.sh"]
     volumes: ["./replica.sh:/setup.sh:ro"]
-  cache: {image: "memcached:1.6-alpine", mem_limit: 96m, command: ["memcached","-m","48"]}
+  cache: {image: "memcached:1.6-alpine", mem_limit: 64m, command: ["memcached","-m","32"]}
   mq:
-    mem_limit: 512m
+    mem_limit: 256m
     hostname: campus-mq
     volumes: ["mqdata:/var/lib/rabbitmq"]
     image: rabbitmq:4.1.1-alpine
-    environment: {RABBITMQ_DEFAULT_USER: campus, RABBITMQ_DEFAULT_PASS: "${CAMPUS_MQ_PASSWORD}"}
-    healthcheck: {test: ["CMD","rabbitmq-diagnostics","-q","ping"], interval: 5s, timeout: 5s, retries: 60}
+    environment:
+      RABBITMQ_DEFAULT_USER: campus
+      RABBITMQ_DEFAULT_PASS: "${CAMPUS_MQ_PASSWORD}"
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit vm_memory_high_watermark 0.6"
+    healthcheck: {test: ["CMD","rabbitmq-diagnostics","-q","ping"], interval: 2s, timeout: 5s, retries: 90}
   graph:
-    mem_limit: 1200m
+    mem_limit: 576m
     image: neo4j:5-community
-    environment: {NEO4J_AUTH: "neo4j/${CAMPUS_GRAPH_PASSWORD}"}
+    environment:
+      NEO4J_AUTH: "neo4j/${CAMPUS_GRAPH_PASSWORD}"
+      NEO4J_server_memory_heap_initial__size: "256m"
+      NEO4J_server_memory_heap_max__size: "256m"
+      NEO4J_server_memory_pagecache_size: "128m"
+      NEO4J_dbms_memory_transaction_total_max: "128m"
     volumes: ["graph:/data"]
   redis:
     image: redis:7.4-alpine
-    mem_limit: 128m
+    mem_limit: 96m
     networks: [default, aistore]
-    command: ["redis-server","--maxmemory","64mb","--maxmemory-policy","noeviction"]
-    healthcheck: {test: ["CMD","redis-cli","ping"], interval: 10s, timeout: 3s, retries: 12}
+    command: ["redis-server","--maxmemory","64mb","--maxmemory-policy","noeviction","--save","","--appendonly","no"]
+    healthcheck: {test: ["CMD","redis-cli","ping"], interval: 1s, timeout: 3s, retries: 30}
   qdrant:
     profiles: [ai]
     image: qdrant/qdrant:v1.14.1
-    mem_limit: 1500m
+    mem_limit: 384m
     networks: [aistore]
-    environment: {QDRANT__SERVICE__API_KEY: "${QDRANT_KEY:-}"}
+    environment:
+      QDRANT__SERVICE__API_KEY: "${QDRANT_KEY:-}"
+      QDRANT__STORAGE__ON_DISK_PAYLOAD: "true"
     entrypoint: ["/bin/sh","-ec",'test -n "$$QDRANT__SERVICE__API_KEY" && exec ./entrypoint.sh']
     volumes: ["vectors:/qdrant/storage"]
   ai-service: &ai
     profiles: [ai]
+    image: campusmind-ai:local
     build: ./ai-service
     restart: on-failure
-    mem_limit: 5g
+    mem_limit: 1024m
     networks: [default,aistore]
     depends_on: {redis: {condition: service_healthy}, qdrant: {condition: service_started}, mq: {condition: service_healthy}}
     environment: &ai_env
@@ -143,25 +159,27 @@ services:
     volumes: ["manifest:/data","facevault:/vault","${CAMPUS_AI_MODELS:-./.private/models}:/models:ro"]
   ai-worker:
     <<: *ai
+    mem_limit: 768m
     command: ["python","worker.py"]
-    environment: {<<: *ai_env, FACE_AES_KEY: "", DIFY_KEY: ""}
+    environment: {<<: *ai_env, FACE_AES_KEY: "", DIFY_KEY: "", CAMPUS_WORKER_ONLY: "1"}
     volumes: ["manifest:/data","${CAMPUS_AI_MODELS:-./.private/models}:/models:ro"]
-    healthcheck: {test: ["CMD","python","-c","import os,time; assert time.time()-os.stat('/tmp/worker-live').st_mtime<90"], interval: 30s, timeout: 5s, retries: 4}
+    healthcheck: {test: ["CMD","python","-c","import os,time; assert time.time()-os.stat('/tmp/worker-live').st_mtime<90"], interval: 15s, timeout: 5s, retries: 4}
   nginx-exporter:
     profiles: [ops]
     image: nginx/nginx-prometheus-exporter:1.4.2
     command: ["--nginx.scrape-uri=http://gateway:8081/status"]
-    mem_limit: 64m
+    mem_limit: 32m
   prometheus:
     profiles: [ops]
     image: prom/prometheus:v3.5.0
-    mem_limit: 512m
+    mem_limit: 256m
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=24h"]
     volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro","promdata:/prometheus"]
     ports: ["127.0.0.1:${PROM_PORT:-19090}:9090"]
   grafana:
     profiles: [ops]
     image: grafana/grafana:12.1.1
-    mem_limit: 384m
+    mem_limit: 256m
     environment: {GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-}", GF_AUTH_ANONYMOUS_ENABLED: "false"}
     entrypoint: ["/bin/sh","-ec",'test -n "$$GF_SECURITY_ADMIN_PASSWORD" && exec /run.sh']
     ports: ["127.0.0.1:${GRAFANA_PORT:-13000}:3000"]

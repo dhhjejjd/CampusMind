@@ -16,7 +16,7 @@ flowchart LR
     APK["android/ (原生 Java 客户端 v0.13)<br/>标准版 & HTTPS 评审版 APK"]
   end
 
-  subgraph Backend["核心业务网关层 (12 包零环架构 · 114 个 Java 文件)"]
+  subgraph Backend["核心业务网关层 (12 包零环架构 · 122 个 Java 文件)"]
     WEB["campus.web: HTTP 控制器组合层<br/>AgentWorkflowController / CampusController 等"]
     DOM["领域包: agent / access / booking / schedule<br/>catalog / event / venue / study / community"]
     CORE["campus: 安全闭锁与兼容门面"]
@@ -36,7 +36,7 @@ flowchart LR
 
 ### 1.1 `jdeps` 字节码级核验的 Java 12 包职责表
 
-后端共 **`114` 个 Java 源文件**，划分为 **12 个显式职责包**（`45` 条包间依赖边）。由 `python -B lab/architecture_check.py --classes target/classes --report` 同时扫描源码与 `jdeps` 编译类文件，严格保证 **`0` 通配符导入、`0` `campus.infra` 向上反向依赖、`0` 未授权入边、`0` 循环强连通分量（SCC）**（详见 [architecture-boundaries-346.md](architecture-boundaries-346.md)）：
+后端共 **`122` 个 Java 源文件**，划分为 **12 个显式职责包**（`45` 条包间依赖边）。由 `python -B lab/architecture_check.py --classes target/classes --report` 同时扫描源码与 `jdeps` 编译类文件，严格保证 **`0` 通配符导入、`0` `campus.infra` 向上反向依赖、`0` 未授权入边、`0` 循环强连通分量（SCC）**（详见 [architecture-boundaries-346.md](architecture-boundaries-346.md)）：
 
 | 包名 | 架构层级与核心职责 | 代表类 |
 | :--- | :--- | :--- |
@@ -57,7 +57,7 @@ flowchart LR
 
 | 目录 / 文件 | 职责说明 |
 | :--- | :--- |
-| `src/main/java/campus/` | Spring Boot `3.3.13` 核心后端（12 包零环分层，`114` 个 Java 源文件） |
+| `src/main/java/campus/` | Spring Boot `3.3.13` 核心后端（12 包零环分层，`122` 个 Java 源文件） |
 | `src/main/resources/` | 应用配置（`application.properties`）、建表与迁移脚本、日志脱敏策略 |
 | `src/main/webapp/assets/` | 静态配置、标准版 `2.29 MB` Draco 3D 模型（`campus-world-v3.glb`）及盲审版 `833 KB` 中性模型（`campus-world-neutral.glb`） |
 | `ui/src/` | Web 前端主工程：`TodayCopilot.vue`、`AgentWorkflowPanel.vue`、`agentWorkflowRouting.ts`、`Chat.vue`、`Events.vue`、`GeoScene.ts`、`Knowledge.vue` |
@@ -79,16 +79,49 @@ flowchart LR
 | **Python / AI 服务** | Python `3.11`–`3.13`，FastAPI，Pydantic v2，Pillow，Cryptography | `python -B -m unittest discover -s ai-service -p "test_*.py"` |
 | **Android 标准与评审构建** | Android SDK Build-Tools `35.0.0` / API `34`（`CAMPUS_ANDROID_TOOLS`） | 标准包：`python -B android/build.py`；HTTPS 评审包：`python -B android/build.py --variant review --review-origin https://review.example.org`；门禁：`python -B lab/mobile_gate292.py`（远端 CI：`android-verification`） |
 | **匿名源码与展示导出** | Python `3.11+`（零网络、零 Git 写入确定性导出） | `python -B competition/export_submission.py --verify`、`python -B competition/blind-review/check.py --repo` |
-| **便携运行底座** | Apache Tomcat `10.1.34`（开启 Gzip）+ H2 `2.3.x` | 双击 `CampusMind-一键启动.cmd` / `CampusMind-一键停止.cmd` |
-| **分布式容器底座** | Docker Compose v2（Nginx、MySQL 8 主从、Redis 7、RabbitMQ、Qdrant、Neo4j） | `compose.yaml` + `nginx.conf` |
+| **便携运行底座** | Apache Tomcat `10.1.34`（开启 Gzip）+ H2 `2.3.x` | 双击 `CampusMind-一键启动.cmd` / `CampusMind-一键停止.cmd`（按需检测本地验签活体模型，无模型/无摄像头静默回退标准登录） |
+| **分布式与轻量容器底座** | Docker Compose v2（`tomcat:10.1.34-jdk21` 虚拟线程、Nginx、MySQL 8.4、Redis 7.4、RabbitMQ 4.1、Qdrant、Neo4j 5、FastAPI `uvloop`） | 全栈 18 服务：`compose.yaml`（总配额 `5,808 MiB`）；评委轻量 6 服务：`compose.demo.yaml`（总配额 `1,760 MiB < 2 GB`） |
 
 ---
 
-## 3. 软硬件运行要求
+## 3. 软硬件运行要求与容器资源预算
 
 - **Web 浏览器**：Chrome / Edge `114+`、Firefox `115+` 或 Safari `16.4+`（支持 WebGL 2.0 时渲染 3D 校园，无 WebGL 自动降级至矢量平面图）。
 - **Android 终端**：Android `8.0`（API 26）及以上（目标 SDK 34），支持离线快照阅读、本地 Tesseract4Android OCR、二维码扫描与飞行模式回退。
-- **服务端最低/推荐配置**：便携单机模式仅需双核 4 线程 CPU、`4 GiB` 内存、`1.5 GiB` 磁盘（无需独显或 Docker）；完整容器集群推荐 8 核 CPU、`16 GiB` 内存与 SSD 存储。
+- **服务端最低/推荐配置**：
+  - **便携单机模式（免 Docker）**：双核 4 线程 CPU、`4 GiB` 内存、`1.5 GiB` 磁盘；`CampusMind-一键启动.cmd` 仅在检测到本地验签活体模型目录或显式开关时启用人脸模块，无模型或无摄像头时静默回退标准登录不报错。
+  - **评委 2 分钟轻量容器模式（`compose.demo.yaml`）**：双核 4 线程 CPU、`4 GiB` 宿主机内存即可运行（6 个核心服务配置上限合计 **`1,760 MiB`**，约 `1.76 GB < 2 GB`）。
+  - **完整 18 服务容器集群（`compose.yaml`）**：推荐 4–8 核 CPU、`8 GiB` 及以上宿主机内存与 SSD 存储（17 个常驻容器配置上限合计由 **`18,828 MiB`（`18.83 GB`）** 压降至 **`5,808 MiB`（`5.81 GB` / `5.67 GiB`，直降 `69.15%`）**）。
+
+### 3.1 全栈 18 服务资源配置预算表（`compose.yaml`）
+
+> **口径区分说明**：下表数值均为 `compose.yaml` 声明的**容器内存硬上限配置预算（Configured `mem_limit` Cap）**，用于宿主机容量规划与防 OOM 隔离，**不等于、亦不冒充容器运行期实测 RSS 占用**（实测峰值由 `docker stats` 在具备 Docker 守护进程的目标主机独立采集）。
+
+| 服务名 | 镜像 / 运行时基线 | 旧版上限 | 现版上限 | 缩减幅度 | 核心内存、并发与冷启动调优参数 |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| `web1` / `web2`（×2） | `campusmind-web:local`（`tomcat:10.1.34-jdk21`） | `2 × 768m` | **`2 × 448m`** | `-41.7%` | 共用镜像消除重复构建；开启 `spring.threads.virtual.enabled=true`；`MaxRAMPercentage=65.0`、`InitialRAMPercentage=40.0`、`+UseG1GC`、`MaxGCPauseMillis=100`；健康检查 `--interval=2s --start-period=15s` |
+| `eligibility` | 复用 `campusmind-web:local`（RMI 独立进程） | `384m` | **`192m`** | `-50.0%` | 显式传入 `-XX:+UseSerialGC -Xms64m -Xmx128m` 并保留 3 项 RMI 超时；健康检查 `interval=2s` |
+| `primary` / `replica`（×2） | `mysql:8.4`（GTID 主从） | `2 × 1024m` | **`2 × 448m`** | `-56.3%` | `--skip-performance-schema --mysqlx=OFF --innodb-buffer-pool-size=128M --innodb-log-buffer-size=8M --max-connections=80 --tmp-table-size=16M --max-heap-table-size=16M --table-open-cache=200`；`interval=2s` |
+| `replica-init` | `mysql:8.4`（一次性主从引导作业） | 瞬态退出 | **瞬态退出** | — | `service_completed_successfully` 完成后即退出，不占常驻内存 |
+| `graph` | `neo4j:5-community` | `1200m` | **`576m`** | `-52.0%` | `heap_initial=256m`、`heap_max=256m`、`pagecache_size=128m`、`transaction_total_max=128m` |
+| `qdrant` | `qdrant/qdrant:v1.14.1`（`aistore` 内网） | `1500m` | **`384m`** | `-74.4%` | `QDRANT__STORAGE__ON_DISK_PAYLOAD=true`，`backends.py` 建集合启用 `vectors.on_disk=True` 与 `hnsw_config.on_disk=True` |
+| `mq` | `rabbitmq:4.1.1-alpine` | `512m` | **`256m`** | `-50.0%` | `RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS="-rabbit vm_memory_high_watermark 0.6"`；`interval=2s` |
+| `redis` | `redis:7.4-alpine` | `128m` | **`96m`** | `-25.0%` | `--maxmemory 64mb --maxmemory-policy noeviction --save "" --appendonly no`；`interval=1s` |
+| `ai-service` | `campusmind-ai:local`（Python 3.11 Slim） | `5120m` | **`1024m`** | `-80.0%` | BuildKit pip 缓存挂载；`uvicorn --loop uvloop --http httptools`；BGE/重排/活体/TTS 严格按需懒加载，不阻塞 `/health`（`interval=2s`） |
+| `ai-worker` | 复用 `campusmind-ai:local`（异步索引 Worker） | `5120m` | **`768m`** | `-85.0%` | 打破 `5g` 锚点继承；`CAMPUS_WORKER_ONLY=1` 与空密钥物理阻断人脸/重排模型加载 |
+| `frontend` / `gateway` / `cache` | Nginx Unprivileged / Nginx 1.28 / Memcached | `96m / 128m / 96m` | **`48m / 64m / 64m`** | `-45.0%` | BuildKit `/root/.npm` 缓存挂载；非 root `101:101` 运行；Memcached `-m 32` |
+| `nginx-exporter` / `prometheus` / `grafana` | 可观测性 Profile（`ops`） | `64m / 512m / 384m` | **`32m / 256m / 256m`** | `-43.3%` | Prometheus 追加 `--storage.tsdb.retention.time=24h` 控制时序块驻留内存 |
+| **全栈 18 服务合计** | **17 个常驻容器 + 1 个一次性初始化作业** | **`18,828 MiB` (`18.83 GB`)** | **`5,808 MiB` (`5.81 GB`)** | **`-69.15%`** | **完整保留右起 CIDR、Lua 令牌桶、乐观锁、`aistore` 内网隔离、非 root 与 SHA-256 验签** |
+
+### 3.2 评委 2 分钟开箱轻量编排（`compose.demo.yaml`，总预算 `1,760 MiB < 2 GB`）
+
+针对评委笔记本裸机内存受限场景，提供独立 `compose.demo.yaml`（`gateway 64m` + `web 448m` + `eligibility 192m` + `ai-service 512m` + `primary 448m` + `redis 96m` = **`1,760 MiB`**），完整保留网关限流、RMI 事务外资格检查、Redis 分布式锁、50 份验签规章 Policy Guard、离线去 EXIF OCR 与便携知识库，并支持通过显式环境变量一键初始化匿名中性示范账号（`ops/demo-accounts-neutral.tsv`）：
+
+```bash
+python lab/create_env.py .private/demo.env
+CAMPUS_DEMO_INIT=true CAMPUS_DEMO_PASSCODE="DemoReview#2026!" \
+  docker compose --env-file .private/demo.env -f compose.demo.yaml up -d --build
+```
 
 ---
 

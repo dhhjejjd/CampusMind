@@ -11,13 +11,24 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 
 | 测试层级 | 覆盖范围与核心验证点 | 复现命令 | 当前状态 |
 | :--- | :--- | :--- | :---: |
-| **Java 12 包架构与后端单测** | `114` 文件 / `12` 包 / `0` 通配符 / `0` `infra` 反向引用 / `0` 循环 SCC 字节码校验；一句话/截图工作流、复合批次并发乐观锁、Policy Guard 降级、Daily Briefing 隔离、事务外资格校验、毫秒令牌桶 Lua、右起 CIDR 与 8 类越权拦截。 | `python -B lab/architecture_check.py --classes target/classes --report` / `mvnw.cmd -B test` | **通过** |
-| **AI 服务、规章与离线 OCR 单测** | 21 个测试模块覆盖 `PolicyGraphIndex` V1/V2 检索、SHA-256 规章快照验签与启动预热、2 槽有界去 EXIF 离线 OCR 与 Worker 超时重建、分句增量流式接地、诚实拒答、SQLite WAL 微批审计与 Redis 连接池复用。 | `python -B -m unittest discover -s ai-service -p "test_*.py"` | **21 模块全通过** |
+| **Java 12 包架构与后端单测** | `122` 文件 / `12` 包 / `0` 通配符 / `0` `infra` 反向引用 / `0` 循环 SCC 字节码校验；一句话/截图工作流、复合批次并发乐观锁、Policy Guard 降级、Daily Briefing 隔离、事务外资格校验、毫秒令牌桶 Lua、右起 CIDR 与 8 类越权拦截。 | `python -B lab/architecture_check.py --classes target/classes --report` / `mvnw.cmd -B test` | **通过** |
+| **AI 服务、规章与离线 OCR 单测** | 22 个测试模块覆盖 `PolicyGraphIndex` V1/V2 检索、SHA-256 规章快照验签与启动预热、2 槽有界去 EXIF 离线 OCR 与 Worker 超时重建、分句增量流式接地、诚实拒答、SQLite WAL 微批审计与 Redis 连接池复用。 | `python -B -m unittest discover -s ai-service -p "test_*.py"` | **150 项全通过，0 跳过** |
 | **前端契约与六场景浏览器回环** | TypeScript 类型检查、`WeakMap` 同尺寸文件并发防误杀、工作流面板与防劫持路由守卫、3D `VenuePick_*` 射线拾取、以及 Playwright 六场景端到端自动演示（复合批次部分/全量确认、防劫持、OCR 核对转待办）。 | `npm run build` / `node ui/tests/agentWorkflowPanel.cjs` / `node ui/tests/agentWorkflowRouting.cjs` / `node lab/map-glb327.mjs` / `node lab/demo-autoplay.cjs` | **通过** |
 | **50 角色仿真与冻结基准离线验签** | 50 角色 600 次真实 HTTP 工具闭环回执复算、12 例 live-LLM 解析回执复算、`workflow-ablation-v1`（每题两臂共享一份模型输出，共 100 次调用）安全对抗消融验签、`benchmark-v2`（240 次请求）与 `benchmark-v3`（180 次请求）逐行哈希重建与精确 McNemar 复算、120 题转派与 30 题多跳复算。 | `python -B competition/daily-ai/workflow_ablation_v1/verify_ablation_v1.py --replay-java` / `python -B competition/daily-ai/persona_sim/verify_receipt.py` / `python -B competition/daily-ai/benchmark_v2/verify_benchmark_v2.py` / `python -B competition/daily-ai/benchmark_v3/verify_benchmark_v3.py` | **通过** |
 | **真实 Docker 多节点压测工具链** | 只读 `/api/board`、`/api/state`、`/api/agent-workflows/daily-briefing`，以及受控工作流预览/确认/撤回；验签真实 MySQL 主从、容器拓扑和 `docker stats` 峰值。缺少 Docker、主从或运行时账号时只生成 `pending_external`，不填入性能数字。 | `python -B competition/dualnode/run_docker_cluster_bench.py --env-file .private/compose.env --accounts-file .private/accounts.json`（需先 `docker compose --profile ai up -d`）；离线验签：`python -B competition/dualnode/verify_docker_cluster_bench.py` | **待实跑** |
 | **Android v0.13 与 API 34 模拟器门禁** | Manifest v0.13、`ReentrantReadWriteLock` 并发网络层、HTTPS 评审包 `cleartextTrafficPermitted="false"` 签名配对，以及 CI Android API 34 AVD 冷启动、飞行模式离线登录与大字号软键盘插桩巡检。 | `python -B lab/mobile_gate292.py`（远端工作流：`android-verification`） | **通过** |
 | **交付前总检、文档边界与盲审导出** | 阅读导航死链与禁用夸大词校验、无历史中性源码快照与 `833 KB` 中性 GLB 逐块校验、全 Git 跟踪树校名/凭据/私有路径扫描。 | `python -B lab/docs326.py` / `python -B lab/competition_gate.py` / `python -B competition/test_export_submission.py` / `python -B competition/blind-review/check.py --repo` | **通过** |
+
+### 1.1 覆盖率实测摘要
+
+以下数字来自本轮实际命令输出，未设置人为达标阈值。Java 先由 `lab/graph198.py` 启动一次性空 Neo4j，再执行 `mvnw.cmd -B test`，因此 290 项测试为 `0` 失败、`0` 错误、`0` 跳过；JaCoCo 文件位于 `target/site/jacoco/jacoco.xml`。Python 由 `lab/coverage_report.py` 在当前依赖环境中执行 150 项 `unittest`，遇到跳过会直接失败，报告位于 `target/site/ai-coverage.json`。
+
+| 运行范围 | 行覆盖 | 分支覆盖 | 实测来源 |
+| :--- | ---: | ---: | :--- |
+| Java 全部生产类 | `3697/8777 (42.12%)` | `3352/9917 (33.80%)` | `python -B lab/coverage_report.py java` |
+| Java `campus.agent` | `1387/1506 (92.10%)` | `973/1348 (72.18%)` | 同上，JaCoCo package counter |
+| Java `CampusSecurity.java` | `60/139 (43.17%)` | `62/162 (38.27%)` | 同上，JaCoCo sourcefile counter |
+| AI 服务（排除测试文件） | `2681/3296 (81.34%)` | `889/1212 (73.35%)` | `python -I -B lab/coverage_report.py ai` |
 
 ---
 
@@ -93,9 +104,22 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 - **便携模式启动耗时**：在 Windows 11 / Java 21 的全新隔离目录实测，旧基线回执为 `51.074 s`。启用完整模板库校验、预计算演示账号夹具、已构建 WAR 树复用和嵌入式 Spring 启动后，本轮实测为 `6.405 s`（`status=pass`，达到 `≤15 s` 目标）。这是实际测量值，脚本在 WAR 树不可用时会安全回退到隔离解包。复现命令为 `python -B lab/measure_coldstart.py --out competition/resilience/perf-coldstart-receipt.json`，回执包含 WAR、H2 与模式签名，便于在不同主机复测。
 
 
-### 4.5 真实 Docker 多节点压测入口（当前待实跑）
+### 4.5 容器资源预算瘦身对比与真实 Docker 多节点压测入口（实测状态：待外部运行）
 
-`compose.yaml` 已定义 Nginx `gateway`、双 Web `web1/web2`、MySQL `primary/replica`、Redis、RabbitMQ、FastAPI `ai-service` 和其余图谱/向量服务。新增 `competition/dualnode/run_docker_cluster_bench.py` 只在以下条件同时满足时写入 `status="measured"`：
+为降低全栈多容器部署门槛并加速冷启动，项目在不删减任何安全与一致性守卫（右起 CIDR、Redis 单次 Lua 令牌桶、乐观锁、`aistore` 内网隔离、非 root 运行、SHA-256 模型/规章验签）的前提下，完成了全栈 18 服务 `compose.yaml` 资源瘦身与 `<2 GB` 评委轻量编排 `compose.demo.yaml`：
+
+| 编排拓扑与服务分组 | 优化前配置上限预算 | 优化后配置上限预算 | 预算降幅 | 关键运行时与构建加速措施 | 运行期实测 RSS 状态 |
+| :--- | ---: | ---: | ---: | :--- | :--- |
+| **Java 业务与资格层**（`web1` + `web2` + `eligibility`） | `1,920 MiB` | **`1,088 MiB`** | `-43.3%` | 升级 `tomcat:10.1.34-jdk21` + `spring.threads.virtual.enabled=true`；三服务复用 `campusmind-web:local`；Web 启用 G1GC（`MaxRAMPercentage=65.0`），RMI 启用 `SerialGC`（`-Xms64m -Xmx128m`）；健康检查 `30s -> 2s` | **`pending_external`**（本机无 Docker） |
+| **关系库、图库、向量库与缓存队列**（`primary` + `replica` + `graph` + `qdrant` + `mq` + `redis` + `cache`） | `5,484 MiB` | **`2,272 MiB`** | `-58.6%` | MySQL 8.4 关闭 `performance_schema`/`mysqlx` 并设 `128M` 缓冲池；Neo4j 显式锁定堆 `256m`/页缓存 `128m`/事务 `128m`；Qdrant 开启磁盘 Payload 与 `on_disk=True` HNSW；RabbitMQ 水位 `0.6`；Redis 纯内存 `1s` 探活 | **`pending_external`**（本机无 Docker） |
+| **AI 推理与异步索引层**（`ai-service` + `ai-worker`） | `10,240 MiB` | **`1,792 MiB`** | `-82.5%` | 解除 `ai-worker` 对 `5g` 的锚点继承（`1024m` + `768m`）并以 `CAMPUS_WORKER_ONLY=1` 阻断人脸预加载；BuildKit `/root/.cache/pip` 缓存；`uvicorn --loop uvloop --http httptools`；重模型全懒加载 | **`pending_external`**（本机无 Docker） |
+| **接入网关与可观测栈**（`frontend` + `gateway` + `nginx-exporter` + `prometheus` + `grafana`） | `1,184 MiB` | **`656 MiB`** | `-44.6%` | 前端阶段启用 BuildKit `/root/.npm` 缓存挂载；Prometheus 增加 `--storage.tsdb.retention.time=24h` | **`pending_external`**（本机无 Docker） |
+| **`compose.yaml` 全栈合计（18 服务）** | **`18,828 MiB` (`18.83 GB`)** | **`5,808 MiB` (`5.81 GB`)** | **`-69.15%`** | 静态配额总和与安全契约已由 `python -B lab/audit344.py` 锁定 | **配置上限已验证；容器实测待跑** |
+| **`compose.demo.yaml` 评委轻量栈（6 服务）** | — | **`1,760 MiB` (`1.76 GB`)** | **`< 2 GB`** | 单主库 + Redis + Web + RMI + 便携模式 AI + Nginx，支持 `CAMPUS_DEMO_INIT=true` 显式口令一键初始化匿名账号 | **配置上限已验证；容器实测待跑** |
+
+> **严格口径声明**：上表中的 `18,828 MiB -> 5,808 MiB` 与 `1,760 MiB` 均为 Compose `mem_limit` **静态配置上限预算（Configured Cap）**；当前开发机未安装 Docker Engine，因此未采集亦绝不编造容器构建耗时、容器冷启动秒数或 `docker stats` 运行期 RSS 数值。
+
+`compose.yaml` 已定义 Nginx `gateway`、双 Web `web1/web2`、MySQL `primary/replica`、Redis、RabbitMQ、FastAPI `ai-service` 和其余图谱/向量服务。`competition/dualnode/run_docker_cluster_bench.py` 只在以下条件同时满足时写入 `status="measured"`：
 
 1. `docker compose config` 成功且必需服务正在运行；
 2. `SHOW REPLICA STATUS` 明确报告 MySQL 主从同步，主库 `read_only=0`、从库 IO/SQL 线程均为 `Yes`；

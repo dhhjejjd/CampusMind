@@ -44,6 +44,52 @@ assert 'CAMPUS_TRUSTED_PROXY_IPS: "${CAMPUS_TRUSTED_PROXY_IPS:-127.0.0.1,::1,172
 assert "subnet: ${CAMPUS_SUBNET:-172.30.0.0/24}" in compose
 assert "172.16.0.0/12" not in compose
 
+import yaml
+
+def _mib(raw):
+    text_val = str(raw).strip().lower()
+    if text_val.endswith("g"):
+        return int(float(text_val[:-1]) * 1024)
+    if text_val.endswith("m"):
+        return int(text_val[:-1])
+    raise AssertionError(f"unexpected mem_limit unit: {raw}")
+
+full_cfg = yaml.safe_load(compose)
+assert len(full_cfg["services"]) == 18
+full_budget = sum(_mib(s["mem_limit"]) for s in full_cfg["services"].values() if "mem_limit" in s)
+assert full_budget == 5808, f"expected 5808 MiB full budget, got {full_budget}"
+assert full_cfg["networks"]["aistore"] == {"internal": True}
+assert full_cfg["services"]["web1"]["image"] == "campusmind-web:local"
+assert full_cfg["services"]["web2"]["image"] == "campusmind-web:local"
+assert full_cfg["services"]["eligibility"]["image"] == "campusmind-web:local"
+assert "-XX:+UseSerialGC" in full_cfg["services"]["eligibility"]["command"]
+assert full_cfg["services"]["ai-service"]["mem_limit"] == "1024m"
+assert full_cfg["services"]["ai-worker"]["mem_limit"] == "768m"
+assert full_cfg["services"]["qdrant"]["environment"]["QDRANT__STORAGE__ON_DISK_PAYLOAD"] == "true"
+
+demo_cfg = yaml.safe_load(text("compose.demo.yaml"))
+demo_budget = sum(_mib(s["mem_limit"]) for s in demo_cfg["services"].values())
+assert demo_budget < 2048, f"expected <2048 MiB demo budget, got {demo_budget}"
+assert demo_cfg["networks"]["aistore"] == {"internal": True}
+
+web_dockerfile = text("Dockerfile")
+assert "FROM tomcat:10.1.34-jdk21" in web_dockerfile
+assert "--mount=type=cache,target=/root/.npm" in web_dockerfile
+assert "USER 10001:10001" in web_dockerfile
+assert "--interval=2s --timeout=3s --start-period=15s" in web_dockerfile
+
+ai_dockerfile = text("ai-service/Dockerfile")
+assert "--mount=type=cache,target=/root/.cache/pip" in ai_dockerfile
+assert '"--loop","uvloop","--http","httptools"' in ai_dockerfile
+assert "USER 10001" in ai_dockerfile
+
+app_props = text("src/main/resources/application.properties")
+assert "spring.threads.virtual.enabled=true" in app_props
+
+launcher_cmd = text("CampusMind-一键启动.cmd")
+assert "\nset CAMPUS_ENABLE_FACE=1\n" not in launcher_cmd.replace("\r\n", "\n")
+assert "if not defined CAMPUS_ENABLE_FACE" in launcher_cmd
+
 nginx = text("nginx.conf")
 assert "proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;" in nginx
 assert "proxy_set_header X-Real-IP $remote_addr;" in nginx

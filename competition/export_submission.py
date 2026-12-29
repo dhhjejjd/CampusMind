@@ -42,8 +42,10 @@ DDL_SHA256 = {
 ANDROID_PROFILE = "android/assets/profiles/blind-review.json"
 # Production inference modules only. No experiments, accounts, caches, models, or generated builds.
 EXTRAS = """LICENSE
-ai-service/app.py ai-service/backends.py ai-service/content.py ai-service/face.py
-ai-service/face_ticket.py ai-service/graph_rag.py ai-service/graph_index.py ai-service/knowledge.py ai-service/portable.py
+ai-service/app.py ai-service/app_runtime.py ai-service/backends.py ai-service/content.py ai-service/face.py
+ai-service/face_handlers.py ai-service/face_ticket.py ai-service/graph_rag.py ai-service/graph_index.py
+ai-service/graph_parsing.py ai-service/graph_ranking.py ai-service/graph_semantics.py
+ai-service/knowledge.py ai-service/knowledge_verify.py ai-service/portable.py ai-service/policy_guard.py
 ai-service/image_extract.py ai-service/ocr.cjs
 ai-service/policy_snapshot.py ai-service/policy_graph.json
 ai-service/portable-requirements.txt ai-service/preflight.py ai-service/requirements.txt

@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { addCampusLandscape } from './geoSceneLandscape'
+import { createRouteLayer } from './geoSceneRoute'
 import { gsap } from 'gsap'
 import type { Geo, XY } from './geo'
 import type { VenueStat } from './venueStats'
@@ -18,26 +19,16 @@ import {
   facadeDetails,
   labelTexture,
   material,
-  ornamentalTrees,
   shape,
   skyTexture,
   styleFor,
-  texture,
   tiledTexture,
 } from './geoScenePrimitives'
 import type { NeutralPbrMaps } from './geoScenePrimitives'
 import { buildCameraPresets, createWasdWalkController, mountCameraPresetBar } from './geoSceneHud'
 import { isBlindReview } from './campusProfile'
-
-export type { VenueStat } from './venueStats'
-export type SceneOptions = { stats?: VenueStat[]; onModelState?: (state: 'loading' | 'ready' | 'fallback') => void }
-export type SceneController = {
-  focus: (name: string) => void
-  setRoute: (path: XY[]) => void
-  updateStats: (next: VenueStat[]) => void
-  tourRoute: () => void
-  dispose: () => void
-}
+import type { SceneOptions, SceneController } from './geoSceneTypes'
+export type { VenueStat, SceneOptions, SceneController } from './geoSceneTypes'
 
 const DAY_WINDOW_EMISSIVE = .16
 const NIGHT_WINDOW_EMISSIVE = 1.15
@@ -135,12 +126,6 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
   const pavingTex = tiledTexture('/assets/pbr/paving-neutral.webp', ['#d8d1bc', '#f4ede0', .12], invalidate)
   const facadeTex = tiledTexture('/assets/pbr/facade-neutral.webp', ['#d7e2df', '#ffffff', .1], invalidate)
   const pbrMaps: NeutralPbrMaps = { facade: facadeTex, roof: roofTex, paving: pavingTex, landscape: groundTex, road: roadTex }
-  const groundMat = material(0x98b79b, { map: groundTex, roughness: 1 })
-  const roadMat = material(0xaeb6b8, { map: roadTex, roughness: .93 })
-  const pathMat = material(0xd8d1bc, { map: pavingTex, roughness: .98 })
-  const greenMat = material(0x73a678, { map: groundTex, roughness: 1 })
-  const coneMat = material(0x2d765b, { roughness: 1 })
-
   const root = new T.Group(); scene.add(root)
   const legacyWorld = new T.Group(); root.add(legacyWorld)
   const overlayLayer = new T.Group(); root.add(overlayLayer)
@@ -149,69 +134,13 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     if (venue) o.traverse(child => { child.userData.venue = venue; if ((child instanceof T.Mesh || child instanceof T.Sprite) && !clickables.includes(child)) clickables.push(child) })
     target.add(o); return o
   }
-  const unregister = (o: T.Object3D) => {
-    const doomed = new Set<T.Object3D>()
-    o.traverse(child => doomed.add(child))
-    for (let i = clickables.length - 1; i >= 0; i--) if (doomed.has(clickables[i])) clickables.splice(i, 1)
-    legacyWorld.remove(o); overlayLayer.remove(o); root.remove(o); disposeObject(o)
-  }
-  const flat = (pts: XY[], m: T.Material, y: number) => {
-    const o = new T.Mesh(new T.ShapeGeometry(shape(pts)).rotateX(-Math.PI / 2).translate(0, y, 0), m)
-    o.receiveShadow = true; return register(o)
-  }
 
   let disposed = false
   const dracoLoader = new DRACOLoader().setDecoderPath('/assets/twin-codecs/draco/')
   const venueLoader = new GLTFLoader().setDRACOLoader(dracoLoader)
   const venueAssetState = new Map<string, 'loading' | 'loaded' | 'failed'>()
 
-  flat(g.boundary, groundMat, -2)
-
-  const coneCount = g.green.length * 10
-  const greenCones = coneCount ? new T.InstancedMesh(new T.ConeGeometry(8, 29, 7), coneMat, coneCount) : null
-  let coneIdx = 0
-  const treeDummy = new T.Object3D()
-  for (const green of g.green) {
-    flat(green, greenMat, -.4)
-    const [x, z] = center(green)
-    for (let i = 0; i < 10; i++) {
-      treeDummy.position.set(x + ((i * 31) % 70) - 35, 13, z + ((i * 47) % 70) - 35)
-      treeDummy.scale.setScalar(.58 + (i % 3) * .13); treeDummy.updateMatrix()
-      greenCones?.setMatrixAt(coneIdx++, treeDummy.matrix)
-    }
-  }
-  if (greenCones) { greenCones.instanceMatrix.needsUpdate = true; greenCones.castShadow = !reduced; register(greenCones) }
-  ornamentalTrees(legacyWorld, g.green, reduced)
-
-  const water = new T.Mesh(new T.PlaneGeometry(span * .48, span * .11, 24, 8), new T.MeshStandardMaterial({ color: 0x4d9fb3, roughness: .18, metalness: .4, transparent: true, opacity: .48 }))
-  water.rotation.x = -Math.PI / 2; water.position.set(cx + span * .12, -1.1, Math.max(...zs) + span * .18); register(water)
-
-  const roadGeos: T.BufferGeometry[] = [], pathGeos: T.BufferGeometry[] = []
-  for (const [a, b, kind] of g.roads) {
-    const p = g.points[a], q = g.points[b]
-    if (!p || !q) continue
-    const dx = q[0] - p[0], dz = q[1] - p[1], length = Math.hypot(dx, dz)
-    if (length < .5) continue
-    const angle = Math.atan2(dz, dx)
-    const seg = new T.PlaneGeometry(length, kind === 'footway' ? 4.5 : 10)
-      .rotateX(-Math.PI / 2).rotateY(-angle).translate((p[0] + q[0]) / 2, .1, (p[1] + q[1]) / 2)
-    ;(kind === 'footway' ? pathGeos : roadGeos).push(seg)
-  }
-  if (roadGeos.length) {
-    const merged = mergeGeometries(roadGeos, false); roadGeos.forEach(s => s.dispose())
-    if (merged) { const m = new T.Mesh(merged, roadMat); m.receiveShadow = true; register(m) }
-  }
-  if (pathGeos.length) {
-    const merged = mergeGeometries(pathGeos, false); pathGeos.forEach(s => s.dispose())
-    if (merged) { const m = new T.Mesh(merged, pathMat); m.receiveShadow = true; register(m) }
-  }
-
-  if (g.track) {
-    const outer = new T.Mesh(new T.ShapeGeometry(shape(g.track.outer)), material(0xc65545, { roughness: .85 }))
-    outer.rotation.x = -Math.PI / 2; outer.position.y = .35; register(outer, '田径场')
-    const inner = flat(g.track.inner, material(0x4c9a6c, { roughness: .9 }), .5)
-    inner.userData.venue = '田径场'; clickables.push(inner)
-  }
+  addCampusLandscape(g, legacyWorld, pbrMaps, register, { reduced, span, cx, maxZ: Math.max(...zs) })
 
   const stats = new Map((options.stats || []).map(s => [s.venue, s]))
   let night = false
@@ -355,45 +284,8 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     }, undefined, () => venueAssetState.set(name, 'failed'))
   }
 
-  const routeLayer = new T.Group(); root.add(routeLayer)
-  let routeObjects: T.Object3D[] = [], activeCurve: T.CatmullRomCurve3 | null = null, walkerMesh: T.Mesh | null = null, tourTween: gsap.core.Tween | null = null
-  const stopTour = () => { tourTween?.kill(); tourTween = null }
-
-  const setRoute = (path: XY[]) => {
-    stopTour()
-    routeObjects.forEach(o => { disposeObject(o); routeLayer.remove(o) })
-    routeObjects = []; activeCurve = null; walkerMesh = null
-    invalidate()
-    if (path.length < 2) return
-    const pts3 = path.map(([x, z]) => new T.Vector3(x, 7.5, z))
-    const curve = new T.CatmullRomCurve3(pts3); activeCurve = curve
-    const tube = new T.Mesh(new T.TubeGeometry(curve, Math.max(24, path.length * 4), 3.2, 8, false), material(0x38bdf8, { emissive: 0x2563eb, emissiveIntensity: .85, roughness: .25, metalness: .1 }))
-    const startPin = new T.Mesh(new T.SphereGeometry(7, 14, 10), material(0x22c55e, { emissive: 0x16a34a, emissiveIntensity: .6 }))
-    startPin.position.copy(pts3[0]).setY(11)
-    const endPin = new T.Mesh(new T.SphereGeometry(8.5, 14, 10), material(0xf97316, { emissive: 0xea580c, emissiveIntensity: .8 }))
-    endPin.position.copy(pts3[pts3.length - 1]).setY(12)
-    const walker = new T.Mesh(new T.SphereGeometry(6.5, 16, 12), material(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.2 }))
-    walker.position.copy(pts3[0]).setY(13); walkerMesh = walker
-    routeLayer.add(tube, startPin, endPin, walker); routeObjects.push(tube, startPin, endPin, walker)
-  }
+  const { stopTour, setRoute, tourRoute, updateWalker } = createRouteLayer(root, camera, controls, invalidate)
   setRoute(route)
-
-  const tourRoute = () => {
-    if (!activeCurve) return
-    stopTour()
-    const state = { t: 0 }
-    tourTween = gsap.to(state, {
-      t: 1, duration: 5.5, ease: 'power1.inOut',
-      onUpdate: () => {
-        if (!activeCurve || disposed) return
-        const pos = activeCurve.getPointAt(state.t), ahead = activeCurve.getPointAt(Math.min(1, state.t + 0.06))
-        const dir = ahead.clone().sub(pos).normalize()
-        camera.position.set(pos.x - dir.x * 130, 88, pos.z - dir.z * 130)
-        controls.target.set(ahead.x, 14, ahead.z); controls.update()
-      },
-      onComplete: () => { tourTween = null },
-    })
-  }
 
   const focusVenue = (name: string) => {
     stopTour()
@@ -482,10 +374,7 @@ export function draw(el: HTMLElement, g: Geo, route: XY[], focus: string, select
     controls.update()
     if (reduced && !dirty) return
     dirty = false
-    if (activeCurve && walkerMesh && !reduced) {
-      const pt = activeCurve.getPointAt(((now / 4500) % 1))
-      walkerMesh.position.set(pt.x, 13 + Math.sin(now / 260) * 1.6, pt.z)
-    }
+    if (!reduced) updateWalker(now)
     updateOverlaysScale(now)
     renderer.render(scene, camera)
     // Start one world request only after the visible fallback has drawn.

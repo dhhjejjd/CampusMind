@@ -140,7 +140,7 @@ async function browserTest(){
   const p=await browser.newPage({viewport:{width:320,height:760},reducedMotion:'reduce'})
   p.setDefaultTimeout(4200)
   p.on('pageerror',e=>errors.push(e.message))
-  const css=['node_modules/element-plus/dist/index.css','ui/src/theme.css','ui/src/style.css'].map(x=>fs.readFileSync(x,'utf8')).join('\n')
+  const css=['node_modules/element-plus/dist/index.css','ui/src/theme.css','ui/src/style.css','ui/src/featurePanels.css','ui/src/responsive.css'].map(x=>fs.readFileSync(x,'utf8')).join('\n')
   await p.route('**/*',async r=>{
    const req=r.request()
    if(req.url()===origin)return r.fulfill({contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8"><style>'+css+style.code+'</style><main></main>'})

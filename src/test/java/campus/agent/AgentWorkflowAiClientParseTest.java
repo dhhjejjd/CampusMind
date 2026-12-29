@@ -38,7 +38,9 @@ class AgentWorkflowAiClientParseTest {
             try (exchange) { handler.handle(exchange); }
         });
         created.start();
-        server.set(created);
+        // A single test may exercise two independent provider failures in sequence.
+        var previous = server.getAndSet(created);
+        if (previous != null) previous.stop(0);
         return URI.create("http://127.0.0.1:" + created.getAddress().getPort() + "/chat/completions");
     }
 

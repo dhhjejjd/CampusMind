@@ -1,0 +1,212 @@
+@media (max-width: 1000px) {
+  .screenbody {
+    grid-template-columns: 1fr 1.6fr;
+  }
+  .screenbody > .darkpanel:nth-child(3),
+  .trend {
+    grid-column: auto;
+  }
+  .stream {
+    grid-column: span 2;
+  }
+  .homegrid {
+    grid-template-columns: 1.35fr 1fr;
+  }
+  .kanban,
+  .slots {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 839px) {
+  .shell,
+  .shell.compact {
+    display: block;
+  }
+  .rail {
+    position: fixed;
+    left: -245px;
+    width: 224px;
+    transition: left 0.2s;
+  }
+  .mobile .rail {
+    left: 0;
+  }
+  .mobile .veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #06182366;
+    z-index: 4;
+  }
+  .compact .brand b,
+  .compact .rail span {
+    display: initial !important;
+  }
+  .crumb,
+  .quickfind span,
+  .quickfind kbd {
+    display: none;
+  }
+  .quickfind {
+    min-width: 0;
+  }
+  .content {
+    padding: 20px 14px;
+  }
+  .homegrid {
+    grid-template-columns: 1fr;
+  }
+  .authpage {
+    grid-template-columns: 1fr;
+  }
+  .authphoto {
+    min-height: 22vh;
+    padding: 22px;
+    background-position: 50% 45%;
+  }
+  .authside {
+    padding: 60px 24px 30px;
+    align-items: start;
+  }
+  .screenlink {
+    top: 15px;
+  }
+  .authform h1 {
+    margin-bottom: 15px;
+  }
+  .stats article {
+    padding: 10px;
+    gap: 6px;
+  }
+  .statIcon {
+    display: none;
+  }
+  .screen {
+    padding: 12px;
+  }
+  .screenbody {
+    grid-template-columns: 1fr;
+  }
+  .trend,
+  .stream {
+    grid-column: auto;
+  }
+  .map {
+    grid-row: 1;
+  }
+  .skpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .panel {
+    padding: 16px;
+  }
+  .hero > div {
+    padding: 20px;
+  }
+  .top {
+    gap: 5px;
+  }
+  .hero h2 {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.flatmap {
+  position: relative;
+  background:
+    linear-gradient(#15384873, #15384873),
+    linear-gradient(135deg, #153848, #1d4d5e);
+  aspect-ratio: 80/56.6;
+  max-width: 380px;
+  margin: 6px auto;
+  border: 1px solid #476c78;
+}
+.flatmap .chart {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.mapcanvas {
+  height: clamp(260px, 27vh, 370px);
+}
+.screenbody .chart {
+  min-height: 180px;
+}
+.flatmap .chart {
+  min-height: 0;
+}
+.screen .el-radio-button__inner {
+  color: #b9d4df;
+  background: #18394c;
+  border-color: #42677b;
+}
+.screen .el-radio-button.is-active .el-radio-button__inner {
+  background: #246778;
+  border-color: #64b5b7;
+  color: white;
+}
+
+
+
+.attendance-dialog {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  width: min(620px, 94vw);
+  max-height: 91vh;
+  padding: 24px;
+  color: var(--ink);
+  background: var(--surface);
+  overflow: auto;
+}
+.attendance-dialog::backdrop {
+  background: #102c3da6;
+}
+.attendance-dialog button {
+  background: var(--soft);
+  border-radius: 7px;
+  padding: 8px 12px;
+  margin: 5px;
+}
+.attendance-dialog .result {
+  display: block;
+  font-size: 20px;
+  margin: 10px 0;
+}
+.attendance-dialog canvas,
+.attendance-dialog video,
+.attendance-dialog img {
+  max-width: 100%;
+  height: auto;
+}
+.attendance-dialog input,
+.attendance-dialog textarea {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+}
+.attendance-dialog textarea {
+  width: 100%;
+}
+
+.maptoolbar button[aria-pressed="true"] {background:#2a526a;color:white;border-color:#6fa6b8}
+.flatmap {width:min(100%,380px)}
+
+.segmented {display:inline-flex; flex-wrap:wrap; gap:3px; padding:3px; border-radius:8px; background:var(--el-fill-color-light)}
+.segmented button {font:inherit; padding:6px 12px; border:0; border-radius:5px; cursor:pointer; color:var(--el-text-color-regular); background:transparent}
+.segmented button[aria-pressed=true] {background:var(--el-bg-color);color:var(--el-color-primary);box-shadow:0 1px 4px #142c4020}
+
+.tw-list-heading{margin:20px 0 6px;color:#cbe0e7;font-size:14px}.tw-locations{max-height:230px;overflow:auto}.tw-locations button{display:grid;gap:3px;width:100%;text-align:left;padding:8px 0;background:none;color:#e1ebed;border:0;border-bottom:1px solid #335064;cursor:pointer}.tw-locations small{color:#a8c9ce}
+
+dialog.attendance-dialog.gate-console .wb-files{display:none}
+dialog.attendance-dialog.gate-console .operations>button[data-scan-control]{min-height:46px;margin:6px 4px;border-radius:12px}
+dialog.attendance-dialog.gate-console .operations>button.primary{background:#2e57c4;color:white;font-weight:600}
+dialog.attendance-dialog.gate-console .operations>label input{font-size:18px;letter-spacing:1px}
+dialog.attendance-dialog.gate-console .operations details{margin:10px 0;border-top:1px solid var(--line);padding:14px 0 0}
+dialog.attendance-dialog.gate-console .operations summary{cursor:pointer;font-size:15px}
+dialog.attendance-dialog.gate-console .result:not(:empty){padding:12px;background:var(--el-fill-color-light);border-radius:12px;line-height:1.5}

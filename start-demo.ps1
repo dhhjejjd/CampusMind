@@ -88,7 +88,26 @@ if ($env:CAMPUS_ENABLE_FACE -eq '1' -and $fullAiSetup) {
     Initialize-PrivateKey $ticketKeyFile 'CAMPUS_FACE_TICKET_KEY'
 }
 elseif ($env:CAMPUS_ENABLE_FACE -eq '1') {
-    Write-Warning 'Face models are not prepared in the fast launcher path. The web application will start now. Set CAMPUS_FULL_AI=1 for the optional face/vision provisioning pass.'
+    $localPad = if (Test-Path -LiteralPath $padPath) { $padPath } elseif (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.private/models/anti-spoof-mn3.onnx')) { Join-Path $PSScriptRoot '.private/models/anti-spoof-mn3.onnx' } else { '' }
+    $localFaceRoot = if (Test-Path -LiteralPath (Join-Path $runtime 'models/buffalo_l/w600k_r50.onnx')) { $runtime } elseif (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.private/models/insightface/models/buffalo_l/w600k_r50.onnx')) { Join-Path $PSScriptRoot '.private/models/insightface' } else { '' }
+    $verifiedLocalFace = $false
+    if ($localPad -and $localFaceRoot) {
+        $localPadSha = (Get-FileHash -LiteralPath $localPad -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($localPadSha -eq $padExpected) {
+            $faceVault = if ($env:CAMPUS_FACE_VAULT_DIR) { [IO.Path]::GetFullPath($env:CAMPUS_FACE_VAULT_DIR) } else { Join-Path $runtime 'face-vault' }
+            New-Item -ItemType Directory -Force $faceVault | Out-Null
+            $env:FACE_VAULT = $faceVault
+            $env:FACE_MODELS = $localFaceRoot
+            $env:PAD_MODEL = $localPad
+            $env:PAD_SHA256 = $localPadSha
+            Initialize-PrivateKey (Join-Path $runtime 'face-aes.key') 'FACE_AES_KEY'
+            Initialize-PrivateKey (Join-Path $runtime 'face-ticket.key') 'CAMPUS_FACE_TICKET_KEY'
+            $verifiedLocalFace = $true
+        }
+    }
+    if (-not $verifiedLocalFace) {
+        $env:CAMPUS_ENABLE_FACE = '0'
+    }
 }
 if (!$env:CAMPUS_LIBRARY_PYTHON -and !$env:CAMPUS_AI_URL) {
     $libraryPython = Join-Path $runtime 'library-env/Scripts/python.exe'

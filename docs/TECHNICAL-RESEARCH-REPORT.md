@@ -153,7 +153,7 @@ $$
 
 ### 5.2 12 包零环 `jdeps` 架构、连续令牌桶与零裸照跨端安全
 
-- **字节码级包边界守卫（`lab/architecture_check.py`）**：同时扫描 Java 源码（含 Unicode 转义还原与全限定引用）及 `jdeps -verbose:class` 编译后字节码，强制要求 `114` 个源文件、`12` 个职责包满足 **`0` 通配符导入、`0` `campus.infra` 向上反向引用、`0` 未授权入边与 `0` Tarjan 强连通分量循环（SCC）**。
+- **字节码级包边界守卫（`lab/architecture_check.py`）**：同时扫描 Java 源码（含 Unicode 转义还原与全限定引用）及 `jdeps -verbose:class` 编译后字节码，强制要求 `122` 个源文件、`12` 个职责包满足 **`0` 通配符导入、`0` `campus.infra` 向上反向引用、`0` 未授权入边与 `0` Tarjan 强连通分量循环（SCC）**。
 - **事务外资格核验与毫秒级令牌桶**：`BookingController` 在开启 `READ_COMMITTED` 短事务前完成身份复核（请求级缓存 + `GET` 读副本优先）与外部资格检查；`CampusSecurity.RATE_LIMIT_LUA` 单次 Redis `EVAL` 连续补充浮点令牌 $t' = \min(C, t + \frac{\max(0, \text{now}-ts)}{W_{\text{ms}}}C)$，配合 `ApiFilter.clientIp` 右起 CIDR 剥离，消除固定窗口交界 $2C$ 突刺与 `X-Forwarded-For` 伪造。
 - **零裸照加密与 Android 读写锁**：人脸向量绑定 `(subject, credential_ref)` AAD 经 AES-256-GCM 加密，改密即失效；Android `Api.java` 采用 `ReentrantReadWriteLock(false)` 实现慢 AI 请求与常规查询读锁并发、令牌轮换非阻塞写锁替换。
 

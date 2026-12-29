@@ -55,7 +55,11 @@ def collection(name,size):
     path="/collections/"+name
     reply=qclient().get(path)
     if reply.status_code==404:
-        created=qclient().put(path,json={"vectors":{"size":size,"distance":"Cosine"},"hnsw_config":{"m":16,"ef_construct":128}})
+        created=qclient().put(path,json={
+            "vectors":{"size":size,"distance":"Cosine","on_disk":True},
+            "on_disk_payload":True,
+            "hnsw_config":{"m":16,"ef_construct":128,"on_disk":True},
+        })
         if created.status_code!=409: created.raise_for_status()
     elif not reply.is_success:reply.raise_for_status()
     for field in ("owner_uid","scope","doc","ref"):

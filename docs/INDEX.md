@@ -29,7 +29,7 @@
 
 ## 端云协同、安全与工程
 
-- [Java 12 包架构边界与 jdeps 零环校验](architecture-boundaries-346.md)说明 `campus`、`campus.agent`、`campus.infra`、`campus.web` 等 12 个职责包（`114` 个 Java 文件、`0` 通配符导入、`0` 基础设施反向依赖、`0` 循环 SCC）的静态与字节码守卫。
+- [Java 12 包架构边界与 jdeps 零环校验](architecture-boundaries-346.md)说明 `campus`、`campus.agent`、`campus.infra`、`campus.web` 等职责包的依赖约束。当前文件数、依赖边和循环分量以本次源码和编译产物的校验输出为准。
 - [可控 Agent 闭环](AGENT288.md)与[Agent 工具契约严格复验](fixes/FIX318-agent-contract.md)说明模型建议、业务事实、确认执行以及额外字段/越权动作拒绝规则。
 - [AI 服务运行时加固](fixes/FIX323-ai-runtime.md)记录连接复用、建表职责与不泄露内容的失败日志。
 - [跨栈架构与安全审计硬化](fixes/FIX344-audit-hardening.md)记录事务外资格校验、单次 Lua 限流、右起可信代理链、默认认证边界、AI 分句接地校验与移动端读写锁修复。
@@ -53,6 +53,19 @@
 - [市场化验收](MARKET294.md)列出私有化部署与平台集成方向，当前没有采购承诺或收入证据。
 - [竞赛要求与证据矩阵](../competition/rules.md)列出区域赛、复赛和决赛的材料要求。
 - [交付关卡](../competition/HANDOFF.md)保留匿名包与人工审阅的交接边界。
+
+## 当前验证入口
+
+从仓库根目录按需运行。完整步骤和环境依赖见 [CI 工作流](../.github/workflows/ci.yml) 与[测试报告](TESTING-PERFORMANCE-REPORT.md)。
+
+|核查内容|命令与前置条件|
+|---|---|
+|Java 依赖边界|先清理并编译当前版本，再运行 `python -B lab/architecture_check.py --classes target/classes --report`，同时检查源码和字节码|
+|跨栈安全与移动端配置|分别运行 `python -B lab/audit344.py` 和 `python -B lab/mobile_gate292.py`|
+|证据分级与回执一致性|分别运行 `python -B lab/docs326.py` 和 `python -B competition/test_scorecard390.py`|
+|盲审源码复验|运行 `python -B competition/export_submission.py --out outputs/blind-check-final --verify`，再运行 `python -B competition/blind-review/check.py outputs/blind-check-final`|
+
+旧版 JSP 探针与一次性界面诊断移到 [lab 历史归档](../lab/archive/README.md)。持续集成、复现命令和脚本间接调用的入口保留原路径。
 
 ## 历史批次
 

@@ -1,34 +1,36 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { CalendarClock, RefreshCw, AudioLines, ChevronDown, Paperclip, Pause, Play, RotateCcw, Square } from 'lucide-vue-next'
+import { ElMessage } from 'element-plus'
+import { AudioLines, ChevronDown, Paperclip, Pause, Play, RotateCcw, Square } from 'lucide-vue-next'
 import AssistantAlerts from './AssistantAlerts.vue'
 import ActionCards from './ActionCards.vue'
-import { normalizedCards, type ActionCard, type AgentAction } from './actionCards'
+import { normalizedCards } from './actionCards'
 import CalendarImport from './CalendarImport.vue'
 import ImageReader from './ImageReader.vue'
 import HelpDesk from './HelpDesk.vue'
-import { helpHandoff } from './helpHandoff'
+import { useChatComposer } from './useChatComposer'
 import Dictation from './Dictation.vue'
 import { useSpeech } from './speech'
 import { useCampus } from './store'
-import { download, form, frames, http } from './http'
+import { form, frames } from './http'
 import ReviewTask from './ReviewTask.vue'
 import WorkQueue from './WorkQueue.vue'
 import Graph from './Graph.vue'
-import { shanghai, themes } from './places'
-import { persist, preferences, syncState } from './preferences'
+import { themes } from './places'
+import { useChatPreferences } from './useChatPreferences'
 import ChatItineraryPanel from './ChatItineraryPanel.vue'
 import ChatRescuePanel from './ChatRescuePanel.vue'
+import ChatDailyBriefing from './ChatDailyBriefing.vue'
 import AgentWorkflowPanel from './AgentWorkflowPanel.vue'
 import ChatTurnList from './ChatTurnList.vue'
 import { useChatArchive } from './useChatArchive'
 import { useChatItinerary } from './useChatItinerary'
 import { useChatRescue } from './useChatRescue'
 import { useChatSession } from './useChatSession'
-import { ROLE_GUIDES, buildModeChoices, buildSingleEventIcsBlob } from './chatHelpers'
-import { isWorkflowInquiry, shouldAutoRouteWorkflow, workflowEligible } from './agentWorkflowRouting'
+import { ROLE_GUIDES, buildModeChoices } from './chatHelpers'
+import { useChatWorkflow } from './useChatWorkflow'
+import { isWorkflowInquiry } from './agentWorkflowRouting'
 
 const props = defineProps<{ todo?: (text: string) => boolean }>()
 const alertsPanel = ref<InstanceType<typeof AssistantAlerts>>()
@@ -36,7 +38,6 @@ const helpDesk = ref<InstanceType<typeof HelpDesk>>()
 const reviewTask = ref<InstanceType<typeof ReviewTask>>()
 const itineraryPanel = ref<InstanceType<typeof ChatItineraryPanel>>()
 const rescuePanel = ref<InstanceType<typeof ChatRescuePanel>>()
-const agentWorkflowPanel = ref<InstanceType<typeof AgentWorkflowPanel>>()
 
 const s = useCampus(), router = useRouter(), route = useRoute()
 const mode = ref('regular'), scope = ref('personal'), workflow = ref(false), graph = ref(false)
@@ -45,18 +46,9 @@ const messages = ref<any[]>([]), hits = ref<string[]>([]), question = ref(''), s
 const threads = ref<any[]>([]), tid = ref(''), revision = ref(0)
 const acting = ref(false), loading = ref(false), focusId = ref(0), at = ref(0), quick = ref(''), separate = ref(false)
 const stages = ref<string[]>([]), elapsed = ref(0)
-const workflowImageInput = ref<HTMLInputElement>()
-const workflowCameraInput = ref<HTMLInputElement>()
-const touchDevice = window.matchMedia('(any-pointer: coarse)').matches
 const cloud = ref<{ provider: string; model: string; configured: boolean; lastSuccess: number }>()
 const cloudConsent = ref(false), checkingCloud = ref(false), toolsOpen = ref(false), retryText = ref(''), unavailable = ref(false)
 let ctrl: AbortController | undefined, sequence = 0, clearSavedFilter = () => {}
-
-function draftSource() {
-  const excerpt = String(sources.value?.text || '').trim().replace(/\s+/g, ' ').slice(0, 154)
-  if (!excerpt || !props.todo?.('新建待办' + excerpt)) { ElMessage.info('请先处理正在编辑的待办'); return }
-  sources.value = null
-}
 
 const voicePanel = ref(false)
 const voiceOwner = computed(() => (s.user && s.role ? JSON.stringify([s.user, s.role, sessionStorage.getItem('zx-grant') || '']) : ''))
@@ -78,159 +70,9 @@ const staffMode = computed(() => s.role !== 'student')
 const chatApi = computed(() => (staffMode.value ? '/api/agent/chat/stream' : '/compat/student-chat'))
 const roleGuide = computed(() => ROLE_GUIDES[s.role] || ['工作助手', '我可以查询什么？'])
 const choices = computed(() => buildModeChoices(s.role))
-const workflowContext = computed(() => ({
-  staffMode: staffMode.value,
-  mode: mode.value,
-  graph: graph.value,
-}))
-const workflowCandidate = computed(() => workflowEligible(q.value, workflowContext.value))
-const workflowIntent = computed(() => shouldAutoRouteWorkflow(q.value, workflowContext.value))
-const workflowBusy = computed(() => busy.value || loading.value || acting.value || !!agentWorkflowPanel.value?.busy)
-// Initial history resolution supplies the first thread ID. Later switches must
-// discard transient OCR text, selections and any outstanding file picker.
-const workflowThread = ref('')
-watch(tid, (id, previous) => { if (previous) workflowThread.value = id }, { flush: 'sync' })
-const workflowOwner = computed(() => JSON.stringify([s.user, workflowThread.value]))
-type DailyActionCard = {
-  id: string
-  priority: number
-  title: string
-  reason: string
-  dueAt: number
-  suggestedAction: string
-  policyRef: string | null
-  action: { type: 'workflow' | 'batch' | 'map' | 'todo'; target: string }
-}
-type DailyBriefing = { empty: boolean; cards: DailyActionCard[] }
-const dailyBriefing = ref<DailyBriefing>()
-const dailyBriefingOpen = ref(true)
-const briefingFailure = ref(false)
-const briefingLoading = ref(false)
-const briefingOwner = computed(() => !staffMode.value && mode.value === 'regular' && !graph.value &&
-  !sessionStorage.getItem('zx-grant') ? s.user : '')
-let dailyBriefingSeq = 0
-async function refreshDailyBriefing() {
-  const owner = briefingOwner.value
-  const seq = ++dailyBriefingSeq
-  if (!owner) return
-  briefingLoading.value = true
-  try {
-    const { data } = await http.get<DailyBriefing>('/api/agent-workflows/daily-briefing', { timeout: 8000 })
-    if (seq !== dailyBriefingSeq || owner !== briefingOwner.value) return
-    if (!Array.isArray(data?.cards) || data.cards.length > 3 || data.empty !== !data.cards.length ||
-        data.cards.some(card => !card?.id || !card.title || !card.reason)) throw new Error()
-    dailyBriefing.value = data
-    briefingFailure.value = false
-  } catch {
-    if (seq === dailyBriefingSeq) {
-      dailyBriefing.value = undefined
-      briefingFailure.value = true
-    }
-  } finally {
-    if (seq === dailyBriefingSeq) briefingLoading.value = false
-  }
-}
-watch(briefingOwner, () => {
-  dailyBriefing.value = undefined
-  briefingFailure.value = briefingLoading.value = false
-  dailyBriefingOpen.value = true
-  void refreshDailyBriefing()
-}, { immediate: true, flush: 'sync' })
-onMounted(() => window.addEventListener('zx-todo-sync', refreshDailyBriefing))
-onBeforeUnmount(() => {
-  ++dailyBriefingSeq
-  window.removeEventListener('zx-todo-sync', refreshDailyBriefing)
-})
-function toggleBriefing() {
-  dailyBriefingOpen.value = !dailyBriefingOpen.value
-  if (dailyBriefingOpen.value && !briefingLoading.value) void refreshDailyBriefing()
-}
-// Only allow the route shape produced by the verified space planner.
-function dailyMapTarget(path: string) {
-  if (!/^\/map\?view=3d&from=(?:%[A-F\d]{2})+&dest=(?:%[A-F\d]{2})+$/.test(path)) return
-  const params = new URLSearchParams(path.slice(5))
-  const from = params.get('from'), dest = params.get('dest')
-  if (!from || !dest || from === dest || ![from, dest].every(value => /^[\u3400-\u9fff]{1,24}$/.test(value))) return
-  return { path: '/map', query: { view: '3d', from, dest } }
-}
-function dailyActionLabel(card: DailyActionCard) {
-  const action = card.action
-  if (typeof action?.target !== 'string') return ''
-  if (action.type === 'todo') return '查看待办'
-  if (action.type === 'map') return dailyMapTarget(action.target) ? '查看 3D 路线' : ''
-  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(action.target)) return ''
-  if (action.type === 'workflow') return '查看工作流'
-  if (action.type === 'batch') return card.suggestedAction === '核对这组事项' ? '核对这组事项' : '查看这组事项'
-  return ''
-}
-function runDailyAction(card: DailyActionCard) {
-  if (!briefingOwner.value || workflowBusy.value || !dailyBriefing.value?.cards.includes(card) || !dailyActionLabel(card)) return
-  const { type, target } = card.action
-  if (type === 'todo') {
-    if (!props.todo?.('查看待办')) ElMessage.warning('待办面板暂不可用，请稍后重试。')
-  } else if (type === 'map') {
-    const route = dailyMapTarget(target)
-    if (route) void router.push(route)
-  } else if (type === 'batch' || type === 'workflow') {
-    void agentWorkflowPanel.value?.reviewBriefing(target, type)
-  }
-}
+const user = computed(() => s.user)
 
-async function routeWorkflow(text = q.value.trim()) {
-  const panel = agentWorkflowPanel.value
-  if (!workflowCandidate.value || workflowBusy.value || !panel) return
-  const routed = await panel.parseUtterance(text)
-  if (routed && panel === agentWorkflowPanel.value && q.value.trim() === text) {
-    q.value = ''
-    retryText.value = ''
-    toolsOpen.value = false
-    status.value = ''
-  }
-}
-
-function inputKey(e: KeyboardEvent) {
-  if (e.isComposing || e.key !== 'Enter' || e.shiftKey) return
-  e.preventDefault()
-  if (!e.repeat) send()
-}
-
-function openWorkflowImagePicker(input?: HTMLInputElement) {
-  if (!workflowBusy.value && agentWorkflowPanel.value) input?.click()
-}
-async function handleWorkflowImage(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  const panel = agentWorkflowPanel.value
-  if (!file || workflowBusy.value || ![workflowImageInput.value, workflowCameraInput.value].includes(input) || !panel) return
-  // The chat composer may hold an unrelated unsent message.
-  if (await panel.parseImage(file) && panel === agentWorkflowPanel.value) toolsOpen.value = false
-}
-
-const prefs = computed(() => preferences(s.user))
-const memoryOpen = ref(false)
-const memorySync = computed(() => syncState(s.user))
-function updatePreference(change: { interest?: string; gap?: number; paused?: boolean; quiet?: boolean }) {
-  Object.assign(prefs.value, change); persist(s.user)
-}
-watch(() => s.user, () => {
-  memoryOpen.value = false
-  q.value = ''
-  retryText.value = ''
-  toolsOpen.value = false
-  status.value = ''
-})
-const memoryHint = ref('')
-async function rememberPreference(input: string) {
-  const chosen = themes.find((t) => input === '记住我喜欢' + t || input === '我喜欢' + t + '，帮我记住')
-  const forget = /^忘掉我(的|之前设置的)(兴趣|兴趣偏好)$/.test(input)
-  if (!chosen && !forget) { memoryHint.value = '可说“记住我喜欢摄影”或“忘掉我的兴趣”。一次设置一个主题。'; return }
-  const uid = s.user
-  if (!(await ElMessageBox.confirm((forget ? '移除兴趣偏好？' : '设置优先兴趣为“' + chosen + '”？会替换之前的兴趣。') + '开启同步时也会更新账号设置。', '小知记忆', { confirmButtonText: '确认修改' }).catch(() => false)) || uid !== s.user) return
-  prefs.value.interest = chosen || ''; persist(uid)
-  if (q.value === input) q.value = ''
-  memoryHint.value = forget ? '已清除本机兴趣。' : '已记住你喜欢' + chosen + '。' + (prefs.value.paused ? '当前已暂停使用偏好。' : '')
-}
+const { prefs, memoryOpen, memorySync, memoryHint, updatePreference, rememberPreference } = useChatPreferences(user, q)
 
 const {
   syncClock, target, seats, mySeat, overlaps, factAnswer, linked,
@@ -267,30 +109,24 @@ const {
 const {
   pins, recentThreads, pinThread, archive, term, searching, searchError, matches, managing, editThread, reopen,
 } = useChatArchive({
-  user: computed(() => s.user), mode, staffMode, role: computed(() => s.role), chatApi, threads, tid, q,
+  user, mode, staffMode, role: computed(() => s.role), chatApi, threads, tid, q,
   busy, loading, acting, fresh, unpinContext, reset, history,
 })
 
-function askQuick(value: string) {
-  if (q.value.trim()) return ElMessage.warning('请先发送或清空草稿')
-  q.value = value; send()
-}
-function preview(id: number) {
-  if (q.value.trim()) return ElMessage.warning('请先发送或清空草稿')
-  q.value = '帮我报名 #' + id; send()
-}
-function eventCalendar(id: number) {
-  const event = s.events.find((row) => row.id === id && row.phase === 'live')
-  if (!event) return ElMessage.warning('活动已变化，请重新核对')
-  download(buildSingleEventIcsBlob(event, location.host), `活动-${event.id}.ics`)
-  ElMessage.success('日历文件已生成，请在系统日历中确认导入')
-}
-function runActionCard(_card: ActionCard, action: AgentAction) {
-  if (action.type === 'openEvent' || action.type === 'reviewSchedule' || action.type === 'openKnowledge') { router.push(action.target); return }
-  if (action.type === 'openGraph') { graph.value = true; router.replace({ path: '/chat', query: { graph: '1', event: action.target.split('event=')[1] || '' } }); return }
-  if (action.type === 'addToCalendar') { const id = Number(action.target.replace(/^event:/, '')); if (Number.isInteger(id) && id > 0) eventCalendar(id); return }
-  if (action.type === 'reviewBooking') { const id = Number(action.target.replace(/^event:/, '')); if (Number.isInteger(id) && id > 0) preview(id) }
-}
+const chatBusy = computed(() => busy.value || loading.value || acting.value)
+const { clearComposer, inputKey, fromHome, draftSource, localHelp, transferHelp, askQuick, preview, runActionCard } =
+  useChatComposer({
+    user, chatBusy, calendarOwner, focusId, mode, graph, q, retryText, toolsOpen, status, sources, send,
+    todo: (text) => !!props.todo?.(text),
+    receiveDraft: (owner, text) => !!helpDesk.value?.receiveDraft(owner, text),
+  })
+const {
+  dailyBriefing, briefingOwner, agentWorkflowPanel, workflowImageInput, workflowCameraInput, touchDevice,
+  workflowCandidate, workflowIntent, workflowBusy, workflowOwner,
+  routeWorkflow, openWorkflowImagePicker, handleWorkflowImage,
+} = useChatWorkflow({
+  user, staffMode, mode, graph, tid, q, toolsOpen, clearComposer, chatBusy,
+})
 
 const {
   rescue, recognized, inspected, tripPlan, minutes, filter, previous,
@@ -316,14 +152,6 @@ const {
   setController: (c) => { ctrl = c },
 })
 clearSavedFilter = forgetFilter
-
-const localHelp = computed(() => (calendarOwner.value && mode.value === 'regular' && !graph.value ? helpHandoff(q.value) : null))
-function transferHelp() {
-  if (busy.value || loading.value || acting.value || !localHelp.value) return
-  const draftText = localHelp.value.text
-  if (draftText.length > 500) return ElMessage.info('学习求助最多 500 字，请先精简问题。')
-  if (helpDesk.value?.receiveDraft(calendarOwner.value, draftText)) { q.value = ''; retryText.value = ''; toolsOpen.value = false; status.value = '' }
-}
 
 async function send() {
   if (localHelp.value?.explicit) { transferHelp(); return }
@@ -390,10 +218,6 @@ async function send() {
 
 watch([mode, tid], () => { planVisible.value = false; memoryHint.value = '' })
 watch(() => messages.value.length, () => requestAnimationFrame(() => { const area = document.querySelector('.conversation'); if (area && area.clientHeight) area.scrollTop = area.scrollHeight }))
-function fromHome(text: string) {
-  if (!text || q.value.trim() || busy.value || acting.value || loading.value || focusId.value || mode.value !== 'regular') return false
-  q.value = text; void send(); return true
-}
 defineExpose({ fromHome, ready: computed(() => !loading.value) })
 </script>
 
@@ -456,36 +280,10 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
     <Graph v-if="graph" :scope="scope" :hits="hits" :question="s.catalog.find((e) => e.id === Number(route.query.event))?.title || question" />
     <WorkQueue v-else-if="mode === 'work'" :key="s.user + s.role" />
     <template v-else>
-      <section v-if="briefingOwner" class="daily-briefing" aria-label="今日行动卡">
-        <header>
-          <button type="button" class="daily-briefing-toggle" :aria-expanded="dailyBriefingOpen" @click="toggleBriefing">
-            <CalendarClock :size="17" aria-hidden="true" /><b>今日行动卡</b>
-            <small>未来 24 小时{{ dailyBriefing?.cards.length ? ' · ' + dailyBriefing.cards.length + ' 项' : '' }}</small>
-            <ChevronDown :size="16" aria-hidden="true" />
-          </button>
-          <button type="button" aria-label="刷新今日行动卡" :disabled="briefingLoading" @click="refreshDailyBriefing">
-            <RefreshCw :size="15" aria-hidden="true" />
-          </button>
-        </header>
-        <div v-if="dailyBriefingOpen" class="daily-briefing-body" :aria-busy="briefingLoading">
-          <p v-if="!dailyBriefing && briefingLoading" role="status">正在核对你的事项…</p>
-          <p v-else-if="briefingFailure" role="status">暂时无法读取事项，请稍后刷新。聊天和办事仍可使用。</p>
-          <p v-else-if="dailyBriefing?.empty">未来 24 小时暂无待处理事项。</p>
-          <article v-for="card in dailyBriefing?.cards" :key="card.id" class="daily-briefing-card">
-            <div>
-              <b>{{ card.title }}</b>
-              <time v-if="Number.isSafeInteger(card.dueAt) && card.dueAt > 0">
-                {{ card.priority === 10 ? '确认截止' : '提醒时间' }} · {{ shanghai(card.dueAt) }} 北京时间
-              </time>
-              <p>{{ card.reason }}</p>
-              <small v-if="card.policyRef"><span>{{ card.policyRef }}</span></small>
-            </div>
-            <button v-if="dailyActionLabel(card)" type="button" :disabled="workflowBusy" @click="runDailyAction(card)">
-              {{ dailyActionLabel(card) }}
-            </button>
-          </article>
-        </div>
-      </section>
+      <ChatDailyBriefing
+        v-if="briefingOwner" ref="dailyBriefing" :owner="briefingOwner" :workflow-busy="workflowBusy"
+        :todo="props.todo" @review="(target, type) => agentWorkflowPanel?.reviewBriefing(target, type)"
+      />
       <div class="conversation">
         <ChatTurnList
           :mode="mode" :scope="scope" :focus-id="focusId" :tid="tid" :at="at" :quick="quick"
@@ -534,7 +332,7 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           @arrange-list="arrangeList" @check-listed="checkListed" @open-event="(id) => router.push('/events?id=' + id)"
           @preview-event="preview" @ask-quick="askQuick" @open-all-events="router.push('/events')" @open-wallet="router.push('/events?wallet=1')"
         />
-        <AgentWorkflowPanel v-if="!staffMode && mode === 'regular' && !graph" :key="workflowOwner" ref="agentWorkflowPanel" @changed="refreshDailyBriefing" />
+        <AgentWorkflowPanel v-if="!staffMode && mode === 'regular' && !graph" :key="workflowOwner" ref="agentWorkflowPanel" @changed="dailyBriefing?.refresh()" />
         <small v-if="!retryText" role="status">{{ status }}</small>
       </div>
       <small v-if="memoryHint" role="status">{{ memoryHint }}</small>
@@ -634,21 +432,6 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
 
 <style scoped src="./chat.css"></style>
 <style scoped>
-.daily-briefing{margin:10px 0 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow-wrap:anywhere}
-.daily-briefing header,.daily-briefing button,.daily-briefing-card{display:flex;align-items:center;gap:8px}
-.daily-briefing header{padding:0 6px 0 12px;color:var(--el-color-primary-dark-2)}
-.daily-briefing button{min-height:44px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;justify-content:center}
-.daily-briefing button:disabled{opacity:.6;cursor:default}
-.daily-briefing-toggle{flex:1;padding:0;text-align:left;flex-wrap:wrap}
-.daily-briefing-toggle small{margin-right:auto;color:var(--muted)}
-.daily-briefing-toggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
-.daily-briefing header button:last-child{min-width:44px}
-.daily-briefing-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;padding:0 12px 12px}
-.daily-briefing-card{min-width:0;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--el-fill-color-lighter);font-size:14px}
-.daily-briefing-card time{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
-.daily-briefing-card small{display:block;line-height:1.45;color:var(--el-color-primary-dark-2)}
-.daily-briefing p{margin:2px 0;line-height:1.55;font-size:13px;color:var(--muted)}
-.daily-briefing-card button{flex:none;font-size:13px;padding:0 8px;color:var(--el-color-primary-dark-2);font-weight:600}
 .read-aloud,.voice-options{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;min-width:0;font-size:13px}
 .read-aloud{margin:3px 0 6px}
 .read-aloud button,.voice-options select{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:44px;padding:3px}

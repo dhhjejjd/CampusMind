@@ -54,14 +54,14 @@ GraphRAG 在本项目中降为**可复核的负向消融与工程反思案例**�
 - **一句话 / 截图多工具事务工作流闭环（`campus.agent`）**：覆盖请假/缓考（`leave`）、空间 3D 路线与教室/办事窗口预约（`space`，直连 `VenuePick_*` 与 `/map?view=3d`）、学业/资助绩点与排名初筛（`eligibility`）、待办（`todo`）和报修（`repair`）；支持 **1–3 个子动作复合批次（Composite Batch）部分勾选确认（`partially_submitted`）、`expectedRevision` 乐观锁推进与可逆撤回（`undo`）**，普通规章提问与否定句绝不被误劫持为草稿。
 - **规章前置合规体检（Policy Guard）与离线去 EXIF OCR**：Policy Guard 只读查询经 SHA-256 固化校验的 50 份公开规章快照（`1,252` 条款、`2,429` 事实），超时或异常安全降级为 `unavailable`/`no_match`；`parse-image` 与 `proof-text` 在内部鉴权路由中彻底剥离图片 EXIF 元数据，采用 2 槽位有界并发（满载返回 `503` + `Retry-After: 2`）调用本地 Tesseract / 常驻 `tesseract.js` worker 离线提取文本供本人核对，预览阶段零业务落库。
 - **分句增量接地流式 RAG 与规章前置体检**：流式输出以分句闭合点核验清单版本、引用域与非停用词实词覆盖率（失真当场下发 `retract: true`）；GraphRAG/V2 只作为冻结负向消融与锚点保护的工程反思案例，完整保留 BM25 对照结果。
-- **12 包零环 `jdeps` 架构与零裸照跨栈安全**：Java 后端划分为 12 个职责包（`114` 个源文件、`0` 通配符导入、`0` `campus.infra` 向上依赖、`0` 循环强连通分量 SCC，见 [架构边界说明](docs/architecture-boundaries-346.md)）；`/api/**` 与 `/compat/**` 默认认证闭锁，结合右起 CIDR 可信代理链、单次 Lua 毫秒令牌桶限流、ECDSA 设备挑战、`anti-spoof-mn3` 活体与 AES-256-GCM 向量保险库。
+- **12 包零环 `jdeps` 架构与零裸照跨栈安全**：Java 后端划分为 12 个职责包（`122` 个源文件、`0` 通配符导入、`0` `campus.infra` 向上依赖、`0` 循环强连通分量 SCC，见 [架构边界说明](docs/architecture-boundaries-346.md)）；`/api/**` 与 `/compat/**` 默认认证闭锁，结合右起 CIDR 可信代理链、单次 Lua 毫秒令牌桶限流、ECDSA 设备挑战、`anti-spoof-mn3` 活体与 AES-256-GCM 向量保险库。
 - **交互式 3D 校园数字孪生与跨端协同**：基于 Three.js + Draco 压缩模型（`27.32 MB -> 2.29 MB`，缩减 `91.6%`）及盲审 `833 KB` 中性 `.glb` 模型，支持建筑点击聚焦、真 A* 无障碍步行导航与 WebGL 后台停帧恢复；Android v0.13 客户端采用 `ReentrantReadWriteLock` 并发网络层与 HTTPS 评审版构建契约。
 
 ## 验证状态（诚实分级）
 
 | 验证维度 | 当前可复核证据与边界说明 |
 | --- | --- |
-| **12 包 `jdeps` 零环架构与跨栈安全门禁** | **实测通过**：`lab/architecture_check.py --classes`（`114` 文件 / `12` 包 / `0` SCC）、`audit344.py`、Java/Python/UI 全量单测及远端 CI（`campus-delivery`）通过 |
+| **12 包 `jdeps` 零环架构与跨栈安全门禁** | **本地实测通过**：`lab/architecture_check.py --classes`（`122` 文件 / `12` 包 / `0` SCC）、`audit344.py`、Java/Python/UI 全量单测通过；推送后的 `campus-delivery` 结果以对应工作流为准 |
 | **50 角色 600 次真实 HTTP 多工具闭环仿真** | **自动化仿真通过**：隔离 Tomcat + H2 完成 600 次真实 HTTP 请求，TCR、参数准确率、非法拦截率、期望条款检出率均 **`100%`**，均值 `7.352 ms` / P95 `10 ms`（`humanParticipants=0`，见 [persona_sim/receipt.json](competition/daily-ai/persona_sim/receipt.json)） |
 | **预冻结真实规章 `benchmark-v2` / `v3` 云端消融** | **官方接口实测（负向结果完整保留）**：50 份真实规章，`benchmark-v2`（120×2=240 次 DeepSeek 调用）RAG `96/120` vs V1 GraphRAG `92/120`（`cross` 主终点精确 McNemar `p=0.179565`）；`benchmark-v3`（60×3=180 次调用）BM25 `54/60`、V1 `49/60`、V2 adaptive `52/60`（`cross` `p=1.0`）。这是一组方法论和工程反思证据，不宣称图谱总体占优 |
 | **120 题求助转派与 30 题多跳合成实测** | **云端回执 + 离线复算**：120 题求助转派融合 **`79` 正确 / `0` 误派 / `41` 人工兜底**（P95 `958.36 ms`，达标 `<=2/120` 误派上限）；30 题合成关系链多跳 **`30/30`** vs 普通 RAG `12/30`（P95 `579 ms` / `609 ms`）；均属开发/模板语料，非独立盲测 |

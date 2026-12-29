@@ -403,4 +403,36 @@ class ArchitectureHardening344Test {
             CloudGateway.resolveSecretDir(null, home.toString())
         );
     }
+
+    @Test void virtualThreadsPropertyAndExplicitDemoBootstrapAreEnforced() throws Exception {
+        var props = new Properties();
+        try (var in = getClass().getResourceAsStream("/application.properties")) {
+            assertNotNull(in);
+            props.load(in);
+        }
+        assertEquals("true", props.getProperty("spring.threads.virtual.enabled"));
+
+        try (var conn = java.sql.DriverManager.getConnection("jdbc:h2:mem:demoboot;MODE=MySQL;DATABASE_TO_LOWER=TRUE")) {
+            Jdbc.change(conn, "CREATE TABLE identities(uid VARCHAR(32) PRIMARY KEY, pw VARCHAR(180) NOT NULL, recovery CHAR(64) NOT NULL, base_role VARCHAR(16) NOT NULL, display_name VARCHAR(80) NOT NULL, status VARCHAR(16) NOT NULL, personalized INT NOT NULL DEFAULT 1, eligible INT NOT NULL DEFAULT 1, dataset VARCHAR(36))");
+            Jdbc.change(conn, "CREATE TABLE club_gates(club_id VARCHAR(32) PRIMARY KEY, gate_id VARCHAR(32) NOT NULL)");
+            Jdbc.change(conn, "CREATE TABLE campus_venues(id VARCHAR(36) PRIMARY KEY, name VARCHAR(120) NOT NULL UNIQUE, seats INT NOT NULL, equipment VARCHAR(250) NOT NULL, availability VARCHAR(16) NOT NULL, directions VARCHAR(250) NOT NULL, version INT NOT NULL)");
+            var roster = new LinkedHashMap<String, campus.access.Accounts.Account>();
+            roster.put("s001", new campus.access.Accounts.Account("s001", "student", "学生 · 示范账号A", "", true, true));
+            roster.put("club", new campus.access.Accounts.Account("club", "club", "社团 · 示范社团A", "gate", false, true));
+            roster.put("gate", new campus.access.Accounts.Account("gate", "gate", "核验 · 示范签到台A", "", false, true));
+
+            assertThrows(IllegalStateException.class, () -> campus.access.Accounts.bootstrapDemoAccounts(conn, "", roster));
+            assertThrows(IllegalArgumentException.class, () -> campus.access.Accounts.bootstrapDemoAccounts(conn, "short", roster));
+
+            String demoCode = "DemoReview#2026!";
+            assertEquals(3, campus.access.Accounts.bootstrapDemoAccounts(conn, demoCode, roster));
+            assertEquals(0, campus.access.Accounts.bootstrapDemoAccounts(conn, demoCode, roster));
+            var rows = Jdbc.rows(conn, "SELECT pw, eligible FROM identities WHERE uid=?", "s001");
+            assertEquals(1, rows.size());
+            assertTrue(Identity.matches(demoCode, rows.get(0).get("pw").toString()));
+            assertEquals(1, ((Number) rows.get(0).get("eligible")).intValue());
+            assertEquals(1, Jdbc.rows(conn, "SELECT gate_id FROM club_gates WHERE club_id='club'").size());
+            assertEquals(6, Jdbc.rows(conn, "SELECT id FROM campus_venues").size());
+        }
+    }
 }

@@ -225,10 +225,17 @@ class ImageWorkflowRouteTest(unittest.TestCase):
         modules = ocr.NODE_SCRIPT.parent.parent / "node_modules"
         if not node or not (modules / "@tesseract.js-data" / "chi_sim").is_dir():
             self.skipTest("requires local Node and the project npm installation")
-        try:
-            font = ImageFont.truetype("msyh.ttc", 56)
-        except OSError:
-            self.skipTest("requires the Chinese font used by the portable Windows fixture")
+        # Noto CJK stores Simplified Chinese at index 2 in the Linux font collection.
+        fonts = (("msyh.ttc", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+                 ("NotoSansSC-VF.ttf", 0))
+        for filename, index in fonts:
+            try:
+                font = ImageFont.truetype(filename, 56, index=index)
+                break
+            except OSError:
+                continue
+        else:
+            self.skipTest("requires fonts-noto-cjk or a supported Chinese system font")
         text = "提醒我提交材料并报修宿舍空调"
         screenshot = Image.new("RGB", (round(font.getlength(text)) + 80, 132), "white")
         ImageDraw.Draw(screenshot).text((40, 25), text, font=font, fill="black")

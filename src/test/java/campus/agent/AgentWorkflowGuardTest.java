@@ -131,7 +131,10 @@ class AgentWorkflowGuardTest {
             var plan = AgentWorkflowPolicy.plan(body, Instant.now().getEpochSecond(), Map.of());
             assertEquals("matched", client.policyGuard(plan).status());
             assertEquals("matched", client.policyGuard(plan).status());
-            assertEquals(1, guard.requests.size(), "same normalized guard key should hit the bounded cache");
+            var samePolicy = leave(db.start + 300, 7200).put("course", "另一门课程");
+            assertEquals("matched", client.policyGuard(
+                AgentWorkflowPolicy.plan(samePolicy, Instant.now().getEpochSecond(), Map.of())).status());
+            assertEquals(1, guard.requests.size(), "exact dates and course names are not policy cache keys");
 
             guard.status = 503;
             var different = leave(db.start, 2 * 86400L);
@@ -140,6 +143,12 @@ class AgentWorkflowGuardTest {
             assertEquals("unavailable", client.policyGuard(differentPlan).status());
             assertEquals("unavailable", client.policyGuard(differentPlan).status());
             assertEquals(3, guard.requests.size(), "unavailable responses must never be cached");
+            guard.status = 200;
+            guard.response = "{\"status\":\"no_match\",\"clauses\":[]}";
+            assertEquals("no_match", client.policyGuard(differentPlan).status());
+            assertEquals("no_match", client.policyGuard(differentPlan).status());
+            assertEquals(4, guard.requests.size(), "a recovered no_match result should be cached");
+            assertEquals("matched", client.policyGuard(plan).status(), "duration and exam flag separate policies");
         }
     }
 

@@ -30,7 +30,28 @@
 
 <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope></dependency>
 <dependency><groupId>org.testcontainers</groupId><artifactId>junit-jupiter</artifactId><version>1.20.6</version><scope>test</scope></dependency>
-</dependencies><build><finalName>ROOT</finalName><plugins><plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin><plugin><artifactId>maven-war-plugin</artifactId><version>3.4.0</version></plugin></plugins></build><profiles><profile><id>stack-it</id><build><plugins><plugin>
+</dependencies><build><finalName>ROOT</finalName><plugins><plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin><plugin><artifactId>maven-war-plugin</artifactId><version>3.4.0</version></plugin>
+  <plugin>
+    <groupId>org.jacoco</groupId>
+    <artifactId>jacoco-maven-plugin</artifactId>
+    <version>0.8.13</version>
+    <executions>
+      <execution>
+        <id>instrument-unit-tests</id>
+        <goals><goal>prepare-agent</goal></goals>
+        <configuration>
+          <includes><include>campus.*</include></includes>
+          <append>false</append>
+        </configuration>
+      </execution>
+      <execution>
+        <id>unit-coverage</id>
+        <phase>test</phase>
+        <goals><goal>report</goal></goals>
+      </execution>
+    </executions>
+  </plugin>
+</plugins></build><profiles><profile><id>stack-it</id><build><plugins><plugin>
 <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.2</version>
 <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
 </plugin></plugins></build></profile></profiles></project>

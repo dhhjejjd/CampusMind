@@ -22,7 +22,7 @@ try{
   const page=await browser.newPage({viewport:{width:320,height:844}})
   await page.route('**/*',route=>{
     if(route.request().url()!==origin)return route.continue()
-    return route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/experience.css"><link rel="stylesheet" href="/src/shore.css"><link rel="stylesheet" href="/src/access.css"><link rel="stylesheet" href="/src/theme.css"><div id="app"></div>'})
+    return route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/featurePanels.css"><link rel="stylesheet" href="/src/responsive.css"><link rel="stylesheet" href="/src/experience.css"><link rel="stylesheet" href="/src/shore.css"><link rel="stylesheet" href="/src/access.css"><link rel="stylesheet" href="/src/theme.css"><div id="app"></div>'})
   })
   await page.goto(origin)
   await page.evaluate(async()=>{

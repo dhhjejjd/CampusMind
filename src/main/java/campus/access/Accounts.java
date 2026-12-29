@@ -29,4 +29,34 @@ public final class Accounts {
     }
     public static String role(String id){return Identity.role(id);}
     public static List<Map<String,String>> choices(){return all.values().stream().filter(Account::visible).map(a->Map.of("id",a.id(),"role",a.role(),"label",a.label())).toList();}
+    public static int bootstrapDemoAccounts(java.sql.Connection c,String passcode,Map<String,Account> roster)throws Exception{
+        if(passcode==null||passcode.isBlank())throw new IllegalStateException("CAMPUS_DEMO_PASSCODE is required when CAMPUS_DEMO_INIT is enabled");
+        String verifier=Identity.hash(passcode.trim());
+        int created=0;
+        for(Account account:roster.values()){
+            if(!campus.infra.Jdbc.rows(c,"SELECT 1 FROM identities WHERE uid=?",account.id()).isEmpty())continue;
+            campus.infra.Jdbc.change(c,
+                "INSERT INTO identities(uid,pw,recovery,base_role,display_name,status,personalized,eligible,dataset) VALUES(?,?,?,?,?,'active',1,?,'demo')",
+                account.id(),verifier,"_",account.role(),account.label(),account.eligible()?1:0);
+            created++;
+        }
+        for(Account account:roster.values()){
+            if("club".equals(account.role())&&!account.gate().isBlank()&&campus.infra.Jdbc.rows(c,"SELECT 1 FROM club_gates WHERE club_id=?",account.id()).isEmpty()){
+                campus.infra.Jdbc.change(c,"INSERT INTO club_gates(club_id,gate_id) VALUES(?,?)",account.id(),account.gate());
+            }
+        }
+        String[][] neutralVenues={
+            {"sample-gym","示范体育馆"},{"sample-field","示范田径场"},
+            {"sample-library","示范图书馆总馆"},{"sample-east","示范图书馆东馆"},
+            {"sample-halls","公共讲堂"},{"sample-south","教学楼A"}
+        };
+        for(String[] venue:neutralVenues){
+            if(campus.infra.Jdbc.rows(c,"SELECT 1 FROM campus_venues WHERE id=? OR name=?",venue[0],venue[1]).isEmpty()){
+                campus.infra.Jdbc.change(c,
+                    "INSERT INTO campus_venues(id,name,seats,equipment,availability,directions,version) VALUES(?,?,180,'投影','open','以现场指引为准',1)",
+                    venue[0],venue[1]);
+            }
+        }
+        return created;
+    }
 }

@@ -1,0 +1,118 @@
+services:
+  web:
+    image: campusmind-web:local
+    build: .
+    hostname: web
+    mem_limit: 448m
+    restart: on-failure
+    depends_on:
+      primary: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      eligibility: {condition: service_healthy}
+    environment:
+      JAVA_TOOL_OPTIONS: "-Dsun.rmi.transport.tcp.responseTimeout=3000 -Dsun.rmi.transport.connectionTimeout=3000 -Dsun.rmi.transport.tcp.handshakeTimeout=3000 -XX:MaxRAMPercentage=65.0 -XX:InitialRAMPercentage=40.0 -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      DASHSCOPE_API_KEY: "${DASHSCOPE_API_KEY:-}"
+      DASHSCOPE_WORKSPACE: "${DASHSCOPE_WORKSPACE:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_PROVIDER: "${AI_PROVIDER:-deepseek}"
+      CAMPUS_JWT_KEY: "${CAMPUS_JWT_KEY:?generate 64-hex shared signing key}"
+      CAMPUS_ATTENDANCE_ENV: "${CAMPUS_ATTENDANCE_ENV:-distributed}"
+      CAMPUS_LIVE_MAX_CONNECTIONS: "${CAMPUS_LIVE_MAX_CONNECTIONS:-128}"
+      CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"
+      CAMPUS_REPLICA_JDBC: "jdbc:mysql://primary:3306/campus?allowPublicKeyRetrieval=true&connectTimeout=3000"
+      CAMPUS_CACHE_ENABLED: "false"
+      CAMPUS_GRAPH_ENABLED: "false"
+      CAMPUS_MQ_ENABLED: "false"
+      CAMPUS_ACCOUNTS_FILE: "/etc/campus/demo-accounts.tsv"
+      CAMPUS_DEMO_INIT: "${CAMPUS_DEMO_INIT:-false}"
+      CAMPUS_DEMO_PASSCODE: "${CAMPUS_DEMO_PASSCODE:-}"
+      CAMPUS_TRUSTED_PROXY_IPS: "${CAMPUS_TRUSTED_PROXY_IPS:-127.0.0.1,::1,172.31.0.0/24}"
+      INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:?generate private env}"
+    volumes:
+      - "./ops/demo-accounts-neutral.tsv:/etc/campus/demo-accounts.tsv:ro"
+  eligibility:
+    image: campusmind-web:local
+    build: .
+    mem_limit: 192m
+    depends_on: {primary: {condition: service_healthy}}
+    restart: on-failure:3
+    healthcheck:
+      test: ["CMD","bash","-c","true >/dev/tcp/127.0.0.1/1099 && true >/dev/tcp/127.0.0.1/1100"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    environment:
+      CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"
+      CAMPUS_ACCOUNTS_FILE: "/etc/campus/demo-accounts.tsv"
+      JAVA_TOOL_OPTIONS: "-Dsun.rmi.transport.tcp.responseTimeout=3000 -Dsun.rmi.transport.connectionTimeout=3000 -Dsun.rmi.transport.tcp.handshakeTimeout=3000"
+    volumes:
+      - "./ops/demo-accounts-neutral.tsv:/etc/campus/demo-accounts.tsv:ro"
+    command: ["java","-XX:+UseSerialGC","-Xms64m","-Xmx128m","-cp","/usr/local/tomcat/webapps/ROOT/WEB-INF/classes:/usr/local/tomcat/webapps/ROOT/WEB-INF/lib/*","campus.infra.Eligibility"]
+  gateway:
+    user: "101:101"
+    mem_limit: 64m
+    sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
+    image: nginx:1.28.0-alpine
+    ports: ["127.0.0.1:${CAMPUS_GATEWAY_PORT:-18880}:80"]
+    volumes: ["./ops/nginx.demo.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on:
+      web: {condition: service_healthy}
+      ai-service: {condition: service_healthy}
+  primary:
+    mem_limit: 448m
+    image: mysql:8.4
+    command: ["--skip-log-bin","--skip-performance-schema","--mysqlx=OFF","--innodb-buffer-pool-size=128M","--innodb-log-buffer-size=8M","--max-connections=64","--tmp-table-size=16M","--max-heap-table-size=16M","--table-open-cache=200"]
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?generate private env}"
+      CAMPUS_DB_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"
+      CAMPUS_REPL_PASSWORD: "${CAMPUS_DB_PASSWORD:?generate private env}"
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - "demoprimary:/var/lib/mysql"
+      - "./init.sql:/docker-entrypoint-initdb.d/01.sql:ro"
+      - "./lab/create_db_users.sh:/docker-entrypoint-initdb.d/02.sh:ro"
+    healthcheck:
+      test: ["CMD-SHELL","MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql -h127.0.0.1 -uroot -e 'SELECT 1 FROM campus.events LIMIT 1'"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+  redis:
+    image: redis:7.4-alpine
+    mem_limit: 96m
+    networks: [default, aistore]
+    command: ["redis-server","--maxmemory","64mb","--maxmemory-policy","noeviction","--save","","--appendonly","no"]
+    healthcheck: {test: ["CMD","redis-cli","ping"], interval: 1s, timeout: 3s, retries: 30}
+  ai-service:
+    image: campusmind-ai:local
+    build: ./ai-service
+    restart: on-failure
+    mem_limit: 512m
+    networks: [default, aistore]
+    depends_on: {redis: {condition: service_healthy}}
+    environment:
+      CAMPUS_LIBRARY_MODE: "portable"
+      AI_LLM_PROVIDER: "${AI_LLM_PROVIDER:-disabled}"
+      AI_LLM_URL: "${AI_LLM_URL:-}"
+      AI_LLM_MODEL: "${AI_LLM_MODEL:-}"
+      AI_LLM_KEY: "${AI_LLM_KEY:-}"
+      AI_CONCURRENCY: "${AI_CONCURRENCY:-2}"
+      TTS_MODEL_DIR: /data/models/tts
+      TTS_MODEL_URL: "${TTS_MODEL_URL:-https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/zh_CN-xiao_ya-medium.onnx}"
+      TTS_CONFIG_URL: "${TTS_CONFIG_URL:-https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/zh_CN-xiao_ya-medium.onnx.json}"
+      TTS_MODEL_SHA256: "${TTS_MODEL_SHA256:-cb2ce4ca1f5a36a7b23ae48f0651ce2c854c331ef7a804e5c5dc643d0f74f0e2}"
+      TTS_CONFIG_SHA256: "${TTS_CONFIG_SHA256:-e1ec027b7065959643c1463705398d413ed4fdaa626d7d8ef1d12ab87e9a0320}"
+      TTS_REQUIRE_SHA256: "${TTS_REQUIRE_SHA256:-1}"
+      IDENTITY_URL: http://web:8080/api/auth/me
+      INTERNAL_API_TOKEN: "${INTERNAL_API_TOKEN:?generate private env}"
+    volumes:
+      - "demomanifest:/data"
+      - "demofacevault:/vault"
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${CAMPUS_DEMO_SUBNET:-172.31.0.0/24}
+  aistore: {internal: true}
+volumes: {demoprimary: {}, demomanifest: {}, demofacevault: {}}

@@ -44,6 +44,8 @@ def portable():
 
 @lru_cache
 def models():
+    if os.getenv("CAMPUS_WORKER_ONLY","").strip() in {"1","true","yes"}:
+        raise RuntimeError("face models disabled in worker mode")
     import onnxruntime as ort
     from insightface.app import FaceAnalysis
     root=Path(os.getenv("FACE_MODELS","/models/insightface"))

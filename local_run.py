@@ -289,6 +289,7 @@ def main():
                 cmd=[args.java,*fast_start,*opens,*common[1:],*mode,
                      "-Dcampus.embedded=true","-Dcampus.node=portable-"+str(args.port),
                      "-Dserver.address="+args.bind_host,"-Dserver.port="+str(args.port),
+                     "-Dserver.servlet.register-default-servlet=true",
                      "-Dspring.web.resources.static-locations="+webapp_root.as_uri()+"/",
                      "-Djava.io.tmpdir="+str(base/"temp"),"-cp",embedded_cp,
                      "campus.CampusApplication"]

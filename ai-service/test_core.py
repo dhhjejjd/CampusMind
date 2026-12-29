@@ -222,4 +222,37 @@ class FaceIsolationTests(unittest.TestCase):
                     nearest.return_value=[{**hit,**change}]
                     self.assertFalse(face.verify("alice",b"fixture")["matched"])
 
+    def test_worker_only_mode_blocks_face_preload_and_qdrant_enables_on_disk(self):
+        import backends
+        import face
+        import httpx
+        face.models.cache_clear()
+        try:
+            key = base64.b64encode(os.urandom(32)).decode("ascii")
+            with patch.dict(os.environ, {"CAMPUS_WORKER_ONLY": "1", "FACE_AES_KEY": key}):
+                self.assertFalse(face.configured())
+                with self.assertRaisesRegex(RuntimeError, "worker mode"):
+                    face.models()
+        finally:
+            face.models.cache_clear()
+
+        puts = []
+        class FakeQdrant:
+            def get(self, path):
+                return httpx.Response(404, request=httpx.Request("GET", "http://qdrant:6333" + path))
+            def put(self, path, json):
+                puts.append((path, json))
+                return httpx.Response(200, json={"result": True}, request=httpx.Request("PUT", "http://qdrant:6333" + path))
+            def request(self, method, path, **kwargs):
+                return httpx.Response(200, json={"result": True}, request=httpx.Request(method, "http://qdrant:6333" + path))
+
+        with patch.object(backends, "qclient", return_value=FakeQdrant()):
+            backends.collection(backends.DOCS, 512)
+        self.assertEqual(len(puts), 1)
+        path, spec = puts[0]
+        self.assertEqual(path, "/collections/" + backends.DOCS)
+        self.assertIs(spec["vectors"]["on_disk"], True)
+        self.assertIs(spec["on_disk_payload"], True)
+        self.assertIs(spec["hnsw_config"]["on_disk"], True)
+
 if __name__=="__main__":unittest.main()

@@ -49,17 +49,23 @@ public class CampusRelay {
     }catch(InterruptedException ex){Thread.currentThread().interrupt();}
     catch(Exception ex){log.warn("cache refresh deferred event={}",id);}
   }
+  private static boolean serviceEnabled(String envName){
+    return !"false".equalsIgnoreCase(Objects.toString(System.getenv(envName),"true").trim());
+  }
   @jakarta.annotation.PostConstruct public void init(){
+    boolean mqEnabled=!LOCAL && serviceEnabled("CAMPUS_MQ_ENABLED");
+    boolean cacheEnabled=!LOCAL && serviceEnabled("CAMPUS_CACHE_ENABLED");
+    boolean graphEnabled=!LOCAL && serviceEnabled("CAMPUS_GRAPH_ENABLED");
     try {
       Class.forName(LOCAL?"org.h2.Driver":"com.mysql.cj.jdbc.Driver");
-      if(!LOCAL)cache=new MemcachedClient(new InetSocketAddress(System.getProperty("campus.cache","cache"),Integer.getInteger("campus.cachePort",11211)));
-      if(!LOCAL)graph=GraphDatabase.driver(System.getProperty("campus.graph","bolt://graph:7687"),Boolean.getBoolean("campus.graphLab")?AuthTokens.none():AuthTokens.basic("neo4j",setting("CAMPUS_GRAPH_PASSWORD")));
+      if(cacheEnabled)cache=new MemcachedClient(new InetSocketAddress(System.getProperty("campus.cache","cache"),Integer.getInteger("campus.cachePort",11211)));
+      if(graphEnabled)graph=GraphDatabase.driver(System.getProperty("campus.graph","bolt://graph:7687"),Boolean.getBoolean("campus.graphLab")?AuthTokens.none():AuthTokens.basic("neo4j",setting("CAMPUS_GRAPH_PASSWORD")));
     }catch(Exception e){throw new IllegalStateException(e);}
     if(LOCAL)try(var c=database.open("primary")){tasks.initializeAlerts(c);}catch(Exception e){log.warn("alert schema unavailable");}
     worker.scheduleWithFixedDelay(tasks::dispatchAlerts,10,60,TimeUnit.SECONDS);
     worker.scheduleWithFixedDelay(this::sweep,1,1,TimeUnit.SECONDS);
-    if(LOCAL)worker.scheduleWithFixedDelay(this::localChanges,0,400,TimeUnit.MILLISECONDS);
-    else{worker.scheduleWithFixedDelay(this::relay,0,1,TimeUnit.SECONDS);worker.scheduleWithFixedDelay(this::forgetClosed,2,10,TimeUnit.SECONDS);}
+    if(!mqEnabled)worker.scheduleWithFixedDelay(this::localChanges,0,400,TimeUnit.MILLISECONDS);
+    else{worker.scheduleWithFixedDelay(this::relay,0,1,TimeUnit.SECONDS);if(graphEnabled)worker.scheduleWithFixedDelay(this::forgetClosed,2,10,TimeUnit.SECONDS);}
   }
   // H2 previews share committed outbox rows, never the production AMQP delivery flag.
   // Counting rows also catches lower IDs that commit after a higher ID.

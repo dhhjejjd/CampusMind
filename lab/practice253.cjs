@@ -39,7 +39,7 @@ async function main(){
  const browser=await chromium.launch(process.env.CAMPUS_BROWSER?{executablePath:process.env.CAMPUS_BROWSER}:{channel:'msedge'})
  let notebook={now:1800000000,revision:'fresh',items:[]}
  const rows=[], errors=[], posts=[], origin='https://example.invalid/'
- const css=['node_modules/element-plus/dist/index.css','ui/src/theme.css','ui/src/style.css'].map(file=>fs.readFileSync(file,'utf8')).join('\n')
+ const css=['node_modules/element-plus/dist/index.css','ui/src/theme.css','ui/src/style.css','ui/src/featurePanels.css','ui/src/responsive.css'].map(file=>fs.readFileSync(file,'utf8')).join('\n')
  let fault='', phase='startup', delayed
  try{
   const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})

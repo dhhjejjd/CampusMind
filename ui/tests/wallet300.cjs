@@ -78,3 +78,66 @@ if(process.argv.includes('--bench')){
     console.log({medianMs:(times[9]+times[10])/2,p95Ms:times[18]})
   }
 }
+
+// Run the actual view model, with an isolated student and in-memory URL/storage.
+// In particular, an active offer must leave the invitation view at its deadline.
+async function catalogRegression() {
+  const {effectScope, nextTick, ref} = require('vue')
+  const route = reactive({path:'/events', query:{wallet:'1', pocket:'offered', calendar:'1'}})
+  const now = ref(start)
+  const rows = [1,2,3].map(id => ({
+    id, phase:'live', title:'活动' + id, starts:start+3600, ends:start+5400,
+    capacity:3, booked:1, deadline:start+1800, public_catalog:1,
+  }))
+  const store = reactive({user:'fixture-a', role:'student', catalog:rows, events:rows,
+    tickets:[{event_id:1, state:'offered', expires:start+30}, {event_id:2, state:'booked'}]})
+  const bookmarks = new Map()
+  const storage = {getItem:k => bookmarks.get(k), setItem:(k,v) => bookmarks.set(k,v)}
+  const mocks = {
+    './store': {useCampus:() => store},
+    'element-plus': {ElMessage:{error:message => assert.fail(message)}},
+    'vue-router': {useRoute:() => route, useRouter:() => ({replace:({query}) => {route.query=query}})},
+    './ticketView':mod.exports,
+  }
+  function load(name) {
+    if (Object.hasOwn(mocks, name)) return mocks[name]
+    if (!name.startsWith('./')) return require(name)
+    const source = readFileSync('ui/src/' + name.slice(2) + '.ts','utf8')
+    const target = {exports:{}}
+    new Function('module','require','localStorage', transformSync(source, {loader:'ts', format:'cjs'}).code)(target, load, storage)
+    return target.exports
+  }
+  const scope = effectScope()
+  try {
+    const view = scope.run(() => load('./useEventCatalog').useEventCatalog(now))
+    const ids = () => view.filtered.value.map(event => event.id)
+    assert.deepEqual(ids(),[1])
+    assert.equal(view.calendarOpen.value,true)
+    assert.equal(view.days.value.find(day => day.stamp === stamp(start)).count,2)
+    now.value += 30
+    assert.deepEqual(ids(),[])
+    assert.equal(view.state(rows[0]),'邀请已过期')
+    view.selectPocket('past')
+    await nextTick()
+    assert.deepEqual(ids(),[1])
+    view.selectPocket('booked')
+    await nextTick()
+    assert.deepEqual(ids(),[2])
+    route.query = {}
+    await nextTick()
+    assert.equal(view.calendarOpen.value,false)
+    view.bookmark(3)
+    view.onlySaved.value = true
+    assert.deepEqual(ids(),[3])
+    store.user = 'fixture-b'
+    store.tickets = []
+    await nextTick()
+    assert.deepEqual(view.saved.value,[])
+    assert.equal(view.onlySaved.value,false)
+    assert.equal(view.pocketRows.value.length,0)
+    console.log('PASS live wallet tabs, expiry, calendar, bookmark and account isolation')
+  } finally {
+    scope.stop()
+  }
+}
+catalogRegression().catch(error => { console.error(error); process.exitCode=1 })

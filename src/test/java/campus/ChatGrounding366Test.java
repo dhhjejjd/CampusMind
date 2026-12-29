@@ -39,6 +39,8 @@ class ChatGrounding366Test {
                 "报名已经完成。",
                 "退票已成功提交。",
                 "审批已通过。",
+                "刚刚完成了审批。",
+                "已成功处理取消报名。",
                 "我已经把报名办理好了。")) {
             assertTrue(StudentChat.claimsWrite(reply), reply);
         }
@@ -55,6 +57,10 @@ class ChatGrounding366Test {
 
     @Test void campusModelOutputIsBufferedAndFactToolsNeverUseFreeText() throws Exception {
         String source = Files.readString(Path.of("src/main/java/campus/StudentChat.java"));
+        String planner = Files.readString(Path.of("src/main/java/campus/StudentChatPlanner.java"));
+        assertFalse(planner.contains("frame("), "model chunks must not be streamed to the client");
+        assertTrue(planner.contains("claimsWrite(reply.toString())"));
+        assertTrue(planner.contains("CloudGateway.verified(response.request())"));
         assertFalse(source.contains("reply.append(chunk);frame(res,\"delta\",chunk)"));
         assertTrue(source.contains("reply=answer(prior,q,plan);"));
         assertTrue(source.contains("reply=campusFactsReply(result);"));

@@ -12,8 +12,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$env:CAMPUS_ENABLE_FACE = if ($env:CAMPUS_ENABLE_FACE) { $env:CAMPUS_ENABLE_FACE } else { '1' }
 $root = (Resolve-Path $PSScriptRoot).Path
+if (-not $env:CAMPUS_ENABLE_FACE) {
+  $hasRuntimeFace = (Test-Path (Join-Path $root '.runtime/face-models/anti-spoof-mn3.onnx')) -and (Test-Path (Join-Path $root '.runtime/models/buffalo_l/w600k_r50.onnx'))
+  $hasPrivateFace = (Test-Path (Join-Path $root '.private/models/anti-spoof-mn3.onnx')) -and (Test-Path (Join-Path $root '.private/models/insightface/models/buffalo_l/w600k_r50.onnx'))
+  $env:CAMPUS_ENABLE_FACE = if ($env:CAMPUS_FULL_AI -eq '1' -or $hasRuntimeFace -or $hasPrivateFace) { '1' } else { '0' }
+}
 if (-not $DataDirectory) {
   $DataDirectory = if ($Port -eq 18088) { Join-Path $root 'local-data' } else { Join-Path $root ".runtime/local-data-$Port" }
 }

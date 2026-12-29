@@ -33,6 +33,8 @@ import App from './App.vue'
 import { router } from './router'
 import { loadCampusProfile, profileName } from './campusProfile'
 import './style.css'
+import './featurePanels.css'
+import './responsive.css'
 document.documentElement.classList.toggle(
   'dark',
   localStorage.getItem('zx-theme') === 'dark',
