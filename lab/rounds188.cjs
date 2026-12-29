@@ -34,7 +34,7 @@ async function main(afterReady){
  }
  try{
    const host=await open('club',1366)
-   await host.locator('.entry187').click()
+   await host.locator('.rehearsal-entry').click()
    const panel=host.locator('.rehearse')
    await panel.locator('h3').filter({hasText:'全部 2 组'}).waitFor()
    const n=panel.getByRole('spinbutton').first()

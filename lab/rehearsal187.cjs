@@ -29,10 +29,10 @@ async function main(){
   const title=panel.locator('h3')
   const desks=panel.getByRole('spinbutton').first()
   const extra=panel.getByRole('spinbutton').last()
-  const opened=()=>p.locator('.entry187').click()
+  const opened=()=>p.locator('.rehearsal-entry').click()
   const change=async(field,n)=>{await field.fill(String(n));await field.press('Tab')}
   const expect=async s=>title.filter({hasText:s}).waitFor()
-  await p.locator('.entry187').waitFor()
+  await p.locator('.rehearsal-entry').waitFor()
   writes.length=0
   await opened()
   await expect('首轮可以安排全部 7 组')

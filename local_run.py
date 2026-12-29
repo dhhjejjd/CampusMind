@@ -52,6 +52,7 @@ def portable_migration_files(root):
         root / "lab/attendance.sql",
         root / "lab/student-chat.sql",
         root / "lab/spring-phase2.sql",
+        root / "src/main/resources/rounds.sql",
         root / "lab/shifts.sql",
         root / "lab/preparation.sql",
         root / "lab/forum.sql",

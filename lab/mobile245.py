@@ -3,6 +3,7 @@ import argparse,json,os,secrets,subprocess,tempfile
 from pathlib import Path
 from unittest.mock import patch
 import plan_save175 as fixture
+from review_samples import review_venue
 
 def main():
     parser=argparse.ArgumentParser()
@@ -32,8 +33,7 @@ def main():
                 fixture.require(state['mode']=='本机集成','local only')
                 return [row for row in state['changes'] if row['event_id']==3]
             fixture.require(not batches(),'new fixture required')
-            rows=fixture.call(port,'/api/venueImpact?id=3&revision=1',club)[1]['scenarios']
-            place=next(row['place'] for row in rows if row['canPreview'] and not row['blockers'])
+            place=review_venue(lambda path: fixture.call(port,path,club)[1],3,1)
             fixture.call(port,'/api/venueRequest?id=3',club,dict(place=place))
             batch=batches()[0]['id']
             fixture.call(port,'/api/venueApprove?id=3',admin,dict(batch=batch))

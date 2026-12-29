@@ -98,7 +98,7 @@ final class MainTicketUi {
   if(tasks.isEmpty())return;
   m.text("需要你核对 · "+tasks.size()+" 项",17,m.BRAND);
   for(ResumeTasks.Task row:tasks){
-   m.text(row.title+" · "+row.place,16,m.INK);
+   m.text(row.title+" · "+CampusProfile.current().venue(row.place),16,m.INK);
    String hint=row.notice>0?"活动开始 "+m.stamp(row.starts):"席位保留至 "+m.stamp(row.due());
    m.button(row.label()+" · "+hint,()->resumeTask(row));
   }
@@ -255,7 +255,8 @@ final class MainTicketUi {
   if("student".equals(m.me.optString("role"))){
    String move=TicketAction.moveNotice(m.state,e);
    if(!move.isEmpty()){
-    m.text(move,16,0xff924012);
+    String place=e.optString("place");
+    m.text(move.replace(place,CampusProfile.current().venue(place)),16,0xff924012);
     if(m.isStudent()&&ResumeTasks.move(m.me.optString("user"),m.state,e.optInt("id"))!=null){
      String directions=TicketAction.find(m.state,"moveTasks","event_id",e.optInt("id")).optString("directions");
      if(!directions.isEmpty())m.text(directions,16,m.INK);

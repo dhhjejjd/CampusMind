@@ -79,6 +79,9 @@ public final class Check extends Instrumentation {
  private static java.lang.reflect.Field field(Object target,String name)throws Exception{
   java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f;
  }
+ private void updateCard() throws Exception{
+  invoke(field(activity,"todayUi").get(activity),"updateCard",new Class<?>[0]);
+ }
  private static Object invoke(Object target,String name,Class<?>[] types,Object... parameters)throws Exception{
   java.lang.reflect.Method m=target.getClass().getDeclaredMethod(name,types);
   m.setAccessible(true);return m.invoke(target,parameters);
@@ -122,16 +125,16 @@ public final class Check extends Instrumentation {
    View primary=item("检查我的计划");
    expect(primary.requestFocusFromTouch());
    field(activity,"awaitingPeer").setInt(activity,1);
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    expect(primary.hasFocus()&&primary==item("核对预约")&&primary.performClick());
    expect(field(activity,"peers").get(activity)==null);
    expect(!field(activity,"confirmChangedAction").getBoolean(activity));
    field(activity,"awaitingPeer").setInt(activity,0);
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    View button=item("展开详情与更多服务");
    expect(button.requestFocusFromTouch()&&button.performClick());
    expect(item("我的计划").isShown());
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    expect(button.hasFocus()&&button==item("收起详情与更多服务"));
    expect(item("我的计划").isShown());
   }catch(Exception e){throw new AssertionError(e);}
@@ -151,7 +154,7 @@ public final class Check extends Instrumentation {
    field(activity,"today").set(activity,model.newInstance(create.newInstance(null,saved,empty)));
    View action=item("检查我的计划");
    expect(action.requestFocusFromTouch());
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    expect(action.hasFocus()&&action==item("发现活动"));
    expect(action.performClick()&&field(activity,"tab").getInt(activity)==0);
    expect(action.performClick()&&field(activity,"tab").getInt(activity)==1);
@@ -326,7 +329,7 @@ public final class Check extends Instrumentation {
  private void reviewTask(){
   try{
    JSONObject event=new JSONObject().put("id",3).put("revision",2).put("title","模拟换场")
-     .put("phase","live").put("starts",2000).put("ends",3000).put("place","示范场馆");
+     .put("phase","live").put("starts",2000).put("ends",3000).put("place","讲堂群");
    JSONObject ticket=new JSONObject().put("ticket_id",9).put("event_id",3).put("state","booked").put("revision",2);
    JSONObject move=new JSONObject(event.toString()).put("event_id",3).put("notice",12).put("batch","fixture")
      .put("ticket_id",9);
@@ -343,20 +346,22 @@ public final class Check extends Instrumentation {
    invoke(activity,"home",new Class<?>[]{boolean.class},false);
    expect(item("1 项日程待核对")!=null&&item("目前没有待确认事项")==null);
    expect(item("地点已调整 · 模拟换场")!=null);
+   expect(item("改至示范讲堂 · 模拟换场")!=null);
+   expect(item("改至讲堂群 · 模拟换场")==null);
    expect("核对新地点".contentEquals(((Button)field(activity,"copilotPendingAction").get(activity)).getText()));
    field(activity,"syncError").set(activity,"offline");
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    expect(item("待办有待核对")!=null&&item("目前没有待确认事项")==null);
    field(activity,"syncError").set(activity,"");
    field(activity,"awaitingPeer").setInt(activity,1);
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    expect(item("1 项日程待核对 · 1 项互助预约")!=null);
    data.put("moveTasks",new JSONArray());
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    expect(item("1 个互助预约待确认")!=null);
    ticket.put("state","offered").put("expires",1500).put("actionVersion",1).put("canConfirm",true);
    field(activity,"awaitingPeer").setInt(activity,0);
-   invoke(activity,"updateCard",new Class<?>[0]);
+   updateCard();
    expect(item("1 项日程待核对")!=null&&item("核对候补席位")!=null);
   }catch(Exception e){throw new AssertionError(e);}
  }

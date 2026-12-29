@@ -4,6 +4,7 @@ import {useRouter,useRoute} from 'vue-router'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import {sessionHeaders,http,form} from './http'
 import {useCampus} from './store'
+import {displayCopy,displayVenue} from './campusProfile'
 import {available} from './applications'
 import CampusList from './services/CampusList.vue'
 import './services.css'
@@ -69,7 +70,7 @@ onUnmounted(()=>{awaiting.value=undefined;window.removeEventListener('online',re
 async function acknowledge(n:any,choice:string){
  const user=s.user
  if(busy.value||awaiting.value||s.role!=='student'||!replies[choice])return
- if(!await ElMessageBox.confirm(n.title+' · '+n.place+'。仅记录这次答复，不能更改。不会退票、签到或安排替代。',replies[choice],{confirmButtonText:'发送回执',cancelButtonText:'返回'}).catch(()=>false))return
+ if(!await ElMessageBox.confirm(displayCopy(n.title)+' · '+displayVenue(n.place)+'。仅记录这次答复，不能更改。不会退票、签到或安排替代。',replies[choice],{confirmButtonText:'发送回执',cancelButtonText:'返回'}).catch(()=>false))return
  if(busy.value||awaiting.value||s.user!==user||s.role!=='student'||route.path!=='/notices')return
  if(!s.moves.some(m=>sameMove(m,n))){feedback.value='原安排已变化，请查看最新日程。';return}
  busy.value=true
@@ -114,7 +115,7 @@ function changeRole(gid:string){if(gid)sessionStorage.setItem('zx-grant',gid);el
 <VenueDesk :request="request" :role="s.user" :kind="s.role" :events="s.events" :changes="s.changes" :updated="s.updated" @refresh="load"/>
 <h2>场地调整记录</h2>
 <CampusList :rows="s.changes" :fields="['title','old_place','new_place']" facet="status" facet-label="处理状态" v-slot="{items}">
-<article v-for="b in items" :key="b.id"><h3>{{b.title}}</h3><p>{{b.old_place}} → {{b.new_place}}</p>
+<article v-for="b in items" :key="b.id"><h3>{{displayCopy(b.title)}}</h3><p>{{displayVenue(b.old_place)}} → {{displayVenue(b.new_place)}}</p>
 <p>{{b.status==='approved'?'已批准 · 历史回执 '+b.acknowledged+' / '+b.recipients:valid(b)&&b.status==='pending'?'待校方审核':'已失效'}}</p>
 <p v-if="valid(b)&&b.status==='approved'" data-testid="move-counts">待答复 {{b.pending_count}} 人 · 已知悉 {{b.accepted_count}} 人 · 拒绝替代 {{b.declined_count}} 人 · 需协助 {{b.help_count}} 人</p>
 <button v-if="valid(b)&&((b.status==='pending'&&s.role==='admin')||(b.status==='approved'&&b.remindable_count>0))" :disabled="busy" @click="change(b)">{{b.status==='approved'?'提醒未确认人员':'复核并批准'}}</button></article>
@@ -123,17 +124,17 @@ function changeRole(gid:string){if(gid)sessionStorage.setItem('zx-grant',gid);el
 <p v-if="feedback" role="status" data-testid="move-feedback">{{feedback}}</p>
 <button v-if="awaiting&&!busy" @click="checkReply">重新核对答复</button>
 <article v-for="m in s.moves" :key="m.notice" data-testid="move-task">
- <h3>{{m.title}} · 场地变更</h3><p>{{m.place}} {{m.directions}}</p>
+ <h3>{{displayCopy(m.title)}} · 场地变更</h3><p>{{displayVenue(m.place)}} {{displayCopy(m.directions)}}</p>
  <p>仅向组织者反馈。没有已批准的替代安排，不会代为签到或退票。</p>
  <div class="actions"><button v-for="(label,choice) in replies" :key="choice" :disabled="busy||!!awaiting" @click="acknowledge(m,String(choice))">{{label}}</button></div>
 </article>
 <article v-for="m in s.moveReceipts" :key="m.notice" data-testid="move-receipt">
- <h3>{{m.title}} · 已答复</h3><p>{{m.place}} · {{replies[m.choice]}}</p>
+ <h3>{{displayCopy(m.title)}} · 已答复</h3><p>{{displayVenue(m.place)}} · {{replies[m.choice]}}</p>
  <p v-if="m.choice!=='ack'">已记录反馈。原票保留，尚未安排替代。如需退票请前往活动详情。</p>
  <button @click="detail(m.event_id)">查看活动</button>
 </article>
 <CampusList :rows="notices" :fields="['body']" hint="搜索通知内容" v-slot="{items}">
-<article v-for="n in items" :key="n.id"><p>{{n.body}}</p><button @click="read(n)">{{n.is_read?'已读':'标为已读'}}{{s.events.some(e=>e.id===n.event_id)?' · 查看活动':''}}</button></article></CampusList></template>
+<article v-for="n in items" :key="n.id"><p>{{displayCopy(n.body)}}</p><button @click="read(n)">{{n.is_read?'已读':'标为已读'}}{{s.events.some(e=>e.id===n.event_id)?' · 查看活动':''}}</button></article></CampusList></template>
 <AccountDesk v-else-if="['/accounts','/security'].includes(route.path)" :request="request" :session="{user:s.user,role:s.role}" :grant="grant" :surface="route.path==='/accounts'?'accounts':''" @logout="logout" @switch="changeRole"/>
 </div></section>
 </template>

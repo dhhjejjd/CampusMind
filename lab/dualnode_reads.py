@@ -66,7 +66,7 @@ def request(port, path, token=None, fields=None):
             raw = response.read()
             encoded = response.getheader("Content-Encoding", "identity").lower()
             node = response.getheader("X-Node")
-            return response.status, encoded, node == f"tomcat-{port}", raw
+            return response.status, encoded, node == f"portable-{port}", raw
 
 
 def body(encoding, raw):

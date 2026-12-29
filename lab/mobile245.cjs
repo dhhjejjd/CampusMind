@@ -15,23 +15,30 @@ async function main() {
     const page = await browser.newPage({viewport: {width: 390, height: 844}, serviceWorkers: 'block'})
     page.setDefaultTimeout(15000)
     await page.goto(origin + '/#/login')
+    const profile = JSON.parse(fs.readFileSync('android/assets/profiles/blind-review.json', 'utf8'))
+    const venue = profile.venueAliases[place]
+    assert.ok(venue && venue !== place, 'Expected a neutral venue alias')
     await page.getByPlaceholder('输入校园账号').fill('s002')
     await page.getByPlaceholder('输入密码', {exact: true}).fill(accounts.s002)
     await page.getByRole('button', {name: '登录', exact: true}).click()
     await page.waitForURL('**/#/home')
     await page.goto(origin + '/#/notices')
+    await page.getByTestId('move-receipt').filter({hasText: title})
+      .getByText(place + ' · 确认新地点', {exact: true}).waitFor()
+    await page.goto(origin + '/?profile=blind-review#/notices')
     const receipt = page.getByTestId('move-receipt').filter({hasText: title})
-    await receipt.getByText(place + ' · 确认新地点', {exact: true}).waitFor()
+    await receipt.getByText(venue + ' · 确认新地点', {exact: true}).waitFor()
+    assert.equal(await page.locator('html').getAttribute('data-campus-profile'), 'blind-review')
     assert.equal(await page.getByTestId('move-task').filter({hasText: title}).count(), 0)
     await receipt.getByRole('button', {name: '查看活动', exact: true}).click()
     const detail = page.getByRole('dialog', {name: '活动详情'})
-    await detail.locator('.detail-facts').getByText(place, {exact: true}).waitFor()
-    console.log('PASS Android receipt visible in the student web inbox and the new venue matches the event detail')
+    await detail.locator('.detail-facts').getByText(venue, {exact: true}).waitFor()
+    console.log('PASS Android receipt visible in the blind-review inbox and the neutral venue matches the event detail')
   } finally {
     await browser.close()
   }
 }
 main().catch(error => {
-  console.error('Web receipt check failed:', error.name)
+  console.error('Web receipt check failed:', error.name, error.stack?.split('\n').find(line => line.includes('mobile245.cjs:')))
   process.exitCode = 1
 })

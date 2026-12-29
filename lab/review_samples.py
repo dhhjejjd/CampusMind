@@ -4,9 +4,22 @@ import contextlib
 import datetime as dt
 import json
 import time
+from urllib.parse import urlencode
 from unittest.mock import patch
 
 import plan_save175 as fixture
+
+
+def review_venue(get, event, revision):
+    # Limit the ranked list to projection rooms in the reviewed venue catalogue.
+    query = urlencode({"id": event, "revision": revision, "needs": "投影"})
+    options = get("/api/venueImpact?" + query)["scenarios"]
+    profile = fixture.ROOT / "android/assets/profiles/blind-review.json"
+    aliases = json.loads(profile.read_text("utf8"))["venueAliases"]
+    for option in options:
+        if option["canPreview"] and not option["blockers"] and option["place"] in aliases:
+            return option["place"]
+    raise AssertionError("No available venue with a review alias")
 
 
 def prepare(call, student, title, start):
@@ -22,8 +35,7 @@ def prepare(call, student, title, start):
         call(actor, "/api/" + endpoint, dict(id=event, revision=current()["revision"]))
     fixture.require(call(student, "/api/join", {"id": event})["ticketState"] == "booked", "booking")
     revision = current()["revision"]
-    options = call("club", f"/api/venueImpact?id={event}&revision={revision}")["scenarios"]
-    place = next(v["place"] for v in options if v["kind"] == "venue" and v["canPreview"] and not v["blockers"])
+    place = review_venue(lambda path: call("club", path), event, revision)
     call("club", f"/api/venueRequest?id={event}", {"place": place})
     change = next(c for c in call("admin", "/api/state")["changes"] if c["event_id"] == event)
     call("admin", f"/api/venueApprove?id={event}", {"batch": change["id"]})

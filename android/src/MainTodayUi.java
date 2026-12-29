@@ -122,11 +122,14 @@ final class MainTodayUi {
   }
   m.card=fresh;m.targetId=id;m.targetVersion=version;
   m.change.setText(HomeCard.brief(m.card.change,16));
-  m.impact.setText(HomeCard.brief(m.card.impact,36));
+  String impact=m.card.impact;
+  if(m.card.task!=null&&m.card.task.notice>0)
+   impact="改至"+CampusProfile.current().venue(m.card.task.place)+" · "+m.card.task.title;
+  m.impact.setText(HomeCard.brief(impact,36));
   m.primary.setText(m.card.label);
   StringBuilder info=new StringBuilder();
   if(!m.syncError.isEmpty())info.append("以下是上次记录，请联网后核对。\n");
-  if(m.card.task!=null||m.card.action==HomeCard.Action.REVIEW)info.append(m.card.impact).append('\n');
+  if(m.card.task!=null||m.card.action==HomeCard.Action.REVIEW)info.append(impact).append('\n');
   if(valid!=null&&valid.next!=null){
    JSONObject e=valid.next;
    info.append("下一场 · ").append(e.optString("title")).append('\n').append(valid.status)
