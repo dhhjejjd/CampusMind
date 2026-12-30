@@ -41,7 +41,9 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 
 `checks` 和 `integration` 使用 JDK 21，编译目标保留 Java 17。Spring Boot 线程配置不能替外置容器设置 HTTP 连接器。Docker 构建调用 `ops/ConfigureTomcat.java`，在唯一的 8080 连接器上启用 `useVirtualThreads`。CI 在打包后设置 `CM_TOMCAT` 并执行 `python -B lab/virtual_threads.py`。脚本给临时 WAR 安装测试过滤器，读取实际收到 `/actuator/health` 的线程类型，生产包不包含该探针。
 
-本机外置 Tomcat 10.1.34 两次请求均返回 HTTP 200，`Thread.currentThread().isVirtual()` 在关闭时为 `false`，启用时为 `true`。该观察限于独立临时容器进程，未测 Docker 镜像、便携启动器或吞吐增益。
+本机和 Linux CI（提交 `d80d7de`，运行 `52630505239`）在外置 Tomcat 10.1.34 上分别验证了两种配置。两次请求均返回 HTTP 200，`Thread.currentThread().isVirtual()` 在关闭时为 `false`，启用时为 `true`。该观察限于独立临时容器进程，未测 Docker 镜像、便携启动器或吞吐增益。
+
+该次 CI 中，两个 Maven 作业各有 369 项单元测试，其中 1 项因缺少临时图库跳过。上表的零跳过结果取自本机。为防止漏测，`checks` 与 `integration` 现在通过 `lab/graph198.py` 为每次 Maven 尝试启动独立的回环空图库，只复用 Neo4j 运行库。脚本按本次运行标识校验 Surefire 报告，集成作业另验 Failsafe 报告。测试进程未使用 JDK 21、缺少对应测试类报告、关键方法未执行或出现跳过、失败、错误时，CI 都会失败。用 `python -B -m unittest lab.test_graph198` 可独立检查这些失败条件和重试规则。
 
 ---
 

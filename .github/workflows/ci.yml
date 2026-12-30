@@ -54,7 +54,7 @@ jobs:
         with: {node-version: '22', cache: npm}
       - name: Install Python verification dependencies
         run: python -m pip install -r ai-service/test-requirements.txt
-      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_multihop_ci367 competition.test_scorecard390 competition.dualnode.test_docker_cluster_bench competition.dualnode.test_docker_failover_check
+      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_graph198 lab.test_multihop_ci367 competition.test_scorecard390 competition.dualnode.test_docker_cluster_bench competition.dualnode.test_docker_failover_check
       - run: python -B lab/core_size.py
       - run: python -B lab/audit344.py
       - run: python -B competition/dualnode/verify_docker_cluster_bench.py
@@ -66,12 +66,20 @@ jobs:
       - name: Package application with bounded Central retries
         shell: bash
         run: |
+          set -euo pipefail
+          # Read jars from a stopped image. No graph service, ports or persistent data.
+          CM_NEO_LIB=$(mktemp -d "$RUNNER_TEMP/graph-lib.XXXXXX")
+          export CM_NEO_LIB
+          graph_id=$(docker create --network none neo4j:5-community)
+          trap 'docker rm -v "$graph_id" >/dev/null' EXIT
+          docker cp -L "$graph_id:/var/lib/neo4j/lib/." "$CM_NEO_LIB/"
+          log="$RUNNER_TEMP/campus-build.log"
           for delay in 0 15 45; do
             sleep "$delay"
-            if mvn -U -B package 2>&1 | tee "$RUNNER_TEMP/campus-build.log"; then exit 0; fi
-            grep -Eq 'HTTP Status: (429|5[0-9][0-9])|status code: (429|5[0-9][0-9])' "$RUNNER_TEMP/campus-build.log" || exit 1
+            if python -B lab/graph198.py package 2>&1 | tee "$log"; then exit 0; fi
+            python -B lab/maven_retry.py checks "$log" || exit 1
           done
-          mvn -U -B -C -s lab/central205.xml package
+          python -B lab/graph198.py mirror
       - run: python -B lab/coverage_report.py java
       - uses: actions/upload-artifact@v4
         with: {name: java-coverage, path: target/site/jacoco/, if-no-files-found: error}
@@ -297,8 +305,22 @@ jobs:
           python3 -B lab/docker_build307.py
           sh lab/deploy.sh up
           docker compose --env-file .private/compose.env exec -T gateway nginx -t
-      - name: JUnit integration with independent MySQL observer
+      - name: Copy only graph runtime jars for isolated Java and Python probes
+        shell: bash
         run: |
+          set -euo pipefail
+          dc=(docker compose --env-file .private/compose.env)
+          graph_id=$("${dc[@]}" ps -q graph)
+          test -n "$graph_id"
+          lib=$("${dc[@]}" exec -T graph sh -ec 'cd "${NEO4J_HOME:-/var/lib/neo4j}/lib"; pwd -P')
+          probe_lib=$(mktemp -d "$RUNNER_TEMP/graph-lib.XXXXXX")
+          docker cp -L "$graph_id:$lib/." "$probe_lib/"
+          test -n "$(find "$probe_lib" -name 'neo4j-kernel-*.jar' -print -quit)"
+          echo "CM_NEO_LIB=$probe_lib" >> "$GITHUB_ENV"
+      - name: JUnit integration with independent MySQL observer
+        shell: bash
+        run: |
+          set -eo pipefail
           set -a
           . .private/compose.env
           set +a
@@ -311,12 +333,8 @@ jobs:
           for attempt in 1 2 3; do
             echo "stack-it attempt $attempt/3"
             log="$RUNNER_TEMP/stack-it-$attempt.log"
-            set +e
-            mvn -B -Pstack-it verify 2>&1 | tee "$log"
-            status=${PIPESTATUS[0]}
-            set -e
-            if test "$status" -eq 0; then exit 0; fi
-            if ! grep -Eqi '429|too many requests|could not transfer|non-resolvable import POM' "$log"; then
+            if python3 -B lab/graph198.py stack 2>&1 | tee "$log"; then exit 0; else status=$?; fi
+            if ! python3 -B lab/maven_retry.py integration "$log"; then
               echo "stack-it failed for a non-network reason; no retry"
               exit "$status"
             fi
@@ -337,18 +355,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Copy only the runtime jars. Both probes own a new, empty loopback
-          # database and never use the running stack's data or credentials.
-          dc=(docker compose --env-file .private/compose.env)
-          graph_id=$("${dc[@]}" ps -q graph)
-          test -n "$graph_id"
-          lib=$("${dc[@]}" exec -T graph sh -ec 'cd "${NEO4J_HOME:-/var/lib/neo4j}/lib"; pwd -P')
-          probe_lib=$(mktemp -d "$RUNNER_TEMP/graph-lib.XXXXXX")
-          docker cp -L "$graph_id:$lib/." "$probe_lib/"
-          test -n "$(find "$probe_lib" -name 'neo4j-kernel-*.jar' -print -quit)"
           python -m pip install --retries 2 --timeout 30 -r ai-service/test-requirements.txt uvicorn==0.34.2
-          python -B ai-service/test_policy_production.py --neo4j-lib "$probe_lib"
-          python -B competition/daily-ai/holdout/probe_service.py --neo4j-lib "$probe_lib"
+          python -B ai-service/test_policy_production.py --neo4j-lib "$CM_NEO_LIB"
+          python -B competition/daily-ai/holdout/probe_service.py --neo4j-lib "$CM_NEO_LIB"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
