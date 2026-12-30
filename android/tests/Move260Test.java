@@ -43,7 +43,24 @@ public final class Move260Test {
             check(ResumeTasks.reply(reread,tasks[i]).equals(saved));
             check(!TicketAction.acknowledged(reread,3,tasks[i].notice));
             if(expect.equals("changed"))check(ResumeTasks.move(user,reread,3)!=null);
+            JSONObject event=TicketAction.find(reread,"events","id",3);
+            String label=ResumeTasks.receiptLabel(reread,event);
+            check(label.equals(saved.isEmpty()?"":"换场已答复 · "+ResumeTasks.label(saved)));
             clients[i].post("/api/auth/logout");
+            if(expect.equals("decline")) {
+                ReviewLogin switched=new ReviewLogin(new Api("http://127.0.0.1:"+args[i]),"s002");
+                switched.load(fixture.getString("s002"));
+                check(switched.identity.optString("user").equals("s002"));
+                var pending=ResumeTasks.move("s002",switched.state,3);
+                check(pending!=null&&pending.ticket!=tasks[i].ticket&&pending.notice!=tasks[i].notice);
+                check(switched.state.getJSONArray("moveReceipts").length()==0);
+                try {
+                    ResumeTasks.answer(switched.api,tasks[i],"ack",()->true);
+                    throw new AssertionError("accepted previous student's task");
+                } catch(SecurityException expected) {}
+                check(ResumeTasks.current("s002",pending,ResumeTasks.read(switched.api,"s002")));
+                switched.api.post("/api/auth/logout");
+            }
         }
         System.out.println("PASS both Android transports rechecked "+expect);
     }

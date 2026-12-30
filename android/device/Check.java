@@ -378,6 +378,12 @@ public final class Check extends Instrumentation {
    expect(item("换场已答复 · 确认新地点")!=null&&item("场地已调整 · 待回执")==null);
    expect(item("模拟换场   ›").performClick());
    expect(item("换场已答复 · 确认新地点")!=null&&item("确认新地点")==null);
+   invoke(activity,"login",new Class<?>[]{boolean.class},false);
+   reviewForm();
+   expect(field(activity,"api").get(activity)==null&&field(activity,"me").get(activity)==null);
+   expect(field(activity,"state").get(activity)==null&&field(activity,"card").get(activity)==null);
+   expect(item("模拟换场   ›")==null&&item("换场已答复 · 确认新地点")==null);
+   expect(((EditText)item("账号")).length()==0&&((EditText)item("密码")).length()==0);
   }catch(Exception e){throw new AssertionError(e);}
  }
  @Override public void onStart(){

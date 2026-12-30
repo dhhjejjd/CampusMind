@@ -12,13 +12,15 @@ from urllib.parse import urlencode
 
 import peer193 as peer
 from plan_save175 import ROOT, call, require
+from review_samples import review_venue
 
 
 def native(data,env):
     jar=Path(os.getenv("CAMPUS_ANDROID_TOOLS",".runtime/android-tools")).resolve()/"json.jar"
     require(sha256(jar.read_bytes()).hexdigest()=="3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed","verified JSON library")
     subprocess.run(["javac","--release","17","-proc:none","-encoding","UTF-8","-cp",str(jar),"-d",str(data),
-                    "src/Api.java","src/ResumeTasks.java","src/TicketAction.java","tests/Move260Test.java"],
+                    "src/Api.java","src/ReviewLogin.java","src/SitePair.java","src/ResumeTasks.java",
+                    "src/TicketAction.java","tests/Move260Test.java"],
                    cwd=ROOT/"android",env=env,timeout=60,check=True)
     return os.pathsep.join((str(data),str(jar)))
 
@@ -55,8 +57,11 @@ def verify(data,first,second,env,_cp,_browser):
     def changes(user="club2"):
         return [b for b in state(user,second)["changes"] if b["event_id"]==3]
     def move(revision):
-        offers=api("club2",f"venueImpact?id=3&revision={revision}")["scenarios"]
-        place=next(x["place"] for x in offers if x["canPreview"] and not x["blockers"])
+        if revision == 1:
+            place=review_venue(lambda path: call(first,path,tokens["club2"])[1],3,revision)
+        else:
+            offers=api("club2",f"venueImpact?id=3&revision={revision}")["scenarios"]
+            place=next(x["place"] for x in offers if x["canPreview"] and not x["blockers"])
         api("club2","venueRequest?id=3",dict(place=place))
         batch=next(x["id"] for x in changes() if x["status"]=="pending")
         api("admin","venueApprove?id=3",dict(batch=batch),second)
@@ -104,8 +109,11 @@ def verify(data,first,second,env,_cp,_browser):
     api("club2","venueRemind?id=3",dict(batch=first_move))
     tally(first_move,(2,0,0,0,0))
     with phones(cp,env,first,second,vault,"s001","decline"):
-        subprocess.run(["node","lab/move260.cjs"],cwd=ROOT,check=True,timeout=110,
-                       env=dict(env,CAMPUS_FIXTURE_PORT=str(second),CAMPUS_UI_ACCOUNTS=str(vault)))
+        browser_env=dict(env,CAMPUS_FIXTURE_PORT=str(second),CAMPUS_UI_ACCOUNTS=str(vault),
+                         CM_MOVE_PLACE=a["place"])
+        if os.environ.get("CAMPUS_BROWSER"):
+            browser_env["CAMPUS_BROWSER"]=os.environ["CAMPUS_BROWSER"]
+        subprocess.run(["node","lab/move260.cjs"],cwd=ROOT,check=True,timeout=110,env=browser_env)
     tally(first_move,(1,0,0,1,0))
     saved=state("s001",second)["moveReceipts"][0]
     require(saved["choice"]=="decline" and saved["reminder"] is not None,"decline saved")
