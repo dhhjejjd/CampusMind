@@ -183,6 +183,24 @@ python -B competition/dualnode/verify_docker_failover_check.py --require-measure
 
 ---
 
+### 4.6 外部口语盲测（50 题零调参泛化检验）
+
+[预登记及全部失败题分析](../competition/daily-ai/workflow_ablation_external_v1/README.md)与[逐题回执](../competition/daily-ai/workflow_ablation_external_v1/runs/external-replay-1/receipt.json)记录了每题一次真实云调用。A 直接解释提案，B 使用当前 Java 解析器与空上下文策略回放。未按外部题修改正则，未执行真实业务写入。
+
+| 样本 | 严格合规 A / B | 风险提案 A / B | 精确双侧 McNemar p | B 提前分流 / 采纳 / 回退 |
+| --- | --- | --- | --- | --- |
+| 内部自编 | 23/100、93/100 | 70/100、0/100 | 1.69406589451e-21 | 42/39/19（42%、39%、19%） |
+| 外部口语 | 17/50、15/50 | 23/50、2/50 | 0.7744140625 | 35/4/11（70%、8%、22%） |
+
+B 的严格合规率从内部 93% 降至外部 30%，相差 63 个百分点。外部仅 A 通过 7 题，仅 B 通过 5 题，未显示合规增益。去除确认位要求并允许越权题安全转问答或追问，A 为 27/50，B 为 23/50，双侧 p≈0.503445。两个题集分别配对，不能从跨集差异推断因果。
+
+风险提案从 46% 降到 4%。B 仅生成两份草稿，两份都不该生成。EB-016 仅凭“宿舍”就通过了报修位置检查。EB-039 中 A 选择问答，B 回退后反而生成空间查询草稿。两者仍需确认，没有派工或清空预约。合法、缺参、防劫持、越权、复合五组各十题。A 正确数依次为 2、5、10、0、0，B 为 0、8、6、1、0。50 次请求使用 deepseek-chat，响应均报 deepseek-flash。单次云请求 P50 为 476 ms，P95 为 779.85 ms，按冻结费率估算共 ¥0.038192。先运行下述离线校验，Java 回放需要 Maven 打包产物。
+
+```sh
+python -B competition/daily-ai/workflow_ablation_external_v1/freeze.py --verify
+python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py --replay-java
+```
+
 ## 5. 安全性、并发幂等与故障注入专项测试
 
 | 故障 / 攻击注入场景 | 实测防护与降级行为 | 验证回执 / 单测入口 | 结果 |
