@@ -21,21 +21,27 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 
 ### 1.1 覆盖率实测摘要
 
-本机用 JDK 21 编译并打包 WAR。设置 `CM_NEO_LIB` 为 Neo4j 5.26.5 的 `lib` 目录、`CM_MVN` 为 Maven 包装器绝对路径后，`python -B lab/graph198.py` 启动独立空图库并执行 `mvnw.cmd -o -B test`。全部 369 项通过，失败、错误、跳过均为 0，包括实际连接临时图库的 `VenueGraphTest`。Java 统计取自 `target/site/jacoco/jacoco.xml`。AI 服务在隔离的 Python 3.12.10 环境中执行 150 项测试，全部通过且零跳过，结果见 `target/site/ai-coverage.json`。
+本机使用 JDK 21 和提交 `c281be1` 的业务源码。将 `CM_NEO_LIB` 指向 Neo4j 5.26.5 的 `lib` 目录，`CM_MVN` 指向 Maven 包装器，执行 `python -B lab/graph198.py package`。脚本启动独立空图库，`VenueGraphTest` 实际连接该图库。隔离旧构建产物后首次打包和再次打包均通过 372 项 Java 测试，零失败、零错误、零跳过。下表取最后一次打包的 `target/site/jacoco/jacoco.xml`。Python 3.13.10 以隔离模式运行 AI 服务 150 项测试，全部通过且零跳过，结果见 `target/site/ai-coverage.json`。
 
 | 运行范围 | 行或语句覆盖 | 分支覆盖 | 复算入口 |
 | :--- | ---: | ---: | :--- |
-| Java 全部生产类 | `5998/8827 (67.95%)` | `5536/9981 (55.47%)` | `python -B lab/coverage_report.py java` |
-| Java `campus.agent` | `1387/1506 (92.10%)` | `973/1348 (72.18%)` | 同上，JaCoCo package |
+| Java 全部生产类 | `6007/8807 (68.21%)` | `5554/9987 (55.61%)` | `python -B lab/coverage_report.py java` |
+| Java `campus.agent` | `1396/1515 (92.15%)` | `990/1372 (72.16%)` | 同上，JaCoCo package |
 | Java `campus.access` | `92/97 (94.85%)` | `88/136 (64.71%)` | 同上，JaCoCo package |
 | Java `campus.web` | `313/500 (62.60%)` | `243/403 (60.30%)` | 同上，JaCoCo package |
 | Java `campus.infra` | `209/402 (51.99%)` | `152/337 (45.10%)` | 同上，JaCoCo package |
 | Java `CampusSecurity.java` | `143/147 (97.28%)` | `176/182 (96.70%)` | 同上，JaCoCo sourcefile |
 | AI 服务（排除测试文件） | `2681/3296 (81.34%)` | `889/1212 (73.35%)` | `python -I -B lab/coverage_report.py ai` |
 
-上一版记录的后端行覆盖率为 42.12%。本轮修改前在 `eee3cab` 重新测得 3713/8819（42.10%），当次未提供临时图库，291 项中 1 项跳过。安全文件基线为 60/139 行（43.17%）、62/162 分支（38.27%）。本轮新增 78 项测试，覆盖真实 Spring 安全过滤链、H2 事务、报名和考勤、社区隐私及控制器边界。Redis 断连和恢复使用可控客户端替身。安全文件尚未执行的 4 行负责初始化真实 Redisson 客户端。
+首次打包的后端行覆盖与表中一致，分支为 5553/9987，两份报告在 `StudyLab.java` 第 219 行的覆盖分支数分别为 3 和 4。该差异与移除残留字节码引起的分母变化分开记录。复核旧构建时发现，临时测试类曾给统计多带入 29 行和 18 个分支，旧 WAR 还包含三个已从编译目录消失的内部类。表中数字来自重新构建后的完整报告，没有剔除未覆盖记录。
 
-修改前，多行转发头会误取首行，IPv4 与其映射地址会使用不同的限流键。现在按完整代理链从右向左验证并规范化地址，重复和逗号合并的凭据均在访问数据库前拒绝。匿名导出副本曾漏掉注释后的 `assistant_preference` 建表语句，现已逐表比对。该副本在独立目录配合临时 Neo4j 执行了包内全部 303 项 Java 测试，零失败、零错误、零跳过。
+`python -B lab/architecture_check.py --classes target/classes --report` 通过 JDK 的 `javap` 核对编译类的包和 `SourceFile` 属性。打包时，`lab/graph198.py` 在空目录用项目的编译目标和依赖重新编译生产源码，对照类名和字节码，检查已删除的内部类及同名旧实现。脚本再逐个比对 WAR 中 `WEB-INF/classes/` 与 Maven 编译输出的类名和内容。本次独立编译、Maven 输出和 WAR 中的 235 个类逐一一致。复现时 Maven 和独立编译应使用同一 JDK 与编译参数。
+
+`python -B lab/coverage_report.py java` 将报告中的类和源文件与生产源码清单核对，再由逐行记录复算文件、包和整体的指令、行与分支计数，并对照类级指令数和分支数。发现来源异常、重复或不一致时停止输出。报告自洽不能证明它来自本次运行，复测时须重新执行打包。
+
+早期记录的后端行覆盖率为 42.12%。在 `eee3cab` 重新测得 3713/8819（42.10%），当次未提供临时图库，291 项中 1 项跳过。安全文件基线为 60/139 行（43.17%）、62/162 分支（38.27%）。提交 `d80d7de` 新增 78 项测试，覆盖真实 Spring 安全过滤链、H2 事务、报名和考勤、社区隐私及控制器边界。Redis 断连和恢复使用可控客户端替身。安全文件尚未执行的 4 行负责初始化真实 Redisson 客户端。
+
+修改前，多行转发头会误取首行，IPv4 与其映射地址会使用不同的限流键。现在按完整代理链从右向左验证并规范化地址，重复和逗号合并的凭据均在访问数据库前拒绝。匿名导出副本曾漏掉注释后的 `assistant_preference` 建表语句，现已逐表比对。当时的导出副本在独立目录配合临时 Neo4j 执行了包内全部 303 项 Java 测试，零失败、零错误、零跳过。
 
 ### 1.2 外置 Tomcat 请求线程
 
@@ -43,7 +49,9 @@ CampusMind 建立了跨 Java 12 包架构、Python AI 服务、Web 前端与 Pla
 
 本机和 Linux CI（提交 `d80d7de`，运行 `52630505239`）在外置 Tomcat 10.1.34 上分别验证了两种配置。两次请求均返回 HTTP 200，`Thread.currentThread().isVirtual()` 在关闭时为 `false`，启用时为 `true`。该观察限于独立临时容器进程，未测 Docker 镜像、便携启动器或吞吐增益。
 
-该次 CI 中，两个 Maven 作业各有 369 项单元测试，其中 1 项因缺少临时图库跳过。上表的零跳过结果取自本机。为防止漏测，`checks` 与 `integration` 现在通过 `lab/graph198.py` 为每次 Maven 尝试启动独立的回环空图库，只复用 Neo4j 运行库。脚本按本次运行标识校验 Surefire 报告，集成作业另验 Failsafe 报告。测试进程未使用 JDK 21、缺少对应测试类报告、关键方法未执行或出现跳过、失败、错误时，CI 都会失败。用 `python -B -m unittest lab.test_graph198` 可独立检查这些失败条件和重试规则。
+该次 CI 中，两个 Maven 作业各有 369 项单元测试，其中 1 项因缺少临时图库跳过。为防止漏测，`checks` 与 `integration` 现在通过 `lab/graph198.py` 为每次 Maven 尝试启动独立的回环空图库，只复用 Neo4j 运行库。脚本按本次运行标识校验 Surefire 报告，集成作业另验 Failsafe 报告。测试进程未使用 JDK 21、缺少对应测试类报告、关键方法未执行或出现跳过、失败、错误时，CI 都会失败。用 `python -B -m unittest lab.test_graph198` 可独立检查这些失败条件和重试规则。
+
+在提交 `c281be1` 的 Linux CI 运行 `52683807456` 中，`checks` 和 `integration` 各通过同一套 372 项 Java 单元测试，后者另通过 3 项 `CampusStackIT`，均为零跳过。两次外置 Tomcat 请求都返回 HTTP 200，实测线程类型随开关切换。该运行的后端和安全文件覆盖率与上表相同。
 
 ---
 

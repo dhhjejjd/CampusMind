@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import time
 from uuid import uuid4
 import xml.etree.ElementTree as tree
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 GOALS = {
@@ -136,6 +137,59 @@ def graph(lib):
     print("PASS temporary graph shut down and removed", flush=True)
 
 
+def verify_compilation(root):
+    """Catch obsolete inner classes whose original source file still exists."""
+    suite = tree.parse(root / "target/surefire-reports" / f"TEST-{GRAPH}.xml")
+    cp = suite.find("./properties/property[@name='java.class.path']")
+    if cp is None:
+        raise ValueError("Missing Surefire compile classpath")
+    # Only dependency jars. Neither test classes nor the output under audit can fill a gap.
+    jars = [Path(p).as_posix() for p in cp.get("value", "").split(os.pathsep) if p.endswith(".jar")]
+    sources = sorted(p.relative_to(root).as_posix() for p in (root / "src/main/java").rglob("*.java"))
+    release = tree.parse(root / "pom.xml").findtext("./{*}properties/{*}maven.compiler.release")
+    if not jars or not sources or not release or not release.isdecimal():
+        raise ValueError("Incomplete Java compilation inputs")
+
+    def inventory(folder):
+        return {p.relative_to(folder).as_posix() for p in folder.rglob("*.class")}
+
+    with TemporaryDirectory(prefix="verify-classes-") as tmp:
+        args = Path(tmp) / "sources.args"
+        paths = [os.pathsep.join(jars), *sources]
+        if any('"' in path or "\n" in path or "\r" in path for path in paths):
+            raise ValueError("Invalid javac argument file path")
+        args.write_text("-classpath " + "\n".join(f'"{p}"' for p in paths), encoding="utf-8")
+        subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "--release", release, "-proc:none", "-g", "-parameters",
+                        "-encoding", "UTF-8", "-d", tmp, "@" + str(args)],
+                       cwd=root, env=fixture_env(), check=True, timeout=180)
+        compiled = inventory(Path(tmp))
+        actual = root / "target/classes"
+        delta = compiled ^ inventory(actual)
+        if delta:
+            raise ValueError(f"Clean compilation inventory differs: {sorted(delta)[:10]}")
+        for name in sorted(compiled):
+            if (Path(tmp) / name).read_bytes() != (actual / name).read_bytes():
+                raise ValueError(f"Clean compilation bytecode differs: {name}")
+        print(f"PASS independent javac matches {len(compiled)} compiled classes", flush=True)
+
+
+def verify_war(classes, war):
+    """The WAR plugin may retain files in the exploded application between builds."""
+    prefix = "WEB-INF/classes/"
+    expected = {prefix + p.relative_to(classes).as_posix(): p for p in classes.rglob("*.class")}
+    with ZipFile(war) as archive:
+        entries = [e for e in archive.infolist() if e.filename.startswith(prefix) and e.filename.endswith(".class")]
+        names = {e.filename for e in entries}
+        if not expected or names != expected.keys() or len(names) != len(entries):
+            delta = sorted(names ^ expected.keys())
+            raise ValueError(f"WAR class inventory empty, duplicated or inconsistent: {delta[:10]}")
+        for entry in entries:
+            path = expected[entry.filename]
+            if entry.file_size != path.stat().st_size or archive.read(entry) != path.read_bytes():
+                raise ValueError(f"WAR bytecode differs from compiler output: {entry.filename}")
+    return len(entries)
+
+
 def run(mode):
     lib = Path(os.environ["CM_NEO_LIB"]).resolve(strict=True)
     maven = os.environ.get("CM_MVN", "mvn")
@@ -150,6 +204,10 @@ def run(mode):
             total = verify_reports(ROOT, run_id, plugin, ci=mode != "local")
             jdk = " jdk=21" if mode != "local" else ""
             print(f"PASS {plugin}{jdk} tests={total} failures=0 errors=0 skipped=0", flush=True)
+        verify_compilation(ROOT)
+        if mode != "local":
+            count = verify_war(ROOT / "target/classes", ROOT / "target/ROOT.war")
+            print(f"PASS WAR matches {count} compiled classes", flush=True)
     return 0
 
 

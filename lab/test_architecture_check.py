@@ -8,11 +8,13 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree as xml
 
 if __package__:
-    from . import architecture_check as gate
+    from . import architecture_check as gate, coverage_report
 else:
     import architecture_check as gate
+    import coverage_report
 
 
 class ArchitectureCheckTest(unittest.TestCase):
@@ -133,6 +135,113 @@ class ArchitectureCheckTest(unittest.TestCase):
             self.assertIn("incomplete jdeps", self.run_check(2, *options))
             run.return_value = subprocess.CompletedProcess([], 1, "", "invalid class")
             self.assertIn("jdeps failed", self.run_check(2, *options))
+
+    def test_same_package_leftover_and_missing_source_attribute(self):
+        app = self.source("campus/App.java", """package campus;
+            public class App {
+                static class Inner {}
+                Object listener = new Object() {};
+            }
+            class Companion {}
+        """)
+        empty = self.source("campus/helper/Old.java", "package campus.helper; public interface Old {}")
+        info = self.source("campus/package-info.java", "@Deprecated package campus;")
+        options = ("--classes", str(self.classes))
+
+        def compile_files(*files):
+            subprocess.run([gate.jdk_tool("javac"), "-proc:none", "-d", self.classes, *files], check=True, timeout=30)
+
+        compile_files(app, empty, info)
+        self.run_check(0, *options)
+        with tempfile.TemporaryDirectory() as other:
+            extra = Path(other) / "Old.java"
+            extra.write_text("package campus; public class Old {}", encoding="utf-8")
+            compile_files(extra)
+        self.assertIn("campus/Old.java", self.run_check(2, *options))
+        (self.classes / "campus/Old.class").unlink()
+        compile_files("-g:none", empty)
+        self.assertIn("SourceFile", self.run_check(2, *options))
+
+    def test_coverage_rejects_unrelated_incomplete_or_duplicate_sources_before_printing(self):
+        self.source("campus/App.java", "package campus; class App {}")
+        self.source("campus/helper/Old.java", "package campus.helper; interface Old {}")
+        self.source("campus/package-info.java", "package campus;")
+        report = xml.fromstring("""
+            <report>
+              <package name="campus">
+                <class name="campus/App" sourcefilename="App.java"/>
+                <class name="campus/App$1" sourcefilename="App.java"/>
+                <sourcefile name="App.java"/>
+              </package>
+              <package name="campus/helper">
+                <class name="campus/helper/Old" sourcefilename="Old.java"/>
+                <sourcefile name="Old.java"/>
+              </package>
+            </report>""")
+        coverage_report.verify_sources(report, self.root)
+        for case in ("added", "missing", "duplicate", "wrong-owner", "wrong-source", "unknown", "package", "class"):
+            with self.subTest(case=case):
+                tree = xml.fromstring(xml.tostring(report))
+                package = tree.find("package")
+                if case == "added":
+                    xml.SubElement(package, "sourcefile", name="Old.java")
+                elif case == "missing":
+                    tree.remove(tree.findall("package")[1])
+                elif case == "duplicate":
+                    xml.SubElement(package, "sourcefile", name="App.java")
+                elif case == "wrong-owner":
+                    package.find("class").set("name", "campus/helper/App")
+                elif case == "wrong-source":
+                    package.find("class").set("sourcefilename", "Old.java")
+                elif case == "package":
+                    xml.SubElement(tree, "package", name="campus")
+                elif case == "class":
+                    package.append(package.find("class"))
+                else:
+                    package.find("class").attrib.pop("sourcefilename")
+                with self.assertRaisesRegex(SystemExit, "JaCoCo"):
+                    coverage_report.verify_sources(tree, self.root)
+
+    def test_jacoco_summary_reconciles_line_counters_before_output(self):
+        root = xml.fromstring("""
+            <report><package name="campus"><sourcefile name="App.java">
+            <line nr="2" mi="0" ci="3" mb="1" cb="1"/>
+            <line nr="3" mi="2" ci="0" mb="0" cb="0"/>
+            </sourcefile></package></report>""")
+        for scope in (root, root.find("package"), root.find("package/sourcefile")):
+            for kind in ("LINE", "BRANCH"):
+                xml.SubElement(scope, "counter", type=kind, covered="1", missed="1")
+            xml.SubElement(scope, "counter", type="INSTRUCTION", covered="3", missed="2")
+        self.assertEqual(coverage_report.verify_totals(root)["LINE", "covered"], 1)
+        for path in ("counter", "package/counter", "package/sourcefile/counter",
+                     "package/sourcefile/line"):
+            for mutation in ("negative", "duplicate", "inflated", "missing"):
+                with self.subTest(path=path, mutation=mutation):
+                    report = xml.fromstring(xml.tostring(root))
+                    elem = report.find(path)
+                    parent = report.find(path + "/..")
+                    if mutation == "duplicate":
+                        parent.append(elem)
+                    elif mutation == "missing":
+                        parent.remove(elem)
+                    else:
+                        elem.set("mb" if elem.tag == "line" else "covered",
+                                 "-1" if mutation == "negative" else "2")
+                    with self.assertRaisesRegex(SystemExit, "JaCoCo"):
+                        coverage_report.verify_totals(report)
+
+    def test_dropping_a_missed_line_and_adjusting_summaries_does_not_match_class(self):
+        self.source("campus/App.java", "package campus; class App {}")
+        report = xml.fromstring("""
+            <report><package name="campus">
+            <class name="campus/App" sourcefilename="App.java">
+              <counter type="INSTRUCTION" covered="0" missed="3"/>
+            </class>
+            <sourcefile name="App.java"/>
+            </package></report>""")
+        coverage_report.verify_totals(report)  # Empty file, package and report totals agree.
+        with self.assertRaisesRegex(SystemExit, "INSTRUCTION totals"):
+            coverage_report.verify_sources(report, self.root)
 
     @unittest.skipUnless(shutil.which("javac"), "requires the JDK for a real jdeps cross-check")
     def test_real_bytecode_catches_cycle_missing_from_sources(self):

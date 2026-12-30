@@ -104,20 +104,53 @@ def package_for_import(name: str, packages: set[str]) -> str:
     return candidate
 
 
-def class_dependencies(classes: Path, expected: set[str], packages: set[str]) -> list[Dependency]:
+def jdk_tool(name: str) -> str:
+    executable = shutil.which(name)
+    if not executable and os.getenv("JAVA_HOME"):
+        executable = shutil.which(name, path=str(Path(os.environ["JAVA_HOME"]) / "bin"))
+    if not executable:
+        raise ValueError(f"{name} unavailable; set JAVA_HOME or PATH to a JDK")
+    return executable
+
+
+def verify_origins(classes: Path, files: set[str], sources: set[str]) -> None:
+    """Check the class-file source attribute, including secondary and anonymous classes."""
+    javap = jdk_tool("javap")
+    names = sorted(name.replace(".", "/") for name in files)
+    # Batch relative paths to avoid one JVM per file and the Windows command length limit.
+    for start in range(0, len(names), 100):
+        batch = names[start:start + 100]
+        result = subprocess.run(
+            [javap, "-J-Duser.language=en", "-J-Dfile.encoding=UTF-8", "-v",
+             *(name + ".class" for name in batch)],
+            cwd=classes, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
+        )
+        if result.returncode:
+            raise ValueError("javap failed to inspect compiled class origins")
+        blocks = re.split(r"(?m)^Classfile ", result.stdout)[1:]
+        if len(blocks) != len(batch):
+            raise ValueError("incomplete javap output")
+        for name, block in zip(batch, blocks):
+            owner = re.search(r"(?m)^\s*this_class:\s+#\d+\s+// (\S+)$", block)
+            source = re.search(r'(?m)^SourceFile: "([^"/\\]+)"$', block)
+            # javap quotes binary names with a hyphen, e.g. "campus/package-info".
+            if not owner or owner[1] not in (name, f'"{name}"') or not source:
+                raise ValueError(f"invalid class identity or missing SourceFile: {name}")
+            path = name.rpartition("/")[0] + "/" + source[1]
+            if path not in sources:
+                raise ValueError(f"unexpected compiled source: {path} ({name}), rebuild from clean sources")
+
+
+def class_dependencies(classes: Path, expected: set[str], packages: set[str],
+                       sources: set[str]) -> list[Dependency]:
     """Read all internal class references. Never silently pass an empty/partial scan."""
     files = {p.relative_to(classes).with_suffix("").as_posix().replace("/", ".")
              for p in (classes / "campus").rglob("*.class")}
     missing = expected - files
     if not files or missing:
         raise ValueError(f"missing compiled classes in {classes}: {sorted(missing)}")
-    executable = shutil.which("jdeps")
-    if not executable and os.getenv("JAVA_HOME"):
-        executable = shutil.which("jdeps", path=str(Path(os.environ["JAVA_HOME"]) / "bin"))
-    if not executable:
-        raise ValueError("jdeps unavailable; set JAVA_HOME or PATH to a JDK")
     result = subprocess.run(
-        [executable, "-verbose:class", "-filter:none", str(classes.resolve())],
+        [jdk_tool("jdeps"), "-verbose:class", "-filter:none", str(classes.resolve())],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
     )
     if result.returncode:
@@ -137,6 +170,7 @@ def class_dependencies(classes: Path, expected: set[str], packages: set[str]) ->
                                    owner.replace(".", "/") + ".class", "jdeps", target))
     if files - seen:
         raise ValueError(f"incomplete jdeps output for {sorted(files - seen)}")
+    verify_origins(classes, files, sources)
     return uses
 
 
@@ -185,7 +219,8 @@ def check(source_root: Path, classes: Path | None = None):
     if classes is not None:
         expected = {package + "." + path.stem for path, (package, _) in units.items()
                     if path.name != "package-info.java"}
-        uses.extend(class_dependencies(classes, expected, packages))
+        sources = {package.replace(".", "/") + "/" + path.name for path, (package, _) in units.items()}
+        uses.extend(class_dependencies(classes, expected, packages, sources))
     edges = {package: set() for package in packages}
     for use in uses:
         if use.source != use.target:

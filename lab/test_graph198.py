@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree as xml
+from zipfile import ZipFile
 
 import yaml
 
@@ -37,6 +38,56 @@ class ReportTests(unittest.TestCase):
 
     def check(self):
         return gate.verify_reports(self.root, "current", "surefire")
+
+    def test_recompile_detects_removed_nested_type_with_unchanged_parent_filename(self):
+        self.root.joinpath("pom.xml").write_text(
+            "<project><properties><maven.compiler.release>17</maven.compiler.release></properties></project>")
+        classes = self.root / "target/classes"
+        source = self.root / "src/main/java/campus/App.java"
+        source.parent.mkdir(parents=True)
+        source.write_text("package campus; public class App { class Old {} int get() { return 1; } }")
+        jar = self.root / "dependency with spaces.jar"
+        with ZipFile(jar, "w"):
+            pass
+        path, suite = self.report()
+        xml.SubElement(suite.find("properties"), "property", name="java.class.path",
+                       value=os.pathsep.join([str(classes), str(jar)]))
+        xml.ElementTree(suite).write(path)
+        command = ["javac", "--release", "17", "-parameters", "-g", "-proc:none", "-d", str(classes), str(source)]
+        subprocess.run(command, check=True, timeout=30)
+        gate.verify_compilation(self.root)
+        source.write_text(source.read_text().replace("return 1", "return 2"))
+        with self.assertRaisesRegex(ValueError, r"bytecode differs: campus/App\.class"):
+            gate.verify_compilation(self.root)
+        source.write_text("package campus; public class App {}")
+        subprocess.run(command, check=True, timeout=30)
+        self.assertTrue((classes / "campus/App$Old.class").is_file())
+        with self.assertRaisesRegex(ValueError, r"App\$Old\.class"):
+            gate.verify_compilation(self.root)
+
+    def test_war_must_match_the_compiler_output_in_both_directions(self):
+        classes = self.root / "classes"
+        app = classes / "campus/App.class"
+        app.parent.mkdir(parents=True)
+        app.write_bytes(b"current")
+        war = self.root / "ROOT.war"
+        for case in ("current", "extra", "missing", "different", "duplicate"):
+            with self.subTest(case=case):
+                with ZipFile(war, "w") as archive:
+                    archive.writestr("WEB-INF/lib/library.jar", b"unrelated")
+                    if case != "missing":
+                        archive.writestr("WEB-INF/classes/campus/App.class",
+                                         b"changed" if case == "different" else app.read_bytes())
+                    if case == "extra":
+                        archive.writestr("WEB-INF/classes/campus/App$Old.class", b"obsolete")
+                    if case == "duplicate":
+                        with self.assertWarns(UserWarning):
+                            archive.writestr("WEB-INF/classes/campus/App.class", app.read_bytes())
+                if case == "current":
+                    self.assertEqual(1, gate.verify_war(classes, war))
+                else:
+                    with self.assertRaisesRegex(ValueError, "WAR"):
+                        gate.verify_war(classes, war)
 
     def test_ci_requires_actual_jdk21_forks_even_when_maven_itself_uses_21(self):
         path, suite = self.report()
@@ -168,13 +219,18 @@ class RunnerTests(unittest.TestCase):
                 lifecycle.append("stop")
 
         with patch.dict(os.environ, CM_NEO_LIB=str(gate.ROOT)), patch.object(gate, "graph", disposable), \
-                patch("builtins.print"), \
+                patch("builtins.print"), patch.object(gate, "verify_war") as war, \
+                patch.object(gate, "verify_compilation") as compile_check, \
                 patch.object(gate.subprocess, "run") as mvn, patch.object(gate, "verify_reports") as check:
             mvn.return_value.returncode = 9
             self.assertEqual(gate.run("package"), 9)
             check.assert_not_called()
+            war.assert_not_called()
+            compile_check.assert_not_called()
             mvn.return_value.returncode = 0
             self.assertEqual(gate.run("stack"), 0)
+            war.assert_called_once_with(gate.ROOT / "target/classes", gate.ROOT / "target/ROOT.war")
+            compile_check.assert_called_once_with(gate.ROOT)
             self.assertNotEqual(mvn.call_args_list[0].args[0][1], mvn.call_args_list[1].args[0][1])
             self.assertEqual(mvn.call_args.args[0][-3:], ["-B", "-Pstack-it", "verify"])
             self.assertEqual([c.args[-1] for c in check.call_args_list], ["surefire", "failsafe"])
