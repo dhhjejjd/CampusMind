@@ -16,6 +16,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -203,6 +204,83 @@ class AgentWorkflowAiClientParseTest {
         } finally {
             release.countDown();
         }
+    }
+
+    @Test void simpleReminderAndRepairSkipTheConfiguredCloudProvider() throws Exception {
+        var calls = new AtomicInteger();
+        URI endpoint = serve(exchange -> {
+            calls.incrementAndGet();
+            reply(exchange, 200, envelope(live("todo", "{\"title\":\"不应被调用\"}", "[]")));
+        });
+        var client = client(endpoint, Duration.ofSeconds(2));
+
+        var reminder = client.parseUtterance(
+            USER, "提醒我交高数作业", NOW, request());
+        assertEquals("deterministic-parser", reminder.parseMode());
+        assertEquals("ready", reminder.status());
+        assertEquals("todo", reminder.kind());
+        assertEquals("交高数作业", reminder.extractedSlots().path("title").asText());
+        assertNotNull(reminder.candidate());
+
+        var repair = client.parseUtterance(
+            USER, "报修3号楼402空调漏水", NOW, request());
+        assertEquals("deterministic-parser", repair.parseMode());
+        assertEquals("ready", repair.status());
+        assertEquals("repair", repair.kind());
+        assertEquals("3号楼402", repair.extractedSlots().path("location").asText());
+        assertEquals("空调漏水", repair.extractedSlots().path("description").asText());
+        assertNotNull(repair.candidate());
+        assertEquals(0, calls.get(), "complete simple actions must not touch the cloud endpoint");
+
+        var partialWindow = client.parseUtterance(
+            USER, "提醒我明天9点交高数作业", NOW, request());
+        assertEquals("deterministic-parser", partialWindow.parseMode());
+        assertEquals("needs_clarification", partialWindow.status());
+        assertEquals(List.of("endsAt"), partialWindow.missingFields());
+        assertNull(partialWindow.candidate());
+        assertEquals(0, calls.get(), "a known partial window must clarify locally without inventing an end");
+    }
+
+    @Test void incompleteSimpleRepairClarifiesLocallyWithoutCallingTheModel() throws Exception {
+        var calls = new AtomicInteger();
+        URI endpoint = serve(exchange -> {
+            calls.incrementAndGet();
+            reply(exchange, 200, envelope(live("repair",
+                "{\"description\":\"空调漏水\"}", "[\"location\"]")));
+        });
+        var parsed = client(endpoint, Duration.ofSeconds(2)).parseUtterance(
+            USER, "帮我报修空调漏水", NOW, request());
+        assertEquals(0, calls.get());
+        assertEquals("deterministic-parser", parsed.parseMode());
+        assertEquals("needs_clarification", parsed.status());
+        assertEquals(List.of("location"), parsed.missingFields());
+        assertNull(parsed.candidate());
+    }
+
+    @Test void fastPathInProcessProbeStaysOffTheCloudCallCount() throws Exception {
+        var calls = new AtomicInteger();
+        URI endpoint = serve(exchange -> {
+            calls.incrementAndGet();
+            reply(exchange, 200, envelope(live("todo", "{\"title\":\"不应被调用\"}", "[]")));
+        });
+        var client = client(endpoint, Duration.ofSeconds(2));
+        for (int i = 0; i < 10; i++) {
+            assertEquals("deterministic-parser",
+                client.parseUtterance(USER, "提醒我交高数作业", NOW, request()).parseMode());
+        }
+        long[] nanos = new long[120];
+        for (int i = 0; i < nanos.length; i++) {
+            long started = System.nanoTime();
+            var parsed = client.parseUtterance(USER, "提醒我交高数作业", NOW, request());
+            nanos[i] = System.nanoTime() - started;
+            assertEquals("ready", parsed.status());
+        }
+        java.util.Arrays.sort(nanos);
+        double p50 = nanos[59] / 1_000_000.0;
+        double p95 = nanos[113] / 1_000_000.0;
+        assertEquals(0, calls.get());
+        System.out.printf(java.util.Locale.ROOT,
+            "PERF_FASTPATH p50Ms=%.3f p95Ms=%.3f samples=120 cloudCalls=0%n", p50, p95);
     }
 
     @Test void malformedOrUnauthorizedProviderResponseNeverPromotesRawText() throws Exception {

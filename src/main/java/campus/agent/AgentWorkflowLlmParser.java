@@ -55,6 +55,7 @@ final class AgentWorkflowLlmParser {
 
     List<AgentWorkflowUtteranceParser.Parsed> parse(String text, long nowEpochSeconds, HttpServletRequest request) {
         var local = AgentWorkflowUtteranceParser.deterministicBatch(text, nowEpochSeconds);
+        if (AgentWorkflowUtteranceParser.localFastPathEligible(local)) return local;
         if (config.configured() && local.stream().noneMatch(action -> action.kind() == null)) {
             try {
                 return AgentWorkflowUtteranceParser.checkModel(

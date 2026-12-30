@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 final class AgentWorkflowUtteranceParser {
     static final String LIVE = "live-llm";
     static final String DETERMINISTIC = "deterministic-parser";
+    private static final Set<String> LOCAL_FAST_PATH_KINDS = Set.of("todo", "repair");
     private static final Map<String, List<String>> REQUIRED = Map.of(
         "leave", List.of("course", "startsAt", "endsAt", "reason", "exam"),
         "space", List.of("query", "startsAt", "endsAt"),
@@ -90,6 +91,22 @@ final class AgentWorkflowUtteranceParser {
         var parts = splitActions(text);
         if (parts.size() > 3) return blocked("一次最多办理 3 项事务，请分开描述。");
         return parts.stream().map(part -> parsePart(part, now)).toList();
+    }
+
+    /**
+     * Only unambiguous personal reminders and repair follow-ups may skip the optional cloud
+     * extractor, including a locally detected missing field that no model may invent. Leave,
+     * room booking and eligibility retain the model-first path because their date, policy and
+     * numerical semantics are materially more complex.
+     */
+    static boolean localFastPathEligible(List<Parsed> local) {
+        if (local == null || local.size() != 1) return false;
+        var parsed = local.get(0);
+        if (!DETERMINISTIC.equals(parsed.parseMode())
+            || parsed.kind() == null || !LOCAL_FAST_PATH_KINDS.contains(parsed.kind())
+            || parsed.confidence() < 0.9) return false;
+        return ("ready".equals(parsed.status()) && parsed.missingFields().isEmpty() && parsed.body() != null)
+            || ("needs_clarification".equals(parsed.status()) && !parsed.missingFields().isEmpty());
     }
 
     private static List<Parsed> blocked(String message) {

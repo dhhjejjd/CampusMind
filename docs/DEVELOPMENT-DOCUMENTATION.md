@@ -160,6 +160,8 @@ CAMPUS_DEMO_INIT=true CAMPUS_DEMO_PASSCODE="DemoReview#2026!" \
 | `POST /api/agent-workflows/confirm` | 单笔草稿正式确认 | 仅接受 `id` 与 `expectedRevision`；在数据库锁内重查空间冲突并创建关联提醒或时段占用 |
 | `POST /api/agent-workflows/undo` | 已确认工作流可逆撤回 | 仅接受 `id` 与 `expectedRevision`；仅释放该工作流创建的提醒或空间时段并推进状态为 `undone` |
 
+`POST /api/agent-workflows/parse` 对**单动作、高置信的个人待办与报修跟进**启用本地快路径：确定性解析已成为可执行草稿时直接返回；能够确定办理类型但缺少必填槽位时，也在本地立即返回明确追问，不发起云端请求。复合句、制度咨询、越权文本以及请假、空间预约、资格核算仍保留模型优先与确定性校验链路。单个时钟时间不会自动补造成时间窗，提醒和报修仍须由用户补充结束时间，保持冻结消融集的 fail-closed 口径。
+
 ### 5.2 短事务选座与请求幂等防重（`BookingController.java`、`ui/src/http.ts`）
 - 前端 `http.ts` 使用 `WeakMap(Blob/FormData)` 对象身份指纹拦截连点重复写请求，同时放行同尺寸不同文件的并发上传；
 - 后端选座在事务外完成身份缓存解析与外部资格检查，再进入 `READ_COMMITTED` 短事务扣减席位。
