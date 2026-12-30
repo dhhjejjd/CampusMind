@@ -167,7 +167,9 @@ python -B competition/dualnode/verify_docker_failover_check.py --require-measure
 
 确认 `/api/board` 与 `/api/state` 均命中 `web1` 和 `web2` 后，按已核验的容器 ID 停止 `web2`。采样持续到恢复完成。必须实际观察到 `exited`，停机稳定期两路均由 `web1` 承接，采样异常时也会尝试重启。`duringStop` 按请求开始时刻统计停机指令至启动指令之间的状态码分布和最大单次延迟。`recoveryMs` 从发出启动指令算到两条路由在两台节点各自首次返回有效响应的最晚完成时刻。健康检查耗时 `startToHealthyMs` 独立计量。健康检查恢复后还要重新观测四组有效响应。
 
-每个窗口的 `invalidOrFailed` 包含非 200、未知节点及无效响应。超出 4 MiB、长度不符或出现公开投影之外的字段均不计有效。容器退出后最后一次健康探针可能过时，停机依据是明确的 `exited` 状态及稳定期单节点流量。实测回执允许记录请求失败，不能凭节点复归推断全程无中断。
+每个窗口的 `invalidOrFailed` 包含非 200、未知节点及无效响应。采样时检查 4 MiB 上限、长度、公开字段及其取值。已发布活动应满足报名截止时间不晚于开始时间，开始时间早于结束时间。报名数含已签到者，加上预留席位后不能超过容量。入场分组计数须为正整数。允许空列表、未匹配场馆和未指定房间。无效的 HTTP 200 仍计入状态码分布，但不能提前触发恢复。回执只保存正文判定 `bodyValid`，离线复算无法重新检查原始正文。
+
+容器退出后最后一次健康探针可能过时，停机依据是明确的 `exited` 状态及稳定期单节点流量。实测回执允许记录请求失败，不能凭节点复归推断全程无中断。
 
 当前 [docker-failover-receipt.json](../competition/dualnode/docker-failover-receipt.json) 仅含 `status="pending_external"` 和 `metrics=null`。本机缺少 Docker，未采集故障切换数字。CI 运行 `test_docker_failover_check.py` 和默认离线校验，允许明确的待实跑状态。上面的 `--require-measured` 要求实测证据。校验器重算逐样本时序、节点、路由、窗口和汇总，拒绝重复字段、压缩时间和单节点假恢复。SHA-256 用于发现记录漂移，不能单独证明采集来源。
 

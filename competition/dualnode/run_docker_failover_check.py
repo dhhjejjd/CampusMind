@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -23,14 +22,49 @@ else:
 PROJECT = "campusmind-failover"
 SERVICES = ("gateway", *check.NODES)
 BODY_LIMIT = 4 * 1024 * 1024
+
+
+def text(value):
+    return type(value) is str and bool(value.strip())
+
+
+def positive(value):
+    return check.integer(value, 1)
+
+
+def positive_int32(value):
+    return positive(value) and value < 2**31
+
+
+def epoch_seconds(value):
+    return check.integer(value, -(2**63))
+
+
+def venue_id(value):
+    # An event may have no catalog match, and history may predate the venue.
+    return value is None or text(value)
+
+
 # Public EventQueries.board projection. Never retain response bodies or row values.
 PUBLIC_COLUMNS = {
-    "events": set(("id title place venue_id floor_no room_name starts ends deadline capacity revision phase "
-                   "register_at booked arrived waiting offered registration_state").split()),
-    "venues": {"id", "name"},
-    "entries": {"venue_id", "venue_name", "n"},
-    "recent": {"place", "at_time", "n"},
-    "trend": {"bucket", "n"},
+    "events": {
+        "id": positive_int32, "title": text, "place": text, "venue_id": venue_id,
+        "floor_no": lambda v: v is None or positive_int32(v),
+        "room_name": lambda v: v is None or type(v) is str,
+        "starts": epoch_seconds, "ends": epoch_seconds, "deadline": epoch_seconds,
+        "capacity": positive_int32, "revision": positive_int32, "phase": lambda v: v == "live",
+        "register_at": epoch_seconds, "booked": check.integer, "arrived": check.integer,
+        "waiting": check.integer, "offered": check.integer,
+        "registration_state": lambda v: v in ("open", "scheduled", "closed"),
+    },
+    "venues": {"id": text, "name": text},
+    "entries": {"venue_id": venue_id, "venue_name": text, "n": positive},
+    "recent": {"place": text, "at_time": check.integer, "n": positive},
+    "trend": {"bucket": lambda v: check.integer(v) and v % 300 == 0, "n": positive},
+}
+ROW_KEYS = {
+    "events": ("id",), "venues": ("id",), "entries": ("venue_id", "venue_name"),
+    "recent": ("place", "at_time"), "trend": ("bucket",),
 }
 
 
@@ -114,11 +148,22 @@ def valid_projection(response):
     for name, columns in PUBLIC_COLUMNS.items():
         if not isinstance(body[name], list):
             return False
+        seen = set()
         for row in body[name]:
-            if (type(row) is not dict or set(row) != columns
-                    or any(isinstance(v, (list, dict)) or (isinstance(v, float) and not math.isfinite(v))
-                           for v in row.values())):
+            if (type(row) is not dict or row.keys() != columns.keys()
+                    or not all(valid(row[key]) for key, valid in columns.items())):
                 return False
+            key = tuple(row[field] for field in ROW_KEYS[name])
+            if key in seen:
+                return False
+            seen.add(key)
+            if name == "events":
+                # EventQueries.board, Workflow.validate and Workflow.occupied use the same snapshot.
+                if ((row["floor_no"] is None) != (row["room_name"] is None)
+                        or not row["deadline"] <= row["starts"] < row["ends"]
+                        or row["arrived"] > row["booked"]
+                        or row["booked"] + row["offered"] > row["capacity"]):
+                    return False
     return True
 
 

@@ -23,6 +23,14 @@ def projection(**fields):
     return json.dumps(body).encode()
 
 
+def public_event(**fields):
+    row = dict(id=1, title="Talk", place="Hall", venue_id=None, floor_no=None, room_name=None,
+               starts=600, ends=900, deadline=500, capacity=10, revision=1, phase="live",
+               register_at=0, booked=2, arrived=1, waiting=0, offered=0, registration_state="closed")
+    row.update(fields)
+    return row
+
+
 def fixture():
     rows = []
     for i in range(16):
@@ -155,6 +163,128 @@ class DockerFailoverCheckTests(unittest.TestCase):
         for advertised in (len(data) + 1, len(data) - 1, runner.BODY_LIMIT + 1):
             res.getheader.return_value = str(advertised)
             self.assertFalse(runner.valid_projection(res))
+
+    def test_public_projection_allows_empty_lists_and_nullable_joins(self):
+        response = Mock()
+        response.getheader.return_value = None
+        response.read.return_value = projection()
+        self.assertTrue(runner.valid_projection(response))
+        for status in ("closed", "scheduled", "open"):
+            response.read.return_value = projection(
+                events=[public_event(registration_state=status),
+                        public_event(id=2, venue_id="hall", floor_no=1, room_name="")],
+                venues=[{"id": "hall", "name": "Hall"}],
+                entries=[{"venue_id": None, "venue_name": "Hall", "n": 1}],
+                recent=[{"place": "Hall", "at_time": 620, "n": 1}],
+                trend=[{"bucket": 600, "n": 1}])
+            self.assertTrue(runner.valid_projection(response))
+
+    def test_public_projection_rejects_wrong_types_and_impossible_counts(self):
+        response = Mock()
+        response.getheader.return_value = None
+        bad = [
+            ("events", dict.fromkeys(public_event())),
+            ("venues", {"id": 1, "name": "Hall"}),
+            ("venues", {"id": "a", "name": False}),
+            ("venues", {"id": " ", "name": "Hall"}),
+            ("entries", {"venue_id": False, "venue_name": "Hall", "n": 1}),
+            ("recent", {"place": 42, "at_time": 620, "n": 1}),
+            ("recent", {"place": "Hall", "at_time": None, "n": 1}),
+            ("trend", {"bucket": 601, "n": 1}),
+            ("trend", {"bucket": False, "n": 1}),
+        ]
+        for name, row in (("entries", {"venue_id": None, "venue_name": "Hall"}),
+                          ("recent", {"place": "Hall", "at_time": 620}), ("trend", {"bucket": 600})):
+            bad.extend((name, dict(row, n=n)) for n in (0, -1, True, 1.5, "1", None))
+        for change in (dict(id=True), dict(title=None), dict(place=False), dict(venue_id=4), dict(floor_no=1),
+                       dict(room_name="orphan"), dict(floor_no="1", room_name="Room"), dict(booked=1.5),
+                       dict(arrived=3), dict(waiting=False), dict(offered=-1), dict(starts="600"),
+                       dict(phase="draft"), dict(registration_state="approved")):
+            bad.append(("events", public_event(**change)))
+        for name, row in bad:
+            with self.subTest(collection=name, row=row):
+                response.read.return_value = projection(**{name: [row]})
+                self.assertFalse(runner.valid_projection(response))
+
+    def test_event_time_order_and_offers_follow_server_booking_rules(self):
+        response = Mock()
+        response.getheader.return_value = None
+        for change in (dict(starts=900), dict(ends=500), dict(deadline=601),
+                       dict(capacity=2, offered=1), dict(booked=11), dict(deadline=-(2**63)-1)):
+            with self.subTest(change=change):
+                response.read.return_value = projection(events=[public_event(**change)])
+                self.assertFalse(runner.valid_projection(response))
+        # Arrival is included in booked. Waiting does not occupy a seat. BIGINT can predate the epoch.
+        for change in (dict(capacity=3, booked=2, arrived=2, offered=1, waiting=7, deadline=600),
+                       dict(deadline=-2, starts=-1, ends=0)):
+            with self.subTest(change=change):
+                response.read.return_value = projection(events=[public_event(**change)])
+                self.assertTrue(runner.valid_projection(response))
+
+    def test_projection_respects_sql_integer_widths_and_group_keys(self):
+        response = Mock()
+        response.getheader.return_value = None
+        response.read.return_value = projection(
+            events=[public_event(id=2**31-1, ends=2**63-1)],
+            entries=[{"venue_id": None, "venue_name": name, "n": 1} for name in ("A", "B")],
+            recent=[{"place": "Hall", "at_time": t, "n": 1} for t in (620, 610)])
+        self.assertTrue(runner.valid_projection(response))
+        for change in (dict(id=2**31), dict(capacity=2**31), dict(revision=2**31),
+                       dict(floor_no=2**31, room_name="Hall"), dict(ends=2**63)):
+            with self.subTest(change=change):
+                response.read.return_value = projection(events=[public_event(**change)])
+                self.assertFalse(runner.valid_projection(response))
+        for name, data in (
+            ("events", [public_event(), public_event(title="Different title")]),
+            ("venues", [{"id": "a", "name": name} for name in ("A", "B")]),
+            ("entries", [{"venue_id": None, "venue_name": "Hall", "n": n} for n in (1, 2)]),
+            ("recent", [{"place": "Hall", "at_time": 620, "n": n} for n in (1, 2)]),
+            ("trend", [{"bucket": 600, "n": n} for n in (1, 2)]),
+        ):
+            with self.subTest(name=name):
+                response.read.return_value = projection(**{name: data})
+                self.assertFalse(runner.valid_projection(response))
+
+    def test_invalid_200_cannot_complete_any_route_node_pair_or_pollute_receipt(self):
+        with patch.object(runner.http.client, "HTTPConnection") as http:
+            response = http.return_value.getresponse.return_value
+            response.status = 200
+            for index in range(12, 16):
+                ev = fixture()["evidence"]
+                row = ev["samples"][index]
+                response.getheader.side_effect = {"X-Node": row["node"]}.get
+                for payload in (projection(events=[public_event(title="discard-me", arrived=3)]),
+                                projection(events=[public_event(id=2**31)]),
+                                projection(trend=[{"bucket": 600, "n": n} for n in (1, 2)])):
+                    response.read.return_value = payload
+                    observed = runner.request(18880, row["route"])
+                    self.assertEqual(observed, {"status": 200, "node": row["node"], "bodyValid": False})
+                    row.update(observed)
+                    restored = ev["samples"][12:]
+                    self.assertFalse(verify.covered(restored))
+                    self.assertEqual(verify.phase(restored)["invalidOrFailed"], 1)
+                    with self.assertRaisesRegex(ValueError, "both routes"):
+                        verify.replay(ev)
+                response.read.return_value = projection(events=[public_event(title="discard-me")])
+                row.update(runner.request(18880, row["route"]))
+                self.assertEqual(verify.replay(ev)["afterRestore"]["invalidOrFailed"], 0)
+                self.assertNotIn("discard-me", json.dumps(ev))
+
+    def test_invalid_early_200_cannot_shorten_recovery(self):
+        ev = fixture()["evidence"]
+        first = ev["samples"][9]
+        with patch.object(runner.http.client, "HTTPConnection") as http:
+            response = http.return_value.getresponse.return_value
+            response.status = 200
+            response.getheader.side_effect = {"X-Node": "web2"}.get
+            response.read.return_value = projection(entries=[{"venue_id": None, "venue_name": "Hall", "n": -1}])
+            first.update(runner.request(18880, first["route"]))
+        metrics = verify.replay(ev)
+        self.assertEqual(metrics["all"]["statusCounts"], {"200": 15, "503": 1})
+        self.assertEqual(metrics["all"]["invalidOrFailed"], 2)
+        # Synthetic clock: the next valid web2 responses complete at rows 11 and 13.
+        self.assertEqual(metrics["firstWeb2Ms"], 2508)
+        self.assertEqual(metrics["recoveryMs"], 4508)
 
     def test_measured_replayed_by_window_route_node_and_end_time(self):
         result = self.read(fixture())["metrics"]
