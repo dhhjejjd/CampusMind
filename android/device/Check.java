@@ -363,6 +363,21 @@ public final class Check extends Instrumentation {
    field(activity,"awaitingPeer").setInt(activity,0);
    updateCard();
    expect(item("1 项日程待核对")!=null&&item("核对候补席位")!=null);
+   ticket.put("state","booked").put("expires",0);
+   data.put("moveTasks",new JSONArray().put(move));
+   field(activity,"tab").setInt(activity,3);
+   invoke(activity,"home",new Class<?>[]{boolean.class},false);
+   expect(item("场地已调整 · 待回执")!=null);
+   expect(item("模拟换场   ›").performClick());
+   expect(item("示范讲堂")!=null&&item("确认新地点").performClick());
+   AlertDialog dialog=(AlertDialog)field(activity,"ticketConfirm").get(activity);
+   expect(dialog.isShowing()&&"发送回执".contentEquals(dialog.getButton(AlertDialog.BUTTON_POSITIVE).getText()));
+   dialog.dismiss();
+   data.put("moveTasks",new JSONArray()).put("moveReceipts",new JSONArray().put(move.put("choice","ack")));
+   invoke(activity,"home",new Class<?>[]{boolean.class},false);
+   expect(item("换场已答复 · 确认新地点")!=null&&item("场地已调整 · 待回执")==null);
+   expect(item("模拟换场   ›").performClick());
+   expect(item("换场已答复 · 确认新地点")!=null&&item("确认新地点")==null);
   }catch(Exception e){throw new AssertionError(e);}
  }
  @Override public void onStart(){

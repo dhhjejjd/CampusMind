@@ -263,11 +263,10 @@ final class MainTicketUi {
      m.text("仅记录答复，不会退票、签到或安排替代。",15,m.GRAY);
      for(String choice:new String[]{"ack","decline","help"})
       m.button(ResumeTasks.label(choice),()->acknowledgeMove(e,choice));
-    }else if(m.isStudent()){
-     JSONObject saved=TicketAction.find(m.state,"moveReceipts","event_id",e.optInt("id"));
-     if(saved!=null)m.text("换场已答复 · "+ResumeTasks.label(saved.optString("choice")),16,m.INK);
     }
    }
+   String receipt=ResumeTasks.receiptLabel(m.state,e);
+   if(!receipt.isEmpty())m.text(receipt,16,m.BRAND);
    JSONObject t=TicketAction.find(m.state,"mine","event_id",e.optInt("id"));
    if(t!=null){
     String st=t.optString("state");

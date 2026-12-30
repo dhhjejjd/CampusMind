@@ -363,7 +363,11 @@ public class Main extends Activity {
    text(stamp(e.optLong("starts"))+"   /   "+CampusProfile.current().venue(e.optString("place"))+"  "+ticket(e),14,GRAY);
    TextView card=text(e.optString("title")+"   ›",18,INK);card.setMinHeight(dp(54));card.setOnClickListener(v->{if(!working)show(e);});
    if(tab==3){
-    if(!gate&&!TicketAction.moveNotice(state,e).isEmpty())text("场地已调整 · 待回执",15,0xff924012);
+    if(student){
+     if(!TicketAction.moveNotice(state,e).isEmpty())text("场地已调整 · 待回执",15,0xff924012);
+     String receipt=ResumeTasks.receiptLabel(state,e);
+     if(!receipt.isEmpty())text(receipt,15,BRAND);
+    }
     if(gate)button("核验与入口统计",()->entry(e,true));
     else if("已报名".equals(ticket(e))||"已签到".equals(ticket(e))){
      button("已签到".equals(ticket(e))?"查看回执":"电子票与签到",()->entry(e,false));

@@ -88,6 +88,19 @@ final class ResumeTasks {
    default: return "";
   }
  }
+ static String receiptLabel(JSONObject state,JSONObject event){
+  int id=event.optInt("id");
+  if(id<=0||TicketAction.find(state,"moveTasks","event_id",id)!=null)return "";
+  JSONObject saved=TicketAction.find(state,"moveReceipts","event_id",id);
+  JSONObject ticket=TicketAction.find(state,"mine","event_id",id);
+  if(saved==null||ticket==null||saved.optLong("notice")<=0||saved.optString("batch").isEmpty()||
+     ticket.optLong("ticket_id")<=0||saved.optLong("ticket_id")!=ticket.optLong("ticket_id")||
+     event.optLong("revision")<=0||saved.optLong("revision")!=event.optLong("revision")||
+     ticket.optLong("revision")!=event.optLong("revision")||
+     !saved.optString("place").equals(event.optString("place")))return "";
+  String answer=label(saved.optString("choice"));
+  return answer.isEmpty()?"":"换场已答复 · "+answer;
+ }
  static String reply(JSONObject state,Task task){
   JSONObject saved=TicketAction.find(state,"moveReceipts","event_id",task.id);
   if(saved==null||!saved.optString("batch").equals(task.batch)||saved.optLong("ticket_id")!=task.ticket||

@@ -35,6 +35,20 @@ public final class Resume245Test {
    expect(!ResumeTasks.current(user,old,newer));
   }
   expect(!ResumeTasks.current(user,queue.get(1),snapshot().put("moveTasks",new JSONArray())));
+  JSONObject answered=snapshot();
+  JSONObject event=answered.getJSONArray("events").getJSONObject(0);
+  JSONObject saved=answered.getJSONArray("moveTasks").getJSONObject(0).put("batch","fixture").put("ticket_id",9);
+  answered.append("moveReceipts",saved);
+  expect(ResumeTasks.receiptLabel(answered,event).isEmpty());
+  answered.put("moveTasks",new JSONArray());
+  for(String choice:new String[]{"ack","decline","help"}){
+   saved.put("choice",choice);
+   expect(ResumeTasks.receiptLabel(answered,event).equals("换场已答复 · "+ResumeTasks.label(choice)));
+  }
+  saved.put("ticket_id",13);
+  expect(ResumeTasks.receiptLabel(answered,event).isEmpty());
+  saved.put("ticket_id",9).put("revision",3);
+  expect(ResumeTasks.receiptLabel(answered,event).isEmpty());
   for(String key:new String[]{"user","effective","role"}){
    try{
     ResumeTasks.validate(new JSONObject().put("role","student").put("user",user).put("effective",user).put(key,"other"),user);
@@ -82,6 +96,8 @@ public final class Resume245Test {
   expect(pending!=null&&pending.batch.equals(opened.batch)&&pending.notice!=opened.notice);
   JSONObject confirmed=ResumeTasks.answer(second.api,pending,"ack",()->true);
   expect("ack".equals(ResumeTasks.reply(confirmed,pending)));
+  JSONObject event=TicketAction.find(confirmed,"events","id",3);
+  expect("换场已答复 · 确认新地点".equals(ResumeTasks.receiptLabel(confirmed,event)));
   expect(ResumeTasks.move("s002",confirmed,3)==null);
   expect("booked".equals(TicketAction.find(confirmed,"mine","event_id",3).optString("state")));
   expect(!ResumeTasks.current("s002",pending,ResumeTasks.read(second.api,"s002")));
