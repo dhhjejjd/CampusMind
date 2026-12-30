@@ -1,0 +1,635 @@
+openapi: 3.1.0
+info:
+  title: CampusMind 学生事务工作流 API
+  version: 1.0.0
+  description: |
+    `/api/agent-workflows/*` 的机器可读契约。所有端点只允许当前登录的本人学生使用：
+    角色必须为 `student`，不得携带 `X-Campus-Grant` 委派头。JSON 请求体不超过 64 KiB，
+    禁止重复键和尾随内容；图片请求体不超过 5 MiB。
+
+    工作流采用“先预览、再确认、可撤回”的两阶段状态机。模型输出不能直接执行写操作，
+    槽位、权限、时间窗、地点冲突和版本号均由服务端再次校验。
+servers:
+  - url: /
+    description: 同源部署
+tags:
+  - name: Agent workflows
+    description: 受控多工具事务、确认与撤回
+security:
+  - bearerAuth: []
+paths:
+  /api/agent-workflows:
+    get:
+      operationId: listAgentWorkflows
+      tags: [Agent workflows]
+      summary: 查询本人最近 30 条工作流
+      responses:
+        '200':
+          description: 按更新时间倒序返回本人工作流。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflows, confirmationRequired]
+                properties:
+                  workflows:
+                    type: array
+                    maxItems: 30
+                    items:
+                      $ref: '#/components/schemas/Workflow'
+                  confirmationRequired:
+                    const: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: previewAgentWorkflow
+      tags: [Agent workflows]
+      summary: 从结构化槽位生成单笔草稿
+      description: 只生成 `draft`，不会创建正式待办、预约或审批。请求体必须是不超过 64 KiB 的 JSON 对象。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewRequest'
+      responses:
+        '200':
+          description: 已保存并回读的受控草稿。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/agent-workflows/daily-briefing:
+    get:
+      operationId: getDailyBriefing
+      tags: [Agent workflows]
+      summary: 获取未来 24 小时副驾驶简报
+      description: 只读快照，最多返回 3 张按确定性优先级排序的卡片。
+      responses:
+        '200':
+          description: 今日简报或空状态。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyBriefing'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/agent-workflows/parse:
+    post:
+      operationId: parseAgentWorkflowUtterance
+      tags: [Agent workflows]
+      summary: 把一句话解析为受控草稿或澄清请求
+      description: |
+        请求体必须且只能包含 `utterance`。云端模型不可用、超时或输出非法时回退到本地确定性解析器；
+        提取结果仍须通过原句接地和策略校验。完整参数生成单笔或 1 至 3 项复合草稿，
+        缺少必填槽位时返回 `needs_clarification`。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UtteranceRequest'
+      responses:
+        '200':
+          description: 澄清、单笔草稿或复合批次草稿。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/agent-workflows/parse-image:
+    post:
+      operationId: parseAgentWorkflowImage
+      tags: [Agent workflows]
+      summary: 从通知图片识别文本并生成草稿
+      description: 仅接受 PNG、JPEG 或 WebP，去 EXIF 后离线 OCR；识别文本不发送给云端模型，仍须人工确认。
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+          image/jpeg:
+            schema: {type: string, format: binary}
+          image/webp:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: 含识别文本的受控草稿或澄清结果。
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ParseResult'
+                  - type: object
+                    required: [recognizedText, recognizedBy, confirmationRequired]
+                    properties:
+                      recognizedText:
+                        type: string
+                      recognizedBy:
+                        const: ai-service-ocr
+                      confirmationRequired:
+                        const: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/agent-workflows/proof-text:
+    post:
+      operationId: extractAgentWorkflowProofText
+      tags: [Agent workflows]
+      summary: 只读提取证明材料文本
+      description: 去 EXIF 后返回识别纯文本；不创建工作流、不写数据库，也不构成审批结论。
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+          image/jpeg:
+            schema: {type: string, format: binary}
+          image/webp:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: 识别文本。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [recognizedText]
+                properties:
+                  recognizedText:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/agent-workflows/items/{id}:
+    get:
+      operationId: getAgentWorkflow
+      tags: [Agent workflows]
+      summary: 读取单笔工作流
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '200':
+          description: 当前用户拥有的工作流。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/agent-workflows/batches/{batchId}:
+    get:
+      operationId: getAgentWorkflowBatch
+      tags: [Agent workflows]
+      summary: 读取复合批次
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: 父批次状态、版本与有序子项。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/agent-workflows/batches/{batchId}/confirm:
+    post:
+      operationId: confirmAgentWorkflowBatch
+      tags: [Agent workflows]
+      summary: 原子确认复合批次全部或部分子项
+      description: |
+        父批次行先加锁并核对 `expectedRevision`。省略 `selectedIds` 时确认全部剩余草稿；
+        提供时只允许当前批次内 1 至 3 个不重复 UUID。并发版本冲突返回 409。
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchConfirmRequest'
+      responses:
+        '200':
+          description: 确认后的父批次和子项快照，包含 `atomic=true`。
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Batch'
+                  - type: object
+                    required: [atomic]
+                    properties:
+                      atomic:
+                        const: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/agent-workflows/confirm:
+    post:
+      operationId: confirmAgentWorkflow
+      tags: [Agent workflows]
+      summary: 确认单笔草稿
+      description: 在数据库锁内重新核对版本、过期时间、日程和地点冲突；成功后创建个人提醒。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: 已确认工作流。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/agent-workflows/undo:
+    post:
+      operationId: undoAgentWorkflow
+      tags: [Agent workflows]
+      summary: 撤回当前版本已确认工作流
+      description: 仅允许撤回 `submitted` 状态且版本匹配的工作流，并释放其创建的提醒或时段。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: 已撤回工作流及提醒是否实际回滚。
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Workflow'
+                  - type: object
+                    required: [reminderReverted]
+                    properties:
+                      reminderReverted:
+                        type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque-session-token
+      description: 登录后取得的短期会话令牌。不得与 `X-Campus-Grant` 同时使用。
+  parameters:
+    WorkflowId:
+      name: id
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/Uuid'}
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/Uuid'}
+  responses:
+    BadRequest:
+      description: 请求形状、槽位、长度、媒体类型或标识无效。
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: 缺少或使用了无效的本人学生会话。
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: 角色、委派范围或资源归属不允许该操作。
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: 工作流或批次不存在，或不属于当前用户。
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: 版本已变化、草稿过期、重复处理或确认前出现新的业务冲突。
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unavailable:
+      description: 数据库或依赖暂时不可用；写操作保持失败关闭。
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$'
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error, code]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          examples: [AGENT_WORKFLOW_REJECTED]
+    UtteranceRequest:
+      type: object
+      additionalProperties: false
+      required: [utterance]
+      properties:
+        utterance:
+          type: string
+          minLength: 2
+          maxLength: 300
+    PreviewRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [leave, space, eligibility, todo, repair]
+      additionalProperties: true
+      description: 槽位按 `kind` 选择；服务端白名单拒绝未知动作和越界值。
+    TransitionRequest:
+      type: object
+      additionalProperties: false
+      required: [id, expectedRevision]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        expectedRevision:
+          type: integer
+          minimum: 1
+    BatchConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision]
+      properties:
+        expectedRevision:
+          type: integer
+          minimum: 1
+        selectedIds:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Uuid'
+    Workflow:
+      type: object
+      additionalProperties: true
+      required:
+        - id
+        - kind
+        - state
+        - revision
+        - title
+        - venue
+        - expires
+        - input
+        - result
+        - citations
+        - trace
+        - sourceMode
+        - policyGuard
+        - resourceKey
+        - startsAt
+        - endsAt
+        - taskId
+        - createdAt
+        - updatedAt
+        - confirmationRequired
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        kind:
+          type: string
+          enum: [leave, space, eligibility, todo, repair]
+        state:
+          type: string
+          enum: [draft, submitted, withdrawn, expired]
+        revision:
+          type: integer
+          minimum: 1
+        title: {type: string}
+        venue: {type: string}
+        expires: {type: integer}
+        input: {type: object}
+        result: {type: object}
+        citations:
+          type: array
+          items: {type: object}
+        trace:
+          type: array
+          items: {type: string}
+        sourceMode:
+          type: string
+          enum: [live-ai, deterministic-fallback]
+        policyGuard: {type: object}
+        resourceKey: {type: string}
+        startsAt: {type: integer}
+        endsAt: {type: integer}
+        taskId: {$ref: '#/components/schemas/Uuid'}
+        batchId: {$ref: '#/components/schemas/Uuid'}
+        batchIndex: {type: integer, minimum: 0}
+        parseMode:
+          type: string
+          enum: [live-llm, deterministic-parser]
+        createdAt: {type: integer}
+        updatedAt: {type: integer}
+        confirmationRequired: {type: boolean}
+    Extraction:
+      type: object
+      additionalProperties: true
+      required: [parseMode, status, extractedSlots, missingFields, confidence]
+      properties:
+        parseMode:
+          type: string
+          enum: [live-llm, deterministic-parser]
+        status:
+          type: string
+          enum: [ready, needs_clarification]
+        extractedSlots: {type: object}
+        missingFields:
+          type: array
+          items: {type: string}
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        kind:
+          type: string
+          enum: [leave, space, eligibility, todo, repair]
+        clarification: {type: string}
+    ParseResult:
+      type: object
+      additionalProperties: true
+      required: [parseMode, status]
+      properties:
+        parseMode:
+          type: string
+          enum: [live-llm, deterministic-parser]
+        status:
+          type: string
+          enum: [ready, needs_clarification, draft]
+        extractedSlots: {type: object}
+        missingFields:
+          type: array
+          items: {type: string}
+        confidence: {type: number, minimum: 0, maximum: 1}
+        clarification: {type: string}
+        workflow:
+          $ref: '#/components/schemas/Workflow'
+        actions:
+          type: array
+          minItems: 2
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Extraction'
+        batchId: {$ref: '#/components/schemas/Uuid'}
+        revision: {type: integer, minimum: 1}
+        confirmationRequired: {type: boolean}
+        sourceMode:
+          type: string
+          enum: [live-ai, deterministic-fallback]
+        policyGuard: {type: object}
+    Batch:
+      type: object
+      additionalProperties: true
+      required: [batchId, state, status, revision, actions, parseMode, confirmationRequired]
+      properties:
+        batchId: {$ref: '#/components/schemas/Uuid'}
+        state:
+          type: string
+          enum: [draft, partially_submitted, submitted, partially_withdrawn, withdrawn, expired]
+        status: {type: string}
+        revision: {type: integer, minimum: 1}
+        actions:
+          type: array
+          minItems: 2
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Workflow'
+        parseMode:
+          type: string
+          enum: [live-llm, deterministic-parser]
+        confirmationRequired: {type: boolean}
+    DailyBriefing:
+      type: object
+      additionalProperties: false
+      required: [status, empty, cards, window]
+      properties:
+        status:
+          type: string
+          enum: [ready, empty]
+        empty: {type: boolean}
+        cards:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: true
+            required: [id, priority, dueAt, title, reason, suggestedAction, action]
+            properties:
+              id: {type: string}
+              priority: {type: integer}
+              dueAt: {type: integer}
+              title: {type: string}
+              reason: {type: string}
+              suggestedAction: {type: string}
+              action:
+                type: object
+                required: [type, target]
+                properties:
+                  type:
+                    type: string
+                    enum: [todo, batch, workflow, map]
+                  target: {type: string}
+              policyRef:
+                type: [string, 'null']
+        window:
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: {type: integer}
+            to: {type: integer}

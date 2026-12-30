@@ -30,6 +30,7 @@
 ## 端云协同、安全与工程
 
 - [Java 12 包架构边界与 jdeps 零环校验](architecture-boundaries-346.md)说明 `campus`、`campus.agent`、`campus.infra`、`campus.web` 等职责包的依赖约束。当前文件数、依赖边和循环分量以本次源码和编译产物的校验输出为准。
+- [OpenAPI 3.1 契约](openapi/agent-workflows.yaml)机器可读描述 `/api/agent-workflows/*` 的本人学生鉴权、请求边界、两阶段确认、并发冲突和错误模型；`lab/test_openapi_contract.py` 将路径、约束与控制器源码绑定校验。
 - [可控 Agent 闭环](AGENT288.md)与[Agent 工具契约严格复验](fixes/FIX318-agent-contract.md)说明模型建议、业务事实、确认执行以及额外字段/越权动作拒绝规则。
 - [AI 服务运行时加固](fixes/FIX323-ai-runtime.md)记录连接复用、建表职责与不泄露内容的失败日志。
 - [跨栈架构与安全审计硬化](fixes/FIX344-audit-hardening.md)记录事务外资格校验、单次 Lua 限流、右起可信代理链、默认认证边界、AI 分句接地校验与移动端读写锁修复。

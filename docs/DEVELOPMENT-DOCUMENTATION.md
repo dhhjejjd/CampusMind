@@ -144,6 +144,8 @@ CAMPUS_DEMO_INIT=true CAMPUS_DEMO_PASSCODE="DemoReview#2026!" \
 
 所有 `/api/agent-workflows/**` 端点强制校验：**当前会话必须为本人 `student` 角色、`scope == ""`、`uid == effective` 且未携带 `X-Campus-Grant` 委派头**（违者一律返回 `403 AGENT_WORKFLOW_REJECTED`）；JSON 请求体限制 `<= 64 KiB` 并启用 `FAIL_ON_READING_DUP_TREE_KEY` 与 `FAIL_ON_TRAILING_TOKENS`；图片请求体限制 `<= 5 MiB` 且仅接受 `image/png`、`image/jpeg`、`image/webp`：
 
+完整请求、响应、枚举、版本约束与错误模型见[机器可读 OpenAPI 3.1 契约](openapi/agent-workflows.yaml)。它不是独立维护的手抄清单：`lab/test_openapi_contract.py` 会从控制器解析实际方法与路径，并核对所有本地 `$ref`、鉴权声明和关键 fail-closed 边界。
+
 | HTTP 方法与路径 | 功能说明 | 关键输入与并发/安全约束 |
 | :--- | :--- | :--- |
 | `GET /api/agent-workflows` | 查询本人工作流列表 | 只读返回本人历史草稿、已确认及已撤回记录，标记 `confirmationRequired=true` |
