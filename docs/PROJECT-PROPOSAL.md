@@ -164,7 +164,7 @@ flowchart TB
 | **双 Tomcat 均衡读、3D 压缩与交互成本** | **实测（本机回环）** | 10 个合成账号在双 Tomcat + 共享 H2 下 12 并发均衡读并校验响应内容，`1,200/1,200` 有效、**`577.98 RPS`**、P95 `53.90 ms`；Draco 3D 模型压缩至 `2.29 MB`（`-91.6%`），盲审中性 GLB `833 KB`；Playwright 4 任务点击减少 `66.7%`（仅代表脚本步数，非真人节时）。 |
 | **盲审全仓扫描、中性快照与 Android CI** | **实测（本地+CI）** | `check.py --repo` 与 `export_submission.py --verify` 逐字节校验通过；GitHub Actions `android-verification` 在 Android API 34 模拟器上完成标准版与 HTTPS 评审版 APK 签名、冷启动与飞行模式离线验证。 |
 | **外部独立盲测 / 跨机生产集群压测** | **待验证** | 待在完整 FastAPI + Qdrant + Neo4j 容器链路开展外部独立人工盲测，并在多主机 Docker（MySQL 主从 + Redis + 双 Web）拓扑下采集跨机写竞争容量报告。复现入口为 `competition/dualnode/run_docker_cluster_bench.py`，无 Docker 或无真实账号时只生成 `pending_external` 回执。 |
-| **真人配对实验 / Android 实体真机** | **阻断（待采集）** | 尚未开展经知情同意的 15+ 名真实学生 BA 配对实验（`humanParticipants=0`）、实体 Android 手机摄像头全链路录屏与机构试用成本账本，当前严格保持 `NO_DATA` / 待验证边界（详见 [SCORECARD.md](../competition/SCORECARD.md) 与 [DEFENSE_QA.md](../competition/DEFENSE_QA.md)）。 |
+| **真人配对实验 / Android 实体真机** | **阻断（待采集）** | 尚未开展经知情同意的 15+ 名真实师生匿名实测与 SUS 评估（标准化采集协议见 [TRIAL_PROTOCOL.md](../competition/human_trial/TRIAL_PROTOCOL.md)，当前回执 [trial-summary-receipt.json](../competition/human_trial/trial-summary-receipt.json) 严格保持 `status="pending_external"`、`humanParticipants=0`）、实体 Android 手机摄像头全链路录屏与机构试用成本账本（详见 [SCORECARD.md](../competition/SCORECARD.md) 与 [DEFENSE_QA.md](../competition/DEFENSE_QA.md)）。 |
 
 ---
 

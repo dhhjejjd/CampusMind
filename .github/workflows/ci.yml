@@ -54,7 +54,7 @@ jobs:
         with: {node-version: '22', cache: npm}
       - name: Install Python verification dependencies
         run: python -m pip install -r ai-service/test-requirements.txt
-      - run: python -B -m unittest competition.test_review241 lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_graph198 lab.test_openapi_contract lab.test_multihop_ci367 competition.test_scorecard390 competition.dualnode.test_docker_cluster_bench competition.dualnode.test_docker_failover_check
+      - run: python -B -m unittest competition.test_review241 competition.innovation.test_extract_counterexamples competition.human_trial.test_summarize_trial lab.test_evidence242 lab.test_value251 lab.test_verify250 lab.test_ci_retry366 lab.test_graph198 lab.test_openapi_contract lab.test_multihop_ci367 competition.test_scorecard390 competition.dualnode.test_docker_cluster_bench competition.dualnode.test_docker_failover_check
       - run: python -B lab/core_size.py
       - run: python -B lab/audit344.py
       - run: python -B competition/dualnode/verify_docker_cluster_bench.py

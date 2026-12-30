@@ -45,7 +45,7 @@
 - [benchmark-v2 真实 240 次双臂回执](../competition/daily-ai/benchmark_v2/runs/deepseek-benchmark-v2.json)与[benchmark-v3 真实 180 次三臂消融回执](../competition/daily-ai/benchmark_v3/runs/deepseek-benchmark-v3.json)基于 50 份真实编号规章与官方 DeepSeek 接口实测并完整保留负向统计结果（精确 McNemar `p=0.179565` / `p=1.0`）。
 - [120 题求助转派脱敏回执](../competition/daily-ai/routing_development.json)（融合 `79/0/41` 零误派、P95 `958.36 ms`）与[30 题多跳关系链回执](../competition/daily-ai/multihop/run.jsonl)（`30/30` vs `12/30`）提供合成语料下的受控云模型复算基线。
 - [双 Tomcat 10 账号均衡混合读回执](../competition/dualnode/balanced.json)（`577.98 RPS`、P95 `53.90 ms`、`1,200/1,200` 响应内容校验有效）、[离线故障注入回执](../competition/resilience/resilience-receipt.json)（OCR 并发 `[200,200,503]`、批次并发确认 `200/409` 零重复写）与[六场景浏览器自动演示回执](../competition/resilience/demo-autoplay-receipt.json)记录本地回环稳定性与降级行为。
-- [反问能否减少误分](EVAL201.md)、[预试与正式对照](PILOT204.md)与[学院试用与成本复核](ECONOMICS205.md)给出真人留出、学习效果和商业成本的采集与停止规则，当前均为 `NO_DATA`。
+- [反问能否减少误分](EVAL201.md)、[预试与正式对照](PILOT204.md)、[真实师生 4 任务 + SUS 匿名评估协议](../competition/human_trial/TRIAL_PROTOCOL.md)（当前回执 [trial-summary-receipt.json](../competition/human_trial/trial-summary-receipt.json) 为 `pending_external`、`humanParticipants=0`）与[学院试用与成本复核](ECONOMICS205.md)给出真人留出、可用性量表、学习效果和商业成本的采集与停止规则，当前均为 `NO_DATA` / `pending_external`。
 - [独立合成评测](TRIAL270.md)与[AI 优越性门禁](AI-SUPERIORITY263.md)保留早期规则与模型对照及放行准则说明。
 
 ## 竞赛交付

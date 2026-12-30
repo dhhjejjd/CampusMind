@@ -75,7 +75,18 @@ BINARY_ASSETS = {
     "src/main/webapp/assets/pbr/paving-neutral.webp": "09449d8afed1d29ada63a5a271f50d84cc628c200945f67ce42a96ce6273c366",
     "src/main/webapp/assets/pbr/road-neutral.webp": "868ec055adf251300ad5e3f610ae6bd1a8724fcf44142fd511b4f71f8ee7bcae",
     "src/main/webapp/assets/pbr/roof-neutral.webp": "e9faed9895343a46fb8cb9ca7d94c5fd2fdd017a24e923f42057daeba931a67c",
+    "docs/innovation-frames/01-composite-partial-confirm.png": "8a86c6410385506ed753f835d2721c438196fef259a74d0acef74f0d804e6c2d",
+    "docs/innovation-frames/02-undo-and-revision-guard.png": "ee300f061f5141b8e0c0bbd1179fe2ba0ad47edcf3d8d7a0ac46fe6eb337d0d2",
+    "docs/innovation-frames/03-anti-hijack-qa.png": "c93e94c030438fb83824675b264bd98477b2954c6c81b8254a9e5ed957b10319",
+    "docs/innovation-frames/04-offline-ocr-preview.png": "3e78240693635488629845ba58a78f16c4f7270e886ded801027679c26965c04",
+    "docs/innovation-frames/05-3d-venue-route.png": "c609a1cb00965d148f60996a5fc1bcd6183909f455ec0f379e7cb6af3ccc981e",
+    "docs/innovation-frames/06-mobile-or-fallback.png": "27f93716797b6b6f2a4883262a3d4d587ec51a58df7f708822c490002f2fe977",
 }
+FRAME_DIR = "docs/innovation-frames"
+FRAME_MANIFEST = FRAME_DIR + "/manifest.json"
+# Pin captions, scene names and exact serialization as well as the six PNG files.
+FRAME_MANIFEST_SHA256 = "f30d4c11dec3862039030b6029b46e035c4de859aa13bd873db93f0533dccec5"
+FRAME_MEMBERS = {FRAME_MANIFEST} | {key for key in BINARY_ASSETS if key.startswith(FRAME_DIR + "/")}
 # These are exactly the Vue bindings, form references and TS type in the reviewed source.
 # The scanner also flags expressions such as password: pass.value as literal secrets.
 RUNTIME_BINDINGS = {
@@ -132,16 +143,37 @@ def scan_content(data: bytes, label: str, member: str) -> list[str]:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return [f"{label}: file is not valid UTF-8"]
-    return scan_text(text, label, member=member)
+    findings = scan_text(text, label, member=member)
+    if member == FRAME_MANIFEST and hashlib.sha256(data).hexdigest() != FRAME_MANIFEST_SHA256:
+        findings.append(f"{label}: unreviewed frame manifest")
+    return findings
+
+
+def linked(info: os.stat_result) -> bool:
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def check_frame_set(names: set[str], *, required: bool = False) -> list[str]:
+    frames = {key for key in names if key.casefold().startswith(FRAME_DIR + "/")}
+    source_export = {"SHA256.txt", "src/main/webapp/assets/campus-world-neutral.glb"} <= names
+    if (required or source_export or frames) and (len(FRAME_MEMBERS) != 7 or frames != FRAME_MEMBERS):
+        return ["incomplete or unexpected innovation frame set"]
+    return []
 
 
 def scan(path: pathlib.Path, member: str | None = None) -> list[str]:
     try:
         info = path.lstat()
+        if member is None and path.parts[-3:-1] == PurePosixPath(FRAME_DIR).parts:
+            member = FRAME_DIR + "/" + path.name
+            if member not in FRAME_MEMBERS or linked(path.parent.lstat()) or linked(path.parent.parent.lstat()):
+                return [f"{path}: unexpected or linked frame"]
     except OSError:
         return [f"{path}: path is missing or unreadable"]
-    if stat.S_ISLNK(info.st_mode):
+    if linked(info):
         return [f"{path}: symbolic links are not scanned"]
+    if member in FRAME_MEMBERS and info.st_nlink != 1:
+        return [f"{path}: linked frame file"]
     if not stat.S_ISREG(info.st_mode):
         return [f"{path}: not a regular file"]
     if info.st_size > MAX_FILE:
@@ -160,7 +192,7 @@ def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
         info = path.lstat()
     except OSError:
         return [f"{path}: archive is missing or unreadable"], 0
-    if stat.S_ISLNK(info.st_mode):
+    if linked(info):
         return [f"{path}: symbolic link archive is not scanned"], 0
     if not stat.S_ISREG(info.st_mode):
         return [f"{path}: archive is not a regular file"], 0
@@ -178,7 +210,8 @@ def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
         for info in bundle.infolist():
             name = info.filename
             posix = PurePosixPath(name)
-            if name in seen or "\\" in name or posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
+            if (name in seen or "\\" in name or posix.is_absolute() or ".." in posix.parts
+                    or info.orig_filename != name or (not info.is_dir() and posix.as_posix() != name)):
                 findings.append(f"{path}!{name}: unsafe archive member")
                 continue
             seen.add(name)
@@ -187,6 +220,9 @@ def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
                 continue
             if info.flag_bits & 0x1:
                 findings.append(f"{path}!{name}: encrypted member")
+                continue
+            if name in FRAME_MEMBERS and (info.comment or info.extra or stat.S_ISLNK(info.external_attr >> 16)):
+                findings.append(f"{path}!{name}: frame metadata or linked entry")
                 continue
             total += info.file_size
             if info.file_size > MAX_MEMBER or total > MAX_ARCHIVE:
@@ -202,6 +238,7 @@ def scan_archive(path: pathlib.Path) -> tuple[list[str], int]:
                 continue
             count += 1
             findings.extend(scan_content(data, f"{path}!{name}", name))
+        findings.extend(check_frame_set(seen))
     return findings, count
 
 
@@ -209,31 +246,59 @@ def scan_directory(path: pathlib.Path) -> tuple[list[str], int]:
     findings = []
     scanned = 0
     errors: list[OSError] = []
+    # The default CLI scans the gallery itself. In an export it is nested under
+    # the review root. In both cases only the exact pinned paths qualify.
+    gallery = path.parts[-2:] == PurePosixPath(FRAME_DIR).parts
+    try:
+        if linked(path.lstat()) or (gallery and linked(path.parent.lstat())):
+            return [f"{path}: symbolic link directory is not scanned"], 0
+    except OSError:
+        return [f"{path}: directory could not be traversed"], 0
+    base = path.parent.parent if gallery else path
+    members = set()
     for current, directories, names in os.walk(path, followlinks=False, onerror=errors.append):
         directories.sort()
         names.sort()
         for name in list(directories):
+            candidate = pathlib.Path(current) / name
+            key = candidate.relative_to(base).as_posix()
+            if key == FRAME_DIR:
+                gallery = True
+            if key.startswith(FRAME_DIR + "/"):
+                findings.append(f"{candidate}: unexpected frame directory")
+                directories.remove(name)
+                continue
             if name == "__pycache__":
                 directories.remove(name)
                 continue
-            candidate = pathlib.Path(current) / name
-            if candidate.is_symlink():
+            try:
+                linked_dir = linked(candidate.lstat())
+            except OSError as error:
+                errors.append(error)
+                directories.remove(name)
+                continue
+            if linked_dir:
                 findings.append(f"{candidate}: symbolic link directory is not scanned")
                 directories.remove(name)
         for name in names:
             candidate = pathlib.Path(current) / name
-            if candidate.suffix.lower() == ".zip":
+            member = candidate.relative_to(base).as_posix()
+            members.add(member)
+            if member.startswith(FRAME_DIR + "/") and member not in FRAME_MEMBERS:
+                findings.append(f"{candidate}: unexpected frame file")
+            elif candidate.suffix.lower() == ".zip":
                 archive_findings, count = scan_archive(candidate)
                 findings.extend(archive_findings)
                 scanned += count
-            elif is_text_name(name) or candidate.relative_to(path).as_posix() in BINARY_ASSETS:
-                findings.extend(scan(candidate, candidate.relative_to(path).as_posix()))
+            elif is_text_name(name) or member in BINARY_ASSETS:
+                findings.extend(scan(candidate, member))
                 scanned += 1
             else:
                 findings.append(f"{candidate}: unsupported file type")
     for error in errors:
         label = error.filename or str(path)
         findings.append(f"{label}: directory could not be traversed")
+    findings.extend(check_frame_set(members, required=gallery))
     return findings, scanned
 
 
@@ -247,7 +312,7 @@ def scan_paths(paths: list[str]) -> tuple[list[str], int]:
         except OSError:
             findings.append(f"{path}: path is missing or unreadable")
             continue
-        if stat.S_ISLNK(info.st_mode):
+        if linked(info):
             findings.append(f"{path}: symbolic links are not scanned")
         elif stat.S_ISDIR(info.st_mode):
             directory_findings, count = scan_directory(path)
@@ -276,6 +341,7 @@ DEFAULT_PATHS = [
     "docs/TECHNICAL-RESEARCH-REPORT.md",
     "docs/DEVELOPMENT-DOCUMENTATION.md",
     "docs/TESTING-PERFORMANCE-REPORT.md",
+    "docs/innovation-frames",
     "competition/daily-ai",
     "src/main/java",
     "src/main/resources",
@@ -332,6 +398,7 @@ def scan_repo_tree() -> tuple[list[str], int]:
             f for f in pathlib.Path(".").rglob("*")
             if f.is_file() and not any(part in skip_dirs for part in f.parts)
         ]
+    findings.extend(check_frame_set({f.as_posix() for f in candidates}))
     for f in sorted(candidates):
         rel = f.as_posix()
         if any(part in skip_dirs for part in f.parts):
@@ -340,6 +407,13 @@ def scan_repo_tree() -> tuple[list[str], int]:
             findings.append(f"{rel}:0: school-specific path or filename")
         if DEV_PATH.search(rel):
             findings.append(f"{rel}:0: developer-local path in filename")
+        if rel in FRAME_MEMBERS:
+            if linked(f.parent.lstat()) or linked(f.parent.parent.lstat()):
+                findings.append(f"{rel}: linked frame directory")
+            else:
+                findings.extend(scan(f, rel))
+            scanned += 1
+            continue
         if f.suffix.lower() == ".glb":
             data = f.read_bytes()
             if len(data) > 20 and data[:4] == b"glTF":

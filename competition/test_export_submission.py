@@ -4,15 +4,201 @@ import hashlib
 import json
 from pathlib import Path, PureWindowsPath
 import re
+import stat
+import struct
 import sys
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
+import zlib
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from competition import export_submission as review
+
+
+class InnovationFrameTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.gallery = review.collect_innovation_frames(review.ROOT)
+        cls.manifest = cls.gallery[review.FRAME_MANIFEST]
+        cls.frames = {name: cls.gallery[name] for name in review.FRAME_PNGS}
+
+    @staticmethod
+    def chunk(kind, payload=b""):
+        return (struct.pack(">I4s", len(payload), kind) + payload
+                + struct.pack(">I", zlib.crc32(kind + payload)))
+
+    @classmethod
+    def png(cls, raw, *, color=3, palette=b"\x01\x02\x03", width=1280, tail=b""):
+        header = struct.pack(">IIBBBBB", width, 800, 8, color, 0, 0, 0)
+        stream = zlib.compress(raw) + tail
+        return (b"\x89PNG\r\n\x1a\n" + cls.chunk(b"IHDR", header)
+                + (cls.chunk(b"PLTE", palette) if palette else b"")
+                + cls.chunk(b"IDAT", stream[:2]) + cls.chunk(b"IDAT", stream[2:])
+                + cls.chunk(b"IEND"))
+
+    def test_filter_reconstruction_and_palette_produce_the_same_rgb_commitment(self):
+        pixel = b"\x01\x02\x03"
+        row = pixel * 1280
+        unfiltered = b"\x00" + row
+        raw = (unfiltered + b"\x01" + pixel + bytes(3837) + b"\x02" + bytes(3840)
+               + b"\x03\x01\x01\x02" + bytes(3837) + b"\x04" + bytes(3840) + unfiltered * 795)
+        expected = hashlib.sha256(row * 800).hexdigest()
+        self.assertEqual(expected, review.verify_innovation_png(self.png(raw, color=2, palette=None)))
+        self.assertEqual(expected, review.verify_innovation_png(self.png(bytes(1281 * 800))))
+
+    def test_crc_order_palette_filters_and_compressed_stream_are_strict(self):
+        raw = bytes(1281 * 800)
+        valid = self.png(raw)
+        for kind in (b"tEXt", b"iTXt", b"zTXt", b"tRNS", b"eXIf", b"acTL", b"iCCP"):
+            with self.subTest(chunk=kind), self.assertRaisesRegex(ValueError, "metadata PNG chunk"):
+                review.verify_innovation_png(valid[:-12] + self.chunk(kind, b"hidden") + valid[-12:])
+        for label, bad in {
+            "crc": valid[:-1] + b"\0", "trailing": valid + b"extra", "truncated": valid[:-12],
+            "duplicate-header": valid[:33] + valid[8:], "duplicate-palette": valid[:48] + valid[33:],
+            "late-palette": valid[:33] + valid[48:-12] + valid[33:48] + valid[-12:],
+            "missing-palette": self.png(raw, palette=None), "extra-palette": self.png(raw, palette=bytes(range(6))),
+            "duplicate-colors": self.png(b"\0\1" + raw[2:], palette=bytes(6)),
+            "palette-range": self.png(b"\0\1" + raw[2:]), "invalid-filter": self.png(b"\5" + raw[1:]),
+            "short": self.png(raw[:-1]), "oversized": self.png(raw * 4),
+            "zlib-tail": self.png(raw, tail=b"hidden"), "second-stream": self.png(raw, tail=zlib.compress(raw)),
+            "wrong-width": self.png(raw, width=1279), "alpha": self.png(raw, color=6),
+            "rgb-optional-palette": self.png(bytes(3841 * 800), color=2),
+        }.items():
+            with self.subTest(case=label), self.assertRaises(ValueError):
+                review.verify_innovation_png(bad)
+
+    def test_strict_manifest_schema_and_escaped_captions_even_with_a_changed_file_pin(self):
+        for field, value in (
+            ("schemaVersion", True), ("profile", "standard"), ("totalFrames", 6.0),
+            ("totalBytes", 0), ("viewport", {"width": 1280, "height": 799}), ("extra", "hidden"),
+            ("frames", []), ("row.file", "../other.png"), ("row.width", 1280.0),
+            ("row.height", 801), ("row.bytes", 1), ("row.sha256", "a" * 64),
+            ("row.sceneId", "wrong-scene"), ("row.pngChunks", ["IHDR"]), ("row.extra", 1),
+            ("row.caption", ""), ("row.caption", "sample\u200btext"),
+            ("row.caption", "test@example.com"), ("row.caption", "github.com"),
+        ):
+            manifest = json.loads(self.manifest)
+            target = manifest["frames"][0] if field.startswith("row.") else manifest
+            target[field.removeprefix("row.")] = value
+            data = json.dumps(manifest).encode()
+            with self.subTest(field=field, value=value), mock.patch.object(
+                    review.blind, "FRAME_MANIFEST_SHA256", hashlib.sha256(data).hexdigest()), self.assertRaises(ValueError):
+                review.verify_innovation_manifest(data, self.frames)
+        duplicate = self.manifest.replace(b"{", b'{"schemaVersion":1,', 1)
+        with mock.patch.object(review.blind, "FRAME_MANIFEST_SHA256", hashlib.sha256(duplicate).hexdigest()):
+            with self.assertRaises(ValueError):
+                review.verify_innovation_manifest(duplicate, self.frames)
+        for mutation in (self.manifest + b" ", b"\xef\xbb\xbf" + self.manifest):
+            with self.assertRaises(ValueError):
+                review.verify_innovation_manifest(mutation, self.frames)
+
+    def test_self_signed_replacement_also_fails_with_a_changed_binary_pin(self):
+        key = review.FRAME_PNGS[0]
+        forged = self.png(bytes(1281 * 800))
+        manifest = json.loads(self.manifest)
+        digest = hashlib.sha256(forged).hexdigest()
+        manifest["totalBytes"] += len(forged) - len(self.frames[key])
+        manifest["frames"][0].update(bytes=len(forged), sha256=digest,
+                                     pngChunks=["IDAT", "IEND", "IHDR", "PLTE"])
+        data = json.dumps(manifest).encode()
+        with self.assertRaisesRegex(ValueError, "unreviewed binary"):
+            review.verify_innovation_manifest(data, {**self.frames, key: forged})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root/review.FRAME_DIR).mkdir(parents=True)
+            for name, blob in {**self.gallery, key: forged, review.FRAME_MANIFEST: data}.items():
+                (root/name).write_bytes(blob)
+            self.assertTrue(review.blind.scan_directory(root)[0])
+            with mock.patch.dict(review.BINARY_ASSETS, {key: digest}), mock.patch.object(
+                    review.blind, "FRAME_MANIFEST_SHA256", hashlib.sha256(data).hexdigest()):
+                with self.assertRaisesRegex(ValueError, "unreviewed innovation frame pixels"):
+                    review.collect_innovation_frames(root)
+
+    def test_standalone_gallery_directory_and_zip_require_all_and_only_approved_members(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            directory = root/review.FRAME_DIR
+            directory.mkdir(parents=True)
+            for name, blob in self.gallery.items():
+                (root/name).write_bytes(blob)
+            self.assertEqual(([], 7), review.blind.scan_paths([str(directory)]))
+            self.assertEqual(([], 7), review.blind.scan_paths([str(root)]))
+            archive = root/"review.zip"
+            archive.write_bytes(review.source.pack(self.gallery))
+            self.assertEqual(([], 7), review.blind.scan_archive(archive))
+            archive.unlink()
+            for extra in ("extra.json", "copy.png", "__pycache__"):
+                with self.subTest(extra=extra):
+                    p = directory/extra
+                    if extra == "__pycache__":
+                        p.mkdir()
+                    else:
+                        p.write_bytes(b"extra")
+                    self.assertTrue(review.blind.scan_directory(root)[0])
+                    with self.assertRaises(ValueError):
+                        review.collect_innovation_frames(root)
+                    if p.is_dir():
+                        p.rmdir()
+                    else:
+                        p.unlink()
+            for name in self.gallery:
+                with self.subTest(missing=name):
+                    (root/name).unlink()
+                    self.assertTrue(review.blind.scan_directory(directory)[0])
+                    with self.assertRaises(ValueError):
+                        review.collect_innovation_frames(root)
+                    (root/name).write_bytes(self.gallery[name])
+                    incomplete = {k: v for k, v in self.gallery.items() if k != name}
+                    archive.write_bytes(review.source.pack(incomplete))
+                    self.assertTrue(review.blind.scan_archive(archive)[0])
+            missing_gallery = {"SHA256.txt": b"review", review.WORLD: (review.ROOT/review.WORLD).read_bytes()}
+            archive.write_bytes(review.source.pack(missing_gallery))
+            self.assertTrue(review.blind.scan_archive(archive)[0])
+            with self.assertRaisesRegex(ValueError, "incomplete frame set"):
+                review.scan_entries(missing_gallery.items())
+            for name in ("docs/report.md", "other/docs/innovation-frames/manifest.json",
+                         "docs/innovation-frames/extra.txt", "DOCS/innovation-frames/manifest.json"):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    review.scan_entries([(name, b"extra")])
+
+    def test_linked_files_directories_and_archive_members_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            directory = root/review.FRAME_DIR
+            directory.mkdir(parents=True)
+            for name, blob in self.gallery.items():
+                (root/name).write_bytes(blob)
+            for key in (review.FRAME_MANIFEST, review.FRAME_PNGS[0]):
+                p = root/key
+                link = root/"alias"
+                link.hardlink_to(p)
+                with self.assertRaises(ValueError):
+                    review.collect_innovation_frames(root)
+                self.assertTrue(review.blind.scan_directory(directory)[0])
+                link.unlink()
+            archive = root/"review.zip"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                for name, blob in self.gallery.items():
+                    info = zipfile.ZipInfo(name)
+                    if name == review.FRAME_PNGS[0]:
+                        info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    bundle.writestr(info, blob)
+            self.assertTrue(review.blind.scan_archive(archive)[0])
+            original = directory.with_name("copy")
+            directory.rename(original)
+            try:
+                directory.symlink_to(original, target_is_directory=True)
+            except OSError:
+                # Windows accounts without symlink privileges still exercise the reparse-point guard.
+                self.assertTrue(review.blind.linked(mock.Mock(st_mode=stat.S_IFDIR, st_file_attributes=1024)))
+            else:
+                with self.assertRaises(ValueError):
+                    review.collect_innovation_frames(root)
+                self.assertTrue(review.blind.scan_paths([str(directory)])[0])
 
 
 class SubmissionTest(unittest.TestCase):
@@ -50,7 +236,8 @@ class SubmissionTest(unittest.TestCase):
         self.assertEqual(b"# No accounts supplied.\n", self.parts["src/main/resources/demo-accounts.tsv"])
         self.assertNotIn(b"INSERT INTO", self.parts["init.sql"])
         for key, data in self.parts.items():
-            self.assertNotRegex(key, r"(^|/)(\.git|\.github|lab|docs|blender-project|work|outputs|target|node_modules)/")
+            if key not in review.FRAME_MEMBERS:
+                self.assertNotRegex(key, r"(^|/)(\.git|\.github|lab|docs|blender-project|work|outputs|target|node_modules)/")
             if key not in review.BINARY_ASSETS:
                 self.assertNotRegex(key, r"(?i)\.(jsp|p12|jks|env|war|apk|jar|map|blend|db|log|pem)$")
                 self.assertNotRegex(data.decode(), review.LEGACY)
@@ -250,6 +437,37 @@ class SubmissionTest(unittest.TestCase):
                        "bbox=123.12345,35.12345"):
             with self.subTest(secret=secret[:2]), self.assertRaises(ValueError):
                 review.scan("ui/src/Login.vue", "password: pass.value }\n" + secret)
+
+    def test_innovation_frames_shipped_and_metadata_free(self):
+        expected = {"docs/innovation-frames/" + name for name in (
+            "manifest.json", "01-composite-partial-confirm.png", "02-undo-and-revision-guard.png",
+            "03-anti-hijack-qa.png", "04-offline-ocr-preview.png", "05-3d-venue-route.png",
+            "06-mobile-or-fallback.png",
+        )}
+        self.assertEqual(expected, {k for k in self.parts if k.startswith("docs/")})
+        for key in expected:
+            self.assertEqual((review.ROOT/key).read_bytes(), self.parts[key])
+        manifest = json.loads(self.parts["docs/innovation-frames/manifest.json"])
+        self.assertEqual("blind-review", manifest["profile"])
+        self.assertEqual(6, len(manifest["frames"]))
+        for item in manifest["frames"]:
+            key = "docs/innovation-frames/" + item["file"]
+            self.assertIn(key, self.parts)
+            blob = self.parts[key]
+            self.assertLessEqual(len(blob), 250 * 1024)
+            self.assertEqual((1280, 800), (item["width"], item["height"]))
+            self.assertEqual(item["bytes"], len(blob))
+            self.assertEqual(item["sha256"], hashlib.sha256(blob).hexdigest())
+            self.assertEqual(review.FRAME_RGB_SHA256[item["file"]], review.verify_innovation_png(blob))
+
+        # Injecting a PNG tEXt metadata chunk before IEND must be rejected
+        sample = self.parts["docs/innovation-frames/01-composite-partial-confirm.png"]
+        payload = b"Software\x00Playwright"
+        text_chunk = (struct.pack(">I4s", len(payload), b"tEXt") + payload
+                      + struct.pack(">I", zlib.crc32(b"tEXt" + payload) & 0xFFFFFFFF))
+        tampered = sample[:-12] + text_chunk + sample[-12:]
+        with self.assertRaisesRegex(ValueError, "metadata PNG chunk"):
+            review.verify_innovation_png(tampered)
 
     def test_manifest_commitment(self):
         expected = "".join(hashlib.sha256(data).hexdigest() + "  " + key + "\n"

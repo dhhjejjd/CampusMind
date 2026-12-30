@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -63,6 +64,22 @@ WORLD = ASSETS + "campus-world-neutral.glb"
 NEUTRAL_MAP = ASSETS + "campus-geo-neutral.json"
 VENUE_NODES = ("Arena", "Track", "LibraryMain", "LibraryEast", "LectureHalls", "SouthTeaching")
 BINARY_ASSETS = blind.BINARY_ASSETS
+# An independent hash of the decoded, top-to-bottom RGB8 pixels of each
+# reviewed frame. Re-encoding a file must not change this commitment.
+FRAME_DIR = blind.FRAME_DIR
+FRAME_MANIFEST = blind.FRAME_MANIFEST
+FRAME_RGB_SHA256 = {
+    "01-composite-partial-confirm.png": "306ae32cace02b807a0cb6ed565d0ad1999aac5bcc837085d000a734da0c2964",
+    "02-undo-and-revision-guard.png": "a71df3da9ccb7c670e4ba44cd72b7b8996e73c7e4874377748e3bba8adc4a8bb",
+    "03-anti-hijack-qa.png": "056472421bd33d8cf12ad2e63b7dd92498541c028012e915cdb92a8591115a24",
+    "04-offline-ocr-preview.png": "9ecd6d6338dc2ca38bf401dc13335dd21a1341353a591c79605f132cbfaac8d9",
+    "05-3d-venue-route.png": "ad81c24a2a6ef0b87a018cb15178e29e1c5006e52902208522ed896eb8bc5da5",
+    "06-mobile-or-fallback.png": "bba859e501871307665e3bf545eeff253f9373d17680a2bb843cba7185b380f1",
+}
+FRAME_PNGS = tuple(FRAME_DIR + "/" + name for name in FRAME_RGB_SHA256)
+FRAME_MEMBERS = {FRAME_MANIFEST, *FRAME_PNGS}
+FRAME_LIMIT = 250 * 1024
+FRAME_WIDTH, FRAME_HEIGHT = 1280, 800
 BATCH = re.compile(r"\b(?:Arrival230|DevicePrivacy220|Learning185|Practice248|Review229|StudyCard261|"
     r"arrival230|decision254|helpHandoff216|learning185|notice186|noticePlan186|noticeTime227|practice248|"
     r"profileMemory220|wishPriority233|today180|topics217|goal275|tools275|split191|guard187|entry187|strategy179)\b")
@@ -409,6 +426,108 @@ def verify_world(data: bytes, geo: dict) -> None:
         raise ValueError("invalid neutral GLB scene") from error
 
 
+def is_innovation_frame_member(name: str) -> bool:
+    return name in FRAME_MEMBERS
+
+
+def blocked_export_path(name: str) -> bool:
+    lowered = PurePosixPath(name.casefold()).parts
+    if is_innovation_frame_member(name):
+        return False
+    return bool(BLOCKED_DIRS.intersection(lowered))
+
+
+def decode_scanlines(raw: bytes, channels: int) -> bytes:
+    """Undo PNG filters on 8-bit samples, before interpreting palette indices."""
+    stride = FRAME_WIDTH * channels
+    pixels = bytearray()
+    above = bytes(stride)
+    for start in range(0, len(raw), stride + 1):
+        mode = raw[start]
+        require(mode <= 4, "invalid PNG row filter")
+        row = bytearray(raw[start + 1:start + 1 + stride])
+        if mode:
+            for i in range(stride):
+                a = row[i - channels] if i >= channels else 0
+                b = above[i]
+                if mode == 1:
+                    predictor = a
+                elif mode == 2:
+                    predictor = b
+                elif mode == 3:
+                    predictor = (a + b) // 2
+                else:
+                    c = above[i - channels] if i >= channels else 0
+                    p = a + b - c
+                    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                    predictor = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                row[i] = (row[i] + predictor) & 255
+        pixels.extend(row)
+        above = row
+    return bytes(pixels)
+
+
+def verify_innovation_png(data: bytes) -> str:
+    """Return SHA-256 of RGB8 pixels from one bounded, metadata-free static PNG."""
+    require(8 < len(data) <= FRAME_LIMIT and data.startswith(b"\x89PNG\r\n\x1a\n"),
+            "invalid innovation frame PNG signature or size")
+    pos = 8
+    idat = bytearray()
+    color = None
+    palette = b""
+    while pos < len(data):
+        require(pos + 12 <= len(data), "truncated PNG chunk")
+        length, kind = struct.unpack_from(">I4s", data, pos)
+        end = pos + 12 + length
+        require(end <= len(data) and kind in {b"IHDR", b"PLTE", b"IDAT", b"IEND"},
+                "unapproved or metadata PNG chunk")
+        payload = data[pos + 8:pos + 8 + length]
+        crc, = struct.unpack_from(">I", data, pos + 8 + length)
+        require((zlib.crc32(kind + payload) & 0xFFFFFFFF) == crc, "corrupt PNG chunk CRC")
+        if pos == 8:
+            require(kind == b"IHDR" and length == 13, "invalid PNG IHDR")
+            width, height, depth, color, comp, filt, interlace = struct.unpack(">IIBBBBB", payload)
+            require((width, height) == (FRAME_WIDTH, FRAME_HEIGHT) and depth == 8
+                    and color in (2, 3) and comp == filt == interlace == 0, "unexpected PNG pixel format")
+        elif kind == b"PLTE":
+            require(color == 3 and not palette and not idat and 3 <= length <= 768 and length % 3 == 0,
+                    "invalid PNG PLTE")
+            palette = payload
+        elif kind == b"IDAT":
+            require(length > 0 and (color == 2 or palette), "invalid PNG IDAT or missing palette")
+            idat.extend(payload)
+        else:
+            require(kind == b"IEND" and length == 0 and end == len(data) and idat,
+                    "unexpected PNG chunk or trailing data")
+            break
+        pos = end
+    else:
+        raise ValueError("incomplete PNG stream")
+    channels = 1 if color == 3 else 3
+    expected = FRAME_HEIGHT * (1 + FRAME_WIDTH * channels)
+    stream = zlib.decompressobj()
+    try:
+        raw = stream.decompress(idat, expected + 1)
+    except zlib.error as error:
+        raise ValueError("invalid PNG compressed data") from error
+    require(len(raw) == expected and stream.eof and not stream.unused_data and not stream.unconsumed_tail,
+            "incomplete, oversized or trailing PNG pixel data")
+    pixels = decode_scanlines(raw, channels)
+    if color == 3:
+        colors = {palette[i:i + 3] for i in range(0, len(palette), 3)}
+        require(3 * len(colors) == len(palette), "duplicate PNG palette color")
+        require(set(pixels) == set(range(len(palette) // 3)), "invalid or unused PNG palette entries")
+        rgb = bytearray(len(pixels) * 3)
+        for channel in range(3):
+            rgb[channel::3] = pixels.translate(palette[channel::3].ljust(256, b"\0"))
+    else:
+        rgb = pixels
+    require(not REVERSE_FORBIDDEN.search(palette) and not REVERSE_FORBIDDEN.search(raw)
+            and not REVERSE_FORBIDDEN.search(rgb),
+            "forbidden byte sequence in PNG pixel/palette data")
+    return hashlib.sha256(rgb).hexdigest()
+
+
 def binary_asset(root: Path, name: str, geo: dict) -> bytes:
     require(name in BINARY_ASSETS, "unapproved binary path")
     path = source.safe_path(root, name)
@@ -418,6 +537,9 @@ def binary_asset(root: Path, name: str, geo: dict) -> bytes:
     data = path.read_bytes()
     if name == WORLD:
         verify_world(data, geo)
+    elif name in FRAME_PNGS:
+        require(verify_innovation_png(data) == FRAME_RGB_SHA256[PurePosixPath(name).name],
+                "unreviewed innovation frame pixels")
     else:
         # One 256px VP8 image only, no EXIF/XMP, animation or trailing data.
         require(len(data) >= 30 and struct.unpack_from("<4sI8sI", data) ==
@@ -425,6 +547,66 @@ def binary_asset(root: Path, name: str, geo: dict) -> bytes:
                 and struct.unpack_from("<HH", data, 26) == (256, 256), "invalid WebP tile")
     require(hashlib.sha256(data).hexdigest() == BINARY_ASSETS[name], "unreviewed binary content")
     return data
+
+
+def verify_innovation_manifest(data: bytes, frames: dict[str, bytes]) -> None:
+    """Check the fixed schema against the exact six previously verified PNGs."""
+    require(set(frames) == set(FRAME_PNGS) and len(frames) == 6, "incomplete innovation frame set")
+    text = data.decode("utf-8")
+    scan(FRAME_MANIFEST, text)
+    try:
+        manifest = json.loads(text, object_pairs_hook=display.unique_object)
+    except RecursionError as error:
+        raise ValueError("invalid innovation frame manifest") from error
+    require(isinstance(manifest, dict) and isinstance(manifest.get("frames"), list)
+            and len(manifest["frames"]) == 6, "incomplete innovation frame manifest")
+    size = {"width": FRAME_WIDTH, "height": FRAME_HEIGHT}
+    expected = {
+        "schemaVersion": 1, "profile": "blind-review", "viewport": size,
+        "totalFrames": 6, "totalBytes": sum(map(len, frames.values())), "frames": [],
+    }
+    for row, key in zip(manifest["frames"], FRAME_PNGS, strict=True):
+        require(isinstance(row, dict), "invalid innovation frame record")
+        caption = row.get("caption")
+        require(isinstance(caption, str) and 0 < len(caption) <= 200 and caption == caption.strip()
+                and caption.isprintable() and not REVERSE_FORBIDDEN.search(caption.encode()),
+                "invalid innovation frame caption")
+        scan(FRAME_MANIFEST, caption)  # Decoded text also covers JSON-escaped identifiers.
+        name = PurePosixPath(key)
+        scene = "planar-accessible-fallback" if name.name == "06-mobile-or-fallback.png" else name.stem[3:]
+        blob = frames[key]
+        digest = hashlib.sha256(blob).hexdigest()
+        require(digest == BINARY_ASSETS.get(key), "unreviewed binary content")
+        # IHDR color type is byte 25. The decoder permits PLTE only for indexed pixels.
+        chunks = ["IDAT", "IEND", "IHDR"] + (["PLTE"] if blob[25] == 3 else [])
+        expected["frames"].append({
+            "file": name.name, "sceneId": scene, **size, "bytes": len(blob), "sha256": digest,
+            "pngChunks": chunks, "caption": caption,
+        })
+    # JSON distinguishes 1, true and 1.0, unlike Python dictionary equality.
+    try:
+        require(json.dumps(manifest, sort_keys=True) == json.dumps(expected, sort_keys=True),
+                "innovation frame manifest mismatch")
+    except RecursionError as error:
+        raise ValueError("invalid innovation frame manifest") from error
+    require(hashlib.sha256(data).hexdigest() == blind.FRAME_MANIFEST_SHA256,
+            "unreviewed frame manifest")
+
+
+def collect_innovation_frames(root: Path) -> dict[str, bytes]:
+    directory = source.safe_path(root, FRAME_DIR)
+    require(directory.is_dir() and FRAME_MEMBERS == blind.FRAME_MEMBERS
+            and {FRAME_DIR + "/" + p.name for p in directory.iterdir()} == FRAME_MEMBERS,
+            "incomplete or unexpected innovation frame set")
+    path = source.safe_path(root, FRAME_MANIFEST)
+    info = path.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= 16_384,
+            "unapproved innovation frame manifest")
+    # Keep the exact file bytes, including line endings, for the independent manifest pin.
+    data = path.read_bytes()
+    frames = {name: binary_asset(root, name, {}) for name in FRAME_PNGS}
+    verify_innovation_manifest(data, frames)
+    return {**frames, FRAME_MANIFEST: data}
 
 
 def synthetic_assets(root: Path) -> dict[str, str]:
@@ -482,8 +664,11 @@ def collect(root: Path) -> dict[str, bytes]:
         parts[key] = value.encode()
     geo = json.loads(parts[NEUTRAL_MAP])
     for name in BINARY_ASSETS:
+        if name in FRAME_PNGS:
+            continue
         require(name.casefold() not in seen, "binary output path collision")
         parts[name] = binary_asset(root, name, geo)
+    parts.update(collect_innovation_frames(root))
     verify_client_routes(parts)
     parts["SHA256.txt"] = "".join(hashlib.sha256(b).hexdigest() + "  " + key + "\n"
                                  for key, b in sorted(parts.items())).encode("ascii")
@@ -520,15 +705,23 @@ def reverse_scan(tree: Path) -> str:
 def scan_entries(entries) -> str:
     files_checked = 0
     counts = dict.fromkeys(REVERSE_RULES, 0)
+    members = set()
+    gallery = False
     for name, data in entries:
-        require(not BLOCKED_DIRS.intersection(PurePosixPath(name.casefold()).parts),
+        if data is None and name in {"docs", FRAME_DIR}:
+            gallery = True
+            continue
+        require(not blocked_export_path(name) and (data is not None or name not in FRAME_MEMBERS),
                 "reverse blind scan: blocked entry")
         for value in (name.encode("utf-8"), data):
             if value is not None:
                 for match in REVERSE_FORBIDDEN.finditer(value):
                     counts[match.lastgroup] += 1
         if data is not None:
+            require(name not in members, "reverse blind scan: duplicate entry")
+            members.add(name)
             files_checked += 1
+    require(not blind.check_frame_set(members, required=gallery), "reverse blind scan: incomplete frame set")
     require(files_checked > 0, "empty reverse scan")
     report = f"REVERSE_SCAN_FILES={files_checked} HITS={sum(counts.values())} " + " ".join(
         f"{key}={value}" for key, value in counts.items())
