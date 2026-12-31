@@ -223,11 +223,12 @@ async function run() {
     const initial = await request('GET') // fetched on mount, even before opening the panel
     const daily = page.locator('.daily-briefing')
     const refreshToday = daily.getByRole('button', {name:'刷新今日行动卡'})
-    const sendBriefing = async (cards, index = -1) => page.evaluate(([rows, offset]) => {
+    const sendBriefing = async (cards, index = -1, risks) => page.evaluate(([rows, offset, radar]) => {
       const req = window.briefings.at(offset)
       if (!rows) return req.reject(new Error('briefing offline'))
-      req.resolve({data:{cards:rows, empty:rows.length === 0, status:rows.length ? 'ready' : 'empty'}})
-    }, [cards, index])
+      req.resolve({data:{cards:rows, empty:rows.length === 0, status:rows.length ? 'ready' : 'empty',
+        ...(radar === undefined ? {} : {risks:radar})}})
+    }, [cards, index, risks])
     const dailyGroup = threeActions('11111111-1111-4111-8111-111111111111')
     const policy = {status:'matched', needsProof:true, proofReason:'病假须经二级甲等以上医院诊断。', clauses:[{
       clauseId:'B247-002', title:'甲校·学生请假管理办法', article:'二',
@@ -243,7 +244,8 @@ async function run() {
       {id:'reminder', title:'提醒我补交材料', reason:'今天到期', priority:40, suggestedAction:'查看待办',
         action:{type:'todo',target:'reminder'}},
     ]
-    await sendBriefing(dailyCards)
+    await sendBriefing(dailyCards, -1, [])
+    assert.match(await daily.locator('.risk-radar-clear').textContent(), /当前 48 小时零冲突 · 规章前置体检通过/)
     assert.deepEqual(await daily.locator('article b').allTextContents(), dailyCards.map(c => c.title))
     assert.match(await daily.textContent(), /确认截止.*北京时间.*B247-002/s)
     await daily.getByRole('button', {name:'查看待办'}).click()
@@ -316,6 +318,47 @@ async function run() {
     await refreshToday.click()
     await sendBriefing(null)
     assert.match(await daily.textContent(), /暂时无法读取/)
+    await refreshToday.click()
+    await sendBriefing([], -1, [
+      {id:'r-high', severity:'high', category:'policy_redline', title:'规章红线与材料提醒：高数病假',
+        reason:'病假须附医院诊断证明。', evidenceRef:'B247-002 · 甲校·学生请假管理办法 · 二',
+        actionType:'open_workflow', actionTarget:'batch:' + dailyGroup.batchId},
+      {id:'r-med', severity:'medium', category:'schedule_conflict', title:'时间冲突：科普讲座',
+        reason:'两项日程时段重叠。', evidenceRef:'event:1 · 已报名日程',
+        actionType:'open_workflow', actionTarget:'prefill:帮我协调时间冲突的请假或改约：科普讲座'},
+      {id:'r-info', severity:'info', category:'accessible_handoff', title:'无障碍步行交接：图书馆总馆',
+        reason:'即将前往场馆，可一键打开 3D 避阶步行路线。', evidenceRef:'event:2 · 已报名日程',
+        actionType:'open_3d_route', actionTarget:'/map?view=3d&avoid=1&from=%E5%8C%97%E9%97%A8&dest=%E5%9B%BE%E4%B9%A6%E9%A6%86%E6%80%BB%E9%A6%86'},
+      {id:'r-bad', severity:'info', category:'accessible_handoff', title:'非法目标测试',
+        reason:'不应渲染跳转按钮。', evidenceRef:'invalid',
+        actionType:'open_3d_route', actionTarget:'//evil.invalid/map'},
+    ])
+    const radar = daily.locator('.risk-radar')
+    assert.equal(await radar.locator('.risk-radar-item.risk-high').count(), 1)
+    assert.equal(await radar.locator('.risk-radar-item.risk-medium').count(), 1)
+    assert.equal(await radar.locator('.risk-radar-item.risk-info').count(), 2)
+    assert.match(await radar.textContent(), /B247-002/)
+    assert.equal(await radar.locator('.risk-radar-item').last().locator('.risk-action-primary').count(), 0)
+    await page.setViewportSize({width:320, height:580})
+    assert(await radar.evaluate(el => el.scrollWidth <= el.clientWidth + 1), '320 px risk radar fits viewport')
+    await page.setViewportSize({width:1280, height:720})
+    await radar.locator('.risk-radar-item.risk-medium .risk-action-primary').click()
+    await panel.locator('#workflow-utterance').waitFor()
+    assert.equal(await panel.locator('#workflow-utterance').inputValue(), '帮我协调时间冲突的请假或改约：科普讲座')
+    await noRequests()
+    await radar.locator('.risk-radar-item.risk-info').first().locator('.risk-action-primary').click()
+    await page.locator('.geoview .space[data-destination]').waitFor({state:'attached'})
+    assert.equal(await page.locator('.geoview .space').getAttribute('data-destination'), '图书馆总馆')
+    assert.equal(await page.locator('.geoview .route input[type=checkbox]').isChecked(), true)
+    await page.goBack()
+    await refreshToday.click()
+    await sendBriefing([], -1, [
+      {id:'r-one', severity:'medium', category:'schedule_conflict', title:'待忽略项',
+        reason:'用于验证忽略后回到零冲突状态。', evidenceRef:'event:9',
+        actionType:'open_workflow', actionTarget:'prefill:提醒我确认'},
+    ])
+    await daily.locator('.risk-action-dismiss').click()
+    assert.match(await daily.locator('.risk-radar-clear').textContent(), /当前 48 小时零冲突 · 规章前置体检通过/)
     await refreshToday.click()
     await sendBriefing([{...dailyCards[0], action:{type:'map',target:'//evil.invalid'}, suggestedAction:'帮我请病假'},
       {...dailyCards[1], action:{type:'batch',target:'../confirm'}}, {...dailyCards[2], action:{type:'confirm',target:workflowId}}])

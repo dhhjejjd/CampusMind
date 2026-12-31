@@ -3,10 +3,12 @@ package campus.web;
 import campus.access.Identity;
 import campus.agent.AgentWorkflowService;
 import campus.infra.HttpSupport;
+import campus.schedule.AgentProactiveRiskRadar;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -15,7 +17,14 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/agent-workflows")
 public class AgentWorkflowController {
     private final AgentWorkflowService workflows;
-    public AgentWorkflowController(AgentWorkflowService workflows){this.workflows=workflows;}
+    private final AgentProactiveRiskRadar riskRadar;
+
+    @Autowired
+    public AgentWorkflowController(AgentWorkflowService workflows, AgentProactiveRiskRadar riskRadar){
+        this.workflows=workflows;
+        this.riskRadar=riskRadar;
+    }
+    public AgentWorkflowController(AgentWorkflowService workflows){this(workflows,null);}
 
     @GetMapping
     public Map<String,Object> list(@AuthenticationPrincipal Identity.User user,HttpServletRequest request)throws Exception{
@@ -31,7 +40,9 @@ public class AgentWorkflowController {
     public Map<String,Object> dailyBriefing(@AuthenticationPrincipal Identity.User user,
                                             HttpServletRequest request) throws Exception {
         personal(user, request);
-        return workflows.dailyBriefing(user);
+        var payload = new LinkedHashMap<String,Object>(workflows.dailyBriefing(user));
+        if (riskRadar != null) payload.putAll(riskRadar.inspect(user));
+        return payload;
     }
     @PostMapping("/parse")
     public Map<String,Object> parse(@AuthenticationPrincipal Identity.User user,HttpServletRequest request)throws Exception{

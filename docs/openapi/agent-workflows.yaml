@@ -635,3 +635,34 @@ components:
           properties:
             from: {type: integer}
             to: {type: integer}
+        riskWindow:
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: {type: integer}
+            to: {type: integer}
+        risks:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/RiskRadarItem'
+    RiskRadarItem:
+      type: object
+      additionalProperties: false
+      required: [id, severity, category, title, reason, evidenceRef, actionType, actionTarget]
+      properties:
+        id: {type: string}
+        severity:
+          type: string
+          enum: [high, medium, info]
+        category:
+          type: string
+          enum: [schedule_conflict, policy_redline, accessible_handoff]
+        title: {type: string}
+        reason: {type: string}
+        evidenceRef: {type: string}
+        actionType:
+          type: string
+          enum: [open_workflow, open_3d_route, dismiss]
+        actionTarget: {type: string}

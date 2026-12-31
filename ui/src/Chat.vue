@@ -283,6 +283,7 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
       <ChatDailyBriefing
         v-if="briefingOwner" ref="dailyBriefing" :owner="briefingOwner" :workflow-busy="workflowBusy"
         :todo="props.todo" @review="(target, type) => agentWorkflowPanel?.reviewBriefing(target, type)"
+        @prefill="(text) => agentWorkflowPanel?.prefillUtterance(text)"
       />
       <div class="conversation">
         <ChatTurnList

@@ -250,6 +250,23 @@ async function parseInput(input: string | File): Promise<boolean> {
 }
 function parseUtterance(text = utterance.value) { return parseInput(text) }
 function parseImage(file: File) { return parseInput(file) }
+async function prefillUtterance(text: string) {
+  if (busy.value || disposed) return false
+  const clean = text.trim()
+  if (clean.length < 2 || clean.length > 300) return false
+  clearResult()
+  open.value = true
+  utterance.value = clean
+  await nextTick()
+  if (!disposed) {
+    const field = document.getElementById('workflow-utterance')
+    if (field instanceof HTMLTextAreaElement) {
+      field.scrollIntoView({ block: 'center' })
+      field.focus()
+    }
+  }
+  return true
+}
 
 async function updateBatch(undo?: Workflow) {
   const item = batch.value
@@ -336,7 +353,7 @@ function openMap(item: Workflow) {
 }
 onMounted(() => { resetWindow(); refresh().catch(() => {}) })
 onBeforeUnmount(() => { disposed = true; refreshVersion++; draftView.value?.clearProof() })
-defineExpose({ parseUtterance, parseImage, reviewBriefing, busy })
+defineExpose({ parseUtterance, parseImage, prefillUtterance, reviewBriefing, busy })
 </script>
 
 <template>

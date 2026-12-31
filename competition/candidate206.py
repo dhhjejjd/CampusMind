@@ -39,7 +39,7 @@ src/main/java/campus/catalog PublicCatalog.java
 src/main/java/campus/community Buddies.java CampusForum.java Demand.java MoveAnswer.java NoticePlan.java PersonalCard.java PersonalPlan.java PlanAssistant.java PlanReview.java StudentResume.java WishFollow.java WishLinks.java
 src/main/java/campus/event BoardReads.java EventCommands.java EventDesk.java EventDocuments.java EventHelp.java EventPreparation.java EventReview.java HotEvents.java RosterExport.java StudentBooking.java StudentRecommendations.java
 src/main/java/campus/infra CampusPools.java CampusRelay.java CampusTokens.java Eligibility.java EnrollmentCheck.java EventCache.java HttpSupport.java Jdbc.java Live.java ModelService.java RelayTasks.java RequestMetrics.java RuntimeSettings.java SessionRegistry.java Values.java
-src/main/java/campus/schedule VenueCapacity.java
+src/main/java/campus/schedule AgentProactiveRiskRadar.java VenueCapacity.java
 src/main/java/campus/study CardLesson.java PeerStudy.java StudyBank.java StudyCards.java StudyInput.java StudyMatch.java StudyMemory.java StudyPair.java StudyReview.java
 src/main/java/campus/venue GuideSearch.java PrepCanvas.java RehearsalSnapshot.java RehearsalSolver.java RoomMinutes.java RoundBinding.java RoundConfirmation.java RoundController.java RoundService.java SessionRoom.java StaffShift.java VenueAgent.java VenueDirectory.java VenueImpact.java
 src/main/java/campus/web AgentWorkflowController.java CampusController.java EventController.java OpsController.java PasskeyController.java PhaseController.java
@@ -57,6 +57,7 @@ src/test/java/campus CampusSecurityChainTest.java CampusSecurityEdgeTest.java Bo
 src/test/java/campus/community CommunityFixture.java CommunityJourneyTest.java PeerStudyJourneyTest.java StudentPrivacyTest.java StudyAssessmentTest.java
 src/test/java/campus/web WebSession.java WebDatabase.java CampusControllerTest.java EventControllerTest.java PhaseControllerTest.java
 src/test/java/campus/agent AgentWorkflowAiClientParseTest.java AgentWorkflowAiClientTest.java AgentWorkflowControllerParseTest.java AgentWorkflowModelFirstTest.java AgentWorkflowPolicyTest.java AgentWorkflowServiceContractTest.java
+src/test/java/campus/schedule AgentProactiveRiskRadarTest.java
 """
 BLOCKERS = ["indirect_identity_and_public_code_linkage", "manual_source_and_metadata_review",
             "third_party_licenses_and_redistribution", "team_consent_and_competition_clearance",
