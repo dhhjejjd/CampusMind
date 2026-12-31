@@ -94,7 +94,7 @@ async function bundle() {
         if (path.basename(filename) === 'TodoPanel.vue') return {
           contents: 'export default {setup(_, {expose}) { expose({due:[], command(value){ window.todoCommand = value; return value === "查看待办" }}); return () => null }}',
         }
-        if (!['AssistantDock.vue','Chat.vue','ChatDailyBriefing.vue','AgentWorkflowPanel.vue','AgentWorkflowDraftView.vue','Map.vue','CampusMap.vue'].includes(path.basename(filename))) {
+        if (!['AssistantDock.vue','Chat.vue','ChatDailyBriefing.vue','ChatQuickCaptureBar.vue','AgentTrustTimeline.vue','AgentWorkflowPanel.vue','AgentWorkflowDraftView.vue','Map.vue','CampusMap.vue'].includes(path.basename(filename))) {
           return {contents: 'export default () => null'}
         }
         const {descriptor, errors} = parse(fs.readFileSync(filename, 'utf8'), {filename})
@@ -103,7 +103,7 @@ async function bundle() {
         // Vue's async component loader uses the ES module marker to unwrap default.
         const lastStyle = descriptor.styles.at(-1)
         const styleSource = lastStyle ? (lastStyle.src ? fs.readFileSync(path.resolve(path.dirname(filename), lastStyle.src), 'utf8') : lastStyle.content) : ''
-        const css = ['AgentWorkflowPanel.vue','Chat.vue','ChatDailyBriefing.vue'].includes(path.basename(filename)) && styleSource
+        const css = ['AgentWorkflowPanel.vue','AgentTrustTimeline.vue','Chat.vue','ChatDailyBriefing.vue','ChatQuickCaptureBar.vue'].includes(path.basename(filename)) && styleSource
           ? compileStyle({filename, id:'panel', source:styleSource}).code : ''
         const style = css ? 'document.head.appendChild(document.createElement("style")).textContent=' + JSON.stringify(css) + ';\n' : ''
         return {contents: style + script.content + '\nexport const __esModule = true', loader:'ts'}
@@ -263,6 +263,27 @@ async function run() {
     await guardFold.locator('summary').click()
     assert.equal(await guardFold.evaluate(el => el.open), true)
     assert.match(await panel.locator('.workflow-batch .trust-lock-bar').textContent(), /乐观锁 v1.*预览阶段未落库/s)
+    const batchTimeline = panel.locator('.workflow-batch .trust-timeline')
+    assert.equal(await batchTimeline.locator('.trust-timeline-toggle').getAttribute('aria-expanded'), 'false')
+    await batchTimeline.locator('.trust-timeline-toggle').click()
+    assert.equal(await batchTimeline.locator('.trust-node').count(), 4)
+    assert.match(await batchTimeline.textContent(), /安全红线闸门.*模型抽取与确定性核验.*规章 SHA-256 前置体检.*2e69c94fe86b.*人工确认与版本锁轨迹.*v1/s)
+    await page.evaluate(() => {
+      window.auditExports = []
+      window.addEventListener('cm-audit-export', e => window.auditExports.push(e.detail))
+    })
+    await batchTimeline.getByRole('button', {name:/导出脱敏审计单 \(JSON\)/}).click()
+    await batchTimeline.getByRole('button', {name:/导出脱敏审计单 \(MD\)/}).click()
+    await noRequests()
+    const exports = await page.evaluate(() => window.auditExports)
+    assert.equal(exports.length, 2)
+    const jsonAudit = JSON.parse(exports[0].content)
+    assert.equal(jsonAudit.piiRedacted, true)
+    assert.equal(jsonAudit.policySnapshotSha256Prefix, '2e69c94fe86b')
+    assert.equal(jsonAudit.nodes.length, 4)
+    assert.match(jsonAudit.subjectHash, /^anon-[0-9a-f]{16}$/)
+    assert.equal(exports[1].format, 'md')
+    assert.match(exports[1].content, /2e69c94fe86b.*4 节点可解释决策与信任时间线.*安全红线闸门.*2e69c94fe86b/s)
     assert.equal(await panel.locator('.workflow-batch-item :checked').count(), 0)
     await page.setViewportSize({width:320, height:580})
     for (const box of [daily, guard]) {
@@ -588,9 +609,56 @@ async function run() {
     await saveImage.send(savedImage)
     await (await request('GET')).send({workflows:[savedImage]})
     assert.equal(await ocr.locator('blockquote').textContent(), raw)
+    // Verify PII redaction on local audit export for a draft containing synthetic phone/email/student ID.
+    const piiSingle = {...single, title:'联系 13812345678 student@campus.test 学号2024001234',
+      trace:[{tool:'validate', summary:'已核对 13812345678 student@campus.test 学号2024001234'}]}
     await choose(savedImage.title)
     assert.equal(await ocr.count(), 0, 'reopening history must not attach transient image text')
     assert.equal(await panel.locator('.workflow-ocr-shield').count(), 0)
+    await sendText('提醒我提交报告并核对联系方式')
+    await (await request('POST', api + '/parse')).send({status:'draft', kind:'todo', workflow:piiSingle,
+      parseMode:'deterministic-parser', sourceMode:'deterministic-fallback'})
+    await (await request('GET')).send({workflows:[piiSingle]})
+    const singleTimeline = result.locator('.trust-timeline')
+    await singleTimeline.locator('.trust-timeline-toggle').click()
+    assert.equal(await singleTimeline.locator('.trust-node').count(), 4)
+    await page.evaluate(() => { window.auditExports = [] })
+    await singleTimeline.getByRole('button', {name:/导出脱敏审计单 \(JSON\)/}).click()
+    await singleTimeline.getByRole('button', {name:/导出脱敏审计单 \(MD\)/}).click()
+    const piiExports = await page.evaluate(() => window.auditExports)
+    for (const item of piiExports) {
+      assert.doesNotMatch(item.content, /13812345678|student@campus\.test|2024001234|fixture/)
+      assert.match(item.content, /已脱敏手机号/)
+      assert.match(item.content, /已脱敏邮箱/)
+      assert.match(item.content, /已脱敏编号/)
+    }
+    await noRequests()
+    // Home quick-capture bar: file picker + Ctrl+V clipboard paste -> offline EXIF OCR -> composite batch draft.
+    const quickBar = page.locator('.quick-capture-bar')
+    assert.match(await quickBar.textContent(), /粘贴 \/ 上传群通知截图.*本地离线去 EXIF/)
+    await page.setViewportSize({width:320, height:580})
+    assert(await quickBar.evaluate(el => el.scrollWidth <= el.clientWidth + 1), '320 px quick capture fits')
+    await page.setViewportSize({width:1280, height:720})
+    const quickPicker = page.waitForEvent('filechooser')
+    await quickBar.getByRole('button', {name:'上传群通知截图'}).click()
+    await (await quickPicker).setFiles(uploadFile)
+    const quickPosted = await request('POST', api + '/parse-image')
+    assert.deepEqual(quickPosted.body, {size:uploadFile.buffer.length, type:'image/png', mediaType:'image/png'})
+    await quickPosted.send({...batchFixture, recognizedText:'明早高数请病假并提醒交材料，然后报修空调'})
+    await (await request('GET')).send({workflows:batchFixture.actions})
+    assert.match(await panel.locator('.workflow-ocr-shield').textContent(), /本地离线提取 · 已剥离 EXIF 元数据 · 预览阶段零落库/)
+    assert.equal(await batch.getByRole('checkbox').count(), 3)
+    await page.evaluate(bytes => {
+      const file = new File([new Uint8Array(bytes)], 'paste.png', {type:'image/png'})
+      const dt = new DataTransfer()
+      dt.items.add(file)
+      window.dispatchEvent(new ClipboardEvent('paste', {clipboardData:dt, bubbles:true, cancelable:true}))
+    }, Array.from(png))
+    const pastePosted = await request('POST', api + '/parse-image')
+    assert.deepEqual(pastePosted.body, {size:png.length, type:'image/png', mediaType:'image/png'})
+    await pastePosted.send(singleResponse)
+    await (await request('GET')).send({workflows:[single]})
+    assert.equal(await ocr.locator('blockquote').textContent(), raw)
 
     const ask = '请问请假和报修的申请条件是什么？'
     await sendText(ask)

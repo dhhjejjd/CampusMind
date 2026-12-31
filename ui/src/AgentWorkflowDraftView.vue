@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useSlots, type VNode } from 'vue'
 import { http } from './http'
+import AgentTrustTimeline from './AgentTrustTimeline.vue'
 import {
   FIELD_LABELS,
   KIND_LABELS,
@@ -275,6 +276,7 @@ defineExpose({ clearProof, scrollToResponse })
       <button v-if="mapPathFor(item)" type="button" :disabled="busy" @click="emit('openMap', item)">在 3D 地图查看路线</button>
       <button v-if="item.state === 'submitted'" type="button" :disabled="busy || batchUnverified" @click="emit('updateBatch', item)">撤回此项</button>
     </section>
+    <AgentTrustTimeline :batch="batch" :parse-meta="parseMeta" :now="now" :batch-unverified="batchUnverified" :busy="busy" />
     <button v-if="batch.actions.some(item => item.state === 'draft')" class="workflow-primary" type="button"
       :disabled="busy || batchUnverified || !checkedIds.length" @click="emit('updateBatch')">一键确认所选事项（{{ checkedIds.length }}）</button>
   </article>
@@ -319,6 +321,7 @@ defineExpose({ clearProof, scrollToResponse })
       <ul><li v-for="item in liveReferences" :key="item.clauseId"><b>{{ item.heading }} · {{ item.article }}</b> {{ item.text }}</li></ul>
     </details>
     <p class="workflow-boundary">{{ boundary(current) }}</p>
+    <AgentTrustTimeline :current="current" :parse-meta="parseMeta" :now="now" :busy="busy" />
     <div class="workflow-actions">
       <button v-if="canConfirm" type="button" :disabled="busy || formChanged" @click="emit('transition', 'confirm')">{{ selected ? '确认并保存到个人日程 · ' + selected.venue : '确认并保存个人提醒' }}</button>
       <button v-if="canUndo" type="button" :disabled="busy" @click="emit('transition', 'undo')">一键撤回</button>

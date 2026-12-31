@@ -48,19 +48,22 @@ export function useChatWorkflow(options: {
   function openWorkflowImagePicker(input?: HTMLInputElement) {
     if (!workflowBusy.value && agentWorkflowPanel.value) input?.click()
   }
+  async function handleWorkflowFile(file: File) {
+    const panel = agentWorkflowPanel.value
+    if (!file || workflowBusy.value || !panel) return
+    if (await panel.parseImage(file) && panel === agentWorkflowPanel.value) toolsOpen.value = false
+  }
   async function handleWorkflowImage(event: Event) {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
     input.value = ''
-    const panel = agentWorkflowPanel.value
-    if (!file || workflowBusy.value || ![workflowImageInput.value, workflowCameraInput.value].includes(input) || !panel) return
-    // The chat composer may hold an unrelated unsent message.
-    if (await panel.parseImage(file) && panel === agentWorkflowPanel.value) toolsOpen.value = false
+    if (!file || ![workflowImageInput.value, workflowCameraInput.value].includes(input)) return
+    await handleWorkflowFile(file)
   }
 
   return {
     dailyBriefing, briefingOwner, agentWorkflowPanel, workflowImageInput, workflowCameraInput, touchDevice,
     workflowCandidate, workflowIntent, workflowBusy, workflowOwner,
-    routeWorkflow, openWorkflowImagePicker, handleWorkflowImage,
+    routeWorkflow, openWorkflowImagePicker, handleWorkflowImage, handleWorkflowFile,
   }
 }

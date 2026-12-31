@@ -69,10 +69,10 @@ BINARY_ASSETS = blind.BINARY_ASSETS
 FRAME_DIR = blind.FRAME_DIR
 FRAME_MANIFEST = blind.FRAME_MANIFEST
 FRAME_RGB_SHA256 = {
-    "01-composite-partial-confirm.png": "f4131b4c137073feb3a77d8c4fdd44797d64c9a41c087599a6d06f7c64f0eb91",
-    "02-undo-and-revision-guard.png": "f1d3e5efd6f949e6a9c7c78d55c41777a59eb2ced9b7cbb243c1b8563c1b89d0",
+    "01-composite-partial-confirm.png": "03d9e504427034afd26134eb705c6a0d88deec79fe23e66bbd6c78398d091cd9",
+    "02-undo-and-revision-guard.png": "cc6b4193fbd09da2d07a90d161eb20dbbfe43ce34dba19f6dd859a3f9e02ffcd",
     "03-anti-hijack-qa.png": "2128ddfe02caed2082c0c3c9865e0d6eee2d01292cd0465fa5820ec14acc6b9e",
-    "04-offline-ocr-preview.png": "584a7db307e732582236c5908bb9fd0181464f8e2bc0a30137500275fb049242",
+    "04-offline-ocr-preview.png": "1c38c52027841d1e261be92104cc51acfc31aeb4585a4ec25b70c7ebfd151348",
     "05-3d-venue-route.png": "0a3d4566efc12b12fbbd310eef43a95394868d05a3b6711a2b369a52a49d75c7",
     "06-mobile-or-fallback.png": "bba859e501871307665e3bf545eeff253f9373d17680a2bb843cba7185b380f1",
 }

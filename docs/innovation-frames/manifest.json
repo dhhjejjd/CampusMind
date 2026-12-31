@@ -6,15 +6,15 @@
     "height": 800
   },
   "totalFrames": 6,
-  "totalBytes": 209380,
+  "totalBytes": 215445,
   "frames": [
     {
       "file": "01-composite-partial-confirm.png",
       "sceneId": "composite-partial-confirm",
       "width": 1280,
       "height": 800,
-      "bytes": 31362,
-      "sha256": "b27aeb1e78aa560480065cf248a4b879df2c4debd50b4a72842baa8057dcf706",
+      "bytes": 33369,
+      "sha256": "008f7e022fb1fc0b67d8b95fc8c87fc6866be15d3209ddb120d958782f687ff4",
       "pngChunks": [
         "IDAT",
         "IEND",
@@ -28,8 +28,8 @@
       "sceneId": "undo-and-revision-guard",
       "width": 1280,
       "height": 800,
-      "bytes": 31076,
-      "sha256": "4c886d5c8e9bd441676388e7d0f214065b57edd906744dc827d3a6606dcde13a",
+      "bytes": 33100,
+      "sha256": "fbac7c25bf1a62e8a49246977b3838627b952222493e8cfd19aceddbfa9f198b",
       "pngChunks": [
         "IDAT",
         "IEND",
@@ -58,8 +58,8 @@
       "sceneId": "offline-ocr-preview",
       "width": 1280,
       "height": 800,
-      "bytes": 29744,
-      "sha256": "f996492d0c71f6740aa7364f255e9169b912217c71d609e8d2003353b511f026",
+      "bytes": 31778,
+      "sha256": "ace2b5cfad44e08c797223946c1bb874aa7f2913cff6e231bb8a2a55a3510dd3",
       "pngChunks": [
         "IDAT",
         "IEND",

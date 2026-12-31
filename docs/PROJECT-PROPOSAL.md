@@ -88,6 +88,9 @@ GraphRAG/V2 仅作为**冻结消融与工程反思案例**。`benchmark-v2` 和 
 
 ### 4.3 交互与体验设计创新
 - **防误劫持路由与对话—3D 空间一键贯通**：前端路由守卫（`agentWorkflowRouting.ts`）精准区分“流程咨询/否定陈述”与“明确代办意图”，避免咨询规章时被强行弹窗建单；空间类工作流草稿直接绑定稳定的 `VenuePick_*` 节点与 `/map?view=3d` 路线，一键飞入 `2.29 MB` Draco 压缩 3D 校园高亮 A* 步行路径。
+- **48 小时主动风险雷达与一键 3D 无障碍交接**：在用户零输入态自动基于真实日程、工作流草稿与待办只读计算 48 小时风险（时间/场地重叠与 `≤ 15` 分钟跨楼栋紧邻切换、待办截止撞车、规章红线与缺证明/临过期提醒、无障碍通行交接；无风险时显示干净零冲突状态条），支持一键带入工作流草稿预填或携带 `avoid=1` 直跳 3D 避阶步行路线。
+- **4 节点可解释信任时间线与本地 PII 脱敏审计单导出**：复合批次与单事项草稿内嵌可折叠 4 节点信任时间线（安全红线闸门 → 模型抽取与确定性核验 → 规章 `sha256:2e69c94fe86b` 前置体检 → 人工确认与 `v1 → v2 → v3` 版本锁轨迹），支持纯浏览器本地一键导出 JSON / Markdown 脱敏审计单（自动剥离手机号、邮箱、证件号、学号/编号与姓名，零额外后端落库）。
+- **首页「群通知截图 → 离线去 EXIF OCR → 复合草稿」零输入闭环**：聊天首页输入框上方提供支持文件选择与 `Ctrl+V` 剪贴板直贴的截图快捷入口，串联本地去 EXIF OCR（`parse-image`）与脱敏盾牌，形成 60 秒无打字核心演示闭环。
 - **随时可暂停、可核对、可撤回的人本控制**：证明 OCR 原文以纯文本只读展示并可随时清除；推荐偏好支持一键暂停个性化（保留硬性冲突保护）与北京时间夜间免打扰。
 
 ---
@@ -153,8 +156,8 @@ flowchart TB
 
 | 模块名称 | 主要职责 | 关键代码入口 |
 | :--- | :--- | :--- |
-| **今日副驾驶与每日简报** | 聚合当日空闲时段推荐、重叠冲突预警、待确认席位、知识库续读，以及未来 24 小时本人待办/未确认工作流批次简报卡（最多 3 张）。 | `ui/src/TodayCopilot.vue`、`src/main/java/campus/agent/AgentWorkflowService.java` |
-| **多工具事务工作流面板** | 承载一句话/截图输入、证明 OCR 纯文本只读核对、请假/空间/资格/待办/报修预览、Policy Guard 条款提示、1–3 项复合批次勾选确认与一键撤回。 | `src/main/java/campus/web/AgentWorkflowController.java`、`src/main/java/campus/agent/AgentWorkflowPolicy.java`、`ui/src/AgentWorkflowPanel.vue` |
+| **今日副驾驶、每日简报与主动风险雷达** | 聚合当日空闲时段推荐、重叠冲突预警、未来 24 小时待办/未确认工作流批次简报卡（最多 3 张），以及 48 小时只读主动风险雷达（支持一键预填工作流或携带 `avoid=1` 直跳 3D 避阶步行路线）。 | `ui/src/TodayCopilot.vue`、`ui/src/ChatDailyBriefing.vue`、`src/main/java/campus/schedule/AgentProactiveRiskRadar.java` |
+| **多工具事务工作流与可解释信任闭环** | 承载一句话/截图上传与 `Ctrl+V` 直贴快捷入口、证明 OCR 脱敏盾牌、Policy Guard 徽章、4 节点可解释信任时间线、本地 PII 脱敏审计单导出（JSON/MD）、1–3 项复合批次勾选确认与一键撤回。 | `src/main/java/campus/web/AgentWorkflowController.java`、`ui/src/AgentWorkflowDraftView.vue`、`ui/src/AgentTrustTimeline.vue`、`ui/src/trustAuditExport.ts`、`ui/src/ChatQuickCaptureBar.vue` |
 | **规章前置体检与离线 OCR** | 校验 SHA-256 固化的 50 份公开规章图谱并返回匹配条款；剥离图片 EXIF 元数据后通过本地双槽位受控 OCR 提取文本。 | `ai-service/policy_snapshot.py`、`ai-service/image_extract.py`、`ai-service/app.py` |
 | **受控对话、行程规划与 Action Card** | 支持防劫持路由守卫、本机日历忙碌导入、三策略（兴趣/少走路/转场从容）多方案比选、封路模拟及 6 类服务端白名单动作卡片。 | `ui/src/Chat.vue`、`ui/src/agentWorkflowRouting.ts`、`src/main/java/campus/AgentActionCards.java` |
 | **隐私知识库与分句接地检索** | 支持多格式文档按作用域隔离上传、分布式回收站恢复、分句增量接地流式问答与 Policy Guard 只读体检；GraphRAG/V2 作为可复核的冻结消融与工程反思模块保留。 | `ai-service/knowledge.py`、`ai-service/policy_snapshot.py`、`ai-service/graph_index.py` |

@@ -22,6 +22,7 @@ import { useChatPreferences } from './useChatPreferences'
 import ChatItineraryPanel from './ChatItineraryPanel.vue'
 import ChatRescuePanel from './ChatRescuePanel.vue'
 import ChatDailyBriefing from './ChatDailyBriefing.vue'
+import ChatQuickCaptureBar from './ChatQuickCaptureBar.vue'
 import AgentWorkflowPanel from './AgentWorkflowPanel.vue'
 import ChatTurnList from './ChatTurnList.vue'
 import { useChatArchive } from './useChatArchive'
@@ -123,7 +124,7 @@ const { clearComposer, inputKey, fromHome, draftSource, localHelp, transferHelp,
 const {
   dailyBriefing, briefingOwner, agentWorkflowPanel, workflowImageInput, workflowCameraInput, touchDevice,
   workflowCandidate, workflowIntent, workflowBusy, workflowOwner,
-  routeWorkflow, openWorkflowImagePicker, handleWorkflowImage,
+  routeWorkflow, openWorkflowImagePicker, handleWorkflowImage, handleWorkflowFile,
 } = useChatWorkflow({
   user, staffMode, mode, graph, tid, q, toolsOpen, clearComposer, chatBusy,
 })
@@ -351,6 +352,7 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
         <label v-else><input v-model="cloudConsent" type="checkbox" /> 同意将本次问题、最近五轮对话和{{ staffMode ? '当前角色的工作汇总' : '相关校园查询结果' }}发送至 {{ cloud.provider }}。请勿输入敏感资料。取消勾选后不再发送新问题。{{ staffMode ? '' : '行程解析仅发送当轮要求。' }}</label>
       </details>
       <div class="ask-box" @keydown.esc.stop="toolsOpen = false">
+        <ChatQuickCaptureBar v-if="!staffMode && mode === 'regular' && !graph" :busy="workflowBusy" @capture="handleWorkflowFile" />
         <div v-if="retryText" class="recovery" role="status">
           <span>{{ status }}</span>
           <button type="button" :disabled="busy || loading || acting" @click="send"><RotateCcw :size="14" />重新发送</button>

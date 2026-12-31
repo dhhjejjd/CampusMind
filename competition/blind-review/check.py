@@ -75,17 +75,17 @@ BINARY_ASSETS = {
     "src/main/webapp/assets/pbr/paving-neutral.webp": "09449d8afed1d29ada63a5a271f50d84cc628c200945f67ce42a96ce6273c366",
     "src/main/webapp/assets/pbr/road-neutral.webp": "868ec055adf251300ad5e3f610ae6bd1a8724fcf44142fd511b4f71f8ee7bcae",
     "src/main/webapp/assets/pbr/roof-neutral.webp": "e9faed9895343a46fb8cb9ca7d94c5fd2fdd017a24e923f42057daeba931a67c",
-    "docs/innovation-frames/01-composite-partial-confirm.png": "b27aeb1e78aa560480065cf248a4b879df2c4debd50b4a72842baa8057dcf706",
-    "docs/innovation-frames/02-undo-and-revision-guard.png": "4c886d5c8e9bd441676388e7d0f214065b57edd906744dc827d3a6606dcde13a",
+    "docs/innovation-frames/01-composite-partial-confirm.png": "008f7e022fb1fc0b67d8b95fc8c87fc6866be15d3209ddb120d958782f687ff4",
+    "docs/innovation-frames/02-undo-and-revision-guard.png": "fbac7c25bf1a62e8a49246977b3838627b952222493e8cfd19aceddbfa9f198b",
     "docs/innovation-frames/03-anti-hijack-qa.png": "1b37d847fb1f345428acbda4002f3569a567cfd1220f8fb0480850483039f888",
-    "docs/innovation-frames/04-offline-ocr-preview.png": "f996492d0c71f6740aa7364f255e9169b912217c71d609e8d2003353b511f026",
+    "docs/innovation-frames/04-offline-ocr-preview.png": "ace2b5cfad44e08c797223946c1bb874aa7f2913cff6e231bb8a2a55a3510dd3",
     "docs/innovation-frames/05-3d-venue-route.png": "9943c2be466ca3222711e20245304ef3b10edd6807f3b297f379d9a369ff42e2",
     "docs/innovation-frames/06-mobile-or-fallback.png": "27f93716797b6b6f2a4883262a3d4d587ec51a58df7f708822c490002f2fe977",
 }
 FRAME_DIR = "docs/innovation-frames"
 FRAME_MANIFEST = FRAME_DIR + "/manifest.json"
 # Pin captions, scene names and exact serialization as well as the six PNG files.
-FRAME_MANIFEST_SHA256 = "92d20ef03a864ae3716232a2ad09f226a62d5d8898d503d7431d262b94e3f1e1"
+FRAME_MANIFEST_SHA256 = "9d8eaa08f893d6229881799ffd843fe2b114c6064ba89e3904e08602fed2fcdb"
 FRAME_MEMBERS = {FRAME_MANIFEST} | {key for key in BINARY_ASSETS if key.startswith(FRAME_DIR + "/")}
 # These are exactly the Vue bindings, form references and TS type in the reviewed source.
 # The scanner also flags expressions such as password: pass.value as literal secrets.
