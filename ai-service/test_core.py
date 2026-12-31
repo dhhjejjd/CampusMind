@@ -255,4 +255,45 @@ class FaceIsolationTests(unittest.TestCase):
         self.assertIs(spec["on_disk_payload"], True)
         self.assertIs(spec["hnsw_config"]["on_disk"], True)
 
+    def test_erase_removes_qdrant_vector_even_when_faces_row_missing(self):
+        import face
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"FACE_VAULT": folder, "CAMPUS_LIBRARY_MODE": ""}):
+            self.assertFalse(face.status("alice")["enrolled"])
+            with patch.object(face.be, "remove") as remove:
+                self.assertEqual(face.erase("alice"), {"enrolled": False})
+                remove.assert_called_once_with(face.be.FACES, face.be.filters("alice", "face"))
+
+    def test_enroll_omits_raw_photo_by_default_and_honors_opt_in(self):
+        import face
+        from contextlib import closing
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        unit = [1 / (512 ** 0.5)] * 512
+        key = os.urandom(32)
+        raw_jpeg = b"\xff\xd8\xff\xe0" + b"synthetic-face-jpeg-payload" * 64 + b"\xff\xd9"
+        base_env = {
+            "FACE_THRESHOLD": "0.55",
+            "CAMPUS_LIBRARY_MODE": "portable",
+            "FACE_AES_KEY": base64.b64encode(key).decode("ascii"),
+        }
+        with tempfile.TemporaryDirectory() as folder, patch.object(face, "feature", return_value=unit):
+            with patch.dict(os.environ, {**base_env, "FACE_VAULT": folder}, clear=False):
+                os.environ.pop("FACE_RETAIN_RAW_PHOTO", None)
+                self.assertTrue(face.enroll("carol", raw_jpeg)["enrolled"])
+                os.environ["FACE_RETAIN_RAW_PHOTO"] = "0"
+                self.assertTrue(face.enroll("alice", raw_jpeg)["enrolled"])
+                with closing(face.vault()) as db:
+                    for uid in ("carol", "alice"):
+                        ref, nonce, cipher = db.execute("SELECT ref,nonce,cipher FROM faces WHERE uid=?", (uid,)).fetchone()
+                        self.assertEqual(AESGCM(key).decrypt(nonce, cipher, f"{uid}|{ref}".encode()), b"")
+                        self.assertEqual(len(cipher), 16)
+                db_bytes = (Path(folder) / "faces.db").read_bytes()
+                self.assertNotIn(raw_jpeg, db_bytes)
+                self.assertNotIn(b"synthetic-face-jpeg-payload", db_bytes)
+                self.assertTrue(face.verify("alice", raw_jpeg)["matched"])
+            with patch.dict(os.environ, {**base_env, "FACE_VAULT": folder, "FACE_RETAIN_RAW_PHOTO": "1"}, clear=False):
+                self.assertTrue(face.enroll("bob", raw_jpeg)["enrolled"])
+                with closing(face.vault()) as db:
+                    ref, nonce, cipher = db.execute("SELECT ref,nonce,cipher FROM faces WHERE uid=?", ("bob",)).fetchone()
+                    self.assertEqual(AESGCM(key).decrypt(nonce, cipher, f"bob|{ref}".encode()), raw_jpeg)
+
 if __name__=="__main__":unittest.main()

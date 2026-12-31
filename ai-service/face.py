@@ -42,6 +42,9 @@ def _sha256(path):
 def portable():
     return os.getenv("CAMPUS_LIBRARY_MODE")=="portable"
 
+def retain_raw_photo():
+    return os.getenv("FACE_RETAIN_RAW_PHOTO","0").strip().lower() in {"1","true","yes","on"}
+
 @lru_cache
 def models():
     if os.getenv("CAMPUS_WORKER_ONLY","").strip() in {"1","true","yes"}:
@@ -106,7 +109,8 @@ def enroll(uid,raw):
     vec=feature(raw)
     key=base64.b64decode(os.environ["FACE_AES_KEY"],validate=True)
     ref=str(uuid.uuid4())
-    nonce,cipher=encrypted(uid,ref,raw,key)
+    payload=raw if retain_raw_photo() else b""
+    nonce,cipher=encrypted(uid,ref,payload,key)
     if not portable():
         be.collection(be.FACES,512)
     with closing(vault()) as c, c:
@@ -157,11 +161,10 @@ def verify(uid,raw):
         return {"matched":matched}
 
 def erase(uid):
+    if not portable():
+        be.remove(be.FACES,be.filters(uid,"face"))
     with closing(vault()) as c,c:
         c.execute("BEGIN IMMEDIATE")
-        if c.execute("SELECT 1 FROM faces WHERE uid=?",(uid,)).fetchone():
-            if not portable():
-                be.remove(be.FACES,be.filters(uid,"face"))
-            c.execute("DELETE FROM face_vectors WHERE uid=?",(uid,))
-            c.execute("DELETE FROM faces WHERE uid=?",(uid,))
+        c.execute("DELETE FROM face_vectors WHERE uid=?",(uid,))
+        c.execute("DELETE FROM faces WHERE uid=?",(uid,))
     return {"enrolled":False}

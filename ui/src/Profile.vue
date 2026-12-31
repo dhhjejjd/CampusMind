@@ -245,7 +245,7 @@ onDeactivated(() => {
     destroy-on-close
     width="min(440px,94vw)"
     ><el-checkbox class="photo-consent" v-model="consent"
-      >我同意保存本人的加密照片和面部特征，仅用于本人身份核验，可在个人中心删除。请只在自己的设备上登记。</el-checkbox
+      >我同意提取并仅保存本人的加密面部特征用于本人 1:1 身份核验，不留存原始照片，可在个人中心随时删除。请只在自己的设备上登记。</el-checkbox
     ><Camera v-if="consent && show" :busy="busy" @capture="save"
   /></el-dialog>
 </template>
