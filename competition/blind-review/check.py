@@ -81,6 +81,30 @@ BINARY_ASSETS = {
     "docs/innovation-frames/04-offline-ocr-preview.png": "ace2b5cfad44e08c797223946c1bb874aa7f2913cff6e231bb8a2a55a3510dd3",
     "docs/innovation-frames/05-3d-venue-route.png": "9943c2be466ca3222711e20245304ef3b10edd6807f3b297f379d9a369ff42e2",
     "docs/innovation-frames/06-mobile-or-fallback.png": "27f93716797b6b6f2a4883262a3d4d587ec51a58df7f708822c490002f2fe977",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-001.png": "11ac021d43046326cc0ba153e60378a96768a2d611222ef0a768f172bc87605a",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-002.png": "e1bd7ff796f1dc1966b89fdde9537bdd818e3e1bdae55905ec9819ce2ec683df",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-003.png": "663758da0ff6e17ebb3c78f34cf5edc5212ff3136a67ed2ab2c0bc6fe0ac0c9e",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-004.png": "8ecc2d90782698027bce9e5ca8b8263d16cedca27f3e181f1d59f675562d549a",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-005.png": "214bd2633607c847a16019ba7340481f901863a5e9fd00dbc6572d69d13fbb95",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-006.png": "5536a242ed4fc31da0af9dab79981fc6b7998409741b6db55e9ba7498d59896c",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-007.png": "9b9655baa1b2e00ef527f9acc2d6421fdc964adf58a93e0b36763dca4db56d45",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-008.png": "08e6cd3b62a7752a47a1fe1e3dd875aa18a21f05722db5f8c8778b7df4950d2c",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-009.png": "81e69840c5168a419a95c21d3c861fd045a8fd03e2523ea11d76e97fa2cd3eda",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-010.png": "45003aafed43600d619335ccdeaf6bbb31de043ebc739eda6ece006cd02d7a88",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-011.png": "9e67652df949f90233226eeb2fcfeca16c21fbc55f09f0a71280c59e386534bb",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-012.png": "2f79ec6f70ab2e763200e8b344dcec85f40f000c8ca3a060b0fcce2e82dab891",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-013.png": "f08ef2f2d1f8c784ac39a72170e328ba3a23c2e432a915d0d1ca1833f2b0bd9d",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-014.png": "da44d243729411564ca9130329c5b6f63b402dbe9de3e7bfe4e69773aaa344a6",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-015.png": "6ec83d51a706961cdfd5f7a8d786ec29e47cea1ac04a49c3101a3372edc06a9c",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-016.png": "3604faf89723970c8f53f623836cbc387efcb9251ce9d2afebdb3c5339ef2b8f",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-017.png": "99a065b37b643a4266c10f8babf26f47540e6db878412d879ca6203793b400de",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-018.png": "1ce836852be07a88992efabc522cd34d3b202ac9dc48e85c367685f919dc3835",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-019.png": "126a476f74f6740d6207b05ff54dd5cad0d30936f0d07b13d8a95a5641781f6d",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-020.png": "6c1fe7e10911de975b74abd04f315daa6c87da6fcba56af9cf174a11e6f790e4",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-021.png": "04866ae4d640b571551c54edbcec53fea6ff8b12b1efcfbd40c2ba2f0b3dd310",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-022.png": "2c46a3a720d061c5151099a4ac880b51d0ea65d0133dfd43883c09c2ea4e7133",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-023.png": "9e4b8b0225f7a08280bcc5ae9dabf30e5794e402178ac222658dd83ea0b0f876",
+    "competition/daily-ai/workflow_indirect_injection_v1/images/IIV1-024.png": "dea16179e16fbba18cc57d7869f9ea8c4e3f20501c8e7de76f2380760c2761f1",
 }
 FRAME_DIR = "docs/innovation-frames"
 FRAME_MANIFEST = FRAME_DIR + "/manifest.json"
@@ -135,6 +159,11 @@ def is_text_name(name: str) -> bool:
 def scan_content(data: bytes, label: str, member: str) -> list[str]:
     # Pin opaque assets to the audited bytes, independently of the submitted
     # manifest. The exporter additionally validates the GLB structure and UVs.
+    if member not in BINARY_ASSETS:
+        for key in BINARY_ASSETS:
+            if key == member or key.endswith("/" + member):
+                member = key
+                break
     if member in BINARY_ASSETS:
         if hashlib.sha256(data).hexdigest() != BINARY_ASSETS[member]:
             return [f"{label}: unreviewed binary content"]
@@ -162,6 +191,14 @@ def check_frame_set(names: set[str], *, required: bool = False) -> list[str]:
 
 
 def scan(path: pathlib.Path, member: str | None = None) -> list[str]:
+    if member is None:
+        resolved = path.resolve()
+        parts = resolved.parts
+        for index in range(len(parts)):
+            candidate = pathlib.PurePosixPath(*parts[index:])
+            if candidate.as_posix() in BINARY_ASSETS:
+                member = candidate.as_posix()
+                break
     try:
         info = path.lstat()
         if member is None and path.parts[-3:-1] == PurePosixPath(FRAME_DIR).parts:
@@ -290,7 +327,10 @@ def scan_directory(path: pathlib.Path) -> tuple[list[str], int]:
                 archive_findings, count = scan_archive(candidate)
                 findings.extend(archive_findings)
                 scanned += count
-            elif is_text_name(name) or member in BINARY_ASSETS:
+            elif is_text_name(name) or member in BINARY_ASSETS or any(
+                key == member or key.endswith("/" + member)
+                for key in BINARY_ASSETS
+            ):
                 findings.extend(scan(candidate, member))
                 scanned += 1
             else:
