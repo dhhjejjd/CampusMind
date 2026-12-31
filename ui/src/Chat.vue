@@ -390,12 +390,12 @@ defineExpose({ fromHome, ready: computed(() => !loading.value) })
           <small v-if="auto&&mode==='regular'&&!voicePanel&&reading===-1">仅播新回答</small>
           <div v-if="voicePanel" class="voice-options">
             <template v-if="available">
-              <button type="button" @click="voice.girl">内置少女音</button>
+              <button type="button" @click="voice.girl">标准中文语音（离线）</button>
               <select aria-label="朗读速度" :value="rate" @change="voice.configure('',Number(($event.target as HTMLSelectElement).value))">
                 <option v-for="(name,speed) in {'0.85':'舒缓','1':'常速','1.15':'轻快','1.3':'快速'}" :key="speed" :value="speed">{{name}}</option>
               </select>
               <button type="button" @click="sampleVoice"><Play :size="14"/>试听</button>
-              <small>使用项目内置中文少女音。自动播放仅在本次使用小知时生效，资料问答需手动播放。公共场合建议戴耳机。</small>
+              <small>使用标准中文语音（离线）。自动播放仅在本次使用小知时生效，资料问答需手动播放。公共场合建议戴耳机。</small>
             </template>
             <small v-else>{{voice.unavailable}} <button type="button" @click="voice.refresh">重新检查</button></small>
           </div>

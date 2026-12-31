@@ -2,8 +2,10 @@ import {computed,ref,shallowRef,onActivated,onMounted,onDeactivated,onUnmounted,
 import {ElMessage} from 'element-plus'
 import {sessionHeaders} from './http'
 
-// The voice is synthesized by the bundled server-side Piper model. The list
-// below is retained only for backwards-compatible display of old preferences.
+// Voice audio is synthesized by the AI service via `/api/ai/tts` using a
+// server-side local offline Piper model, lazily loaded on first use and
+// verified with SHA-256 digests (`TTS_MODEL_SHA256` / `TTS_CONFIG_SHA256`).
+// The list below is retained only for backwards-compatible display of old preferences.
 export function localChinese(voices:SpeechSynthesisVoice[]){
  const rank=(v:SpeechSynthesisVoice)=>
   (/^(zh[-_]?(cn|hans)|cmn)/i.test(v.lang)?100:0)+
@@ -39,7 +41,7 @@ export function useSpeech(owner?:ComputedRef<string>){
  const engine=window.speechSynthesis
  const supported=typeof window.fetch==='function'&&typeof window.Audio==='function'
  const available=computed(()=>supported)
- const unavailable=supported?'云端声音服务暂不可用，请稍后重试。':'当前浏览器不支持音频播放。'
+ const unavailable=supported?'语音合成服务暂不可用，请稍后重试。':'当前浏览器不支持音频播放。'
  let generation=0,alive=false,queue:string[]=[],timer=0,settingsKey='',audio:HTMLAudioElement|undefined,audioUrl=''
  function releaseAudio(){
   if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.src='';audio=undefined}
@@ -59,7 +61,7 @@ export function useSpeech(owner?:ComputedRef<string>){
   if(!supported)return
   const all=engine?.getVoices?.()||[]
   const chinese=localChinese(all)
-  // Keep old browser preferences readable, while playback itself uses cloud TTS.
+  // Keep old browser preferences readable, while playback itself uses server-side local offline Piper TTS.
   voices.value=chinese.length?chinese:(all.filter(v=>v.localService).length?all.filter(v=>v.localService):all)
   if(!preferred.value&&voices.value.length){
    const girl=voices.value.find(x=>/yaoyao|tingting|huihui|瑶瑶|婷婷|慧慧|female|女/i.test(x.name))
@@ -109,8 +111,9 @@ export function useSpeech(owner?:ComputedRef<string>){
    auto.value=false
    ElMessage.warning('声音未播放，点「朗读回答」重试或换个音色。')
   }
-  // Cloud TTS is the default. The model is bundled with the AI service, so
-  // clients do not need a local voice pack or an extra application.
+  // Server-side local offline Piper TTS (`/api/ai/tts`) is the default. The AI
+  // service lazily loads the model on first use with SHA-256 digest verification,
+  // so clients do not need a local voice pack or an extra application.
   timer=window.setTimeout(fail,10000)
   try{
    const headers=await sessionHeaders()
