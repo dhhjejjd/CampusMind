@@ -21,6 +21,7 @@ class ManifestTests(unittest.TestCase):
     def test_init_creates_document_metadata_table(self):
         with store.db() as c:
             tables={row["name"] for row in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertEqual(c.execute("PRAGMA secure_delete").fetchone()[0],1)
         self.assertIn("doc_meta",tables)
 
     def test_change_visibility_and_atomic_outbox(self):

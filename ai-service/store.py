@@ -24,6 +24,7 @@ def _configure_connection(con, ensure_wal=False):
     if ensure_wal:
         con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA synchronous=NORMAL")
+    con.execute("PRAGMA secure_delete=ON")
 
 @contextmanager
 def db():
@@ -59,6 +60,7 @@ def init():
         c.execute("PRAGMA journal_mode=WAL")
         c.execute("PRAGMA synchronous=NORMAL")
         c.execute("PRAGMA busy_timeout=15000")
+        c.execute("PRAGMA secure_delete=ON")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS file_revision(owner TEXT,scope TEXT,id TEXT,version INTEGER,ext TEXT,body BLOB,PRIMARY KEY(owner,scope,id,version));
         CREATE TABLE IF NOT EXISTS doc(owner TEXT,scope TEXT,id TEXT,version INTEGER,
