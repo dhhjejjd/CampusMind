@@ -136,7 +136,7 @@ class AgentWorkflowPolicyTest {
         ))assertThrows(IllegalArgumentException.class,()->plan(bad,Map.of()),bad);
     }
 
-    @Test void todoAndRepairAreLocalOnlyAndRejectPartialTimeWindows() throws Exception {
+    @Test void todoAndRepairAreLocalOnlyAndAcceptSingleExplicitReminderTime() throws Exception {
         var todo = plan(JSON.createObjectNode().put("kind", "todo").put("title", "补交材料").toString(), Map.of());
         assertEquals("todo", todo.kind());
         assertTrue(todo.result().get("boundary").toString().contains("不会替用户向第三方"));
@@ -144,7 +144,11 @@ class AgentWorkflowPolicyTest {
             .put("description", "空调无法启动").toString(), Map.of());
         assertEquals("repair", repair.kind());
         assertTrue(repair.result().get("boundary").toString().contains("不会提交至物业或学校报修系统"));
+        var single = plan(JSON.createObjectNode().put("kind", "todo")
+            .put("title", "补交材料").put("startsAt", NOW + 3600).toString(), Map.of());
+        assertEquals("todo", single.kind());
+        assertFalse(single.input().has("endsAt"));
         assertThrows(IllegalArgumentException.class, () -> plan(JSON.createObjectNode().put("kind", "todo")
-            .put("title", "补交材料").put("startsAt", NOW + 3600).toString(), Map.of()));
+            .put("title", "补交材料").put("endsAt", NOW + 3600).toString(), Map.of()));
     }
 }

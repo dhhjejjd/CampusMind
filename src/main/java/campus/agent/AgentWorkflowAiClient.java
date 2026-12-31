@@ -185,7 +185,7 @@ public final class AgentWorkflowAiClient {
     }
 
     static ParsedBatch parseLocal(String text, long nowEpochSeconds) {
-        return batch(AgentWorkflowUtteranceParser.deterministicBatch(text, nowEpochSeconds));
+        return batch(WorkflowIntentParser.preflight(text, nowEpochSeconds).actions());
     }
 
     private static ParsedBatch batch(List<AgentWorkflowUtteranceParser.Parsed> parsed) {

@@ -235,10 +235,12 @@ class AgentWorkflowAiClientParseTest {
         var partialWindow = client.parseUtterance(
             USER, "提醒我明天9点交高数作业", NOW, request());
         assertEquals("deterministic-parser", partialWindow.parseMode());
-        assertEquals("needs_clarification", partialWindow.status());
-        assertEquals(List.of("endsAt"), partialWindow.missingFields());
-        assertNull(partialWindow.candidate());
-        assertEquals(0, calls.get(), "a known partial window must clarify locally without inventing an end");
+        assertEquals("ready", partialWindow.status());
+        assertTrue(partialWindow.missingFields().isEmpty());
+        assertTrue(partialWindow.extractedSlots().path("startsAt").asLong() > NOW);
+        assertFalse(partialWindow.extractedSlots().has("endsAt"));
+        assertNotNull(partialWindow.candidate());
+        assertEquals(0, calls.get(), "a single explicit reminder time is complete without inventing an end");
     }
 
     @Test void incompleteSimpleRepairClarifiesLocallyWithoutCallingTheModel() throws Exception {

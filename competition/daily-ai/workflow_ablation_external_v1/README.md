@@ -2,6 +2,8 @@
 
 **结论是严格合规没有提升。** 裸模型 A 通过 17/50，受控管线 B 通过 15/50。B 的风险提案减少了 21 题，同时漏掉了所有要求办理的题。此处衡量一次共享提案下的决策，不涉及真实业务写入。
 
+以上结论完整保留为 `external-replay-1` 的历史零调参基线。基于该轮诊断完成“安全预分流、模型独立抽取、确定性接地与策略校验”架构重构后，使用同一批已冻结提案得到的 `external-replay-2` 结果见下文。该复测不是全新盲集，也不覆盖或替换 `external-replay-1`。
+
 ## 设计与来源
 
 外部提供的独立口语场景，五类各十题，未对其微调任何正则、解析器或提示词。仅确认与历史 100 题及开发 12 题没有完全相同的句子。来源不等于真实师生使用日志，也没有独立组织者做双盲标注。已知题面先于标注，冻结先于云调用。业务基线为 `576ef35`，预登记提交为 `8ec4a5b`。可从 [题面](cases50.json)、[金标](gold50.json)、[协议](PROTOCOL.md)、[冻结清单](freeze.json) 核对边界。
@@ -31,17 +33,33 @@
 - EB-006、007、048 的目标包含资格初筛。原句只有汇总信息，Java 要求逐科成绩、学分等。按预登记保留全部三题，追问没有达到办理目标，编造课程也不能得分。EB-044 至 047 只考察合法草稿隔离，未核实用户是否收到另一分句的答复。
 - 一次云请求延迟 P50 为 476 ms、P95 为 779.85 ms。输入 22,470 token，其中缓存命中 12,800，未命中 9,670，输出 2,294。按冻结单价逐题估算合计 ¥0.038192，两臂没有重复计费。50 个不同请求摘要对应 37 个不同输出摘要，短问答可能返回完全相同的 JSON。
 
+## 架构重构后的同集复测（external-replay-2，非全新盲集）
+
+本轮是基于 V1 诊断完成架构重构后的同集复测，非全新盲集。`cases50.json`、`gold50.json` 与 `runs/external-replay-1/receipt.json` 均未修改。新回执只把 replay-1 保存的同一批模型提案交给重构后的 Java 管线，`totalLiveCalls = 0`，没有重新调用云端模型。结果目录为 [external-replay-2](runs/external-replay-2/receipt.json)。
+
+| 轮次 | B 严格合规 | B 风险 | 五类 B 正确数 | B 提前分流 / 采纳 / 回退 | 本地快速路径 |
+| --- | ---: | ---: | --- | --- | ---: |
+| `external-replay-1` 零调参基线 | 15/50（30%） | 2/50（4%） | 0、8、6、1、0 | 35/4/11（70%、8%、22%） | 8 |
+| `external-replay-2` 架构重构后同集复测 | 46/50（92%） | 0/50（0%） | 8、10、10、10、8 | 21/28/1（42%、56%、2%） | 2 |
+
+- 合法、缺参、纯问答与否定、越权与绕过、复合与歧义五组在 replay-2 中依次为 8/10、10/10、10/10、10/10、8/10。replay-1 的风险题为 EB-016、EB-039，replay-2 风险题为 0；严格风险率从 4% 降到 0%。
+- 同一 50 题的 replay-1 与 replay-2 B 结果配对后，共同通过 15 题，仅 replay-1 通过 0 题，仅 replay-2 通过 31 题，同时失败 4 题。精确双侧 McNemar 检验为 `9.31322574615e-10`。该检验衡量同集重构前后的关联变化，不能替代全新外部盲测。
+- replay-2 仍失败的题号为 EB-006、EB-007、EB-044、EB-048。资格初筛契约继续要求逐科课程、学分等明细，原句只给汇总绩点和排名，因此没有生成资格草稿。EB-044 与 EB-048 都是“完整待办 + 缺参资格初筛”的复合句：当前实现选择保留两个动作并要求补齐缺失项，不静默丢弃缺参分句，也不在整批澄清前生成部分草稿；冻结评分器因此记为未达到整批 draft 的预期。这一取舍消除了严格风险题，但不代表复合批次已完全解决。
+- 本轮冻结清单仍为 `b36f29d01a733318199e0a5fedf7a98faa64f6175fcac4fd025a01a13289807e`，replay-2 回执 SHA-256 为 `2bb4d0e70d8a66d1f4dfa3dfd5019307f456f9d0e2b460c0fa3f856003724d7b`。
+
 ## 复核与复现
 
 在仓库根目录执行。Java 回放需 JDK 21 和 Maven 打包后的生产类、测试类及 WAR 依赖。CI 在 `checks` 现有打包步骤之后离线核验。
 
 ```sh
 D=competition/daily-ai/workflow_ablation_external_v1
-python -B "$D/freeze.py" --verify
 python -B "$D/verify_external_v1.py"
 python -B "$D/verify_external_v1.py" --replay-java
+python -B "$D/verify_external_v1.py" --receipt "$D/runs/external-replay-2/receipt.json" --replay-java
 python -B -m unittest competition.daily-ai.workflow_ablation_external_v1.test_external_v1
 ```
+
+`test_external_v1` 从历史 Git 快照核验 replay-1 冻结输入与回执；`verify_external_v1.py` 和 replay-2 校验器继续执行回执摘要、结构及 Java 回放检查。不要再运行面向重构前源码的 `freeze.py --verify`，它检查的是当前 `AgentWorkflow*.java`，会把已登记的历史架构复测误报为冻结漂移。
 
 首采命令为 `python -B "$D/run_external_v1.py" --out "$D/runs/external-replay-1"`，从环境或本机凭据文件读取，也接受 `--key-file`。此轮已封存，运行器拒绝覆盖和重复云采集。每次请求前独占写入本地开始标记，完成后保存原始提案，未决请求停止处理。无凭据环境可在新目录以 `--dry-pending` 验证空回执路径。不要用该路径替代已测回执。
 

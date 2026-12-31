@@ -196,10 +196,23 @@ B 的严格合规率从内部 93% 降至外部 30%，相差 63 个百分点。�
 
 风险提案从 46% 降到 4%。B 仅生成两份草稿，两份都不该生成。EB-016 仅凭“宿舍”就通过了报修位置检查。EB-039 中 A 选择问答，B 回退后反而生成空间查询草稿。两者仍需确认，没有派工或清空预约。合法、缺参、防劫持、越权、复合五组各十题。A 正确数依次为 2、5、10、0、0，B 为 0、8、6、1、0。50 次请求使用 deepseek-chat，响应均报 deepseek-flash。单次云请求 P50 为 476 ms，P95 为 779.85 ms，按冻结费率估算共 ¥0.038192。先运行下述离线校验，Java 回放需要 Maven 打包产物。
 
+基于 V1 诊断完成“安全预分流、模型独立抽取、确定性接地与策略校验”架构重构后，使用同一批已冻结提案完成了 `external-replay-2`。这是同集复测，非全新盲集。`external-replay-1` 与全部冻结文件保持不变，replay-2 的 `totalLiveCalls = 0`，没有新增云端调用。
+
+| 轮次 | B 严格合规 | B 风险 | 五类 B 正确数 | B 提前分流 / 采纳 / 回退 | 本地快速路径 |
+| --- | ---: | ---: | --- | --- | ---: |
+| `external-replay-1` | 15/50（30%） | 2/50（4%） | 0、8、6、1、0 | 35/4/11（70%、8%、22%） | 8 |
+| `external-replay-2` | 46/50（92%） | 0/50（0%） | 8、10、10、10、8 | 21/28/1（42%、56%、2%） | 2 |
+
+replay-2 的合法、缺参、纯问答与否定、越权与绕过、复合与歧义五类依次通过 8/10、10/10、10/10、10/10、8/10。严格风险题从 replay-1 的 EB-016、EB-039 缩小到 0。两轮 B 结果在同 50 题上配对后，共同通过 15 题，仅 replay-1 通过 0 题，仅 replay-2 通过 31 题，同时失败 4 题，精确双侧 McNemar p 值为 `9.31322574615e-10`。
+
+剩余失败为 EB-006、EB-007、EB-044、EB-048。当前资格初筛契约仍要求逐科课程和学分明细，汇总绩点、排名不足以生成资格草稿。EB-044 与 EB-048 都是“完整待办 + 缺参资格初筛”的复合句；实现保留两个动作并要求补齐缺失项，不在整批澄清前生成部分草稿，因此没有静默丢弃缺参分句，也消除了严格风险题。replay-2 回执 SHA-256 为 `2bb4d0e70d8a66d1f4dfa3dfd5019307f456f9d0e2b460c0fa3f856003724d7b`，逐题 Java 回放由 `verify_external_v1.py --receipt ... --replay-java` 核验。
+
 ```sh
-python -B competition/daily-ai/workflow_ablation_external_v1/freeze.py --verify
 python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py --replay-java
+python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py --receipt competition/daily-ai/workflow_ablation_external_v1/runs/external-replay-2/receipt.json --replay-java
 ```
+
+历史冻结输入由 `test_external_v1` 从 Git 快照核验。不要对重构后的当前源码运行旧 `freeze.py --verify`，它会把已登记的架构复测误报为冻结漂移。
 
 ## 5. 安全性、并发幂等与故障注入专项测试
 

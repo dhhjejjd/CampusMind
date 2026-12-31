@@ -27,7 +27,7 @@ class AgentWorkflowCompositeTest {
                 System.currentTimeMillis() / 1000, db.request);
             assertEquals(1, question.actions().size());
             assertNull(question.actions().get(0).candidate());
-            assertEquals("needs_clarification", db.service.parse(db.student,
+            assertEquals("non_workflow", db.service.parse(db.student,
                 "请问请假和报修流程是什么？", db.request).get("status"));
             assertTrue(db.service.list(db.student).isEmpty());
         }
@@ -103,7 +103,7 @@ class AgentWorkflowCompositeTest {
 
     @Test void selectionAndHistoryAreBoundToTheirOwnerBatchAndRevision() throws Exception {
         try (var db = new AgentWorkflowServiceContractTest.WorkflowDb()) {
-            String text = "明天上午8点到10点高数课发烧请病假并提醒我提交材料并报修宿舍空调";
+            String text = "明天上午8点到10点高数课发烧请病假并提醒我提交材料并报修3号楼402空调";
             var draft = db.service.parse(db.student, text, db.request);
             var other = db.service.parse(db.student, text, db.request);
             String batch = draft.get("batchId").toString();
@@ -149,7 +149,7 @@ class AgentWorkflowCompositeTest {
 
     @Test void expiredChildStopsTheWholeTransactionEvenWithValidBatchExpiry() throws Exception {
         try (var db = new AgentWorkflowServiceContractTest.WorkflowDb()) {
-            var draft = db.service.parse(db.student, "提醒我提交材料并报修宿舍空调", db.request);
+            var draft = db.service.parse(db.student, "提醒我提交材料并报修3号楼402空调", db.request);
             var ids = ids(draft);
             change(db.observer, "UPDATE agent_workflow SET expires=1 WHERE id=?", ids.get(1));
             assertEquals(409, assertThrows(AgentWorkflowService.Conflict.class, () -> db.service.confirmBatch(
@@ -186,7 +186,7 @@ class AgentWorkflowCompositeTest {
             AgentWorkflowService.ensureLocalSchema(db.observer);
             AgentWorkflowService.ensureLocalSchema(db.observer);
             assertEquals(original.get("id"), db.service.list(db.student).get(0).get("id"));
-            var draft = db.service.parse(db.student, "提醒我提交材料并报修宿舍空调", db.request);
+            var draft = db.service.parse(db.student, "提醒我提交材料并报修3号楼402空调", db.request);
             var partial = db.service.confirmBatch(db.student, draft.get("batchId").toString(),
                 1, List.of(ids(draft).get(0)), db.request);
             assertEquals("partially_submitted", partial.get("state"));

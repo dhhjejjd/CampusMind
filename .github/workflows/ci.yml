@@ -206,10 +206,11 @@ jobs:
           python -B competition/daily-ai/workflow_ablation_v1/verify_ablation_v1.py --replay-java
       - name: Verify preregistered external workflow pairs and replay current Java guards
         run: |
-          python -B competition/daily-ai/workflow_ablation_external_v1/freeze.py --verify
+          python -B -m py_compile competition/daily-ai/workflow_ablation_external_v1/external_java_v2.py competition/daily-ai/workflow_ablation_external_v1/external_v2_protocol.py competition/daily-ai/workflow_ablation_external_v1/run_external_replay_v2.py competition/daily-ai/workflow_ablation_external_v1/verify_external_v2.py
           python -B -m unittest competition.daily-ai.workflow_ablation_external_v1.test_external_v1
           python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py
           python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py --replay-java
+          python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py --receipt competition/daily-ai/workflow_ablation_external_v1/runs/external-replay-2/receipt.json --replay-java
       - name: Audit archived natural-policy control offline
         run: |
           python -B -m py_compile competition/daily-ai/archive/natural-v1/run_holdout.py competition/daily-ai/archive/natural-v1/run_service_holdout.py competition/daily-ai/archive/natural-v1/verify_holdout.py

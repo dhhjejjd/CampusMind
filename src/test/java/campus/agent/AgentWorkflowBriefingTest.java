@@ -91,8 +91,8 @@ class AgentWorkflowBriefingTest {
 
     @Test void onlyOneUnexpiredBatchCardEvenAfterPartialConfirmationAndNoCrossOwnerJoins() throws Exception {
         try (var db = new AgentWorkflowServiceContractTest.WorkflowDb()) {
-            var batch = db.service.parse(db.student, "提醒我归还书本并报修宿舍空调", db.request);
-            var foreign = db.service.parse(OTHER, "提醒我提交资料并报修宿舍空调", db.request);
+            var batch = db.service.parse(db.student, "提醒我归还书本并报修3号楼402空调", db.request);
+            var foreign = db.service.parse(OTHER, "提醒我提交资料并报修3号楼402空调", db.request);
             String batchId = batch.get("batchId").toString();
             long now = Instant.now().getEpochSecond();
             var pending = cards(db, now);
@@ -116,7 +116,7 @@ class AgentWorkflowBriefingTest {
     @Test void activeLeaveAndUnscheduledRepairFollowOpenTasksAndNeverDuplicateReminders() throws Exception {
         try (var db = new AgentWorkflowServiceContractTest.WorkflowDb()) {
             long now = Instant.now().getEpochSecond();
-            var repair = db.service.parse(db.student, "报修宿舍空调漏水", db.request);
+            var repair = db.service.parse(db.student, "报修3号楼402空调漏水", db.request);
             String repairId = HttpSupport.json.valueToTree(repair.get("workflow")).path("id").asText();
             var repairView = db.service.confirm(db.student, repairId, 1, db.request);
             var leave = HttpSupport.json.createObjectNode().put("kind", "leave").put("course", "数学")
@@ -144,7 +144,7 @@ class AgentWorkflowBriefingTest {
     @Test void anOlderActiveItemCanBeOpenedOnlyByItsOwnerWithoutChangingIt() throws Exception {
         try (var db = new AgentWorkflowServiceContractTest.WorkflowDb()) {
             var controller = new AgentWorkflowController(db.service);
-            var repair = db.service.parse(db.student, "报修宿舍空调漏水", db.request);
+            var repair = db.service.parse(db.student, "报修3号楼402空调漏水", db.request);
             String id = HttpSupport.json.valueToTree(repair.get("workflow")).path("id").asText();
             var confirmed = db.service.confirm(db.student, id, 1, db.request);
             change(db.observer, "UPDATE agent_workflow SET updated_at=1 WHERE id=?", id);

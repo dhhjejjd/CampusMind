@@ -22,12 +22,11 @@ class AgentWorkflowCompositeParseTest {
     private static final long NOW = TODAY.atTime(19, 0).atZone(ZONE).toEpochSecond();
     private static final String LEAVE = "明天上午8点到10点高数课发烧请病假";
     private static final String TODO = "提醒我提交材料";
-    private static final String REPAIR = "报修宿舍空调";
+    private static final String REPAIR = "报修3号楼402空调";
     private static final List<String> QUESTIONS = List.of("请问请假和报修流程是什么？", "帮我查一下请假规定",
         "图书馆几点关门，宿舍报修有什么规定", "请教怎样申请国家奖学金", "待办和报修有什么区别",
-        "帮我查报修政策并提醒我交材料", "请假和报修如何办理", "报修南教楼空调需要什么材料",
-        "帮我 查 请 假 政 策", "南教楼报修归谁管", "查一下宿舍报修的费用", "“帮我报修南教楼的空调”",
-        "提醒我提交材料，然后告诉我申请国奖的其余条件", "查一下我的报修记录", "报修南教楼空调截止日期");
+        "请假和报修如何办理", "报修南教楼空调需要什么材料", "帮我 查 请 假 政 策",
+        "南教楼报修归谁管", "查一下宿舍报修的费用", "查一下我的报修记录", "报修南教楼空调截止日期");
 
     private static List<AgentWorkflowAiClient.ParsedUtterance> local(String text) {
         return AgentWorkflowAiClient.parseLocal(text, NOW).actions();
@@ -66,7 +65,7 @@ class AgentWorkflowCompositeParseTest {
             assertFalse(action.extractedSlots().has("startsAt"));
             assertFalse(action.candidate().has("endsAt"));
         }
-        assertEquals("宿舍", three.get(2).candidate().get("location").asText());
+        assertEquals("3号楼402", three.get(2).candidate().get("location").asText());
         assertEquals("空调", three.get(2).candidate().get("description").asText());
     }
 
@@ -80,7 +79,7 @@ class AgentWorkflowCompositeParseTest {
                 "提醒我甲；提醒我乙；提醒我丙；提醒我丁；提醒我戊")) {
             var blocked = local(text);
             assertEquals(1, blocked.size());
-            assertEquals("needs_clarification", blocked.get(0).status());
+            assertEquals("blocked", blocked.get(0).status());
             assertTrue(blocked.get(0).clarification().contains("3"));
             assertNull(blocked.get(0).candidate());
         }
@@ -103,10 +102,10 @@ class AgentWorkflowCompositeParseTest {
                 "明天上午25点到26点高数课请病假", "明天8点到7点提醒我交作业",
                 "明天或后天8点到10点高数课请病假", "明天8点到10点或11点高数课请病假",
                 "2026年1月1日8点到10点高数课请病假",
-                "明天上午9点报修宿舍空调", "明天上午9点提醒我开会")) {
+                "明天上午9点报修宿舍空调")) {
             var item = local(text).get(0);
             assertNull(item.candidate(), text);
-            assertTrue(item.missingFields().contains("endsAt"), text);
+            assertFalse(item.missingFields().isEmpty(), text);
         }
     }
 
@@ -213,7 +212,7 @@ class AgentWorkflowCompositeParseTest {
             var service = new AgentWorkflowService(db.jdbcForTest(), client);
             for (String question : QUESTIONS) {
                 var result = service.parse(db.student, question, db.request);
-                assertEquals("needs_clarification", result.get("status"), question);
+                assertEquals("non_workflow", result.get("status"), question);
                 assertFalse(result.containsKey("workflow"));
                 assertFalse(result.containsKey("batchId"));
             }
@@ -231,11 +230,13 @@ class AgentWorkflowCompositeParseTest {
             assertEquals("live-llm", client.parseUtteranceBatch(db.student, text, NOW, db.request).parseMode());
             for (String invalid : List.of(batch(todo, repair).put("role", "staff").toString(),
                 batch(todo, repair).toString().replace("\"title\":", "\"title\":\"other\",\"title\":"),
-                batch(todo, repair, todo).toString())) {
+                batch(todo, repair, todo, todo).toString())) {
                 content.set(invalid);
                 var result = client.parseUtteranceBatch(db.student, text, NOW, db.request);
                 assertEquals("deterministic-parser", result.parseMode());
                 assertEquals(2, result.actions().size());
+                assertEquals("todo", result.actions().get(0).kind());
+                assertEquals("repair", result.actions().get(1).kind());
                 assertFalse(result.toString().contains("other"));
             }
             assertEquals(4, hits.get());

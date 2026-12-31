@@ -3,11 +3,30 @@ import argparse
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
+import subprocess
 
-from external_protocol import (ENDPOINT_URL, HERE, REFERENCE, REQUEST_MODEL, batch, canonical_bytes,
-                               corpus, old, paired_row, pretty, require, sha256_hex, summarize, verify_freeze)
+from external_pins import FREEZE_SHA256
+from external_protocol import (BASE, ENDPOINT_URL, HERE, REFERENCE, REQUEST_MODEL, ROOT, batch,
+                               canonical_bytes, corpus, old, paired_row, pretty, require, sha256_hex, summarize)
 
 RECEIPT_SHA256 = "cab3cab1dc2aebf6fdc99ec98e4ecd14e076d7cca33a11500807cde688af260c"
+
+
+def historical_freeze():
+    """Verify replay-1 inputs as frozen and runtime Java as present at its registered base commit."""
+    raw = (HERE / "freeze.json").read_bytes()
+    digest = sha256_hex(raw)
+    require(digest == FREEZE_SHA256, "unrecognized frozen manifest")
+    freeze = json.loads(raw)
+    for name, expected in freeze["files"].items():
+        if name.startswith("src/main/java/campus/agent/") or name.startswith("src/test/java/campus/agent/"):
+            data = subprocess.check_output(["git", "show", BASE + ":" + name], cwd=ROOT)
+        else:
+            data = (ROOT / name).read_bytes()
+        if name.endswith(".java"):
+            data = data.replace(b"\r\n", b"\n")
+        require(sha256_hex(data) == expected, "frozen replay-1 input or historical source changed: " + name)
+    return digest
 
 
 def timestamp(text):
@@ -40,7 +59,7 @@ def validate_java(b):
 
 
 def recount(receipt, replay_java=False):
-    digest = verify_freeze()
+    digest = historical_freeze()
     cases, gold = corpus()
     header = {"dataset": HERE.name, "freezeSha256": digest}
     if receipt["status"] == "pending_external":
@@ -81,6 +100,9 @@ def recount(receipt, replay_java=False):
 
 def verify(path=REFERENCE, replay_java=False):
     data, raw = old.load_json_strict(path)
+    if data.get("protocol") == "external-replay-v2-architecture":
+        from verify_external_v2 import verify as verify_v2
+        return verify_v2(path, replay_java)
     digest = sha256_hex(raw)
     require(raw == pretty(data) and not old.SECRET_LEAK_RE.search(raw.decode()), "unsafe or noncanonical data")
     if path.resolve() == REFERENCE.resolve() or data.get("status") != "pending_external":

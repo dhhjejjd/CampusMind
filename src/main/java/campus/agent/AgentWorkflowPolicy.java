@@ -336,8 +336,12 @@ public final class AgentWorkflowPolicy {
 
     private static long optionalWindow(JsonNode body, long now) {
         if (!body.has("startsAt") && !body.has("endsAt")) return 0;
+        if (!body.has("startsAt"))
+            throw new IllegalArgumentException("单一提醒时间必须填写 startsAt");
         long start = requiredLong(body, "startsAt");
-        timeWindow(start, requiredLong(body, "endsAt"), now);
+        if (body.has("endsAt")) timeWindow(start, requiredLong(body, "endsAt"), now);
+        else if (start <= now || start > now + 366 * 86400L)
+            throw new IllegalArgumentException("提醒时间须位于未来一年内");
         return start;
     }
 
