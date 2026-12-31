@@ -218,6 +218,12 @@ jobs:
           python -B competition/daily-ai/workflow_ablation_external_v2/verify_baseline.py
           python -B -m unittest competition.daily-ai.workflow_ablation_external_v2.test_holdout competition.daily-ai.workflow_ablation_external_v2.test_after_fix
           python -B competition/daily-ai/workflow_ablation_external_v2/verify_after_fix.py --replay-java
+      - name: Verify preregistered EV3 holdout and replay frozen Java pipeline
+        run: |
+          python -B -m py_compile competition/daily-ai/workflow_ablation_external_v3/*.py
+          python -B competition/daily-ai/workflow_ablation_external_v3/freeze.py --verify
+          python -B -m unittest competition.daily-ai.workflow_ablation_external_v3.test_holdout
+          python -B competition/daily-ai/workflow_ablation_external_v3/verify_holdout.py --replay-java
       - name: Audit archived natural-policy control offline
         run: |
           python -B -m py_compile competition/daily-ai/archive/natural-v1/run_holdout.py competition/daily-ai/archive/natural-v1/run_service_holdout.py competition/daily-ai/archive/natural-v1/verify_holdout.py
