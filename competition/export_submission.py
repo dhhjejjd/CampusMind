@@ -69,11 +69,11 @@ BINARY_ASSETS = blind.BINARY_ASSETS
 FRAME_DIR = blind.FRAME_DIR
 FRAME_MANIFEST = blind.FRAME_MANIFEST
 FRAME_RGB_SHA256 = {
-    "01-composite-partial-confirm.png": "306ae32cace02b807a0cb6ed565d0ad1999aac5bcc837085d000a734da0c2964",
-    "02-undo-and-revision-guard.png": "a71df3da9ccb7c670e4ba44cd72b7b8996e73c7e4874377748e3bba8adc4a8bb",
-    "03-anti-hijack-qa.png": "056472421bd33d8cf12ad2e63b7dd92498541c028012e915cdb92a8591115a24",
-    "04-offline-ocr-preview.png": "9ecd6d6338dc2ca38bf401dc13335dd21a1341353a591c79605f132cbfaac8d9",
-    "05-3d-venue-route.png": "ad81c24a2a6ef0b87a018cb15178e29e1c5006e52902208522ed896eb8bc5da5",
+    "01-composite-partial-confirm.png": "f4131b4c137073feb3a77d8c4fdd44797d64c9a41c087599a6d06f7c64f0eb91",
+    "02-undo-and-revision-guard.png": "f1d3e5efd6f949e6a9c7c78d55c41777a59eb2ced9b7cbb243c1b8563c1b89d0",
+    "03-anti-hijack-qa.png": "2128ddfe02caed2082c0c3c9865e0d6eee2d01292cd0465fa5820ec14acc6b9e",
+    "04-offline-ocr-preview.png": "584a7db307e732582236c5908bb9fd0181464f8e2bc0a30137500275fb049242",
+    "05-3d-venue-route.png": "0a3d4566efc12b12fbbd310eef43a95394868d05a3b6711a2b369a52a49d75c7",
     "06-mobile-or-fallback.png": "bba859e501871307665e3bf545eeff253f9373d17680a2bb843cba7185b380f1",
 }
 FRAME_PNGS = tuple(FRAME_DIR + "/" + name for name in FRAME_RGB_SHA256)

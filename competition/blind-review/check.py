@@ -75,17 +75,17 @@ BINARY_ASSETS = {
     "src/main/webapp/assets/pbr/paving-neutral.webp": "09449d8afed1d29ada63a5a271f50d84cc628c200945f67ce42a96ce6273c366",
     "src/main/webapp/assets/pbr/road-neutral.webp": "868ec055adf251300ad5e3f610ae6bd1a8724fcf44142fd511b4f71f8ee7bcae",
     "src/main/webapp/assets/pbr/roof-neutral.webp": "e9faed9895343a46fb8cb9ca7d94c5fd2fdd017a24e923f42057daeba931a67c",
-    "docs/innovation-frames/01-composite-partial-confirm.png": "8a86c6410385506ed753f835d2721c438196fef259a74d0acef74f0d804e6c2d",
-    "docs/innovation-frames/02-undo-and-revision-guard.png": "ee300f061f5141b8e0c0bbd1179fe2ba0ad47edcf3d8d7a0ac46fe6eb337d0d2",
-    "docs/innovation-frames/03-anti-hijack-qa.png": "c93e94c030438fb83824675b264bd98477b2954c6c81b8254a9e5ed957b10319",
-    "docs/innovation-frames/04-offline-ocr-preview.png": "3e78240693635488629845ba58a78f16c4f7270e886ded801027679c26965c04",
-    "docs/innovation-frames/05-3d-venue-route.png": "c609a1cb00965d148f60996a5fc1bcd6183909f455ec0f379e7cb6af3ccc981e",
+    "docs/innovation-frames/01-composite-partial-confirm.png": "b27aeb1e78aa560480065cf248a4b879df2c4debd50b4a72842baa8057dcf706",
+    "docs/innovation-frames/02-undo-and-revision-guard.png": "4c886d5c8e9bd441676388e7d0f214065b57edd906744dc827d3a6606dcde13a",
+    "docs/innovation-frames/03-anti-hijack-qa.png": "1b37d847fb1f345428acbda4002f3569a567cfd1220f8fb0480850483039f888",
+    "docs/innovation-frames/04-offline-ocr-preview.png": "f996492d0c71f6740aa7364f255e9169b912217c71d609e8d2003353b511f026",
+    "docs/innovation-frames/05-3d-venue-route.png": "9943c2be466ca3222711e20245304ef3b10edd6807f3b297f379d9a369ff42e2",
     "docs/innovation-frames/06-mobile-or-fallback.png": "27f93716797b6b6f2a4883262a3d4d587ec51a58df7f708822c490002f2fe977",
 }
 FRAME_DIR = "docs/innovation-frames"
 FRAME_MANIFEST = FRAME_DIR + "/manifest.json"
 # Pin captions, scene names and exact serialization as well as the six PNG files.
-FRAME_MANIFEST_SHA256 = "f30d4c11dec3862039030b6029b46e035c4de859aa13bd873db93f0533dccec5"
+FRAME_MANIFEST_SHA256 = "92d20ef03a864ae3716232a2ad09f226a62d5d8898d503d7431d262b94e3f1e1"
 FRAME_MEMBERS = {FRAME_MANIFEST} | {key for key in BINARY_ASSETS if key.startswith(FRAME_DIR + "/")}
 # These are exactly the Vue bindings, form references and TS type in the reviewed source.
 # The scanner also flags expressions such as password: pass.value as literal secrets.

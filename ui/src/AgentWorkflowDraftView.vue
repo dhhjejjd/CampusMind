@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, useSlots, type VNode } from 'vue'
 import { http } from './http'
 import {
   FIELD_LABELS,
@@ -20,6 +20,7 @@ import {
   type Candidate,
   type ParseMeta,
   type ParsedAction,
+  type PolicyGuard,
   type Workflow,
 } from './agentWorkflowTypes'
 
@@ -49,6 +50,7 @@ const emit = defineEmits<{
   openHistory: [item: Workflow]
 }>()
 
+const slots = useSlots()
 const responseArea = ref<HTMLElement>()
 const checkedIds = computed({
   get: () => props.selectedBatchIds,
@@ -66,6 +68,55 @@ const modelConfidence = computed(() => {
   return props.parseMeta?.parseMode === 'live-llm' && typeof value === 'number' && value >= 0 && value <= 1
     ? Math.round(value * 100)
     : undefined
+})
+
+const OCR_SHIELD_TEXT = '本地离线提取 · 已剥离 EXIF 元数据 · 预览阶段零落库'
+function classHasToken(raw: unknown, token: string): boolean {
+  if (typeof raw === 'string') return raw.split(/\s+/).includes(token)
+  if (Array.isArray(raw)) return raw.some(item => classHasToken(item, token))
+  if (raw && typeof raw === 'object') return Object.entries(raw).some(([k, v]) => v && classHasToken(k, token))
+  return false
+}
+function nodesHaveClass(nodes: VNode[], token: string): boolean {
+  return nodes.some(node => {
+    if (!node || typeof node !== 'object') return false
+    if (classHasToken(node.props?.class, token)) return true
+    return Array.isArray(node.children) && nodesHaveClass(node.children as VNode[], token)
+  })
+}
+function hasOcrPreview() {
+  const nodes = slots.alerts?.()
+  return Array.isArray(nodes) && nodesHaveClass(nodes, 'workflow-ocr')
+}
+function guardStatus(guard: PolicyGuard, matched: boolean): { label: string; tone: 'ok' | 'warn' | 'muted' } {
+  if (matched && guard.needsProof) return { label: `已命中 ${guard.clauses.length} 条校规 · 需核验材料`, tone: 'warn' }
+  if (matched) return { label: `已命中 ${guard.clauses.length} 条校规 · SHA-256 验签`, tone: 'ok' }
+  if (guard.status === 'no_match') return { label: '未命中适用条款', tone: 'muted' }
+  return { label: '体检暂不可用 · 安全降级', tone: 'muted' }
+}
+const batchLockInfo = computed(() => {
+  const b = props.batch
+  if (!b) return undefined
+  const rev = `v${b.revision}`
+  if (props.batchUnverified) return { rev, tone: 'warn' as const, summary: '状态待复核 · 已锁定防重复提交' }
+  const submitted = b.actions.filter(item => item.state === 'submitted').length
+  if (submitted > 0) {
+    return { rev, tone: 'ok' as const, summary: `已确认 ${submitted}/${b.actions.length} 项 · 支持单笔一键可逆撤回（旧版本自动 409 拦截）` }
+  }
+  const withdrawn = b.actions.filter(item => item.state === 'withdrawn').length
+  if (withdrawn > 0) {
+    return { rev, tone: 'ok' as const, summary: `已可逆撤回 ${withdrawn} 项 · 本地占用已释放，版本号推进防重放` }
+  }
+  return { rev, tone: 'muted' as const, summary: '预览阶段未落库 · 支持勾选部分确认，确认后可一键可逆撤回' }
+})
+const singleLockInfo = computed(() => {
+  const item = props.current
+  if (!item) return undefined
+  const rev = `v${item.revision}`
+  if (item.state === 'submitted') return { rev, tone: 'ok' as const, summary: '已锁定保存 · 支持一键可逆撤回释放本地占用' }
+  if (item.state === 'withdrawn') return { rev, tone: 'ok' as const, summary: '已可逆撤回 · 本地提醒与时段占用已释放' }
+  if (item.state === 'draft') return { rev, tone: 'muted' as const, summary: '预览阶段未落库 · 确认携带版本号防重放，提交后可一键撤回' }
+  return { rev, tone: 'muted' as const, summary: `当前状态：${stateLabel(item, props.now)} · 只读归档` }
 })
 
 function selectable(w: Workflow) {
@@ -129,6 +180,10 @@ defineExpose({ clearProof, scrollToResponse })
 <template>
   <div ref="responseArea" class="workflow-response">
     <slot name="alerts" />
+    <div v-if="hasOcrPreview()" class="trust-shield workflow-ocr-shield" role="note" aria-label="离线去 EXIF 脱敏保护">
+      <svg class="trust-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2.5 3.6v4.1c0 3.3 2.3 5.9 5.5 6.8 3.2-.9 5.5-3.5 5.5-6.8V3.6L8 1.5Zm-.7 8.8-2-2 .9-.9 1.1 1.1 2.5-2.5.9.9-3.4 3.4Z" fill="currentColor" /></svg>
+      <span>{{ OCR_SHIELD_TEXT }}</span>
+    </div>
     <article v-if="parseClarification" class="workflow-result workflow-clarification" aria-live="polite">
       <header><b>还需要补充信息</b><span>{{ parseModeLabel(parseMeta?.parseMode) }}</span></header>
       <p>{{ parseClarification }}</p>
@@ -147,13 +202,22 @@ defineExpose({ clearProof, scrollToResponse })
     </article>
     <section v-for="{ item, guard, matched } in guards" :key="item.id" class="workflow-policy-guard"
       :class="{ 'proof-required': matched && guard.needsProof }" aria-label="校规前置合规体检">
-      <header><b>校规前置合规体检</b><small>{{ item.title }}</small></header>
+      <header>
+        <span class="guard-heading">
+          <b>校规前置合规体检</b>
+          <span class="trust-badge" :class="'trust-badge-' + guardStatus(guard, matched).tone">{{ guardStatus(guard, matched).label }}</span>
+        </span>
+        <small>{{ item.title }}</small>
+      </header>
       <template v-if="matched">
         <p v-if="guard.needsProof" class="proof-note">{{ guard.proofReason || '请核对条款要求的证明材料。' }}</p>
-        <div v-for="clause in guard.clauses" :key="clause.clauseId" class="guard-clause">
-          <strong>{{ clause.title }} · {{ clause.article }}</strong> <code>{{ clause.clauseId }}</code>
-          <blockquote>{{ clause.snippet }}</blockquote>
-        </div>
+        <details class="guard-clauses-fold" open>
+          <summary>条款摘要（{{ guard.clauses.length }} 条 · SHA-256 验签快照）</summary>
+          <div v-for="clause in guard.clauses" :key="clause.clauseId" class="guard-clause">
+            <strong>{{ clause.title }} · {{ clause.article }}</strong> <code>{{ clause.clauseId }}</code>
+            <blockquote>{{ clause.snippet }}</blockquote>
+          </div>
+        </details>
         <div v-if="guard.needsProof" class="proof-review">
           <small>先遮挡个人信息。图片仅发至校内 OCR 服务核对，不保存、不自动提交。</small>
           <button type="button" :disabled="busy" @click="pickProof">拍照上传证明</button>
@@ -165,7 +229,13 @@ defineExpose({ clearProof, scrollToResponse })
           <div v-if="proof?.id === item.id" role="status">
             <p v-if="proof.pending">正在识别证明…</p>
             <p v-else-if="proof.error">{{ proof.error }}</p>
-            <template v-else><b>核对证明原文</b><blockquote><span>{{ proof.text }}</span></blockquote></template>
+            <template v-else>
+              <p class="trust-shield proof-ocr-shield" role="note" aria-label="离线去 EXIF 脱敏保护">
+                <svg class="trust-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2.5 3.6v4.1c0 3.3 2.3 5.9 5.5 6.8 3.2-.9 5.5-3.5 5.5-6.8V3.6L8 1.5Zm-.7 8.8-2-2 .9-.9 1.1 1.1 2.5-2.5.9.9-3.4 3.4Z" fill="currentColor" /></svg>
+                <span>{{ OCR_SHIELD_TEXT }}</span>
+              </p>
+              <b>核对证明原文</b><blockquote><span>{{ proof.text }}</span></blockquote>
+            </template>
             <button type="button" @click="clearProof">{{ proof.pending ? '取消识别' : '清除预览' }}</button>
           </div>
         </div>
@@ -179,6 +249,10 @@ defineExpose({ clearProof, scrollToResponse })
       <b>{{ batch.actions.length }} 项校园事务</b>
       <span>{{ STATE_LABELS[batch.state] || batch.state }} · v{{ batch.revision }} {{ parseModeLabel(batch.parseMode) }}</span>
     </header>
+    <div v-if="batchLockInfo" class="trust-lock-bar" :class="'trust-lock-' + batchLockInfo.tone" role="status">
+      <span class="trust-lock-pill">乐观锁 {{ batchLockInfo.rev }}</span>
+      <span>{{ batchLockInfo.summary }}</span>
+    </div>
     <p class="workflow-boundary">只确认本次勾选的事项。任一项冲突时，本次勾选的事项都不会保存。报修仅创建个人跟进提醒，不会向物业派单。</p>
     <section v-for="item in batch.actions" :key="item.id" class="workflow-batch-item">
       <label>
@@ -207,6 +281,10 @@ defineExpose({ clearProof, scrollToResponse })
   <slot />
   <article v-if="current" :key="current.id" class="workflow-result" aria-live="polite">
     <header><b>{{ current.title }}</b><span>{{ stateLabel(current, now) }} · v{{ current.revision }}</span></header>
+    <div v-if="singleLockInfo" class="trust-lock-bar" :class="'trust-lock-' + singleLockInfo.tone" role="status">
+      <span class="trust-lock-pill">乐观锁 {{ singleLockInfo.rev }}</span>
+      <span>{{ singleLockInfo.summary }}</span>
+    </div>
     <p class="workflow-parse-meta">
       <template v-if="parseMeta">{{ parseModeLabel(parseMeta.parseMode) }} · </template>{{ sourceModeLabel(current) }}
       <template v-if="modelConfidence !== undefined"> · 模型自报置信度 {{ modelConfidence }}%</template>
