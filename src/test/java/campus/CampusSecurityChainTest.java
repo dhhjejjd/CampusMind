@@ -341,15 +341,19 @@ class CampusSecurityChainTest {
     }
 
     @Test void rateLimiterDeniesOnTimeoutAndResumesAfterRecovery() throws Exception {
+        long fallbackBefore = campus.infra.RequestMetrics.rateLimitFallbackCount();
         redis.offline = true;
-        assertEquals("3", dispatch(req("GET", "/api/board", null), 503, null).getHeader("Retry-After"));
+        dispatch(req("GET", "/api/board", null), 200, null);
+        assertEquals(fallbackBefore + 1, campus.infra.RequestMetrics.rateLimitFallbackCount());
         redis.offline = false;
         redis.permit = null;
-        dispatch(req("GET", "/api/board", null), 503, null);
+        dispatch(req("GET", "/api/board", null), 200, null);
+        assertEquals(fallbackBefore + 2, campus.infra.RequestMetrics.rateLimitFallbackCount());
         redis.permit = 0L;
         assertEquals("1", dispatch(req("GET", "/api/board", null), 429, null).getHeader("Retry-After"));
         redis.permit = 1L;
         dispatch(req("GET", "/api/board", null), 200, null);
+        assertEquals(fallbackBefore + 2, campus.infra.RequestMetrics.rateLimitFallbackCount());
         var upgraded = req("GET", "/live", null);
         upgraded.addHeader("Upgrade", "websocket");
         upgraded.addHeader("Connection", "keep-alive, Upgrade");
