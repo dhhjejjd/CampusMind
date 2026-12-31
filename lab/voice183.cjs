@@ -9,7 +9,8 @@ const template=compileTemplate({filename:'Chat.vue',source:html,id:'data-v-suite
 assert.deepEqual(template.errors,[])
 const style=compileStyle({filename:'Chat.vue',id:'data-v-suite',source:chat.match(/\.read-aloud,\.voice-options[\s\S]*?(?=\.ask-box\{margin-top)/)[0]})
 assert.deepEqual(style.errors,[])
-assert.match(chat,/id !== sequence \|\| ok \|\| ctrl\?\.signal\.aborted/)
+assert.match(chat,/id !== sequence \|\| ctrl\?\.signal\.aborted/)
+assert.match(chat,/if \(ok \|\| retracted\) return/)
 assert.match(chat,/if\(regular&&typeof .*announce\(f\.data\.reply/)
 const src=template.code+'\n'+
   "import {createApp,ref,computed} from 'vue';import {useSpeech,narration,localChinese} from './ui/src/speech';"+
@@ -76,7 +77,7 @@ const build=buildSync({stdin:{contents:src,resolveDir:process.cwd(),loader:'ts'}
   assert.equal(await p.evaluate(()=>voice.current.value),-1)
   assert.equal((await lines()).length,1)
   await click('音色')
-  await click('内置少女音')
+  await click('标准中文语音（离线）')
   await p.getByLabel('朗读速度').selectOption('0.85')
   await click('试听')
   await played(3)
