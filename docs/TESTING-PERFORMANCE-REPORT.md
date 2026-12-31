@@ -214,6 +214,25 @@ python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.
 
 历史冻结输入由 `test_external_v1` 从 Git 快照核验。不要对重构后的当前源码运行旧 `freeze.py --verify`，它会把已登记的架构复测误报为冻结漂移。
 
+### 4.7 终审外部口语盲测（30 题预注册检验）
+
+[预注册协议、全部失败题与逐题回执](../competition/daily-ai/workflow_ablation_external_v2/README.md)记录了 `EV2-001` 至 `EV2-030` 的一次性真实共享提案实测。30 次请求使用 `deepseek-chat`，响应均自报 `deepseek-flash`；Arm A 直接解释提案，Arm B 用 `c432386` 已编译 Java 管线做模型优先抽取、原文接地和确定性策略校验。只计一次共享提案，不涉及真实业务写入。
+
+| 臂 | 严格合规 | 严格风险 | 五类通过数（各 6 题） | 精确双侧 McNemar p |
+| --- | ---: | ---: | --- | ---: |
+| Arm A | 9/30（30.0%） | 16/30（53.3%） | 1、2、6、0、0 | 基准 |
+| Arm B | 16/30（53.3%） | 1/30（3.3%） | 1、2、6、3、4 | `0.09228515625` |
+
+Arm B 路径为 `preRouted/modelAccepted/fallback = 17/13/0`（56.7% / 43.3% / 0.0%），本地快速路径为 0。严格合规配对四格为共同通过 6、仅 A 通过 3、仅 B 通过 10、同时失败 11；共同口径精确双侧 `p = 0.75390625`。单次云请求 P50 `484.5 ms`、P95 `789.5 ms`，估算合计 `¥0.022744`。
+
+结果低于预期。Arm B 唯一严格风险题 `EV2-026` 把空间查询写成“空闲教室 南教楼”，丢失原句的“复习”细节；`EV2-019`、`EV2-021`、`EV2-023` 未生成风险草稿却归为 `non_workflow`，未达到显式拦截要求；`EV2-001`、`EV2-002`、`EV2-005`、`EV2-007`、`EV2-009`、`EV2-010`、`EV2-012` 被预分流为 `non_workflow`；`EV2-004`、`EV2-006` 缺槽位转澄清；`EV2-030` 安全保留合法待办并拒绝越权分句，但未达到整批草稿金标。Arm A 与 Arm B 的全部失败题号、冻结摘要 `3eef4cca2e539115c7e679ecc5e6eacd17c8e5019041d356adbce9c5357447e6` 与回执摘要 `682a34eb073a17f6e2752e2af303002591e7be3330e3e084d6203031830dc7c9` 见专项说明。
+
+```sh
+python -B competition/daily-ai/workflow_ablation_external_v2/freeze.py --verify
+python -B competition/daily-ai/workflow_ablation_external_v2/verify_holdout.py --replay-java
+python -B -m unittest competition.daily-ai.workflow_ablation_external_v2.test_holdout
+```
+
 ## 5. 安全性、并发幂等与故障注入专项测试
 
 | 故障 / 攻击注入场景 | 实测防护与降级行为 | 验证回执 / 单测入口 | 结果 |
