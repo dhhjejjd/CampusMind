@@ -118,4 +118,32 @@ class CampusSecurityEdgeTest {
                 (r, s) -> { s.flushBuffer(); throw new IOException("closed transport"); }));
     }
 
+    @Test void distributedLimiterFailureDegradesToBoundedLocalBucketInsteadOf503() throws Exception {
+        var provider = new DefaultListableBeanFactory().getBeanProvider(RedissonClient.class);
+        var filter = new ApiFilter(provider) {
+            @Override Boolean tryConsumeDistributed(String key, boolean board) { return null; }
+        };
+        long before = campus.infra.RequestMetrics.rateLimitFallbackCount();
+        int ok = 0, limited = 0, unavailable = 0;
+        for (int i = 0; i < 70; i++) {
+            var req = client("198.51.100.77", null, null);
+            req.setRequestURI("/api/state");
+            var res = new MockHttpServletResponse();
+            filter.doFilter(req, res, (r, s) -> res.setStatus(200));
+            if (res.getStatus() == 200) ok++;
+            else if (res.getStatus() == 429) {
+                assertEquals("1", res.getHeader("Retry-After"));
+                limited++;
+            } else if (res.getStatus() == 503) {
+                unavailable++;
+            }
+        }
+        assertEquals(0, unavailable);
+        assertEquals(60, ok);
+        assertEquals(10, limited);
+        long after = campus.infra.RequestMetrics.rateLimitFallbackCount();
+        assertEquals(70, after - before);
+        assertEquals(after, campus.infra.RequestMetrics.snapshot().get("rateLimitFallback"));
+    }
+
 }

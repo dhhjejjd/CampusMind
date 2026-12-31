@@ -104,6 +104,11 @@ class ApiFilter extends OncePerRequestFilter {
     private final org.springframework.beans.factory.ObjectProvider<RedissonClient> redis;
     private final Cache<String,Bucket> limits=CacheBuilder.newBuilder().maximumSize(16000)
         .expireAfterAccess(Duration.ofMinutes(3)).build();
+    private final Cache<String,Bucket> degradedLimits=CacheBuilder.newBuilder().maximumSize(16000)
+        .expireAfterAccess(Duration.ofMinutes(3)).build();
+    private final Bucket globalDegradedLimit=Bucket.builder()
+        .addLimit(Bandwidth.simple(2400,Duration.ofMinutes(1))).build();
+    private final java.util.concurrent.atomic.AtomicLong lastDegradedLogMs=new java.util.concurrent.atomic.AtomicLong();
     ApiFilter(org.springframework.beans.factory.ObjectProvider<RedissonClient> redis){this.redis=redis;}
     @Override protected boolean shouldNotFilter(HttpServletRequest req){
         String path=req.getRequestURI().substring(req.getContextPath().length());
@@ -246,8 +251,22 @@ class ApiFilter extends OncePerRequestFilter {
             String rateKey=(board?"board:":"api:")+bucketKey;
             Bucket bucket=limits.get(rateKey,()->Bucket.builder().addLimit(Bandwidth.simple(board?3600:180,Duration.ofMinutes(1))).build());
             Boolean distributed=tryConsumeDistributed(rateKey,board);
-            if(distributed==null){s.setHeader("Retry-After","3");error(s,503,"限流服务暂不可用，请稍后重试");return;}
-            if(!bucket.tryConsume(1) || !distributed){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
+            boolean allowed;
+            if(distributed==null){
+                RequestMetrics.recordRateLimitFallback();
+                long nowMs=System.currentTimeMillis(),prev=lastDegradedLogMs.get();
+                if(nowMs-prev>=10_000L && lastDegradedLogMs.compareAndSet(prev,nowMs)){
+                    LogManager.getLogger("campus.http").warn(
+                        "Distributed rate limiter unavailable; degrading to strict local token bucket (kind={}, fallbacks={})",
+                        board?"board":"api",RequestMetrics.rateLimitFallbackCount());
+                }
+                Bucket degraded=degradedLimits.get(rateKey,()->Bucket.builder()
+                    .addLimit(Bandwidth.simple(board?600:60,Duration.ofMinutes(1))).build());
+                allowed=globalDegradedLimit.tryConsume(1) && degraded.tryConsume(1) && bucket.tryConsume(1);
+            }else{
+                allowed=bucket.tryConsume(1) && distributed;
+            }
+            if(!allowed){s.setHeader("Retry-After","1");error(s,429,"请求过于频繁");return;}
             if(!RuntimeSettings.LOCAL && !actor.uid().isEmpty() && r.getMethod().equals("POST") &&
                 Set.of("/api/join","/api/confirm","/api/cancel","/api/chatJoin").contains(path)){
                 String id=Objects.toString(r.getParameter("id"),"1");

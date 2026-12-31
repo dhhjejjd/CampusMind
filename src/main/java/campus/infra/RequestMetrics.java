@@ -7,7 +7,9 @@ public final class RequestMetrics {
     private RequestMetrics() {}
     public record Access(long time,String level,String route,long costMs,int status,String traceId){}
     private static final Deque<Access> recent=new ArrayDeque<>();
-    private static final LongAdder requests=new LongAdder(),primary=new LongAdder(),replica=new LongAdder();
+    private static final LongAdder requests=new LongAdder(),primary=new LongAdder(),replica=new LongAdder(),rateLimitFallback=new LongAdder();
+    public static void recordRateLimitFallback(){rateLimitFallback.increment();}
+    public static long rateLimitFallbackCount(){return rateLimitFallback.sum();}
     public static synchronized void observe(String path,int status,long ms,String trace,String source){
         requests.increment();if("primary".equals(source))primary.increment();if("replica".equals(source))replica.increment();
         // Only retain route groups. Never collect account names, query strings, prompts or tokens.
@@ -20,6 +22,7 @@ public final class RequestMetrics {
         Map<String,Object> m=new LinkedHashMap<>();m.put("node",System.getProperty("campus.node",System.getenv().getOrDefault("HOSTNAME","tomcat")));
         m.put("logs",List.copyOf(recent));
         m.put("requests",requests.sum());m.put("primary",primary.sum());m.put("replica",replica.sum());
+        m.put("rateLimitFallback",rateLimitFallback.sum());
         return m;
     }
 }

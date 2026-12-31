@@ -175,7 +175,23 @@ async function send() {
   ctrl = new AbortController()
   busy.value = true; draft.value = ''; stages.value = []; status.value = '正在检索'; question.value = ask; q.value = ''
   const regular = mode.value === 'regular'
-  let ok = false
+  let ok = false, retracted = false
+  const retractReply = () => {
+    if (retracted) return
+    retracted = true
+    stopReading()
+    draft.value = ''
+    if (ok && messages.value.length) {
+      const last = messages.value[messages.value.length - 1]
+      last.reply = '未通过来源核验，已撤回'
+      last.sources = []
+      last.retracted = true
+    } else {
+      messages.value.push({ question: ask, reply: '未通过来源核验，已撤回', sources: [], retracted: true })
+    }
+    hits.value = []
+    status.value = '未通过来源核验，已撤回'
+  }
   try {
     await frames(
       regular ? chatApi.value : '/api/ai/chat/stream',
@@ -188,7 +204,9 @@ async function send() {
         : JSON.stringify({ question: ask, mode: mode.value, workflow: workflow.value, scope: scope.value }),
       ctrl.signal,
       (f) => {
-        if (id !== sequence || ok || ctrl?.signal.aborted) return
+        if (id !== sequence || ctrl?.signal.aborted) return
+        if (f.type === 'error' && f.retract) { retractReply(); return }
+        if (ok || retracted) return
         if (f.type === 'delta') draft.value += f.data
         if (f.type === 'status') { status.value = f.data; if (/^正在核对 [1-4] · /.test(f.data)) stages.value.push(f.data.slice(5)) }
         if (f.type === 'done') {
@@ -202,8 +220,9 @@ async function send() {
       },
       !regular,
     )
-    if (!ok && id === sequence) throw new TypeError('incomplete stream')
+    if (!ok && !retracted && id === sequence) throw new TypeError('incomplete stream')
   } catch (e) {
+    if (id === sequence && (retracted || (e as any)?.retract)) { retractReply(); if (!q.value) q.value = input; return }
     if (id === sequence && !ok) {
       if (ctrl.signal.aborted) { draft.value = ''; if (!q.value) q.value = input; status.value = '已停止。' + (q.value === input ? ' 输入已保留。' : ''); return }
       if (regular && (e as any)?.status === 503) unavailable.value = true

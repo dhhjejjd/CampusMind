@@ -37,7 +37,117 @@ import static campus.infra.Values.require;
 
 /** Account operations are coordinated here, after authentication, inside the caller's transaction. */
 public final class AccountActions {
+    static volatile java.net.URI aiBaseOverride;
+    private static final java.net.http.HttpClient AI_HTTP = java.net.http.HttpClient.newBuilder()
+        .version(java.net.http.HttpClient.Version.HTTP_1_1)
+        .connectTimeout(java.time.Duration.ofSeconds(2)).build();
     private AccountActions() {}
+    private static boolean hasTable(Connection c, String table) throws SQLException {
+        for (String candidate : List.of(table, table.toUpperCase(Locale.ROOT))) {
+            try (var tables = c.getMetaData().getTables(c.getCatalog(), null, candidate, null)) {
+                while (tables.next()) {
+                    if (table.equalsIgnoreCase(tables.getString("TABLE_NAME"))) return true;
+                }
+            }
+        }
+        return false;
+    }
+    private static java.net.URI resolveAiBase() {
+        if (aiBaseOverride != null) return aiBaseOverride;
+        String configured = System.getenv("CAMPUS_AI_URL");
+        if (campus.infra.RuntimeSettings.LOCAL) {
+            if (configured != null && !configured.isBlank()) return java.net.URI.create(configured);
+            var file = java.nio.file.Path.of(System.getProperty("catalina.base", "."), "conf", "library.port");
+            if (java.nio.file.Files.isRegularFile(file)) {
+                try {
+                    int port = Integer.parseInt(java.nio.file.Files.readString(file).strip());
+                    if (port > 1024 && port <= 65535) {
+                        String host = System.getenv().getOrDefault("CAMPUS_LIBRARY_HOST", "127.0.0.1");
+                        return java.net.URI.create("http://" + host + ":" + port);
+                    }
+                } catch (Exception ignored) {
+                    return null;
+                }
+            }
+            return null;
+        }
+        return java.net.URI.create(configured != null && !configured.isBlank() ? configured : "http://ai-service:8000");
+    }
+    private static java.net.http.HttpResponse<byte[]> aiRequest(java.net.URI base, String method, String path, String bearer) throws Exception {
+        var req = java.net.http.HttpRequest.newBuilder(base.resolve(path))
+            .timeout(java.time.Duration.ofSeconds(4))
+            .method(method, java.net.http.HttpRequest.BodyPublishers.noBody())
+            .header("Authorization", bearer);
+        String internal = AiGateway.internalToken();
+        if (!internal.isEmpty()) req.header("X-Internal-Token", internal);
+        return AI_HTTP.send(req.build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+    }
+    private static void eraseAiData(Connection c, HttpServletRequest r, User u) throws Exception {
+        java.net.URI base = resolveAiBase();
+        if (base == null) {
+            campus.infra.RuntimeSettings.log.warn("Account close AI cleanup pending retry for uid={}: ai_unconfigured", u.uid());
+            audit(c, r, u, "close_ai_cleanup", u.uid(), "pending_retry", "待重试AI清理: ai_unconfigured");
+            return;
+        }
+        List<String> pending = new ArrayList<>();
+        String bearer = r.getHeader("Authorization");
+        if (bearer == null || bearer.isBlank()) {
+            pending.add("missing_auth");
+        } else {
+            String prefix = AiGateway.prefix(u);
+            try {
+                int faceStatus = aiRequest(base, "DELETE", prefix + "/face", bearer).statusCode();
+                if ((faceStatus < 200 || faceStatus >= 300) && faceStatus != 404) {
+                    pending.add("face:" + faceStatus);
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                pending.add("face:InterruptedException");
+            } catch (Exception ex) {
+                pending.add("face:" + ex.getClass().getSimpleName());
+            }
+            try {
+                var listResp = aiRequest(base, "GET", prefix + "/documents", bearer);
+                int listStatus = listResp.statusCode();
+                if (listStatus >= 200 && listStatus < 300) {
+                    var root = campus.infra.HttpSupport.json.readTree(listResp.body());
+                    if (root != null && root.isArray()) {
+                        for (var item : root) {
+                            String scope = item.path("scope").asText("");
+                            String docId = item.path("id").asText("");
+                            if (!scope.matches(AiController.SCOPE) || !docId.matches("[A-Za-z0-9_-]{1,64}")) continue;
+                            try {
+                                int delStatus = aiRequest(base, "DELETE", prefix + "/scopes/" + scope + "/documents/" + docId, bearer).statusCode();
+                                if ((delStatus < 200 || delStatus >= 300) && delStatus != 404) {
+                                    pending.add("doc:" + scope + "/" + docId + ":" + delStatus);
+                                }
+                            } catch (InterruptedException ex) {
+                                Thread.currentThread().interrupt();
+                                pending.add("doc:" + scope + "/" + docId + ":InterruptedException");
+                            } catch (Exception ex) {
+                                pending.add("doc:" + scope + "/" + docId + ":" + ex.getClass().getSimpleName());
+                            }
+                        }
+                    }
+                } else if (listStatus != 404) {
+                    pending.add("documents:" + listStatus);
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                pending.add("documents:InterruptedException");
+            } catch (Exception ex) {
+                pending.add("documents:" + ex.getClass().getSimpleName());
+            }
+        }
+        if (!pending.isEmpty()) {
+            campus.infra.RuntimeSettings.log.warn("Account close AI cleanup pending retry for uid={}: {}", u.uid(), pending);
+            String summary = "待重试AI清理: " + String.join(",", pending);
+            if (summary.length() > 240) summary = summary.substring(0, 240);
+            audit(c, r, u, "close_ai_cleanup", u.uid(), "pending_retry", summary);
+        } else {
+            audit(c, r, u, "close_ai_cleanup", u.uid(), "ok", "已清理人脸登记与私密文档");
+        }
+    }
     public static Object handle(Connection c,HttpServletRequest r,String op,User u)throws Exception{
         boolean get=r.getMethod().equals("GET");
         if(op.equals("reviewHistory")||op.equals("forgetReview")){
@@ -199,6 +309,10 @@ public final class AccountActions {
                 }
                 String alias="anon-"+UUID.randomUUID().toString().replace("-","").substring(0,24);
                 StudyHelp.erase(c,u.uid());
+                for(String table:List.of("assistant_todo","assistant_preference","assistant_alert")){
+                    if(hasTable(c,table))change(c,"DELETE FROM "+table+" WHERE owner_uid=?",u.uid());
+                }
+                eraseAiData(c,r,u);
                 change(c,"DELETE FROM attendance_challenge WHERE issuer=?",u.uid());
                 change(c,"UPDATE attendance_receipt SET student=? WHERE student=?",alias,u.uid());
                 change(c,"UPDATE attendance_correction SET student=? WHERE student=?",alias,u.uid());

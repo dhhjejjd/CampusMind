@@ -195,7 +195,10 @@ export async function frames(
         buffer = buffer.slice(i + 1)
         if (!line.trim()) continue
         const f = JSON.parse(line)
-        if (f.type === 'error') throw Error(f.data)
+        if (f.type === 'error') {
+          if (f.retract) onFrame(f)
+          throw Object.assign(new Error(f.data || '请求失败'), { retract: !!f.retract })
+        }
         onFrame(f)
         if (f.type === 'done') done = true
       }
