@@ -36,6 +36,10 @@ final class AgentWorkflowSlotParser {
     private static final Pattern COURSE_PAIR = Pattern.compile(
         "(?:^|[（(，,、；;])\\s*[\\p{IsHan}A-Za-z][\\p{IsHan}A-Za-z0-9·_-]{0,15}"
             + "\\s*(-?\\d+(?:\\.\\d+)?)\\s*学分\\s*(?:成绩)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*分");
+    private static final Pattern ONLINE_COURSE_PAIR = Pattern.compile(
+        "(?:^|[（(，,、；;])\\s*[\\p{IsHan}A-Za-z][\\p{IsHan}A-Za-z0-9·_-]{0,15}"
+            + "\\s*(-?\\d+(?:\\.\\d+)?)\\s*学分\\s*(?:成绩|考了|得了|为|是)?\\s*"
+            + "(-?\\d+(?:\\.\\d+)?)\\s*分");
     private static final Pattern COURSE_PAIR_REVERSED = Pattern.compile(
         "(?:^|[（(，,、；;])\\s*[\\p{IsHan}A-Za-z][\\p{IsHan}A-Za-z0-9·_-]{0,15}"
             + "\\s*(-?\\d+(?:\\.\\d+)?)\\s*分\\s*(?:成绩)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*学分");
@@ -48,6 +52,12 @@ final class AgentWorkflowSlotParser {
         "(?:专业|学习|学业|成绩)?排名\\s*(?:为|是)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*[%％]");
     private static final Pattern COMPREHENSIVE_RANK = Pattern.compile(
         "(?:综测|综合考评|综合素质)(?:成绩)?(?:排名)?\\s*(?:为|是)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*[%％]");
+    private static final Pattern ONLINE_RANK = Pattern.compile(
+        "(?:专业|学习|学业|成绩)?排名\\s*(?:为|是|在)?\\s*(?:专业|年级|学院|班级)?\\s*(?:前)?\\s*"
+            + "(-?\\d+(?:\\.\\d+)?)\\s*[%％]");
+    private static final Pattern ONLINE_COMPREHENSIVE_RANK = Pattern.compile(
+        "(?:综测|综合考评|综合素质)(?:成绩)?(?:排名)?\\s*(?:为|是|在)?\\s*(?:前)?\\s*"
+            + "(-?\\d+(?:\\.\\d+)?)\\s*[%％]");
     private static final Pattern GRADE = Pattern.compile(
         "(?:大([一二三四])|(\\d)\\s*年级|本科\\s*(\\d)\\s*年级)");
     private static final String PROOF = "(?:可审核的?|经学校审核盖章的?)?(?:非常)?突出表现(?:的)?";
@@ -64,10 +74,14 @@ final class AgentWorkflowSlotParser {
         return switch (kind) {
             case "leave" -> parseLeave(text, now);
             case "space" -> parseSpace(text, now);
-            case "eligibility" -> parseEligibility(text);
+            case "eligibility" -> parseEligibility(text, false);
             case "todo" -> parseTodo(text, now);
             default -> parseRepair(text, now);
         };
+    }
+
+    static ObjectNode parseOnline(String kind, String text, long now) {
+        return "eligibility".equals(kind) ? parseEligibility(text, true) : parse(kind, text, now);
     }
 
     private static String cleanDetail(String text) {
@@ -145,10 +159,10 @@ final class AgentWorkflowSlotParser {
         return slots;
     }
 
-    private static ObjectNode parseEligibility(String text) {
+    private static ObjectNode parseEligibility(String text, boolean online) {
         ObjectNode slots = HttpSupport.json.createObjectNode();
         ArrayNode courses = slots.putArray("courses");
-        Matcher pair = COURSE_PAIR.matcher(text);
+        Matcher pair = (online ? ONLINE_COURSE_PAIR : COURSE_PAIR).matcher(text);
         while (pair.find() && courses.size() < 40)
             courses.addObject().put("credits", number(pair.group(1))).put("score", number(pair.group(2)));
         if (courses.isEmpty()) {
@@ -162,13 +176,25 @@ final class AgentWorkflowSlotParser {
         Matcher declared = DECLARED_CREDITS.matcher(text);
         Matcher grade = GRADE.matcher(text);
         if (grade.find()) slots.put("grade", chineseGrade(grade.group(1), grade.group(2), grade.group(3)));
-        Matcher rank = RANK.matcher(COMPREHENSIVE_RANK.matcher(text).replaceAll(" "));
+        Pattern rankPattern = online ? ONLINE_RANK : RANK;
+        Pattern combinedPattern = online ? ONLINE_COMPREHENSIVE_RANK : COMPREHENSIVE_RANK;
+        Matcher rank = rankPattern.matcher(combinedPattern.matcher(text).replaceAll(" "));
         if (rank.find()) slots.put("rankPercent", number(rank.group(1)));
-        Matcher combined = COMPREHENSIVE_RANK.matcher(text);
+        Matcher combined = combinedPattern.matcher(text);
         if (combined.find()) slots.put("comprehensiveRankPercent", number(combined.group(1)));
         String facts = text.replaceAll("[\\s\\p{Cf}]", "");
-        if (NO_PROOF.matcher(facts).find()) slots.put("exceptionalEvidence", false);
-        else if (HAS_PROOF.matcher(facts).find()) slots.put("exceptionalEvidence", true);
+        Pattern proofNegative = online ? Pattern.compile(
+            "(?:没有|没|暂无|尚无|无|不具备|不具有|缺少|未提供)"
+                + "[\\p{IsHan}A-Za-z0-9·_-]{0,16}(?:证明|材料)"
+                + "|(?:证明|材料)(?:没有|暂无|无|不具备|未提供|缺少)") : NO_PROOF;
+        Pattern proofPositive = online ? Pattern.compile(
+            "(?:已有|有|持有|具备|具有|已提供|提供了)"
+                + "[\\p{IsHan}A-Za-z0-9·_-]{0,16}(?:证明|材料)"
+                + "|(?:证明|材料)(?:齐全|已有|具备|已提供|提供)") : HAS_PROOF;
+        if (proofNegative.matcher(facts).find())
+            slots.put("exceptionalEvidence", false);
+        else if (proofPositive.matcher(facts).find())
+            slots.put("exceptionalEvidence", true);
         if (Pattern.compile("(?:不|未|没有)(?:符合|满足|具备|达到)基本条件").matcher(facts).find())
             slots.put("basicConditions", false);
         else if (Pattern.compile("(?:符合|满足|具备|达到)基本条件").matcher(facts).find())

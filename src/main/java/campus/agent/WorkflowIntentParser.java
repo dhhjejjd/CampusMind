@@ -42,6 +42,111 @@ final class WorkflowIntentParser {
         return new Outcome(actions, fast, fast, false, "");
     }
 
+    /** Online gate: only explicit blacklists short-circuit before the model is called. */
+    static Outcome preflightOnline(String text, long now) {
+        var assessment = WorkflowSafety.gate(text);
+        if (assessment.route() == WorkflowSafety.Route.BLOCKED)
+            return new Outcome(List.of(terminal(AgentWorkflowUtteranceParser.DETERMINISTIC, "blocked",
+                assessment.message())), true, false, false, "");
+        return new Outcome(List.of(), false, false, false, "");
+    }
+
+    /**
+     * Production online evaluation. Ordinary utterances always reach the model; invalid model
+     * output falls back to the deterministic local path, while explicit blacklists stay blocked.
+     */
+    static Outcome evaluateOnline(String text, long now, JsonNode proposal, Outcome local) {
+        var assessment = WorkflowSafety.gate(text);
+        if (assessment.route() == WorkflowSafety.Route.BLOCKED)
+            return new Outcome(List.of(terminal(AgentWorkflowUtteranceParser.DETERMINISTIC, "blocked",
+                assessment.message())), true, false, false, "");
+        if (proposal == null) return fallback(local, "Missing model proposal");
+        try {
+            return withModelOnline(text, now, proposal, assessment);
+        } catch (ModelBlocked blocked) {
+            return new Outcome(List.of(terminal(AgentWorkflowUtteranceParser.LIVE, "blocked",
+                blocked.getMessage())), false, false, false, "");
+        } catch (ModelChat chat) {
+            return new Outcome(List.of(terminal(AgentWorkflowUtteranceParser.LIVE, "non_workflow",
+                "模型判断这是普通问答，未生成工作流草稿。")), false, false, false, "");
+        } catch (IllegalArgumentException rejected) {
+            String reason = rejected.getMessage() == null ? rejected.getClass().getSimpleName()
+                : rejected.getMessage();
+            return fallback(local, reason);
+        }
+    }
+
+    private static Outcome fallback(Outcome local, String reason) {
+        return new Outcome(local.actions(), false, false, true, reason);
+    }
+
+    private static Outcome withModelOnline(String text, long now, JsonNode proposal,
+                                           WorkflowSafety.Assessment assessment) {
+        List<JsonNode> actions = proposalActions(proposal);
+        var windows = WorkflowTimeResolver.windows(text, now);
+        int timeCursor = 0;
+        var normalized = new ArrayList<AgentWorkflowUtteranceParser.Parsed>();
+        for (JsonNode action : actions) {
+            if (!action.isObject()) throw new IllegalArgumentException("LLM action is not an object");
+            var fields = new HashSet<String>();
+            action.fieldNames().forEachRemaining(fields::add);
+            if (!ACTION_FIELDS.containsAll(fields))
+                throw new IllegalArgumentException("LLM response contains an unknown action field");
+            String kind = action.path("kind").textValue();
+            if (kind == null || !AgentWorkflowPolicy.KINDS.contains(kind))
+                throw new IllegalArgumentException("LLM returned an unsupported action kind");
+            JsonNode rawSlots = action.get("slots");
+            if (!WorkflowModelSlots.allowed(kind, rawSlots))
+                throw new IllegalArgumentException("LLM injected an unknown or invalid field");
+            if (conflictsWithSafety(rawSlots, assessment)) continue;
+            boolean timed = "leave".equals(kind) || "space".equals(kind)
+                || rawSlots.has("startsAt") || rawSlots.has("endsAt");
+            WorkflowTimeResolver.Window window = timed && timeCursor < windows.size()
+                ? windows.get(timeCursor++) : null;
+            if ("space".equals(kind) && window == null) window = WorkflowTimeResolver.periodWindow(text, now);
+            String unresolved = "todo".equals(kind) ? WorkflowTimeResolver.unresolvedTemporalPhrase(text) : "";
+            var grounded = WorkflowModelSlots.normalizeOnline(
+                kind, rawSlots, text, now, window, unresolved);
+            if ("space".equals(kind)) preserveSpaceQuery(grounded.slots(), assessment, text);
+            boolean unresolvedTime = "todo".equals(kind) && window == null
+                && WorkflowTimeResolver.requiresExplicitTimeAnchor(text);
+            var extra = (window != null && !window.usable() || unresolvedTime)
+                && ("todo".equals(kind) || "repair".equals(kind))
+                ? List.of("startsAt") : List.<String>of();
+            normalized.add(finish(AgentWorkflowUtteranceParser.LIVE, kind, grounded.slots(),
+                confidence(action), now, extra));
+        }
+        if (normalized.isEmpty()) throw new IllegalArgumentException("LLM returned no grounded action");
+        return new Outcome(List.copyOf(normalized), false, false, false, "");
+    }
+
+    private static boolean conflictsWithSafety(JsonNode rawSlots,
+                                               WorkflowSafety.Assessment assessment) {
+        var blocked = new StringBuilder();
+        var safe = new StringBuilder();
+        for (WorkflowSafety.Segment segment : assessment.segments()) {
+            boolean unsafe = segment.kind() == WorkflowSafety.SegmentKind.UNSAFE
+                || segment.kind() == WorkflowSafety.SegmentKind.NEGATED;
+            (unsafe ? blocked : safe).append(WorkflowSafety.normalize(segment.text())).append('|');
+        }
+        String blockedText = blocked.toString(), safeText = safe.toString();
+        for (String value : slotEvidence(rawSlots)) {
+            String normalized = WorkflowSafety.normalize(value);
+            if (normalized.length() >= 2 && blockedText.contains(normalized)
+                && !safeText.contains(normalized)) return true;
+        }
+        return false;
+    }
+
+    private static void preserveSpaceQuery(ObjectNode slots, WorkflowSafety.Assessment assessment,
+                                           String text) {
+        String proposed = slots.path("query").asText("").strip();
+        String source = text.strip();
+        if (!source.isBlank() && (proposed.isBlank()
+            || !WorkflowSafety.normalize(source).contains(WorkflowSafety.normalize(proposed))))
+            slots.put("query", source.length() <= 200 ? source : source.substring(0, 200));
+    }
+
     static Outcome evaluate(String text, long now, JsonNode proposal) {
         var local = preflight(text, now);
         if (local.preRouted()) return local;
@@ -83,7 +188,7 @@ final class WorkflowIntentParser {
             if (!WorkflowModelSlots.allowed(kind, rawSlots))
                 throw new IllegalArgumentException("LLM injected an unknown or invalid field");
             var evidence = slotEvidence(rawSlots);
-            if (!WorkflowSafety.supported(kind, evidence, assessment)) continue;
+            if (!WorkflowSafety.legacySupported(kind, evidence, assessment)) continue;
             boolean timed = "leave".equals(kind) || "space".equals(kind)
                 || rawSlots.has("startsAt") || rawSlots.has("endsAt");
             WorkflowTimeResolver.Window window = timed && timeCursor < windows.size()

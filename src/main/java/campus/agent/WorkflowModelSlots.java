@@ -3,6 +3,7 @@ package campus.agent;
 import campus.infra.HttpSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,7 @@ final class WorkflowModelSlots {
     private static final Pattern VENUE = Pattern.compile(
         "(?:在|去|到|前往|查)([\\p{IsHan}A-Za-z0-9]{2,14}?)(?:附近|旁边|的|约|找|空教室|自习)");
     private static final Pattern ILLNESS = Pattern.compile(
-        "病假|发烧|生病|医院|感冒|住院|受伤|不适|疾病|晕|吐|泻|疼|痛|急性|骨折|发炎");
+        "病假|发烧|生病|医院|感冒|住院|受伤|不适|疾病|晕|吐|泻|疼|痛|急性|发炎");
     private static final Pattern OTHER = Pattern.compile("事假|家中有事|急事|特殊情况");
     private static final Pattern FAULT = Pattern.compile(
         "坏了|漏水|松动|黑屏|不制冷|滴水|关不严|故障|不亮|异响|响|闪");
@@ -45,13 +46,25 @@ final class WorkflowModelSlots {
 
     static Normalized normalize(String kind, JsonNode raw, String utterance, long now,
                                 WorkflowTimeResolver.Window window, String unresolvedPhrase) {
+        return normalize(kind, raw, utterance, now, window, unresolvedPhrase, false);
+    }
+
+    static Normalized normalizeOnline(String kind, JsonNode raw, String utterance, long now,
+                                      WorkflowTimeResolver.Window window, String unresolvedPhrase) {
+        return normalize(kind, raw, utterance, now, window, unresolvedPhrase, true);
+    }
+
+    private static Normalized normalize(String kind, JsonNode raw, String utterance, long now,
+                                        WorkflowTimeResolver.Window window, String unresolvedPhrase,
+                                        boolean online) {
         var evidence = new ArrayList<String>();
         ObjectNode slots = switch (kind) {
-            case "leave" -> leave(raw, utterance, evidence);
+            case "leave" -> leave(raw, utterance, evidence, online);
             case "space" -> space(raw, utterance, evidence);
-            case "eligibility" -> eligibility(utterance, evidence);
+            case "eligibility" -> online
+                ? eligibility(raw, utterance, evidence) : eligibilityLegacy(utterance, evidence);
             case "todo" -> todo(raw, utterance, evidence);
-            default -> repair(raw, utterance, evidence);
+            default -> repair(raw, utterance, evidence, online);
         };
         applyWindow(slots, window);
         if ("todo".equals(kind) && (window == null || !window.usable()) && !unresolvedPhrase.isBlank()
@@ -91,14 +104,15 @@ final class WorkflowModelSlots {
         return new Normalized(parsed, evidence);
     }
 
-    private static ObjectNode leave(JsonNode raw, String utterance, List<String> evidence) {
+    private static ObjectNode leave(JsonNode raw, String utterance, List<String> evidence,
+                                    boolean online) {
         ObjectNode out = HttpSupport.json.createObjectNode();
         String proposed = text(raw, "course");
         if (proposed != null) evidence.add(proposed);
         String value = groundedCourse(utterance, proposed);
         if (value == null) value = course(utterance, null);
         if (value != null) out.put("course", value);
-        String reason = reason(utterance);
+        String reason = online ? onlineReason(raw, utterance) : reason(utterance);
         if (reason != null) out.put("reason", reason);
         out.put("exam", exam(utterance));
         return out;
@@ -126,13 +140,95 @@ final class WorkflowModelSlots {
         return out;
     }
 
-    private static ObjectNode eligibility(String utterance, List<String> evidence) {
+    private static ObjectNode eligibilityLegacy(String utterance, List<String> evidence) {
         ObjectNode parsed = AgentWorkflowSlotParser.parse("eligibility", utterance, 0);
         for (String name : List.of("courses", "requiredCredits", "grade", "rankPercent",
-            "comprehensiveRankPercent", "exceptionalEvidence", "basicConditions")) {
+            "comprehensiveRankPercent", "exceptionalEvidence", "basicConditions"))
             if (parsed.has(name)) evidence.add(parsed.get(name).toString());
+        return cleanEligibility(parsed);
+    }
+
+    private static ObjectNode eligibility(JsonNode raw, String utterance, List<String> evidence) {
+        ObjectNode parsed = AgentWorkflowSlotParser.parseOnline("eligibility", utterance, 0);
+        for (String name : List.of("courses", "requiredCredits", "grade", "rankPercent",
+            "comprehensiveRankPercent", "exceptionalEvidence", "basicConditions")) {
+            JsonNode proposed = raw == null ? null : raw.get(name);
+            if (proposed != null) evidence.add(proposed.toString());
+            if (proposed != null && !parsed.has(name)
+                && eligibilityGrounded(name, proposed, utterance, parsed))
+                putEligibility(parsed, name, proposed);
         }
         return cleanEligibility(parsed);
+    }
+
+    private static void putEligibility(ObjectNode parsed, String name, JsonNode proposed) {
+        if ("requiredCredits".equals(name) || "rankPercent".equals(name)
+            || "comprehensiveRankPercent".equals(name)) {
+            parsed.put(name, proposed.asDouble());
+        } else if ("courses".equals(name)) {
+            var courses = parsed.putArray(name);
+            for (JsonNode course : proposed) {
+                courses.addObject().put("credits", course.path("credits").asDouble())
+                    .put("score", course.path("score").asDouble());
+            }
+        } else {
+            parsed.set(name, proposed.deepCopy());
+        }
+    }
+
+    private static boolean eligibilityGrounded(String name, JsonNode proposed, String utterance,
+                                               ObjectNode local) {
+        if ("courses".equals(name)) return groundedCourses(proposed, utterance);
+        if (!"exceptionalEvidence".equals(name) && !"basicConditions".equals(name)) {
+            String token = numberToken(proposed);
+            if (token == null) return false;
+            String source = WorkflowSafety.normalize(utterance);
+            return switch (name) {
+                case "requiredCredits" -> source.contains(token + "学分");
+                case "rankPercent", "comprehensiveRankPercent" ->
+                    source.contains(token + "%") || source.contains("前" + token);
+                case "grade" -> proposed.isIntegralNumber()
+                    && source.matches(".*大" + gradeName(proposed.asInt()) + ".*|.*"
+                        + proposed.asInt() + "年级.*");
+                default -> false;
+            };
+        }
+        JsonNode baseline = local.get(name);
+        return proposed.isBoolean() && baseline != null
+            && baseline.isBoolean() && baseline.asBoolean() == proposed.asBoolean();
+    }
+
+    private static boolean groundedCourses(JsonNode courses, String utterance) {
+        if (courses == null || !courses.isArray() || courses.isEmpty() || courses.size() > 40)
+            return false;
+        String source = WorkflowSafety.normalize(utterance);
+        for (JsonNode course : courses) {
+            if (!course.isObject() || course.size() != 2
+                || !course.has("credits") || !course.has("score")) return false;
+            String credits = numberToken(course.get("credits")), score = numberToken(course.get("score"));
+            if (credits == null || score == null
+                || !source.contains(credits + "学分") || !source.contains(score + "分")) return false;
+        }
+        return true;
+    }
+
+    private static String numberToken(JsonNode value) {
+        if (value == null || !value.isNumber() || !Double.isFinite(value.asDouble())) return null;
+        return BigDecimal.valueOf(value.asDouble()).stripTrailingZeros().toPlainString();
+    }
+
+    private static String gradeName(int grade) {
+        return switch (grade) {
+            case 1 -> "一";
+            case 2 -> "二";
+            case 3 -> "三";
+            case 4 -> "四";
+            case 5 -> "五";
+            case 6 -> "六";
+            case 7 -> "七";
+            case 8 -> "八";
+            default -> "";
+        };
     }
 
     private static ObjectNode cleanEligibility(ObjectNode parsed) {
@@ -155,15 +251,21 @@ final class WorkflowModelSlots {
         return out;
     }
 
-    private static ObjectNode repair(JsonNode raw, String utterance, List<String> evidence) {
+    private static ObjectNode repair(JsonNode raw, String utterance, List<String> evidence,
+                                     boolean online) {
         ObjectNode out = HttpSupport.json.createObjectNode();
         String proposedLocation = text(raw, "location"), proposedDescription = text(raw, "description");
         if (proposedLocation != null) evidence.add(proposedLocation);
         if (proposedDescription != null) evidence.add(proposedDescription);
         String location = WorkflowSafety.specificLocation(utterance, proposedLocation) ? proposedLocation.strip() : null;
-        String description = proposedDescription != null
-            && WorkflowSafety.grounded(utterance, proposedDescription, 0.7)
-            && !WorkflowSafety.genericDescription(proposedDescription) ? proposedDescription.strip() : null;
+        boolean usableDescription = online
+            ? proposedDescription != null && proposedDescription.strip().length() >= 3
+                && WorkflowSafety.grounded(utterance, proposedDescription, 0.65)
+                && !WorkflowSafety.genericDescription(proposedDescription)
+            : proposedDescription != null && WorkflowSafety.grounded(utterance, proposedDescription, 0.65)
+                && FAULT.matcher(utterance).find()
+                && !WorkflowSafety.genericDescription(proposedDescription);
+        String description = usableDescription ? proposedDescription.strip() : null;
         ObjectNode local = AgentWorkflowSlotParser.parse("repair", utterance, 0);
         if (location == null) {
             String fallback = text(local, "location");
@@ -217,6 +319,13 @@ final class WorkflowModelSlots {
         if (ILLNESS.matcher(utterance).find()) return "illness";
         if (OTHER.matcher(utterance).find()) return "other";
         return null;
+    }
+
+    private static String onlineReason(JsonNode raw, String utterance) {
+        String deterministic = reason(utterance);
+        if (deterministic != null) return deterministic;
+        String proposed = text(raw, "reason");
+        return Set.of("illness", "other").contains(proposed) ? proposed : null;
     }
 
     private static boolean exam(String utterance) {

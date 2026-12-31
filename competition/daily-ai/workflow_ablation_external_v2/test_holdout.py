@@ -12,7 +12,8 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import protocol as v2
-import verify_holdout as verifier
+import after_fix_protocol as after
+import verify_baseline as verifier
 
 
 A_FAILED = (
@@ -70,7 +71,7 @@ class ExternalHoldoutV2Test(unittest.TestCase):
         self.assertEqual({category: 6 for category in v2.CATEGORIES}, counts)
         self.assertEqual(v2.CLOCK, v2.manifest()["referenceNowEpoch"])
         self.assertEqual("3eef4cca2e539115c7e679ecc5e6eacd17c8e5019041d356adbce9c5357447e6",
-                         v2.verify_freeze())
+                         after.verify_frozen_inputs())
         self.assertEqual("682a34eb073a17f6e2752e2af303002591e7be3330e3e084d6203031830dc7c9",
                          sha256(self.raw).hexdigest())
         self.assertEqual(v2.pretty(self.archive), self.raw)

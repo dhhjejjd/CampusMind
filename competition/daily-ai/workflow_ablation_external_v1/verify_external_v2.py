@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import subprocess
 
 from external_protocol import HERE, ROOT, batch, canonical_bytes, corpus, old, pretty, require, sha256_hex
 from external_pins import FREEZE_SHA256
@@ -10,6 +11,7 @@ from external_v2_protocol import paired_row, summarize
 V1_SHA256 = "cab3cab1dc2aebf6fdc99ec98e4ecd14e076d7cca33a11500807cde688af260c"
 PROTOCOL = "external-replay-v2-architecture"
 REFERENCE = HERE / "runs/external-replay-2/receipt.json"
+REPLAY2_COMMIT = "30048145049bc1f042563ffc4dab178aab58f6a1"
 RUNTIME_FILES = (
     "src/main/java/campus/agent/AgentWorkflowAiClient.java",
     "src/main/java/campus/agent/AgentWorkflowLlmParser.java",
@@ -33,6 +35,17 @@ def digest(path):
 
 def runtime_manifest():
     return {name: digest(ROOT / name) for name in RUNTIME_FILES}
+
+
+def historical_runtime_manifest():
+    """Hash the registered replay-2 runtime snapshot without rewriting the receipt."""
+    result = {}
+    for name in RUNTIME_FILES:
+        data = subprocess.check_output(["git", "show", f"{REPLAY2_COMMIT}:{name}"], cwd=ROOT)
+        if name.endswith(".java"):
+            data = data.replace(b"\r\n", b"\n")
+        result[name] = sha256_hex(data)
+    return result
 
 
 def verify_historical_inputs():
@@ -78,7 +91,8 @@ def recount(receipt, replay_java=False):
             and receipt.get("sourceReceiptSha256") == V1_SHA256, "source proposal provenance mismatch")
     require(receipt.get("evaluationScope") ==
             "post-hoc same-set architecture replay; not a new blind set", "scope mismatch")
-    require(receipt.get("runtimeFiles") == runtime_manifest(), "runtime source drift")
+    require(receipt.get("runtimeFiles") == historical_runtime_manifest(),
+            "replay-2 historical runtime source drift")
     rows = receipt.get("rows")
     require(isinstance(rows, list) and len(rows) == 50, "incomplete replay rows")
     rebuilt = []

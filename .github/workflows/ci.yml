@@ -212,12 +212,12 @@ jobs:
           python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py
           python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py --replay-java
           python -B competition/daily-ai/workflow_ablation_external_v1/verify_external_v1.py --receipt competition/daily-ai/workflow_ablation_external_v1/runs/external-replay-2/receipt.json --replay-java
-      - name: Verify preregistered final 30-case external workflow holdout offline
+      - name: Verify frozen final holdout and post-fix same-set replay offline
         run: |
           python -B -m py_compile competition/daily-ai/workflow_ablation_external_v2/*.py
-          python -B competition/daily-ai/workflow_ablation_external_v2/freeze.py --verify
-          python -B -m unittest competition.daily-ai.workflow_ablation_external_v2.test_holdout
-          python -B competition/daily-ai/workflow_ablation_external_v2/verify_holdout.py --replay-java
+          python -B competition/daily-ai/workflow_ablation_external_v2/verify_baseline.py
+          python -B -m unittest competition.daily-ai.workflow_ablation_external_v2.test_holdout competition.daily-ai.workflow_ablation_external_v2.test_after_fix
+          python -B competition/daily-ai/workflow_ablation_external_v2/verify_after_fix.py --replay-java
       - name: Audit archived natural-policy control offline
         run: |
           python -B -m py_compile competition/daily-ai/archive/natural-v1/run_holdout.py competition/daily-ai/archive/natural-v1/run_service_holdout.py competition/daily-ai/archive/natural-v1/verify_holdout.py

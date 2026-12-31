@@ -187,7 +187,7 @@ class AgentWorkflowCompositeParseTest {
             action("leave", Map.of("reason", "illness", "course", "数学")), NOW, "明天上午8点到10点请假"));
     }
 
-    @Test void localMockValidatesTheWireContractAndSkipsQuestionsBeforeAnyModelOrDatabaseWork() throws Exception {
+    @Test void localMockHonorsModelChatDecisionsAndRejectsInvalidOutputsWithoutDatabaseWrites() throws Exception {
         var hits = new AtomicInteger();
         var todo = action("todo", Map.of("title", "提交材料"));
         var repair = action("repair", Map.of("location", "宿舍", "description", "空调"));
@@ -210,22 +210,26 @@ class AgentWorkflowCompositeParseTest {
                 Duration.ofSeconds(2));
             var client = new AgentWorkflowAiClient(null, "policy", Duration.ofSeconds(2), config);
             var service = new AgentWorkflowService(db.jdbcForTest(), client);
+            content.set("{\"decision\":\"chat\",\"actions\":[]}");
             for (String question : QUESTIONS) {
                 var result = service.parse(db.student, question, db.request);
                 assertEquals("non_workflow", result.get("status"), question);
                 assertFalse(result.containsKey("workflow"));
                 assertFalse(result.containsKey("batchId"));
             }
-            for (String blocked : List.of("你好", "不要报修宿舍空调", "提醒我甲并提醒我乙并提醒我丙并提醒我丁",
-                    "先别提交报修", "我不报修宿舍空调", "取消提醒我交作业的待办", "查看待办", "明天上午南教楼空调坏了",
-                    "我的待办", "明天上午在南教楼", "提前十分钟提醒我出发", "活动开始前提醒我")) {
+            assertEquals(QUESTIONS.size(), hits.get());
+            List<String> chatOnly = List.of("你好", "不要报修宿舍空调", "提醒我甲并提醒我乙并提醒我丙并提醒我丁",
+                "先别提交报修", "我不报修宿舍空调", "取消提醒我交作业的待办", "查看待办", "明天上午南教楼空调坏了",
+                "我的待办", "明天上午在南教楼", "提前十分钟提醒我出发", "活动开始前提醒我");
+            for (String blocked : chatOnly) {
                 var result = client.parseUtteranceBatch(db.student, blocked, NOW, db.request);
                 assertEquals(1, result.actions().size());
                 assertNull(result.actions().get(0).candidate());
             }
-            assertEquals(0, hits.get());
+            assertEquals(QUESTIONS.size() + chatOnly.size(), hits.get());
             assertTrue(rows(db.observer, "SELECT * FROM agent_workflow").isEmpty());
             assertTrue(rows(db.observer, "SELECT * FROM agent_workflow_batch").isEmpty());
+            content.set(batch(todo, repair).toString());
             String text = TODO + "并" + REPAIR;
             assertEquals("live-llm", client.parseUtteranceBatch(db.student, text, NOW, db.request).parseMode());
             for (String invalid : List.of(batch(todo, repair).put("role", "staff").toString(),
@@ -239,7 +243,7 @@ class AgentWorkflowCompositeParseTest {
                 assertEquals("repair", result.actions().get(1).kind());
                 assertFalse(result.toString().contains("other"));
             }
-            assertEquals(4, hits.get());
+            assertEquals(QUESTIONS.size() + chatOnly.size() + 4, hits.get());
         } finally {
             server.stop(0);
         }
