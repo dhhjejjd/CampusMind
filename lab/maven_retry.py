@@ -6,7 +6,7 @@ import sys
 
 # Maven emits these explanatory lines alongside the actual transfer errors.
 CONTEXT = re.compile(
-    r"^(?:$|-> \[Help \d+\]$|\[Help \d+\] https?://|To see the full stack trace|"
+    r"^(?:$|BUILD FAILURE$|-> \[Help \d+\]$|\[Help \d+\] https?://|To see the full stack trace|"
     r"Re-run Maven using the -X switch|For more information about the errors|"
     r"dependency: \S+(?: \(\w+\))?$|Failed to execute goal on project \S+: Could not resolve dependencies "
     r"for project \S+:?$|Plugin \S+ or one of its dependencies could not be resolved:$)", re.I)

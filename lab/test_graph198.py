@@ -250,6 +250,18 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(maven_retry.retryable(lines + ["[ERROR] another failure"], "integration"))
         self.assertFalse(maven_retry.retryable(lines + ["[INFO] Running campus.CampusStackIT"], "integration"))
 
+        plugin_failure = [
+            "[ERROR] BUILD FAILURE",
+            "[ERROR] Plugin org.apache.maven.plugins:maven-war-plugin:3.4.0 or one of its dependencies could not be resolved:",
+            "[ERROR]    The following artifacts could not be resolved: org.example:plugin:pom:1 (absent): "
+            "Could not transfer artifact org.example:plugin:pom:1 from/to central "
+            "(https://repo.maven.apache.org/maven2): HTTP Status: 429",
+            "[ERROR] -> [Help 1]",
+        ]
+        self.assertTrue(maven_retry.retryable(plugin_failure, "checks"))
+        self.assertTrue(maven_retry.retryable(plugin_failure, "integration"))
+        self.assertFalse(maven_retry.retryable(plugin_failure + ["[ERROR] another failure"], "checks"))
+
     def test_real_workflow_shell_retries_only_transfer_errors(self):
         jobs = yaml.safe_load((gate.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
         bash = "bash" if os.name != "nt" else Path(shutil.which("git")).parents[1] / "bin/bash.exe"
