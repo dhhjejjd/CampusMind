@@ -495,7 +495,7 @@ const evidence = process.env.CAMPUS_UI_EVIDENCE
       await page.goto(url+'/#/profile')
       await page.getByRole('button',{name:'开启刷脸登录'}).click()
       assert.equal(await page.locator('video').count(),0)
-      await page.getByText(/我同意保存本人的加密照片/).click()
+      await page.getByText(/我同意提取并仅保存本人的加密面部特征/).click()
       await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2)
       const track=await page.locator('video').evaluateHandle(v=>v.srcObject.getVideoTracks()[0])
       await page.getByRole('button',{name:'拍摄并提交'}).click()

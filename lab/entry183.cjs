@@ -116,7 +116,7 @@ async function main(){
   await p.goto(origin+'/#/profile')
   await click('开启刷脸登录')
   assert.equal(await p.locator('video').count(),0)
-  await p.getByText(/我同意保存本人的加密照片/).click()
+  await p.getByText(/我同意提取并仅保存本人的加密面部特征/).click()
   await click('拍摄并提交')
   await p.getByPlaceholder('当前账号密码').fill('synthetic-confirmation')
   await click('确认登记')
