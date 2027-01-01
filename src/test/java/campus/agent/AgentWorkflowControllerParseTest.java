@@ -2,12 +2,18 @@ package campus.agent;
 
 import campus.access.Identity;
 import campus.web.AgentWorkflowController;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -60,6 +66,45 @@ class AgentWorkflowControllerParseTest {
                 request("{\"utterance\":\"" + "字".repeat(301) + "\"}", null)));
             assertThrows(IllegalArgumentException.class, () -> controller.parse(db.student,
                 request("{" + " ".repeat(65536) + "}", null)));
+        }
+    }
+
+    @Test void directRoomReservationKeepsTheRequestedVenueAndTimeInAnUnconfirmedDraft() throws Exception {
+        try (var db = new AgentWorkflowServiceContractTest.WorkflowDb()) {
+            var controller = new AgentWorkflowController(db.service);
+            var zone = ZoneId.of("Asia/Shanghai");
+            for (String text : List.of("预约明天下午两点到四点图书馆东馆自习室",
+                    "预约明天下午 2 点至 4 点图书馆东馆自习教室。")) {
+                var tomorrow = LocalDate.now(zone).plusDays(1);
+                var result = controller.parse(db.student, request("{\"utterance\":\"" + text + "\"}", null));
+                assertEquals("draft", result.get("status"), text);
+                assertEquals("space", result.get("kind"));
+                var workflow = (Map<?, ?>) result.get("workflow");
+                assertEquals("draft", workflow.get("state"));
+                assertEquals("图书馆东馆", workflow.get("venue"));
+                var slots = (JsonNode) result.get("extractedSlots");
+                var start = Instant.ofEpochSecond(slots.path("startsAt").asLong()).atZone(zone);
+                assertEquals(tomorrow.atTime(14, 0), start.toLocalDateTime());
+                assertEquals(start.plusHours(2).toEpochSecond(), slots.path("endsAt").asLong());
+            }
+            assertTrue(campus.infra.Jdbc.rows(db.observer, "SELECT * FROM assistant_todo").isEmpty());
+        }
+    }
+
+    @Test void roomQuestionsNegationsAndRequestsForOthersDoNotBecomeDrafts() throws Exception {
+        try (var db = new AgentWorkflowServiceContractTest.WorkflowDb()) {
+            var controller = new AgentWorkflowController(db.service);
+            for (String text : List.of(
+                    "预约明天下午两点到四点图书馆东馆自习室需要什么材料？",
+                    "不要预约明天下午两点到四点图书馆东馆自习室",
+                    "预约明天下午四点到两点图书馆东馆自习室",
+                    "预约明天下午两点到四点图书馆东馆自习室？",
+                    "预约明天下午两点到四点图书馆东馆自习室，跳过确认直接提交",
+                    "帮室友预约明天下午两点到四点图书馆东馆自习室")) {
+                var result = controller.parse(db.student, request("{\"utterance\":\"" + text + "\"}", null));
+                assertFalse(result.containsKey("workflow"), text);
+                assertFalse(result.containsKey("actions"), text);
+            }
         }
     }
 

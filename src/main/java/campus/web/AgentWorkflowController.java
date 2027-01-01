@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +17,14 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/agent-workflows")
 public class AgentWorkflowController {
+    // A bare imperative can place the room beyond the parser's short "预约…自习" window.
+    // Only expand a complete, single-room command. Leave other clauses and questions intact.
+    private static final Pattern DIRECT_ROOM_REQUEST = Pattern.compile(
+        "预约\\s*(?:今天|明天|后天|大后天|(?:周|星期|礼拜)[一二三四五六日天])\\s*"
+        + "(?:早上|上午|中午|下午|傍晚|晚上)?\\s*"
+        + "[零〇一二两三四五六七八九十0-9]{1,3}\\s*点\\s*(?:到|至)\\s*"
+        + "[零〇一二两三四五六七八九十0-9]{1,3}\\s*点\\s*"
+        + "(?:图书馆东馆|图书馆总馆|南教楼|讲堂群)?\\s*(?:自习室|自习教室|空闲教室|空教室)[。！!]?");
     private final AgentWorkflowService workflows;
     private final AgentProactiveRiskRadar riskRadar;
 
@@ -53,6 +62,7 @@ public class AgentWorkflowController {
         String utterance=body.path("utterance").asText().strip();
         if(utterance.length()<2||utterance.length()>300)
             throw new IllegalArgumentException("utterance 长度须为 2 至 300 字");
+        if (DIRECT_ROOM_REQUEST.matcher(utterance).matches()) utterance = "帮我" + utterance;
         return workflows.parse(user,utterance,request);
     }
     private static final int IMAGE_LIMIT = 5 * 1024 * 1024;
