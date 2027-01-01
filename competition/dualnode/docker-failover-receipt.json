@@ -1,4 +1,833 @@
 {
-  "status": "pending_external",
-  "metrics": null
+  "schema": "campus-docker-failover-v1",
+  "status": "measured",
+  "evidence": {
+    "before": {
+      "gateway": {
+        "state": "running",
+        "health": ""
+      },
+      "web1": {
+        "state": "running",
+        "health": "healthy"
+      },
+      "web2": {
+        "state": "running",
+        "health": "healthy"
+      }
+    },
+    "clock": {
+      "stopUs": 1084490,
+      "stoppedUs": 2260444,
+      "startUs": 5260600,
+      "healthyUs": 19201632,
+      "endUs": 20424195
+    },
+    "samples": [
+      {
+        "seq": 0,
+        "route": "/api/board",
+        "startUs": 201,
+        "latencyUs": 24448,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 1,
+        "route": "/api/state",
+        "startUs": 281397,
+        "latencyUs": 8698,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 2,
+        "route": "/api/state",
+        "startUs": 545908,
+        "latencyUs": 19726,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 3,
+        "route": "/api/board",
+        "startUs": 825400,
+        "latencyUs": 9086,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 4,
+        "route": "/api/board",
+        "startUs": 1089849,
+        "latencyUs": 13928,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 5,
+        "route": "/api/state",
+        "startUs": 1355839,
+        "latencyUs": 10159,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 6,
+        "route": "/api/state",
+        "startUs": 1621566,
+        "latencyUs": 12090,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 7,
+        "route": "/api/board",
+        "startUs": 1885159,
+        "latencyUs": 13164,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 8,
+        "route": "/api/board",
+        "startUs": 2148517,
+        "latencyUs": 25516,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 9,
+        "route": "/api/state",
+        "startUs": 2427847,
+        "latencyUs": 10304,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 10,
+        "route": "/api/state",
+        "startUs": 2691966,
+        "latencyUs": 22885,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 11,
+        "route": "/api/board",
+        "startUs": 2972512,
+        "latencyUs": 23561,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 12,
+        "route": "/api/board",
+        "startUs": 3253610,
+        "latencyUs": 9919,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 13,
+        "route": "/api/state",
+        "startUs": 3517933,
+        "latencyUs": 8734,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 14,
+        "route": "/api/state",
+        "startUs": 3781537,
+        "latencyUs": 8193,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 15,
+        "route": "/api/board",
+        "startUs": 4044590,
+        "latencyUs": 23420,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 16,
+        "route": "/api/board",
+        "startUs": 4325431,
+        "latencyUs": 9949,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 17,
+        "route": "/api/state",
+        "startUs": 4590479,
+        "latencyUs": 12241,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 18,
+        "route": "/api/state",
+        "startUs": 4856586,
+        "latencyUs": 25233,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 19,
+        "route": "/api/board",
+        "startUs": 5137396,
+        "latencyUs": 25608,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 20,
+        "route": "/api/board",
+        "startUs": 5416668,
+        "latencyUs": 8712,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 21,
+        "route": "/api/state",
+        "startUs": 5678840,
+        "latencyUs": 11793,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 22,
+        "route": "/api/state",
+        "startUs": 5944122,
+        "latencyUs": 9504,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 23,
+        "route": "/api/board",
+        "startUs": 6208469,
+        "latencyUs": 8726,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 24,
+        "route": "/api/board",
+        "startUs": 6471524,
+        "latencyUs": 9793,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 25,
+        "route": "/api/state",
+        "startUs": 6735526,
+        "latencyUs": 23540,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 26,
+        "route": "/api/state",
+        "startUs": 7016275,
+        "latencyUs": 11909,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 27,
+        "route": "/api/board",
+        "startUs": 7293277,
+        "latencyUs": 24279,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 28,
+        "route": "/api/board",
+        "startUs": 7574688,
+        "latencyUs": 12473,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 29,
+        "route": "/api/state",
+        "startUs": 7839572,
+        "latencyUs": 12576,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 30,
+        "route": "/api/state",
+        "startUs": 8116842,
+        "latencyUs": 9845,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 31,
+        "route": "/api/board",
+        "startUs": 8382581,
+        "latencyUs": 8873,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 32,
+        "route": "/api/board",
+        "startUs": 8647121,
+        "latencyUs": 9437,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 33,
+        "route": "/api/state",
+        "startUs": 8912461,
+        "latencyUs": 23112,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 34,
+        "route": "/api/state",
+        "startUs": 9192116,
+        "latencyUs": 22891,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 35,
+        "route": "/api/board",
+        "startUs": 9471535,
+        "latencyUs": 11490,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 36,
+        "route": "/api/board",
+        "startUs": 9732910,
+        "latencyUs": 10915,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 37,
+        "route": "/api/state",
+        "startUs": 9993814,
+        "latencyUs": 11598,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 38,
+        "route": "/api/state",
+        "startUs": 10255799,
+        "latencyUs": 10842,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 39,
+        "route": "/api/board",
+        "startUs": 10518977,
+        "latencyUs": 17822,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 40,
+        "route": "/api/board",
+        "startUs": 10796669,
+        "latencyUs": 10423,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 41,
+        "route": "/api/state",
+        "startUs": 11060667,
+        "latencyUs": 10647,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 42,
+        "route": "/api/state",
+        "startUs": 11325284,
+        "latencyUs": 22841,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 43,
+        "route": "/api/board",
+        "startUs": 11603653,
+        "latencyUs": 12070,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 44,
+        "route": "/api/board",
+        "startUs": 11868844,
+        "latencyUs": 13554,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 45,
+        "route": "/api/state",
+        "startUs": 12133916,
+        "latencyUs": 13187,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 46,
+        "route": "/api/state",
+        "startUs": 12411520,
+        "latencyUs": 11633,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 47,
+        "route": "/api/board",
+        "startUs": 12675876,
+        "latencyUs": 1708833,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 48,
+        "route": "/api/board",
+        "startUs": 14647557,
+        "latencyUs": 12064,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 49,
+        "route": "/api/state",
+        "startUs": 14911927,
+        "latencyUs": 36548,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 50,
+        "route": "/api/state",
+        "startUs": 15209589,
+        "latencyUs": 11067,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 51,
+        "route": "/api/board",
+        "startUs": 15471610,
+        "latencyUs": 33527,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 52,
+        "route": "/api/board",
+        "startUs": 15765594,
+        "latencyUs": 8497,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 53,
+        "route": "/api/state",
+        "startUs": 16028951,
+        "latencyUs": 21048,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 54,
+        "route": "/api/state",
+        "startUs": 16308351,
+        "latencyUs": 10811,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 55,
+        "route": "/api/board",
+        "startUs": 16572862,
+        "latencyUs": 23559,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 56,
+        "route": "/api/board",
+        "startUs": 16851767,
+        "latencyUs": 10282,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 57,
+        "route": "/api/state",
+        "startUs": 17115981,
+        "latencyUs": 18460,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 58,
+        "route": "/api/state",
+        "startUs": 17413542,
+        "latencyUs": 13743,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 59,
+        "route": "/api/board",
+        "startUs": 17691304,
+        "latencyUs": 24557,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 60,
+        "route": "/api/board",
+        "startUs": 17970444,
+        "latencyUs": 8356,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 61,
+        "route": "/api/state",
+        "startUs": 18238764,
+        "latencyUs": 15597,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 62,
+        "route": "/api/state",
+        "startUs": 18516385,
+        "latencyUs": 8347,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 63,
+        "route": "/api/board",
+        "startUs": 18782031,
+        "latencyUs": 15537,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 64,
+        "route": "/api/board",
+        "startUs": 19059617,
+        "latencyUs": 26185,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 65,
+        "route": "/api/state",
+        "startUs": 19339822,
+        "latencyUs": 29534,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 66,
+        "route": "/api/state",
+        "startUs": 19619968,
+        "latencyUs": 22793,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      },
+      {
+        "seq": 67,
+        "route": "/api/board",
+        "startUs": 19901985,
+        "latencyUs": 13494,
+        "status": 200,
+        "node": "web2",
+        "bodyValid": true
+      },
+      {
+        "seq": 68,
+        "route": "/api/board",
+        "startUs": 20180221,
+        "latencyUs": 8374,
+        "status": 200,
+        "node": "web1",
+        "bodyValid": true
+      }
+    ],
+    "stopped": {
+      "gateway": {
+        "state": "running",
+        "health": ""
+      },
+      "web1": {
+        "state": "running",
+        "health": "healthy"
+      },
+      "web2": {
+        "state": "exited",
+        "health": ""
+      }
+    },
+    "restored": {
+      "gateway": {
+        "state": "running",
+        "health": ""
+      },
+      "web1": {
+        "state": "running",
+        "health": "healthy"
+      },
+      "web2": {
+        "state": "running",
+        "health": "healthy"
+      }
+    }
+  },
+  "sha256": "02c3ab2ae22486fda5887bfd1c9d01aff59f5d9f2414328af166d089a7e5ae3f",
+  "metrics": {
+    "all": {
+      "totalRequests": 69,
+      "invalidOrFailed": 0,
+      "statusCounts": {
+        "200": 69
+      },
+      "maxLatencyMs": 1708.833,
+      "valid200ByNode": {
+        "web2": 14,
+        "web1": 55
+      },
+      "routes": {
+        "/api/board": {
+          "totalRequests": 35,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 35
+          },
+          "maxLatencyMs": 1708.833,
+          "valid200ByNode": {
+            "web2": 8,
+            "web1": 27
+          }
+        },
+        "/api/state": {
+          "totalRequests": 34,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 34
+          },
+          "maxLatencyMs": 36.548,
+          "valid200ByNode": {
+            "web1": 28,
+            "web2": 6
+          }
+        }
+      }
+    },
+    "duringStop": {
+      "totalRequests": 16,
+      "invalidOrFailed": 0,
+      "statusCounts": {
+        "200": 16
+      },
+      "maxLatencyMs": 25.608,
+      "valid200ByNode": {
+        "web2": 1,
+        "web1": 15
+      },
+      "routes": {
+        "/api/board": {
+          "totalRequests": 8,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 8
+          },
+          "maxLatencyMs": 25.608,
+          "valid200ByNode": {
+            "web2": 1,
+            "web1": 7
+          }
+        },
+        "/api/state": {
+          "totalRequests": 8,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 8
+          },
+          "maxLatencyMs": 25.233,
+          "valid200ByNode": {
+            "web1": 8
+          }
+        }
+      }
+    },
+    "web2Down": {
+      "totalRequests": 11,
+      "invalidOrFailed": 0,
+      "statusCounts": {
+        "200": 11
+      },
+      "maxLatencyMs": 25.608,
+      "valid200ByNode": {
+        "web1": 11
+      },
+      "routes": {
+        "/api/board": {
+          "totalRequests": 5,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 5
+          },
+          "maxLatencyMs": 25.608,
+          "valid200ByNode": {
+            "web1": 5
+          }
+        },
+        "/api/state": {
+          "totalRequests": 6,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 6
+          },
+          "maxLatencyMs": 25.233,
+          "valid200ByNode": {
+            "web1": 6
+          }
+        }
+      }
+    },
+    "afterRestore": {
+      "totalRequests": 4,
+      "invalidOrFailed": 0,
+      "statusCounts": {
+        "200": 4
+      },
+      "maxLatencyMs": 29.534,
+      "valid200ByNode": {
+        "web2": 2,
+        "web1": 2
+      },
+      "routes": {
+        "/api/board": {
+          "totalRequests": 2,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 2
+          },
+          "maxLatencyMs": 13.494,
+          "valid200ByNode": {
+            "web2": 1,
+            "web1": 1
+          }
+        },
+        "/api/state": {
+          "totalRequests": 2,
+          "invalidOrFailed": 0,
+          "statusCounts": {
+            "200": 2
+          },
+          "maxLatencyMs": 29.534,
+          "valid200ByNode": {
+            "web2": 1,
+            "web1": 1
+          }
+        }
+      }
+    },
+    "stopToExitMs": 1175.954,
+    "startToHealthyMs": 13941.032,
+    "firstWeb2Ms": 9124.109,
+    "recoveryMs": 9687.875
+  }
 }
