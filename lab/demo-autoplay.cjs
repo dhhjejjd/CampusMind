@@ -198,10 +198,12 @@ async function run(context) {
 
     const last = writes.length
     const [qa] = await Promise.all([
-      page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname === '/student-chat.jsp'),
+      page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/compat/student-chat'),
       send('请问病假需要什么证明，报修流程又是什么？'),
     ])
-    assert.match(new URLSearchParams(qa.postData()).get('q'), /病假.*报修/)
+    assert.match(new URLSearchParams(qa.request().postData()).get('q'), /病假.*报修/)
+    // The isolated stack has no cloud credentials or consent. Only routing is under test.
+    assert.ok([403, 503].includes(qa.status()), 'expected an unavailable or unauthorized cloud chat')
     await page.locator('.composer button[type=submit]').waitFor()
     assert.equal(writes.length, last)
     await pass('policy-question-no-workflow-hijack', { workflowPosts: 0, checked: 'routing-only' })

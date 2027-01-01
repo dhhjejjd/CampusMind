@@ -445,7 +445,7 @@ def measure_reads(base_url: str, tokens: dict[str, str], concurrency: int, reque
         for future in as_completed(futures):
             samples.append(future.result())
     routes = {route: route_summary([row for row in samples if row["route"] == route]) for route in READ_ROUTES}
-    return {"totalRequests": len(samples), "statusCounts": status_counts(samples), "latency": latency_summary(samples), "routes": routes}, samples
+    return {**route_summary(samples), "routes": routes}, samples
 
 
 def measure_write(base_url: str, user: str, token: str, mode: str) -> list[dict[str, Any]]:
@@ -477,9 +477,7 @@ def measure_write(base_url: str, user: str, token: str, mode: str) -> list[dict[
 def summarize_writes(samples: list[dict[str, Any]]) -> dict[str, Any]:
     routes = sorted({row["route"] for row in samples})
     return {
-        "totalRequests": len(samples),
-        "statusCounts": status_counts(samples),
-        "latency": latency_summary(samples),
+        **route_summary(samples),
         "routes": {route: route_summary([row for row in samples if row["route"] == route]) for route in routes},
     }
 

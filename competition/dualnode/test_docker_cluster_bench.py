@@ -5,12 +5,25 @@ import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
+from unittest.mock import patch
 
 from . import run_docker_cluster_bench as bench
 from . import verify_docker_cluster_bench as verify
 
 
 class DockerClusterBenchTests(unittest.TestCase):
+    def test_read_and_write_totals_include_status_distribution(self):
+        with patch.object(bench, "request_json", return_value={"status": 200, "latencyMs": 1.0}):
+            reads, samples = bench.measure_reads("http://127.0.0.1", {"student": "test"}, 2, 2)
+        writes = bench.summarize_writes([
+            {"route": "preview", "status": 200, "latencyMs": 1.0},
+            {"route": "confirm", "status": 409, "latencyMs": 2.0},
+        ])
+        self.assertEqual(reads["statusDistribution"], bench.status_distribution(samples))
+        self.assertEqual(writes["statusDistribution"]["409"], 1)
+        for summary in (reads, writes):
+            self.assertEqual(sum(summary["statusDistribution"].values()), summary["totalRequests"])
+
     def test_percentiles_use_nearest_rank(self):
         self.assertEqual(bench.nearest_percentile([1, 2, 3, 4], 50), 2.0)
         self.assertEqual(bench.nearest_percentile([1, 2, 3, 4], 95), 4.0)

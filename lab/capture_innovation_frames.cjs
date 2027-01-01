@@ -207,11 +207,13 @@ async function main() {
     await snap('04-offline-ocr-preview.png')
 
     // Frame 05: Space workflow direct linkage to 3D VenuePick_* & accessible walking route
-    await panel.locator('#workflow-utterance').fill('预约明天下午两点到四点图书馆东馆自习室')
+    await panel.locator('#workflow-utterance').fill('帮我预约明天下午2点到4点图书馆东馆自习室')
     const spaceDraft = await waitJson('POST', api + '/parse', () =>
       panel.getByRole('button', { name: '解析为受控草稿' }).click()
     )
-    assert.ok(spaceDraft.workflow || spaceDraft.actions)
+    assert.equal(spaceDraft.status, 'draft')
+    assert.equal(spaceDraft.workflow.kind, 'space')
+    assert.equal(spaceDraft.workflow.venue, '图书馆东馆')
     const open3dBtn = panel.getByRole('button', { name: '在 3D 地图查看路线' }).first()
     await open3dBtn.waitFor()
     const neutral = page.waitForResponse(r => new URL(r.url()).pathname === '/assets/campus-world-neutral.glb')
