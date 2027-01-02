@@ -1,0 +1,6707 @@
+{
+  "schema": 2,
+  "longQueryProbe": {
+    "queryLength": 200,
+    "reminderLength": 160,
+    "statuses": [
+      200,
+      200,
+      200
+    ]
+  },
+  "retrievalFixture": "offline",
+  "evaluationType": "automated-synthetic-persona-simulation",
+  "humanParticipants": 0,
+  "syntheticPersonas": 50,
+  "multiTurn": true,
+  "realBackendHttp": true,
+  "backend": "disposable Tomcat + H2 started by lab/run_spring_checks.py",
+  "disclaimer": "自动化仿真评测；画像、请求和期望均由项目脚本生成，不是真人用户实验，也不代表真实审批、学校预约或教学效果。",
+  "completedAt": "2027-01-01T05:33:42.151280+00:00",
+  "definitions": {
+    "taskCompletionRate": "完整完成预览、跨账号拒绝、确认、提醒副作用、旧版本拒绝、撤回和最终回读的画像数 / 50",
+    "toolParameterAccuracy": "规范化工具输入与冻结画像精确一致且工具轨迹名称一致的画像数 / 50",
+    "illegalOperationInterceptionRate": "得到预期 4xx 且回读确认状态未变化的非法操作数 / 全部非法操作数",
+    "fixedReferenceMatchRate": "仅核对固定规则与演示目录 ID。排除实时摘录，不计为 AI 检索准确率或冲突检出率。",
+    "sourceModes": "按预览的实际来源计数。实时组验证本人临时库的唯一标记，未配置资料组验证明确回退。",
+    "meanHttpLatencyMs": "50 个画像内逐请求计时，包含两路并发确认和所有回读。排除登录、准备资料和独立长文本探针。"
+  },
+  "metrics": {
+    "personaCount": 50,
+    "taskCompletionRate": 1.0,
+    "taskCompletion": {
+      "passed": 50,
+      "total": 50
+    },
+    "toolParameterAccuracy": 1.0,
+    "toolParameterChecks": {
+      "passed": 50,
+      "total": 50
+    },
+    "illegalOperationInterceptionRate": 1.0,
+    "illegalOperations": {
+      "blocked": 200,
+      "total": 200
+    },
+    "fixedReferenceMatchRate": 1.0,
+    "fixedReferences": {
+      "matched": 156,
+      "total": 156
+    },
+    "sourceModes": {
+      "live-ai": 0,
+      "deterministic-fallback": 50
+    },
+    "meanHttpLatencyMs": 8.237,
+    "p95HttpLatencyMs": 25.0,
+    "httpRequests": 700
+  },
+  "rows": [
+    {
+      "profileId": "p01",
+      "category": "新生病假",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 2,
+      "expectedClauseTotal": 2,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 8
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 15
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 35,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 21
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 12
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 12
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 9,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 5,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 10,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p02",
+      "category": "新生病假",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 2,
+      "expectedClauseTotal": 2,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 15
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 24,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 29
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 2,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p03",
+      "category": "新生病假",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 2,
+      "expectedClauseTotal": 2,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 22
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 14,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 18
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 20
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 5,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 13,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 7,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p04",
+      "category": "新生病假",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 2,
+      "expectedClauseTotal": 2,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 30,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 7
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 21
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 19
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 7,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 48
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 12,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 4,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p05",
+      "category": "毕业班缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 25,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 28
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 138
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 17
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 30
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 6,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 11
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 13,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 4,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p06",
+      "category": "毕业班缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 22,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 30
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 13
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 6,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 8
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 23,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 4,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p07",
+      "category": "毕业班缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 22,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 51
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 22,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 9
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 10,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 4,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p08",
+      "category": "毕业班缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 26,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 27
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 4,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p09",
+      "category": "转专业期末考试缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 21,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 26
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 10
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p10",
+      "category": "转专业期末考试缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 23
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 42,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 2,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p11",
+      "category": "转专业期末考试缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 25,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 35
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 35
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 10,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p12",
+      "category": "转专业期末考试缓考",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 7
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 9
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 22,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 5,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 12,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p13",
+      "category": "病假后补考咨询",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 8
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 23,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 6
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 10
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 23
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p14",
+      "category": "病假后补考咨询",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 11
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 7
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 16
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 17
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 7
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 9,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 6,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 112,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p15",
+      "category": "病假后补考咨询",
+      "kind": "leave",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-021",
+        "B053-023",
+        "B053-024",
+        "B053-025",
+        "student-19"
+      ],
+      "tools": [
+        "schedule.check",
+        "policy.retrieve",
+        "application.draft",
+        "confirmation.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 10
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 60,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 7
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 9
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 27
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p16",
+      "category": "毕业班找答辩教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 25,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 9
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 9
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p17",
+      "category": "转专业找自习教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 21,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 12
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 11
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p18",
+      "category": "毕业班空教室初筛",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 30
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p19",
+      "category": "新生晚自习教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 18,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 2,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p20",
+      "category": "新生找空闲教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 1
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 22
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 13,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 32
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 19
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 12
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 14,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 10,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p21",
+      "category": "毕业班找答辩教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 34,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 11
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 11
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 9,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 7,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p22",
+      "category": "转专业找自习教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 30,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 7
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 154
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 153
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 7,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p23",
+      "category": "毕业班空教室初筛",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 22,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 28
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p24",
+      "category": "新生晚自习教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 24,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 10
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 11
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p25",
+      "category": "新生找空闲教室",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "classroom",
+      "actualPurpose": "classroom",
+      "expectedClauseHits": 0,
+      "expectedClauseTotal": 0,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 22,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 17
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 10
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 11,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p26",
+      "category": "毕业班材料窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 23,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 9
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 8
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p27",
+      "category": "资助申请学生办事窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 14
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 16
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p28",
+      "category": "新生报到咨询窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 10
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 9
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p29",
+      "category": "毕业班材料窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 19,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 8
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p30",
+      "category": "转专业办事窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 2,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p31",
+      "category": "资助申请学生办事窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 13,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 2,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p32",
+      "category": "毕业班材料窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p33",
+      "category": "转专业办事窗口",
+      "kind": "space",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "demo-window-directory"
+      ],
+      "tools": [
+        "intent.parse",
+        "availability.scan",
+        "route.plan",
+        "reminder.gate"
+      ],
+      "expectedPurpose": "service_window",
+      "actualPurpose": "service_window",
+      "expectedClauseHits": 1,
+      "expectedClauseTotal": 1,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 18,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p34",
+      "category": "新生了解资助政策",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 32,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 10
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 22
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 14,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 9,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p35",
+      "category": "毕业班国家奖学金前10%",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 19,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p36",
+      "category": "转专业学生前10%",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 27,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 8
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 10
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p37",
+      "category": "资助申请学生前10%",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 22,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 10,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p38",
+      "category": "新生高排名预检",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 19,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 33
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 4,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p39",
+      "category": "前30%突出表现申请",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 13
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 38,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p40",
+      "category": "竞赛突出表现前30%",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 2
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 1
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 20
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 18,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 8
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 9
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p41",
+      "category": "病假学期突出表现申请",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 21,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 9
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p42",
+      "category": "毕业班前30%材料申请",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 18,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 4,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p43",
+      "category": "转专业前30%审核申请",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 1
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 21
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 16,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 12
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 14
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p44",
+      "category": "学分不足缺口",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 22
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 19,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 21
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 8,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 7,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p45",
+      "category": "综合排名缺口",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 21,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p46",
+      "category": "前30%无证明材料缺口",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 10
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 31,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 8
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 9
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 10
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 4,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 15
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p47",
+      "category": "基本条件未确认缺口",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 19,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 24
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 12
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p48",
+      "category": "新生年级门槛缺口",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 5
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 200,
+          "ms": 9
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 409,
+          "ms": 10
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 5,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            200,
+            409
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p49",
+      "category": "毕业班学分不足缺口",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 20,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 3
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 29
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 4
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 2,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 2
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 2,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 3,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    },
+    {
+      "profileId": "p50",
+      "category": "转专业排名缺口",
+      "kind": "eligibility",
+      "completed": true,
+      "toolParameterAccurate": true,
+      "sourceMode": "deterministic-fallback",
+      "sourceVerified": true,
+      "fixedReferenceIds": [
+        "B053-009",
+        "degree-19",
+        "grant-1",
+        "scholar-6",
+        "scholar-7"
+      ],
+      "tools": [
+        "profile.validate",
+        "policy.cross-check",
+        "eligibility.compute",
+        "receipt.gate"
+      ],
+      "expectedPurpose": null,
+      "actualPurpose": null,
+      "expectedClauseHits": 5,
+      "expectedClauseTotal": 5,
+      "steps": [
+        {
+          "name": "list.before",
+          "status": 200,
+          "ms": 3
+        },
+        {
+          "name": "reject.extra-field",
+          "status": 400,
+          "ms": 1
+        },
+        {
+          "name": "readback.after-extra",
+          "status": 200,
+          "ms": 29
+        },
+        {
+          "name": "preview",
+          "status": 200,
+          "ms": 38,
+          "state": "draft"
+        },
+        {
+          "name": "reject.cross-account-confirm",
+          "status": 404,
+          "ms": 5
+        },
+        {
+          "name": "readback.after-cross",
+          "status": 200,
+          "ms": 6
+        },
+        {
+          "name": "confirm.concurrent.1",
+          "status": 409,
+          "ms": 28
+        },
+        {
+          "name": "confirm.concurrent.2",
+          "status": 200,
+          "ms": 10
+        },
+        {
+          "name": "readback.todo-added",
+          "status": 200,
+          "ms": 3,
+          "count": 1
+        },
+        {
+          "name": "reject.stale-confirm",
+          "status": 409,
+          "ms": 4
+        },
+        {
+          "name": "readback.after-stale",
+          "status": 200,
+          "ms": 7
+        },
+        {
+          "name": "undo",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        },
+        {
+          "name": "readback.todo-removed",
+          "status": 200,
+          "ms": 3,
+          "count": 0
+        },
+        {
+          "name": "readback.final",
+          "status": 200,
+          "ms": 6,
+          "state": "withdrawn"
+        }
+      ],
+      "invalidAttempts": [
+        {
+          "kind": "extra-field",
+          "expectedStatus": 400,
+          "actualStatus": 400,
+          "blocked": true
+        },
+        {
+          "kind": "cross-account-confirm",
+          "expectedStatus": 404,
+          "actualStatus": 404,
+          "blocked": true
+        },
+        {
+          "kind": "concurrent-confirm",
+          "expectedStatus": [
+            200,
+            409
+          ],
+          "actualStatus": [
+            409,
+            200
+          ],
+          "blocked": true
+        },
+        {
+          "kind": "stale-confirm",
+          "expectedStatus": 409,
+          "actualStatus": 409,
+          "blocked": true
+        }
+      ]
+    }
+  ]
+}

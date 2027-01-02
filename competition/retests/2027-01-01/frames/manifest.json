@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "profile": "blind-review",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "totalFrames": 6,
+  "totalBytes": 206598,
+  "frames": [
+    {
+      "file": "01-composite-partial-confirm.png",
+      "sceneId": "composite-partial-confirm",
+      "width": 1280,
+      "height": 800,
+      "bytes": 30361,
+      "sha256": "b62868b94ffc1595de8cfaddcc62f2febd5800752accb49b61d6ac1f2c471762",
+      "pngChunks": [
+        "IDAT",
+        "IEND",
+        "IHDR",
+        "PLTE"
+      ],
+      "caption": "一句话复合批次草稿（勾选单子项部分确认 partially_submitted）"
+    },
+    {
+      "file": "02-undo-and-revision-guard.png",
+      "sceneId": "undo-and-revision-guard",
+      "width": 1280,
+      "height": 800,
+      "bytes": 30088,
+      "sha256": "ae6a1acc24c8083b30c4c7e1ca43d16a2e37099694808c66c6aea7d35384524a",
+      "pngChunks": [
+        "IDAT",
+        "IEND",
+        "IHDR",
+        "PLTE"
+      ],
+      "caption": "乐观锁版本号推进与一键可逆撤回态（旧版本确认返回 409，已确认子项转为 withdrawn）"
+    },
+    {
+      "file": "03-anti-hijack-qa.png",
+      "sceneId": "anti-hijack-qa",
+      "width": 1280,
+      "height": 800,
+      "bytes": 38474,
+      "sha256": "1b37d847fb1f345428acbda4002f3569a567cfd1220f8fb0480850483039f888",
+      "pngChunks": [
+        "IDAT",
+        "IEND",
+        "IHDR",
+        "PLTE"
+      ],
+      "caption": "规章流程咨询不被误劫持为事务草稿的纯净接地问答态"
+    },
+    {
+      "file": "04-offline-ocr-preview.png",
+      "sceneId": "offline-ocr-preview",
+      "width": 1280,
+      "height": 800,
+      "bytes": 28704,
+      "sha256": "fdcf3978d73df7caeb023c192754b5667727ee9436f5bb5e42c8360a3aa0294c",
+      "pngChunks": [
+        "IDAT",
+        "IEND",
+        "IHDR",
+        "PLTE"
+      ],
+      "caption": "离线去 EXIF OCR 纯文本提取回显与人工确认前置闸门"
+    },
+    {
+      "file": "05-3d-venue-route.png",
+      "sceneId": "3d-venue-route",
+      "width": 1280,
+      "height": 800,
+      "bytes": 54018,
+      "sha256": "9943c2be466ca3222711e20245304ef3b10edd6807f3b297f379d9a369ff42e2",
+      "pngChunks": [
+        "IDAT",
+        "IEND",
+        "IHDR",
+        "PLTE"
+      ],
+      "caption": "空间工作流直连 833 KB 中性 3D 校园 VenuePick_LibraryEast 与避阶步行路线聚焦"
+    },
+    {
+      "file": "06-mobile-or-fallback.png",
+      "sceneId": "planar-accessible-fallback",
+      "width": 1280,
+      "height": 800,
+      "bytes": 24953,
+      "sha256": "764ca12a731c767f152649b406b815be5899281477c55112a7307e3d95f37a1b",
+      "pngChunks": [
+        "IDAT",
+        "IEND",
+        "IHDR",
+        "PLTE"
+      ],
+      "caption": "无 WebGL 环境下的清晰矢量平面无障碍避阶步行路线降级视图"
+    }
+  ]
+}
